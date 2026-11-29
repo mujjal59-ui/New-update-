@@ -238,7 +238,7 @@ object AccessibilityStatusMonitor {
     RiyaRuntimeBridge.postAutomationBanner(
       "সতর্কতা: বস, LXR--AI অ্যাক্সেসিবিলিটি বন্ধ হয়ে গেছে! দয়া করে চালু করুন।"
     )
-    if (speakAlert && now - lastAlertSpokenAtMs > 25_000L) {
+    if (speakAlert && !com.example.data.RiyaState.micMuted.value && now - lastAlertSpokenAtMs > 25_000L) {
       lastAlertSpokenAtMs = now
       RiyaVoiceManager.speakUrgent(
         context,

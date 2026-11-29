@@ -248,7 +248,7 @@ class RiyaNotificationListenerService : NotificationListenerService() {
       RiyaState.addLog("📞 [$callTimeStr] ${recorded.summaryBn}")
       val live = RiyaState.live
       val sentToLive = live?.onVoiceCallAlert(recorded.appLabel, recorded.callerName, "${recorded.summaryBn} ($callTimeStr)") == true
-      if (!sentToLive) {
+      if (!sentToLive && !RiyaState.micMuted.value) {
         RiyaVoiceManager.speakUrgent(context, "বস, $callTimeStr-এ ${recorded.summaryBn}।")
       }
     }
@@ -468,7 +468,7 @@ class RiyaNotificationListenerService : NotificationListenerService() {
               Store.remember(ctx, "[আমার পাঠানো উত্তর / SENT_BY_ME][$appLabel -> $sender]: $smartReply")
               val liveMsg = PendingIncomingMessage(appType, appLabel, sender, msgText, pkg, smartReply)
               val sentToLive = RiyaState.live?.onIncomingMessageReceived(liveMsg, autoSentReply = smartReply) == true
-              if (!sentToLive) {
+              if (!sentToLive && !RiyaState.micMuted.value) {
                 RiyaVoiceManager.speakUrgent(
                   ctx,
                   "বস, $appLabel-এ $sender মেসেজ পাঠিয়েছেন: $msgText। আমি অটো রিপ্লাইয়ে লিখে পাঠিয়েছি: $smartReply।",
@@ -490,7 +490,7 @@ class RiyaNotificationListenerService : NotificationListenerService() {
             RiyaNotificationHelper.notifyIncomingMessageForPermission(ctx, updatedEvent, notifId)
             val liveMsg = PendingIncomingMessage(appType, appLabel, sender, msgText, pkg, plannedDraft)
             val sentToLive = RiyaState.live?.onIncomingMessageReceived(liveMsg, autoSentReply = null) == true
-            if (!sentToLive) {
+            if (!sentToLive && !RiyaState.micMuted.value) {
               RiyaVoiceManager.speakUrgent(
                 ctx,
                 "বস, $appLabel-এ $sender মেসেজ পাঠিয়েছেন: $msgText। আমি রিপ্লাই হিসেবে পাঠানোর জন্য তৈরি রেখেছি: $plannedDraft। পাঠিয়ে দেবো কি বস?",
@@ -589,7 +589,7 @@ class RiyaNotificationListenerService : NotificationListenerService() {
       val live = RiyaState.live
       if (live != null && live.isReady()) {
         live.announceSentReply(appLabel, senderName, replyText)
-      } else {
+      } else if (!RiyaState.micMuted.value) {
         RiyaVoiceManager.speakUrgent(context, spokenConfirm)
       }
     }

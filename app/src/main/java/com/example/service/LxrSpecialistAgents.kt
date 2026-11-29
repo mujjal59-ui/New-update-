@@ -839,6 +839,122 @@ class DocumentationSummaryAgent : LxrSpecialistAgent {
   }
 }
 
+/**
+ * Exact 15 Specialist Agent codes mandated by the Master Autonomous Multi-Agent System,
+ * mapped cleanly to their canonical [LxrSpecialistRegistry] handlers.
+ */
+enum class LxrAgentCode(
+  val legacyAgentId: String,
+  val titleBn: String,
+  val selectionRuleBn: String,
+) {
+  ORCHESTRATOR(
+    legacyAgentId = "autonomous_orchestrator",
+    titleBn = "স্বয়ংক্রিয় কেন্দ্রীয় অরকেস্ট্রেটর",
+    selectionRuleBn = "সব বহু-ধাপের, সমন্বিত ও স্বয়ংক্রিয় টাস্কে কেন্দ্রীয়ভাবে কাজ ভেঙে এজেন্ট বাছাই ও ফলাফল একত্র করে",
+  ),
+  EXTRA_CRITICAL(
+    legacyAgentId = "extra_critical_reasoning",
+    titleBn = "এক্সট্রা ক্রিটিক্যাল রিজনিং",
+    selectionRuleBn = "অত্যন্ত জটিল বিশ্লেষণ, কৌশলগত সিদ্ধান্ত, ট্রেড-অফ ও বহু-ধাপের গভীর যুক্তির কাজে",
+  ),
+  ADVANCED_CODING(
+    legacyAgentId = "coding_developer",
+    titleBn = "অ্যাডভান্সড কোডিং ও সফটওয়্যার আর্কিটেকচার",
+    selectionRuleBn = "জটিল সফটওয়্যার আর্কিটেকচার, সিস্টেম ডিজাইন ও মাল্টি-ল্যাঙ্গুয়েজ ইঞ্জিনিয়ারিং কাজে",
+  ),
+  PYTHON_ENG(
+    legacyAgentId = "python_engineering",
+    titleBn = "পাইথন ইঞ্জিনিয়ারিং",
+    selectionRuleBn = "Python, FastAPI, Pydantic, অটোমেশন স্ক্রিপ্ট ও ডেটা/Termux পাইপলাইনের অনুরোধে",
+  ),
+  JAVA_ENG(
+    legacyAgentId = "java_engineering",
+    titleBn = "জাভা ইঞ্জিনিয়ারিং",
+    selectionRuleBn = "Java, Spring Boot, JVM, Maven/Gradle ও এন্টারপ্রাইজ ব্যাকএন্ড অনুরোধে",
+  ),
+  KOTLIN_ANDROID(
+    legacyAgentId = "kotlin_android_engineering",
+    titleBn = "কটলিন ও অ্যান্ড্রয়েড ইঞ্জিনিয়ারিং",
+    selectionRuleBn = "Kotlin, Jetpack Compose, Android SDK, APK/Gradle বিল্ড ও Coroutines অনুরোধে",
+  ),
+  JS_TS_ENG(
+    legacyAgentId = "js_ts_engineering",
+    titleBn = "জাভাস্ক্রিপ্ট ও টাইপস্ক্রিপ্ট ইঞ্জিনিয়ারিং",
+    selectionRuleBn = "JavaScript, TypeScript, React, Next.js, Node.js ও ওয়েবহুক/API অনুরোধে",
+  ),
+  EDUCATION(
+    legacyAgentId = "education_tutor",
+    titleBn = "এডুকেশন ও লার্নিং টিউটর",
+    selectionRuleBn = "শেখা, বাংলা/ইংরেজি ব্যাখ্যা, ধাপে ধাপে টিউটোরিয়াল, কুইজ ও পড়াশোনার অনুরোধে",
+  ),
+  MATH_LOGIC(
+    legacyAgentId = "reasoning_math",
+    titleBn = "ম্যাথ ও ফর্মাল লজিক",
+    selectionRuleBn = "গণিত, বীজগণিত, শতাংশ, সমীকরণ ও নির্ভুল যৌক্তিক হিসাব-নিকাশের অনুরোধে",
+  ),
+  DEEP_RESEARCH(
+    legacyAgentId = "deep_research",
+    titleBn = "ডিপ ওয়েব রিসার্চ ও ফ্যাক্ট-চেক",
+    selectionRuleBn = "তাজা সংবাদ, ট্রেন্ডিং টপিক, DuckDuckGo/Wikipedia/Phind/Perplexity URL তথ্যসূত্রসহ গবেষণায়",
+  ),
+  TECH_DOCS(
+    legacyAgentId = "documentation_summary",
+    titleBn = "টেকনিক্যাল ডকুমেন্টেশন ও সারাংশ",
+    selectionRuleBn = "রিপোর্ট, গাইড, README, চূড়ান্ত সারাংশ ও কাঠামোবদ্ধ নোট তৈরির অনুরোধে",
+  ),
+  CODE_SECURITY(
+    legacyAgentId = "code_security",
+    titleBn = "কোড সিকিউরিটি ও ভালনারেবিলিটি অডিট",
+    selectionRuleBn = "কোড নিরাপত্তা, ফাঁস হওয়া API Key/[REDACTED], ইনজেকশন, অনুমোদন ও হার্নিং অডিটে",
+  ),
+  NETWORK_INTEL(
+    legacyAgentId = "network_gateway",
+    titleBn = "অটোনোমাস নেটওয়ার্ক ও গেটওয়ে ইন্টেলিজেন্স",
+    selectionRuleBn = "Wi-Fi/ডাটা/API সংযোগ, সার্কিট ব্রেকার, মডেল রুট স্বাস্থ্য ও টোকেন ব্যবহারের তথ্যে",
+  ),
+  PLANNING(
+    legacyAgentId = "intent_planner",
+    titleBn = "ইনটেন্ট অ্যানালাইসিস ও স্ট্র্যাটেজিক প্ল্যানিং",
+    selectionRuleBn = "বড় প্রজেক্ট, রোডম্যাপ, ধাপ-ভিত্তিক পরিকল্পনা ও টাস্ক বিভাজনের অনুরোধে",
+  ),
+  QA_AGENT(
+    legacyAgentId = "monitoring_qa",
+    titleBn = "কোয়ালিটি অ্যাসুরেন্স (QA) ও ভেরিফিকেশন গেট",
+    selectionRuleBn = "ফলাফল যাচাই, টেস্ট/মনিটরিং, সক্ষমতা অডিট ও চূড়ান্ত মান-নিয়ন্ত্রণ গেটের জন্য",
+  ),
+}
+
+class OrchestratorSpecialistAgent : LxrSpecialistAgent {
+  override val id = "autonomous_orchestrator"
+  override val displayNameBn = LxrAgentCode.ORCHESTRATOR.titleBn
+  override val roleTitleEn = "Autonomous Orchestrator"
+  override val usesSharedCloudModel = false
+  override val keywords = listOf("orchestrate", "agents", "agent", "multi-agent", "workflow", "এজেন্ট", "অরকেস্ট্রেটর")
+
+  override fun execute(ctx: Context, taskPrompt: String, sharedContext: String): AgentExecutionOutput {
+    val start = System.currentTimeMillis()
+    val tier = LxrAutonomousOrchestrator.classifyComplexity(taskPrompt)
+    val selected = LxrAutonomousOrchestrator.selectAgents(taskPrompt, tier)
+    val summary =
+      buildString {
+        appendLine("🧭 অরকেস্ট্রেশন বিশ্লেষণ: স্তর=${tier.labelBn}")
+        appendLine("• নির্বাচিত এজেন্ট: ${selected.joinToString(", ") { it.id }}")
+        if (taskPrompt.containsAny("agent", "এজেন্ট", "১৫টি", "specialist", "নাম")) {
+          appendLine()
+          appendLine(LxrSpecialistRegistry.describeAll15AgentsBn())
+        }
+      }.trim()
+    return AgentExecutionOutput(
+      agentId = id,
+      agentNameBn = displayNameBn,
+      succeeded = true,
+      summaryBn = summary,
+      latencyMs = (System.currentTimeMillis() - start).coerceAtLeast(1L),
+    )
+  }
+}
+
 object LxrSpecialistRegistry {
   /**
    * All 15 named roles from the Master Upgrade architecture specification:
@@ -888,13 +1004,42 @@ object LxrSpecialistRegistry {
       DocumentationSummaryAgent(),
     )
 
-  fun findById(id: String): LxrSpecialistAgent? =
-    ALL_AGENTS.firstOrNull { it.id.equals(id.trim(), ignoreCase = true) }
+  private val orchestratorAgent: LxrSpecialistAgent = OrchestratorSpecialistAgent()
+
+  fun findById(id: String): LxrSpecialistAgent? {
+    val clean = id.trim()
+    if (clean.equals("autonomous_orchestrator", ignoreCase = true) || clean.equals("ORCHESTRATOR", ignoreCase = true)) {
+      return orchestratorAgent
+    }
+    LxrAgentCode.entries.firstOrNull { it.name.equals(clean, ignoreCase = true) }?.let { code ->
+      return findByCode(code)
+    }
+    return ALL_AGENTS.firstOrNull { it.id.equals(clean, ignoreCase = true) }
+  }
+
+  fun findByCode(code: LxrAgentCode): LxrSpecialistAgent =
+    if (code == LxrAgentCode.ORCHESTRATOR) orchestratorAgent
+    else ALL_AGENTS.first { it.id == code.legacyAgentId }
+
+  fun executeByCode(
+    ctx: Context,
+    code: LxrAgentCode,
+    taskPrompt: String,
+    sharedContext: String = "",
+  ): AgentExecutionOutput = findByCode(code).execute(ctx, taskPrompt, sharedContext)
+
+  fun describeAll15AgentsBn(): String =
+    buildString {
+      appendLine("🧠 LxR-এর ১৫টি Specialist Agent (সম্পূর্ণ সিস্টেম LxR নিজেই পরিচালনা করে):")
+      LxrAgentCode.entries.forEachIndexed { idx, agent ->
+        appendLine("${idx + 1}. ${agent.name} — ${agent.titleBn}: ${agent.selectionRuleBn}।")
+      }
+    }.trim()
 
   fun architectureTransparencyBn(): String =
-    "১৫টি স্পেশালিস্ট রোল (Autonomous Orchestrator + ১৪টি মডিউলার রোল এবং ৬টি এক্সটেন্ডেড LXR ডোমেইন এজেন্ট): " +
+    "১৫টি স্পেশালিস্ট রোল (${LxrAgentCode.entries.joinToString(", ") { it.name }} এবং ৬টি এক্সটেন্ডেড LXR ডোমেইন এজেন্ট): " +
       "ডিটারমিনিস্টিক অডিট/ম্যাথ/রিসার্চ/মনিটর এজেন্ট সম্পূর্ণ লোকালি চলে এবং রিজনিং/কোডিং/টিউটর এজেন্টগুলো একীভূত LxrProviderGateway " +
-      "(বসের কনফিগার করা শেয়ার্ড Gemini/BYO মডেল) ব্যবহার করে — প্রতিটি রোলের জন্য আলাদা প্রাইভেট LLM দাবি করা হয় না।"
+      "(বসের কনফিগার করা শেয়ার্ড Gemini/FreeLLMAPI/OmniRoute/BYO মডেল) ব্যবহার করে — প্রতিটি রোলের জন্য আলাদা প্রাইভেট LLM দাবি করা হয় না।"
 }
 
 private fun String.containsAny(vararg needles: String): Boolean =

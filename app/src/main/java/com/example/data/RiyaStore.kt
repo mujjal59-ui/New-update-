@@ -277,9 +277,11 @@ object Store {
   const val WAKE_CALL_GREETING_BN = "বস ❤️ কেন ডেকেছো? বলো, কী করতে হবে?"
   const val ELEVENLABS_API_KEY_URL = "https://elevenlabs.io/app/developers/api-keys"
   const val DEFAULT_ELEVENLABS_VOICE_ID = "EXAVITQu4vr4xnSDxMaL"
-  const val DEFAULT_ELEVENLABS_MODEL_ID = "eleven_multilingual_v2"
-  const val ELEVENLABS_FALLBACK_MODEL_ID = "eleven_flash_v2_5"
+  const val DEFAULT_ELEVENLABS_MODEL_ID = "eleven_flash_v2_5"
+  const val ELEVENLABS_FALLBACK_MODEL_ID = "eleven_turbo_v2_5"
+  const val ELEVENLABS_MULTILINGUAL_MODEL_ID = "eleven_multilingual_v2"
   const val ELEVENLABS_LIVE_MODEL_ID = "elevenlabs-voice"
+  const val DEFAULT_ELEVENLABS_FORMAT = "mp3_44100_128"
 
   val VOICE_OPTIONS =
     listOf(
@@ -444,6 +446,43 @@ object Store {
   fun setOpenAiCompatModel(c: Context, v: String) =
     p(c).edit().putString("openAiCompatModel", v.trim()).apply()
 
+  fun freeLlmApiBaseUrl(c: Context): String = p(c).getString("freeLlmBaseUrl", "")?.trim() ?: ""
+
+  fun setFreeLlmApiBaseUrl(c: Context, v: String) =
+    p(c).edit().putString("freeLlmBaseUrl", v.trim().trimEnd('/')).apply()
+
+  fun freeLlmApiKey(c: Context): String = p(c).getString("freeLlmApiKey", "")?.trim() ?: ""
+
+  fun setFreeLlmApiKey(c: Context, v: String) =
+    p(c).edit().putString("freeLlmApiKey", v.trim()).apply()
+
+  fun freeLlmModel(c: Context): String =
+    p(c).getString("freeLlmModel", "auto")?.trim()?.ifBlank { "auto" } ?: "auto"
+
+  fun setFreeLlmModel(c: Context, v: String) =
+    p(c).edit().putString("freeLlmModel", v.trim().ifBlank { "auto" }).apply()
+
+  fun omniRouteBaseUrl(c: Context): String = p(c).getString("omniRouteBaseUrl", "")?.trim() ?: ""
+
+  fun setOmniRouteBaseUrl(c: Context, v: String) =
+    p(c).edit().putString("omniRouteBaseUrl", v.trim().trimEnd('/')).apply()
+
+  fun omniRouteApiKey(c: Context): String = p(c).getString("omniRouteApiKey", "")?.trim() ?: ""
+
+  fun setOmniRouteApiKey(c: Context, v: String) =
+    p(c).edit().putString("omniRouteApiKey", v.trim()).apply()
+
+  fun omniRouteModel(c: Context): String =
+    p(c).getString("omniRouteModel", "auto")?.trim()?.ifBlank { "auto" } ?: "auto"
+
+  fun setOmniRouteModel(c: Context, v: String) =
+    p(c).edit().putString("omniRouteModel", v.trim().ifBlank { "auto" }).apply()
+
+  fun phindApiKey(c: Context): String = p(c).getString("phindApiKey", "")?.trim() ?: ""
+
+  fun setPhindApiKey(c: Context, v: String) =
+    p(c).edit().putString("phindApiKey", v.trim()).apply()
+
   fun elevenLabsApiKey(c: Context): String = p(c).getString("elevenLabsApiKey", "") ?: ""
 
   fun setElevenLabsApiKey(c: Context, v: String) =
@@ -462,6 +501,15 @@ object Store {
 
   fun setElevenLabsVoiceId(c: Context, v: String) =
     p(c).edit().putString("elevenLabsVoiceId", v.trim().ifBlank { DEFAULT_ELEVENLABS_VOICE_ID }).commit()
+
+  fun elevenLabsPreferredFormat(c: Context): String =
+    p(c).getString("elevenLabsPreferredFmt", DEFAULT_ELEVENLABS_FORMAT)
+      ?.trim()
+      ?.ifBlank { DEFAULT_ELEVENLABS_FORMAT }
+      ?: DEFAULT_ELEVENLABS_FORMAT
+
+  fun setElevenLabsPreferredFormat(c: Context, fmt: String) =
+    p(c).edit().putString("elevenLabsPreferredFmt", fmt.trim().ifBlank { DEFAULT_ELEVENLABS_FORMAT }).commit()
 
   fun model(c: Context): String {
     val m = p(c).getString("model", null) ?: legacyPrefs(c).getString("model", DEFAULT_LIVE_MODEL) ?: DEFAULT_LIVE_MODEL

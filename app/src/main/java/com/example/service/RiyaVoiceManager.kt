@@ -9,6 +9,7 @@ import android.media.AudioTrack
 import android.media.MediaCodec
 import android.media.MediaExtractor
 import android.media.MediaFormat
+import android.media.MediaPlayer
 import android.media.PlaybackParams
 import android.net.Uri
 import android.os.Build
@@ -19,6 +20,7 @@ import com.example.data.Store
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.ByteOrder
+import java.security.MessageDigest
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -52,11 +54,14 @@ object RiyaVoiceManager {
   private const val SECONDARY_CLOUD_TTS_MODEL_ID = "gemini-2.5-flash-preview-tts"
 
   val ELEVENLABS_FORMAT_PRIORITY = listOf("pcm_24000", "pcm_16000", "mp3_44100_128")
+  const val ELEVENLABS_MP3_LOW_BW = "mp3_22050_32"
+  const val ELEVENLABS_QUOTA_MAX_CHARS = 520
 
   @Volatile private var appCtx: Context? = null
   @Volatile private var currentRate = Store.DEFAULT_VOICE_SPEED
   @Volatile private var voiceEnabled = true
   @Volatile private var activeAudioTrack: AudioTrack? = null
+  @Volatile private var activeMediaPlayer: MediaPlayer? = null
   @Volatile private var cachedElevenPreferredFormat: String? = null
   @Volatile var onBeforeLocalTtsPlay: (() -> Unit)? = null
   @Volatile var isLiveAudioActivelyPlaying: (() -> Boolean)? = null
@@ -110,10 +115,45 @@ object RiyaVoiceManager {
     Store.elevenLabsEnabled(ctx) && Store.elevenLabsApiKey(ctx).isNotBlank()
 
   fun resolveElevenLabsFormatOrder(cachedPreferred: String? = cachedElevenPreferredFormat): List<String> {
-    if (cachedPreferred.isNullOrBlank() || cachedPreferred !in ELEVENLABS_FORMAT_PRIORITY) {
+    val allowed = ELEVENLABS_FORMAT_PRIORITY + ELEVENLABS_MP3_LOW_BW
+    if (cachedPreferred.isNullOrBlank() || cachedPreferred !in allowed) {
       return ELEVENLABS_FORMAT_PRIORITY
     }
-    return listOf(cachedPreferred) + ELEVENLABS_FORMAT_PRIORITY.filter { it != cachedPreferred }
+    return (listOf(cachedPreferred) + ELEVENLABS_FORMAT_PRIORITY).distinct()
+  }
+
+  fun optimizeTextForElevenLabsQuota(text: String, maxChars: Int = ELEVENLABS_QUOTA_MAX_CHARS): String {
+    val normalized = text.replace(Regex("\\s+"), " ").trim()
+    if (normalized.length <= maxChars) return normalized
+    val slice = normalized.take(maxChars)
+    val lastBoundary = maxOf(slice.lastIndexOf('।'), slice.lastIndexOf('?'), slice.lastIndexOf('!'), slice.lastIndexOf('.'))
+    if (lastBoundary >= (maxChars * 0.45f).toInt()) {
+      return slice.substring(0, lastBoundary + 1).trim()
+    }
+    val lastSpace = slice.lastIndexOf(' ')
+    return (if (lastSpace > 40) slice.substring(0, lastSpace) else slice).trim()
+  }
+
+  private fun cacheKeyHash(input: String): String {
+    val digest = MessageDigest.getInstance("SHA-256").digest(input.toByteArray(Charsets.UTF_8))
+    return digest.take(16).joinToString("") { "%02x".format(it) }
+  }
+
+  private fun elevenCacheFile(ctx: Context, cacheKey: String, outputFmt: String): File {
+    val dir = File(ctx.cacheDir, "el_tts_cache")
+    if (!dir.exists()) runCatching { dir.mkdirs() }
+    val ext = if (outputFmt.startsWith("mp3")) "mp3" else "pcm"
+    return File(dir, "$cacheKey.$ext")
+  }
+
+  private fun pruneElevenCacheIfNeeded(ctx: Context) {
+    runCatching {
+      val dir = File(ctx.cacheDir, "el_tts_cache")
+      val files = dir.listFiles()?.toList() ?: return@runCatching
+      val totalBytes = files.sumOf { it.length() }
+      if (files.size <= 24 && totalBytes <= 6L * 1024L * 1024L) return@runCatching
+      files.sortedBy { it.lastModified() }.take((files.size - 16).coerceAtLeast(1)).forEach { runCatching { it.delete() } }
+    }
   }
 
   fun parseElevenLabsError(httpCode: Int, rawBody: String): ElevenLabsErrorInfo {
@@ -171,7 +211,7 @@ object RiyaVoiceManager {
     _ttsStatusLabel.value =
       when {
         elevenConfigured ->
-          "ElevenLabs (${Store.DEFAULT_ELEVENLABS_MODEL_ID}) • Sweet Female (bn)"
+          "ElevenLabs (${Store.DEFAULT_ELEVENLABS_MODEL_ID} • ২৪/৭ লো-কোটা) • Sweet Female (bn)"
         useCloud ->
           "${Store.TTS_MODEL_LABEL} • ${voiceOpt.displayName} (${voiceOpt.gender.labelBn}, bn-BD)"
         else ->
@@ -298,89 +338,144 @@ object RiyaVoiceManager {
     allowWhenMicMuted: Boolean,
   ): Boolean {
     if (elevenApiKey.isBlank() || seq != speechSeq.get()) return false
+    val quotaText = optimizeTextForElevenLabsQuota(cleanText)
+    if (quotaText.isBlank()) return false
+
     val cleanVoiceId = voiceId.trim().ifBlank { Store.DEFAULT_ELEVENLABS_VOICE_ID }
     val encodedVoiceId = Uri.encode(cleanVoiceId)
     val speedVal = currentRate.coerceIn(0.75f, 1.20f)
     val modelsToTry = listOf(Store.DEFAULT_ELEVENLABS_MODEL_ID, Store.ELEVENLABS_FALLBACK_MODEL_ID).distinct()
-    val formatsToTry = resolveElevenLabsFormatOrder()
+    val persistedPreferred = cachedElevenPreferredFormat ?: Store.elevenLabsPreferredFormat(ctx)
+    val formatsToTry = (resolveElevenLabsFormatOrder(persistedPreferred) + ELEVENLABS_MP3_LOW_BW).distinct()
     var lastErrMsg: String? = null
+
+    fun playElevenBytes(bytes: ByteArray, modelId: String, outputFmt: String, fromCache: Boolean): Boolean {
+      if (bytes.size < 64 || seq != speechSeq.get() || (RiyaState.micMuted.value && !allowWhenMicMuted)) return false
+      val decoded =
+        when {
+          outputFmt == "pcm_24000" -> DecodedTtsPcm(bytes, 24000, 1)
+          outputFmt == "pcm_16000" -> DecodedTtsPcm(bytes, 16000, 1)
+          else -> decodeCompressedAudioToPcm(ctx, bytes, seq)
+        }
+      if (decoded != null && decoded.pcmBytes.size >= 64) {
+        cachedElevenPreferredFormat = outputFmt
+        Store.setElevenLabsPreferredFormat(ctx, outputFmt)
+        _lastTtsError.value = null
+        val cacheBadge = if (fromCache) "ক্যাশ • ০ ক্রেডিট" else "২৪/৭ লো-কোটা"
+        _ttsStatusLabel.value = "ElevenLabs ($modelId • $outputFmt • $cacheBadge)"
+        return playPcmAudio(
+          pcm = decoded.pcmBytes,
+          sampleRate = decoded.sampleRate,
+          channelCount = decoded.channelCount,
+          seq = seq,
+          allowWhenMicMuted = allowWhenMicMuted,
+        )
+      }
+      if (outputFmt.startsWith("mp3")) {
+        val playedMp3 = playCompressedAudioWithMediaPlayer(ctx, bytes, seq, allowWhenMicMuted)
+        if (playedMp3) {
+          cachedElevenPreferredFormat = outputFmt
+          Store.setElevenLabsPreferredFormat(ctx, outputFmt)
+          _lastTtsError.value = null
+          _ttsStatusLabel.value = "ElevenLabs ($modelId • $outputFmt • MP3)"
+          return true
+        }
+      }
+      return false
+    }
+
+    // 0. Check disk phrase cache first -> instant playback & 0 ElevenLabs credits consumed
+    for (modelId in modelsToTry) {
+      for (outputFmt in formatsToTry) {
+        val key = cacheKeyHash("$cleanVoiceId|$modelId|$outputFmt|${"%.2f".format(speedVal)}|$quotaText")
+        val f = elevenCacheFile(ctx, key, outputFmt)
+        if (f.exists() && f.length() >= 64L) {
+          val cached = runCatching { f.readBytes() }.getOrNull()
+          if (cached != null && playElevenBytes(cached, modelId, outputFmt, fromCache = true)) {
+            runCatching { f.setLastModified(System.currentTimeMillis()) }
+            return true
+          }
+        }
+      }
+    }
 
     for (modelId in modelsToTry) {
       var modelRejected = false
       for (outputFmt in formatsToTry) {
         if (seq != speechSeq.get() || (RiyaState.micMuted.value && !allowWhenMicMuted)) return false
-        try {
-          val payload =
-            JSONObject()
-              .put("text", cleanText)
-              .put("model_id", modelId)
-              .put(
-                "voice_settings",
-                JSONObject()
-                  .put("stability", 0.50)
-                  .put("similarity_boost", 0.80)
-                  .put("style", 0.35)
-                  .put("use_speaker_boost", true)
-                  .put("speed", speedVal.toDouble()),
-              )
-          val req =
-            Request.Builder()
-              .url("https://api.elevenlabs.io/v1/text-to-speech/$encodedVoiceId?output_format=$outputFmt")
-              .header("xi-api-key", elevenApiKey)
-              .header("Accept", if (outputFmt.startsWith("mp3")) "audio/mpeg" else "application/octet-stream")
-              .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-              .build()
+        val urls =
+          listOf(
+            "https://api.elevenlabs.io/v1/text-to-speech/$encodedVoiceId/stream?optimize_streaming_latency=3&output_format=$outputFmt",
+            "https://api.elevenlabs.io/v1/text-to-speech/$encodedVoiceId?output_format=$outputFmt",
+          )
+        for (reqUrl in urls) {
+          if (seq != speechSeq.get() || (RiyaState.micMuted.value && !allowWhenMicMuted)) return false
+          try {
+            val payload =
+              JSONObject()
+                .put("text", quotaText)
+                .put("model_id", modelId)
+                .put(
+                  "voice_settings",
+                  JSONObject()
+                    .put("stability", 0.50)
+                    .put("similarity_boost", 0.80)
+                    .put("style", 0.30)
+                    .put("use_speaker_boost", true)
+                    .put("speed", speedVal.toDouble()),
+                )
+            val req =
+              Request.Builder()
+                .url(reqUrl)
+                .header("xi-api-key", elevenApiKey)
+                .header("Accept", if (outputFmt.startsWith("mp3")) "audio/mpeg" else "application/octet-stream")
+                .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                .build()
 
-          ttsHttpClient.newCall(req).execute().use { resp ->
-            if (!resp.isSuccessful) {
-              val rawErr = runCatching { resp.body?.string().orEmpty() }.getOrDefault("")
-              val parsed = parseElevenLabsError(resp.code, rawErr)
-              lastErrMsg = parsed.friendlyMessageBn
-              Log.w(TAG, "ElevenLabs TTS ($modelId / $outputFmt) HTTP ${resp.code}: ${parsed.detailStatus}")
-              if (parsed.isOutputFormatTierBlocked) {
-                if (cachedElevenPreferredFormat == outputFmt) cachedElevenPreferredFormat = null
-                return@use // Try next format (pcm_16000 -> mp3_44100_128) immediately
+            var tryNextUrl = false
+            ttsHttpClient.newCall(req).execute().use { resp ->
+              if (!resp.isSuccessful) {
+                val rawErr = runCatching { resp.body?.string().orEmpty() }.getOrDefault("")
+                val parsed = parseElevenLabsError(resp.code, rawErr)
+                lastErrMsg = parsed.friendlyMessageBn
+                Log.w(TAG, "ElevenLabs TTS ($modelId / $outputFmt) HTTP ${resp.code}: ${parsed.detailStatus}")
+                if (reqUrl.contains("/stream") && (resp.code == 404 || resp.code == 405 || resp.code == 501)) {
+                  tryNextUrl = true
+                  return@use
+                }
+                if (parsed.isOutputFormatTierBlocked) {
+                  if (cachedElevenPreferredFormat == outputFmt) cachedElevenPreferredFormat = null
+                  return@use // Try next format immediately
+                }
+                if (resp.code == 400 || resp.code == 422) {
+                  modelRejected = true
+                  return@use
+                }
+                _lastTtsError.value = parsed.friendlyMessageBn
+                _ttsStatusLabel.value = parsed.friendlyMessageBn
+                return false
               }
-              if (resp.code == 400 || resp.code == 422) {
-                modelRejected = true
-                return@use
+
+              val rawBytes = resp.body?.bytes() ?: return@use
+              if (rawBytes.size < 64 || seq != speechSeq.get()) return@use
+              val cacheKey = cacheKeyHash("$cleanVoiceId|$modelId|$outputFmt|${"%.2f".format(speedVal)}|$quotaText")
+              runCatching {
+                elevenCacheFile(ctx, cacheKey, outputFmt).writeBytes(rawBytes)
+                pruneElevenCacheIfNeeded(ctx)
               }
-              // Auth / quota / voice_not_found errors apply across all formats -> surface immediately
-              _lastTtsError.value = parsed.friendlyMessageBn
-              _ttsStatusLabel.value = parsed.friendlyMessageBn
-              return false
+              if (playElevenBytes(rawBytes, modelId, outputFmt, fromCache = false)) {
+                return true
+              }
+              lastErrMsg = "ElevenLabs অডিও ডিকোড বা প্লে করা যায়নি ($outputFmt)"
             }
-
-            val rawBytes = resp.body?.bytes() ?: return@use
-            if (rawBytes.size < 64 || seq != speechSeq.get()) return@use
-            val decoded =
-              when {
-                outputFmt == "pcm_24000" -> DecodedTtsPcm(rawBytes, 24000, 1)
-                outputFmt == "pcm_16000" -> DecodedTtsPcm(rawBytes, 16000, 1)
-                else -> decodeCompressedAudioToPcm(ctx, rawBytes, seq)
-              }
-            if (decoded == null || decoded.pcmBytes.size < 64) {
-              lastErrMsg = "ElevenLabs অডিও ডিকোড করা যায়নি ($outputFmt)"
-              return@use
-            }
-
-            cachedElevenPreferredFormat = outputFmt
-            _lastTtsError.value = null
-            _ttsStatusLabel.value = "ElevenLabs ($modelId • $outputFmt) • Sweet Female (bn)"
-            return playPcmAudio(
-              pcm = decoded.pcmBytes,
-              sampleRate = decoded.sampleRate,
-              channelCount = decoded.channelCount,
-              seq = seq,
-              allowWhenMicMuted = allowWhenMicMuted,
-            )
+            if (!tryNextUrl) break
+          } catch (e: Exception) {
+            val safeMsg = LxrSecretRedactor.redactSecrets(e.message ?: "network error")
+            Log.w(TAG, "ElevenLabs TTS ($modelId/$outputFmt) error: $safeMsg")
+            lastErrMsg = "ElevenLabs নেটওয়ার্ক ত্রুটি: $safeMsg"
           }
-          if (modelRejected) break
-        } catch (e: Exception) {
-          val safeMsg = LxrSecretRedactor.redactSecrets(e.message ?: "network error")
-          Log.w(TAG, "ElevenLabs TTS ($modelId/$outputFmt) error: $safeMsg")
-          lastErrMsg = "ElevenLabs নেটওয়ার্ক ত্রুটি: $safeMsg"
         }
+        if (modelRejected) break
       }
     }
 
@@ -389,6 +484,67 @@ object RiyaVoiceManager {
       _ttsStatusLabel.value = lastErrMsg!!
     }
     return false
+  }
+
+  private fun playCompressedAudioWithMediaPlayer(
+    ctx: Context,
+    encodedBytes: ByteArray,
+    seq: Int,
+    allowWhenMicMuted: Boolean,
+  ): Boolean {
+    if (encodedBytes.size < 64 || seq != speechSeq.get() || (RiyaState.micMuted.value && !allowWhenMicMuted)) return false
+    val tmpFile = File(ctx.cacheDir, "lxr_el_mp_${seq}_${System.currentTimeMillis()}.mp3")
+    var mp: MediaPlayer? = null
+    return try {
+      tmpFile.writeBytes(encodedBytes)
+      val doneLatch = java.util.concurrent.CountDownLatch(1)
+      mp =
+        MediaPlayer().apply {
+          setAudioAttributes(
+            AudioAttributes.Builder()
+              .setUsage(AudioAttributes.USAGE_MEDIA)
+              .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+              .build()
+          )
+          setDataSource(tmpFile.absolutePath)
+          setOnCompletionListener { doneLatch.countDown() }
+          setOnErrorListener { _, _, _ ->
+            doneLatch.countDown()
+            true
+          }
+          prepare()
+          val speed = (ctx.let { Store.voiceSpeed(it) }).coerceIn(Store.MIN_VOICE_SPEED, Store.MAX_VOICE_SPEED)
+          runCatching { playbackParams = PlaybackParams().setSpeed(speed).setPitch(1.0f) }
+        }
+      synchronized(trackLock) {
+        if (seq != speechSeq.get() || (RiyaState.micMuted.value && !allowWhenMicMuted)) {
+          runCatching { mp.release() }
+          return false
+        }
+        activeMediaPlayer = mp
+        mp.start()
+      }
+      speakingStartedAtMs = System.currentTimeMillis()
+      _isSpeaking.value = true
+      while (seq == speechSeq.get() && (!RiyaState.micMuted.value || allowWhenMicMuted)) {
+        if (doneLatch.await(120L, TimeUnit.MILLISECONDS)) break
+        if ((System.currentTimeMillis() - speakingStartedAtMs) > 35_000L) break
+      }
+      true
+    } catch (e: Throwable) {
+      Log.w(TAG, "MediaPlayer fallback failed: ${e.message}")
+      false
+    } finally {
+      synchronized(trackLock) {
+        if (activeMediaPlayer === mp) activeMediaPlayer = null
+        runCatching {
+          if (mp?.isPlaying == true) mp.stop()
+          mp?.release()
+        }
+      }
+      _isSpeaking.value = false
+      runCatching { tmpFile.delete() }
+    }
   }
 
   private fun decodeCompressedAudioToPcm(ctx: Context, encodedBytes: ByteArray, seq: Int): DecodedTtsPcm? {
@@ -741,6 +897,11 @@ object RiyaVoiceManager {
         activeAudioTrack?.flush()
       } catch (_: Throwable) {}
       activeAudioTrack = null
+      try {
+        if (activeMediaPlayer?.isPlaying == true) activeMediaPlayer?.stop()
+        activeMediaPlayer?.release()
+      } catch (_: Throwable) {}
+      activeMediaPlayer = null
     }
   }
 

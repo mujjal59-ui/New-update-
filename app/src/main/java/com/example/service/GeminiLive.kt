@@ -49,6 +49,7 @@ import java.util.concurrent.CountDownLatch
 import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.sqrt
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
@@ -498,19 +499,46 @@ class GeminiLive(private val ctx: Context) {
   fun setMicMuted(muted: Boolean) {
     RiyaState.micMuted.value = muted
     if (muted) {
+      audioPlaybackEpoch.incrementAndGet()
       waitingServerReply = false
       pendingVoiceDelayUntilMs = 0L
-      suppressStaleUntilMs = System.currentTimeMillis() + 1800L
+      suppressStaleUntilMs = System.currentTimeMillis() + 2400L
+      activeTurnHasStartedOutput = false
+      currentTurnReceivedFirstChunk = false
+      currentTurnEntry = null
+      activeTurnProducedVoiceReply = false
+      elevenSpeechPendingOrPlaying = false
       uText.setLength(0)
       pText.setLength(0)
-      interruptSpeakerForBoss()
+      pauseTrackForMuteLocked()
       RiyaVoiceManager.stopSpeaking()
-      if (ready && !stopped) {
-        runCatching { ws?.send("""{"realtimeInput":{"audioStreamEnd":true}}""") }
-      }
       if (!stopped) RiyaState.status.value = "মাইক মিউট (Mute)"
     } else {
       suppressStaleUntilMs = 0L
+      micMuteUntilMs = 0L
+      waitingServerReply = false
+      activeTurnHasStartedOutput = false
+      currentTurnReceivedFirstChunk = false
+      activeTurnProducedVoiceReply = false
+      elevenSpeechPendingOrPlaying = false
+      lastSpeakerWriteMs = 0L
+      lastSpeakerSoundingMs = 0L
+      lastAudibleStopMs = 0L
+      lastSpeakerOutputRms = 0.0
+      pendingAudioChunks.set(0)
+      uText.setLength(0)
+      pText.setLength(0)
+      micNoiseSuppressor.reset()
+      micUnmuteEpoch.incrementAndGet()
+      synchronized(trackLock) {
+        val t = track
+        if (!stopped && t != null && t.state == AudioTrack.STATE_INITIALIZED) {
+          runCatching {
+            t.flush()
+            t.play()
+          }
+        }
+      }
       if (!stopped) {
         RiyaState.status.value = if (ready) "শুনছি বস..." else "Connecting…"
       }
@@ -596,7 +624,8 @@ class GeminiLive(private val ctx: Context) {
       {"name":"instagram_action","description":"Instagram অ্যাপ খুলে পোস্ট/রিল পড়া, সার্চ করা, লাইক করা, কমেন্ট পড়া ও রিপ্লাই দেওয়া, শেয়ার বা ফটো/রিল পোস্ট করা।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","description":"open, read, search, post_photo, post_reel, reply_comment, react, share"},"text":{"type":"STRING"},"query":{"type":"STRING"},"confirmed":{"type":"BOOLEAN","description":"পাবলিক পোস্ট/রিল/কমেন্ট/শেয়ার করার আগে বস সম্মতি দিলে true"}},"required":["action"]}},
       {"name":"diagnose_and_fix_self","description":"LXR--AI নিজের সিস্টেম ও অনুমতি (Accessibility, Notification, Modify System Settings / Restricted Settings, Default Digital Assistant, GPS, Battery) পরীক্ষা করে ('diagnose') সমস্যা চিহ্নিত করে, এবং বস স্পষ্ট অনুমতি দিলে তবেই নির্দিষ্ট সমস্যার সেটিংস খুলে ঠিক করে ('fix')।","parameters":{"type":"OBJECT","properties":{"mode":{"type":"STRING","enum":["diagnose","fix"],"description":"আগে সমস্যা খুঁজতে 'diagnose'; বসের অনুমতি পাওয়ার পর ঠিক করতে 'fix'"},"issue_key":{"type":"STRING","description":"যেমন accessibility, notification, overlay, write_settings, assistant, battery, location, app_info"}},"required":["mode"]}},
       {"name":"critical_task_solve","description":"অত্যন্ত জটিল বিশ্লেষণ, কোডিং, লজিক, পরিকল্পনা বা কঠিন কাজের জন্য বসের নির্বাচিত এক্সট্রা ক্রিটিক্যাল এআই মডেল (Gemini 2.5 Pro / Flash) ব্যবহার করে গভীর সমাধান বের করো।","parameters":{"type":"OBJECT","properties":{"task_prompt":{"type":"STRING","description":"কঠিন কাজ বা প্রশ্নের বিস্তারিত বর্ণনা"},"include_screen":{"type":"BOOLEAN","description":"বর্তমান স্ক্রিনের তথ্য যোগ করতে চাইলে true"}},"required":["task_prompt"]}},
-      {"name":"run_autonomous_task","description":"জটিল বা বহু-ধাপের কাজের জন্য স্বয়ংক্রিয়ভাবে ১৫টি বিশেষজ্ঞ এজেন্ট (অরকেস্ট্রেটর, এক্সট্রা ক্রিটিক্যাল রিজনিং, অ্যাডভান্সড কোডিং, Python/Java/Kotlin/JS-TS ইঞ্জিনিয়ারিং, এডুকেশন, ম্যাথ, ডিপ রিসার্চ, ডকুমেন্টেশন, কোড সিকিউরিটি, নেটওয়ার্ক, প্ল্যানিং, QA ও ভেরিফিকেশন গেট) একত্রে বা সমান্তরালে চালিয়ে যাচাইকৃত সমাধান বের করো।","parameters":{"type":"OBJECT","properties":{"task_prompt":{"type":"STRING","description":"সম্পূর্ণ কাজের নির্দেশনা বা প্রশ্ন"},"include_screen":{"type":"BOOLEAN","description":"বর্তমান স্ক্রিন তথ্য যোগ করতে চাইলে true"}},"required":["task_prompt"]}},
+      {"name":"run_autonomous_task","description":"জটিল বা বহু-ধাপের কাজের জন্য স্বয়ংক্রিয়ভাবে ১৫টি বিশেষজ্ঞ এজেন্ট (ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING, QA_AGENT) ও Advanced Critical Network সমান্তরালে চালিয়ে যাচাইকৃত সমাধান বের করো।","parameters":{"type":"OBJECT","properties":{"task_prompt":{"type":"STRING","description":"সম্পূর্ণ কাজের নির্দেশনা বা প্রশ্ন"},"include_screen":{"type":"BOOLEAN","description":"বর্তমান স্ক্রিন তথ্য যোগ করতে চাইলে true"}},"required":["task_prompt"]}},
+      {"name":"describe_specialist_agents","description":"বস যখন LxR-এর ১৫টি Specialist Agent-এর নাম, প্রত্যেকের নির্দিষ্ট কাজ এবং কোন ধরনের অনুরোধে কোন Agent নির্বাচন করে তা জানতে চান, তখন সব ১৫টি এজেন্টের আসল তালিকা ও কাজের বিবরণ দাও।","parameters":{"type":"OBJECT","properties":{}}},
       {"name":"inspect_termux_frameworks","description":"Termux-এর ৮টি বহিরাগত ফ্রেমওয়ার্ক (LangGraph, CrewAI, LiteLLM, Aider, OpenHands, Haystack, LlamaIndex, Semgrep) এর আসল ৮-স্তরের অবস্থা (NOT_CHECKED..WORKING/UNSUPPORTED/UNAVAILABLE) ও ARM64 সামঞ্জস্য পরীক্ষা করো।","parameters":{"type":"OBJECT","properties":{}}},
       {"name":"run_termux_framework","description":"যাচাইকৃত ও ইনস্টল থাকা Termux ফ্রেমওয়ার্কে (যেমন aider, langgraph, llamaindex) নিরাপদ CLI কমান্ড চালাও। প্রি-রিকুইজিট না থাকলে সৎভাবে ত্রুটি/অবস্থা জানাও।","parameters":{"type":"OBJECT","properties":{"framework_id":{"type":"STRING","description":"langgraph, crewai, litellm, aider, openhands, haystack, llamaindex, semgrep"},"command_args":{"type":"STRING","description":"নিরাপদ CLI আর্গুমেন্ট বা --version / --help"}},"required":["framework_id","command_args"]}},
       {"name":"inspect_camera_vision","description":"বস ফ্রন্ট বা ব্যাক ক্যামেরায় কী দেখা যাচ্ছে তা দেখতে বা 'আমাকে দেখো / সামনে কী আছে' জিজ্ঞাসা করলে ফোরগ্রাউন্ড বা ব্যাকগ্রাউন্ড ক্যামেরা দিয়ে আসল লাইভ ছবি (image/jpeg) তুলে যাচাই করে সত্য বর্ণনা দাও। ছবি ছাড়া কখনো অনুমান করবে না।","parameters":{"type":"OBJECT","properties":{"lens":{"type":"STRING","enum":["front","back","current"],"description":"front (বসকে দেখতে), back (সামনের দৃশ্য) বা current"},"question":{"type":"STRING","description":"বস কী জানতে চেয়েছেন"}},"required":[]}},
@@ -644,6 +673,8 @@ class GeminiLive(private val ctx: Context) {
   @Volatile private var currentTurnReceivedFirstChunk = false
   @Volatile private var currentTurnEntry: VoiceCommandEntry? = null
   @Volatile private var playbackSpeed: Float = Store.voiceSpeed(ctx)
+  @Volatile private var elevenSpeechPendingOrPlaying = false
+  private val micUnmuteEpoch = AtomicInteger(0)
   private var audioRouteThread: HandlerThread? = null
   private var audioRouteHandler: Handler? = null
   @Volatile private var netCallback: NetworkCallback? = null
@@ -946,7 +977,14 @@ class GeminiLive(private val ctx: Context) {
           if (waitingServerReply && lastTurnSpeechChunks < 6 && bossTurnElapsed > 16_000L && qBytes == 0L) {
             waitingServerReply = false
           }
-          if (ready && !isExecutingTool) {
+          val activeLiveModel = modelOverride ?: Store.model(ctx)
+          val isElevenMode =
+            activeLiveModel.equals(Store.ELEVENLABS_LIVE_MODEL_ID, ignoreCase = true) ||
+              Store.isElevenLabsVoiceModeSelected(ctx)
+          val elevenActiveNow =
+            isElevenMode &&
+              (RiyaVoiceManager.isActivelySpeaking() || elevenSpeechPendingOrPlaying || currentTurnReceivedFirstChunk)
+          if (ready && !isExecutingTool && !RiyaState.micMuted.value && !elevenActiveNow && !RiyaVoiceManager.isActivelySpeaking()) {
             if (
               NetworkStabilityGuard.shouldWatchdogReconnect(
                 waitingServerReply = waitingServerReply,
@@ -1229,7 +1267,7 @@ class GeminiLive(private val ctx: Context) {
             Store.remember(ctx, "[কল অ্যালার্ট][${rec.appLabel}] ${rec.summaryBn}")
             RiyaState.addLog("📞 ${rec.summaryBn}")
             val sentToLive = ready && !stopped && onVoiceCallAlert(rec.appLabel, rec.callerName, rec.summaryBn)
-            if (!sentToLive) {
+            if (!sentToLive && !RiyaState.micMuted.value) {
               RiyaVoiceManager.speakUrgent(ctx, "বস, ${rec.summaryBn}।")
             }
           }
@@ -1529,7 +1567,35 @@ class GeminiLive(private val ctx: Context) {
     RiyaState.voiceMatchLiveLabel.value = ""
   }
 
+  private fun pauseTrackForMuteLocked() {
+    audioPlaybackEpoch.incrementAndGet()
+    voiceQueue.cancelPendingOnInterrupt()
+    currentTurnReceivedFirstChunk = false
+    currentTurnEntry = null
+    synchronized(trackLock) {
+      val t = track
+      if (t != null && t.state == AudioTrack.STATE_INITIALIZED) {
+        try {
+          t.pause()
+          t.flush()
+          speakerHeadBaseFrames = (t.playbackHeadPosition.toLong() and 0xFFFFFFFFL)
+          totalSpeakerFramesWritten = speakerHeadBaseFrames
+          lastAudibleEndFrame = speakerHeadBaseFrames
+          lastAudibleStopMs = 0L
+          lastSpeakerOutputRms = 0.0
+        } catch (_: Throwable) {}
+      }
+    }
+    micMuteUntilMs = 0L
+    LxrFloatingOverlayManager.setSpeakingBoost(false)
+  }
+
   fun interruptSpeakerForBoss() {
+    if (RiyaState.micMuted.value) {
+      pauseTrackForMuteLocked()
+      if (!stopped) RiyaState.status.value = "মাইক মিউট (Mute)"
+      return
+    }
     audioPlaybackEpoch.incrementAndGet()
     voiceQueue.cancelPendingOnInterrupt()
     currentTurnReceivedFirstChunk = false
@@ -1619,12 +1685,16 @@ class GeminiLive(private val ctx: Context) {
 
           override fun onClosed(w: WebSocket, code: Int, reason: String) {
             if (w !== ws) return
+            val curActiveModel = modelOverride ?: Store.model(ctx)
+            val isElevenSession =
+              curActiveModel.equals(Store.ELEVENLABS_LIVE_MODEL_ID, ignoreCase = true) ||
+                Store.isElevenLabsVoiceModeSelected(ctx)
             if (!ready && code == 1007) {
               if (!thinkingConfigCompatFallback) {
                 thinkingConfigCompatFallback = true
               } else if (!vadConfigCompatFallback) {
                 vadConfigCompatFallback = true
-              } else if (!transcriptionCompatFallback) {
+              } else if (!isElevenSession && !transcriptionCompatFallback) {
                 transcriptionCompatFallback = true
               }
             }
@@ -1763,8 +1833,9 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.43.0 — Personal Operating System Controller & Smart Digital Operator; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
-      - Active Voice Model & Exact Timings: ${activeProfile.toSummaryBn()} | ElevenLabs: $elevenLabsStatus
+      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.44.0 — Personal Operating System Controller & Smart Digital Operator + Advanced Autonomous Multi-Agent Critical Network; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
+      - 15 Specialist Agents: ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING, QA_AGENT — সব এজেন্ট LxR নিজেই পরিচালনা করে; বস এজেন্টদের নাম/কাজ জানতে চাইলে `describe_specialist_agents` টুল চালাও।
+      - Active Voice Model & Exact Timings: ${activeProfile.toSummaryBn()} | ElevenLabs: $elevenLabsStatus (Model: ${Store.DEFAULT_ELEVENLABS_MODEL_ID} ২৪/৭ লো-কোটা)
       - Device: ${InfinixDevicePlaybook.DEVICE_PROFILE} | Accessibility: $accStatus | ModifySystemSettings: $writePerm | DefaultAssistant: $assistStatus | DeviceAdmin: $deviceAdminStatus | ExactAlarms: $exactAlarmStatus
       - Installed Apps Snapshot: $installedSummary
       - Live Observation: EVERY 0.1s (BACKGROUND + AssistStructure Bridge + Non-Blocking FIFO Voice Queue) | Camera: $camDesc | Extra Critical AI Model: $extraModel | Reply Speed: $replySpeedDesc
@@ -1846,7 +1917,7 @@ class GeminiLive(private val ctx: Context) {
         failCount = 0
         lastErr = ""
         RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
-        if (!greetedThisSession) {
+        if (!greetedThisSession && !RiyaState.micMuted.value) {
           greetedThisSession = true
           sendGreetingTurn()
         }
@@ -2165,43 +2236,68 @@ class GeminiLive(private val ctx: Context) {
               Store.isElevenLabsVoiceModeSelected(ctx)
           val restoreStatusText = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
           if (RiyaState.micMuted.value) {
-            interruptSpeakerForBoss()
+            pauseTrackForMuteLocked()
             RiyaVoiceManager.stopSpeaking()
+            elevenSpeechPendingOrPlaying = false
             RiyaState.status.value = "মাইক মিউট (Mute)"
-          } else if (isElevenMode && !wasBlockedByLimit && p.isNotBlank() && !isSuppressingStaleAudio()) {
+          } else if (isElevenMode && !wasBlockedByLimit && !isSuppressingStaleAudio() && (p.isNotBlank() || (u.isNotBlank() && !hadCommandOrToolThisTurn))) {
+            elevenSpeechPendingOrPlaying = true
             RiyaState.status.value = "ElevenLabs ভয়েস তৈরি হচ্ছে..."
             RiyaVoiceManager.initialize(ctx)
-            RiyaVoiceManager.speak(p, interrupt = true, forceSpeak = true, forceElevenLabsOnly = true)
-            val elevenCheckStart = System.currentTimeMillis()
             val restoreEpoch = audioPlaybackEpoch.get()
-            var observedAudioPlaying = false
-            lateinit var checkElevenDone: Runnable
-            checkElevenDone = Runnable {
-              if (stopped || !ready || audioPlaybackEpoch.get() != restoreEpoch || RiyaState.micMuted.value) {
-                if (RiyaState.micMuted.value) RiyaState.status.value = "মাইক মিউট (Mute)"
-                return@Runnable
-              }
-              val elapsed = System.currentTimeMillis() - elevenCheckStart
-              val ttsErr = RiyaVoiceManager.lastTtsError.value
-              if (!ttsErr.isNullOrBlank()) {
-                RiyaState.addLog("⚠️ ElevenLabs ত্রুটি: $ttsErr")
-                RiyaState.status.value = "শুনছি বস..."
-                return@Runnable
-              }
-              val activelyPlaying = RiyaVoiceManager.isActivelySpeaking()
-              if (activelyPlaying) {
-                observedAudioPlaying = true
-                RiyaState.status.value = "LXR--AI কথা বলছে (ElevenLabs)..."
-              }
-              if ((observedAudioPlaying && !activelyPlaying) || (!observedAudioPlaying && elapsed > 8_500L) || elapsed > 28_000L) {
-                if (!activeTurnHasStartedOutput) {
-                  RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
+            fun monitorElevenPlayback() {
+              val elevenCheckStart = System.currentTimeMillis()
+              var observedAudioPlaying = false
+              lateinit var checkElevenDone: Runnable
+              checkElevenDone = Runnable {
+                if (stopped || !ready || audioPlaybackEpoch.get() != restoreEpoch || RiyaState.micMuted.value) {
+                  elevenSpeechPendingOrPlaying = false
+                  if (RiyaState.micMuted.value) RiyaState.status.value = "মাইক মিউট (Mute)"
+                  return@Runnable
                 }
-              } else {
-                main.postDelayed(checkElevenDone, 320L)
+                val elapsed = System.currentTimeMillis() - elevenCheckStart
+                val ttsErr = RiyaVoiceManager.lastTtsError.value
+                if (!ttsErr.isNullOrBlank()) {
+                  elevenSpeechPendingOrPlaying = false
+                  RiyaState.addLog("⚠️ ElevenLabs ত্রুটি: $ttsErr")
+                  RiyaState.status.value = "শুনছি বস..."
+                  return@Runnable
+                }
+                val activelyPlaying = RiyaVoiceManager.isActivelySpeaking()
+                if (activelyPlaying) {
+                  observedAudioPlaying = true
+                  RiyaState.status.value = "LXR--AI কথা বলছে (ElevenLabs)..."
+                }
+                if ((observedAudioPlaying && !activelyPlaying) || (!observedAudioPlaying && elapsed > 10_000L) || elapsed > 30_000L) {
+                  elevenSpeechPendingOrPlaying = false
+                  if (!activeTurnHasStartedOutput) {
+                    RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
+                  }
+                } else {
+                  main.postDelayed(checkElevenDone, 320L)
+                }
+              }
+              main.postDelayed(checkElevenDone, 280L)
+            }
+            if (p.isNotBlank()) {
+              RiyaVoiceManager.speak(p, interrupt = true, forceSpeak = true, forceElevenLabsOnly = true)
+              monitorElevenPlayback()
+            } else {
+              toolExec.execute {
+                val gwRes = LxrProviderGateway.executeCriticalReasoning(ctx, u)
+                val replyText =
+                  RiyaVoiceManager.validateAndNormalizeSpeechOutput(gwRes.text)
+                    .ifBlank { "হ্যাঁ বস, আমি শুনছি — বলো কীভাবে সাহায্য করবো?" }
+                if (!stopped && !RiyaState.micMuted.value && audioPlaybackEpoch.get() == restoreEpoch) {
+                  Store.remember(ctx, "LXR--AI: $replyText")
+                  RiyaState.addLog("LXR--AI: $replyText")
+                  RiyaVoiceManager.speak(replyText, interrupt = true, forceSpeak = true, forceElevenLabsOnly = true)
+                  main.post { monitorElevenPlayback() }
+                } else {
+                  elevenSpeechPendingOrPlaying = false
+                }
               }
             }
-            main.postDelayed(checkElevenDone, 280L)
           } else {
             val restoreEpoch = audioPlaybackEpoch.get()
             val statusRestoreDelay = if (remainingAudioMs > 180L) (remainingAudioMs + 150L).coerceIn(180L, 5000L) else 0L
@@ -2765,13 +2861,13 @@ class GeminiLive(private val ctx: Context) {
           val taskPrompt = a.optString("task_prompt").trim()
           val includeScreen = a.optBoolean("include_screen", true)
           val scr = if (includeScreen) screenSnapshot() else ""
-          LxrAutonomousOrchestrator.executeAutonomousTask(
+          LxrCriticalNetworkEngine.executeWithCriticalNetwork(
             ctx = ctx,
             prompt = taskPrompt,
             screenContext = scr,
-            recordInMonitor = true,
-          ).finalSummaryBn
+          ).summaryBn
         }
+        "describe_specialist_agents" -> LxrSpecialistRegistry.describeAll15AgentsBn()
         "inspect_termux_frameworks" -> LxrTermuxFrameworkAdapters.formatAllStatusesBn(ctx)
         "run_termux_framework" -> {
           val fwId = a.optString("framework_id").trim()
@@ -4019,7 +4115,8 @@ class GeminiLive(private val ctx: Context) {
           }
 
           var recReadFailures = 0
-          var sentMuteStreamEnd = false
+          var wasMicMutedInLoop = RiyaState.micMuted.value
+          var lastSeenUnmuteEpoch = micUnmuteEpoch.get()
           while (!stopped) {
             val activeRec = synchronized(recLock) { rec } ?: break
             val n =
@@ -4048,11 +4145,13 @@ class GeminiLive(private val ctx: Context) {
             }
             recReadFailures = 0
             if (RiyaState.micMuted.value) {
+              wasMicMutedInLoop = true
               buf.fill(0, 0, n.coerceAtLeast(0))
               lastVoiceMs = 0L
               bossActiveSpeechThisTurn = false
               sentSpeechChunksThisTurn = 0
               consecutiveLoudMicChunks = 0
+              lastBossVerifiedAtMs = 0L
               preRollRing.clear()
               bargeVerifyStream.reset()
               silentFrameCounter++
@@ -4064,18 +4163,35 @@ class GeminiLive(private val ctx: Context) {
                 consecutiveRejects = 0
                 rejectedSpeechChunks = 0
               }
-              if (!sentMuteStreamEnd && ready && !stopped) {
-                sentMuteStreamEnd = true
-                runCatching { ws?.send("""{"realtimeInput":{"audioStreamEnd":true}}""") }
-              } else if (ready && !stopped && (ws?.queueSize() ?: 0L) < 48_000L && silentFrameCounter % 8 == 0) {
+              // Keep steady zero-PCM clock (~100ms) while muted without sending audioStreamEnd:true (fixes all 4 voice models)
+              if (ready && !stopped && (ws?.queueSize() ?: 0L) < 48_000L && silentFrameCounter % 2 == 0) {
                 sendAudioPcm(zeroSilence, zeroSilence.size)
               }
-              if (!activeTurnHasStartedOutput && RiyaState.status.value != "মাইক মিউট (Mute)") {
+              if (RiyaState.status.value != "মাইক মিউট (Mute)") {
                 RiyaState.status.value = "মাইক মিউট (Mute)"
               }
               continue
             }
-            sentMuteStreamEnd = false
+            val currentUnmuteEpoch = micUnmuteEpoch.get()
+            if (wasMicMutedInLoop || currentUnmuteEpoch != lastSeenUnmuteEpoch) {
+              wasMicMutedInLoop = false
+              lastSeenUnmuteEpoch = currentUnmuteEpoch
+              lastVoiceMs = 0L
+              silentFrameCounter = 0
+              consecutiveLoudMicChunks = 0
+              bossActiveSpeechThisTurn = false
+              sentSpeechChunksThisTurn = 0
+              lastBossVerifiedAtMs = 0L
+              gateState = 0
+              onsetChunks.clear()
+              rejectedRing.clear()
+              preRollRing.clear()
+              bargeVerifyStream.reset()
+              verifyStream.reset()
+              consecutiveRejects = 0
+              rejectedSpeechChunks = 0
+              micNoiseSuppressor.reset()
+            }
             if (n > 0 && ready && !stopped && (ws?.queueSize() ?: 0L) < 48_000L) {
               val now = System.currentTimeMillis()
               if (now - lastVmRefreshAt > 400L) {

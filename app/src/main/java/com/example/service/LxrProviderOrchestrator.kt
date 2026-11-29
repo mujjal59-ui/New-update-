@@ -59,16 +59,40 @@ object LxrProviderRegistry {
     val compatUrl = Store.openAiCompatBaseUrl(context)
     val compatModel = Store.openAiCompatModel(context)
     val compatConfigured = compatUrl.startsWith("https://", ignoreCase = true) && compatModel.isNotBlank()
+    val freeUrl = Store.freeLlmApiBaseUrl(context)
+    val freeKey = Store.freeLlmApiKey(context)
+    val freeConfigured = freeUrl.startsWith("https://", ignoreCase = true) || freeKey.isNotBlank()
+    val omniUrl = Store.omniRouteBaseUrl(context)
+    val omniConfigured = omniUrl.startsWith("https://", ignoreCase = true)
+    val phindConfigured = Store.phindApiKey(context).isNotBlank()
     val gwHealth = LxrProviderGateway.healthSummaryBn()
     return listOf(
       LxrProviderStatus(
         id = "gemini_live",
-        displayName = "Gemini Live & 2.5 Pro/Flash Gateway",
+        displayName = "Gemini Live & 3.8/3.1/2.5 Gateway",
         tierLabel = "Gemini Official",
         isConfigured = geminiConfigured,
         detailBn =
           if (geminiConfigured) "API Key সক্রিয় — ভয়েস, স্ক্রিপ্ট ও ক্রিটিক্যাল গেটওয়ে চালু ($gwHealth)"
           else "API Key সেট করা নেই (Menu থেকে দিলে চালু হবে)",
+      ),
+      LxrProviderStatus(
+        id = "freellmapi",
+        displayName = "FreeLLMAPI Gateway",
+        tierLabel = "Free / Optional Endpoint",
+        isConfigured = freeConfigured,
+        detailBn =
+          if (freeConfigured) "কনফিগার করা আছে (${Store.freeLlmModel(context)}) ✓"
+          else "কনফিগার করা নেই (ঐচ্ছিক FreeLLMAPI রুট)",
+      ),
+      LxrProviderStatus(
+        id = "omniroute",
+        displayName = "OmniRoute Aggregator",
+        tierLabel = "Free-First / Multi-Provider",
+        isConfigured = omniConfigured,
+        detailBn =
+          if (omniConfigured) "কনফিগার করা আছে (${Store.omniRouteModel(context)}) ✓"
+          else "কনফিগার করা নেই (ঐচ্ছিক OmniRoute HTTPS URL)",
       ),
       LxrProviderStatus(
         id = "duckduckgo_wiki",
@@ -101,6 +125,15 @@ object LxrProviderRegistry {
         detailBn =
           if (youConfigured) "কনফিগার করা আছে ✓"
           else "কনফিগার করা নেই (ঐচ্ছিক API Key)",
+      ),
+      LxrProviderStatus(
+        id = "phind_search",
+        displayName = "Phind Technical Search",
+        tierLabel = "Optional Dev Search Key",
+        isConfigured = phindConfigured,
+        detailBn =
+          if (phindConfigured) "কনফিগার করা আছে ✓"
+          else "কনফিগার করা নেই (ঐচ্ছিক Phind API Key)",
       ),
       LxrProviderStatus(
         id = "openai_compat_byo",

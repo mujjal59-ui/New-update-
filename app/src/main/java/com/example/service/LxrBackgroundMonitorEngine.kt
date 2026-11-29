@@ -719,7 +719,8 @@ object LxrBackgroundTaskManager {
     ensureLoaded(ctx)
     val list = _activities.value
     val voiceSummary = LxrVoiceCommandQueue.buildMetricsSummaryBn(3)
-    if (list.isEmpty() && voiceSummary.isBlank()) {
+    val critSummary = LxrExecutionMonitor.formatSummaryBn(4)
+    if (list.isEmpty() && voiceSummary.isBlank() && critSummary.isBlank()) {
       return "বস, এখন পর্যন্ত LXR Activity Monitor-এ কোনো কাজ রেকর্ড হয়নি।"
     }
     val qLow = query.trim().lowercase(Locale.ROOT)
@@ -758,6 +759,10 @@ object LxrBackgroundTaskManager {
             appendLine("   ত্রুটি: ${rec.errorDetails}")
           }
         }
+      }
+      if (critSummary.isNotBlank()) {
+        if (isNotEmpty()) appendLine()
+        appendLine(critSummary)
       }
       if (voiceSummary.isNotBlank()) {
         if (isNotEmpty()) appendLine()

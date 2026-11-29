@@ -436,6 +436,16 @@ object LxrResearchEngine {
       statuses.add("You.com: API Key সেট করা নেই (শুধুমাত্র অফিশিয়াল কী দিলে চালু হবে)")
     }
 
+    val phindKey = Store.phindApiKey(context)
+    if (phindKey.isNotBlank() && (preferredEngine == "auto" || preferredEngine.contains("phind", true))) {
+      val (phAns, phSrc, phStatus) = queryPhindSearch(phindKey, cleanQuery)
+      statuses.add(phStatus)
+      if (!phAns.isNullOrBlank()) primaryAnswers.add(phAns)
+      collectedSources.addAll(phSrc)
+    } else if (preferredEngine.contains("phind", true)) {
+      statuses.add("Phind: API Key সেট করা নেই (ঐচ্ছিক ডেভেলপার রিসার্চ কী)")
+    }
+
     val uniqueSources =
       collectedSources.distinctBy { it.url.ifBlank { "${it.engine}|${it.title}" } }.take(8)
 
@@ -679,6 +689,49 @@ object LxrResearchEngine {
       }
     } catch (e: Exception) {
       emptyList<ResearchSourceItem>() to "You.com: ${e.message}"
+    }
+  }
+
+  private fun queryPhindSearch(
+    apiKey: String,
+    query: String,
+  ): Triple<String?, List<ResearchSourceItem>, String> {
+    return try {
+      val payload =
+        JSONObject()
+          .put("model", "Phind-70B")
+          .put(
+            "messages",
+            JSONArray().put(
+              JSONObject()
+                .put("role", "user")
+                .put("content", "$query\nRespond accurately and concisely with technical sources."),
+            ),
+          )
+      val req =
+        Request.Builder()
+          .url("https://https.extension.phind.com/agent/")
+          .header("Authorization", "Bearer $apiKey")
+          .header("Content-Type", "application/json")
+          .post(payload.toString().toRequestBody("application/json".toMediaType()))
+          .build()
+      http.newCall(req).execute().use { resp ->
+        val raw = resp.body?.string().orEmpty()
+        if (!resp.isSuccessful) return Triple(null, emptyList(), "Phind: HTTP ${resp.code}")
+        val ans =
+          runCatching {
+            val j = JSONObject(raw)
+            j.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+          }.getOrDefault(raw.take(800))
+        val urlRegex = Regex("https?://[^\\s)\"'>]+")
+        val srcs =
+          urlRegex.findAll(ans).take(3).mapIndexed { idx, m ->
+            ResearchSourceItem("Phind", "Phind Ref ${idx + 1}", m.value, "")
+          }.toList()
+        Triple(ans.ifBlank { null }, srcs, "Phind Technical Search: সফল ✓")
+      }
+    } catch (e: Exception) {
+      Triple(null, emptyList(), "Phind: ${LxrSecretRedactor.redactSecrets(e.message ?: "error")}")
     }
   }
 

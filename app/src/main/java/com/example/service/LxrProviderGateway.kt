@@ -45,6 +45,7 @@ data class GatewayHttpResponse(
   val body: String,
   val errorMessage: String? = null,
   val exception: Throwable? = null,
+  val retryAfterMs: Long = 0L,
 )
 
 data class GatewayRouteCandidate(
@@ -98,9 +99,13 @@ class OkHttpGatewayTransport(
         builder.header(k, v)
       }
       client.newCall(builder.build()).execute().use { resp ->
+        val retryHdr = resp.header("Retry-After")?.trim()
+        val retryAfterMs =
+          (retryHdr?.toLongOrNull()?.coerceIn(1L, 120L) ?: 0L) * 1000L
         GatewayHttpResponse(
           code = resp.code,
           body = resp.body?.string().orEmpty(),
+          retryAfterMs = retryAfterMs,
         )
       }
     } catch (t: Throwable) {
@@ -123,21 +128,78 @@ object LxrModelRegistry {
       "gemini-flash-latest",
     )
 
+  val AUTO_FREE_FIRST_GEMINI_MODELS =
+    listOf(
+      "gemini-3.8-flash",
+      "gemini-3.1-flash-lite",
+      "gemini-2.5-pro",
+      "gemini-2.5-flash",
+      "gemini-2.5-flash-lite",
+      "gemini-flash-latest",
+    )
+
+  @Volatile private var cachedAvailableModels: Set<String> = emptySet()
+  @Volatile private var cacheFetchedAtMs: Long = 0L
+
   fun normalizeVerifiedGeminiModel(preferred: String): String {
     val clean = preferred.trim()
     return when {
-      clean.isBlank() -> "gemini-2.5-pro"
+      clean.isBlank() || clean.equals("auto", ignoreCase = true) -> "gemini-2.5-pro"
       clean.contains("2.0-flash", ignoreCase = true) -> "gemini-2.5-flash"
       clean.contains("1.5", ignoreCase = true) -> "gemini-2.5-flash"
       clean in VERIFIED_GEMINI_CRITICAL_MODELS -> clean
-      clean.startsWith("gemini-2.5", ignoreCase = true) || clean.startsWith("gemini-flash", ignoreCase = true) -> clean
+      clean in AUTO_FREE_FIRST_GEMINI_MODELS -> clean
+      clean.startsWith("gemini-2.5", ignoreCase = true) ||
+        clean.startsWith("gemini-3.", ignoreCase = true) ||
+        clean.startsWith("gemini-flash", ignoreCase = true) -> clean
       else -> "gemini-2.5-pro"
     }
   }
 
   fun orderedGeminiModels(preferred: String): List<String> {
+    val clean = preferred.trim()
+    if (clean.equals("auto", ignoreCase = true) || clean.startsWith("gemini-3.", ignoreCase = true)) {
+      val first = normalizeVerifiedGeminiModel(clean)
+      val combined = (listOf(first) + AUTO_FREE_FIRST_GEMINI_MODELS).distinct()
+      val discovered = cachedAvailableModels
+      return if (discovered.isEmpty()) combined
+      else combined.filter { it in discovered || it in VERIFIED_GEMINI_CRITICAL_MODELS }.ifEmpty { combined }
+    }
     val first = normalizeVerifiedGeminiModel(preferred)
     return (listOf(first) + VERIFIED_GEMINI_CRITICAL_MODELS).distinct()
+  }
+
+  fun updateDiscoveredModelsCache(models: Set<String>, nowMs: Long = System.currentTimeMillis()) {
+    cachedAvailableModels = models
+    cacheFetchedAtMs = nowMs
+  }
+
+  fun refreshDiscoveredModelsIfStale(apiKey: String, nowMs: Long = System.currentTimeMillis()) {
+    if (apiKey.isBlank() || (cachedAvailableModels.isNotEmpty() && nowMs - cacheFetchedAtMs < 600_000L)) return
+    runCatching {
+      val client =
+        OkHttpClient.Builder()
+          .connectTimeout(5, TimeUnit.SECONDS)
+          .readTimeout(6, TimeUnit.SECONDS)
+          .build()
+      val req =
+        Request.Builder()
+          .url("https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey")
+          .build()
+      client.newCall(req).execute().use { resp ->
+        if (!resp.isSuccessful) return@use
+        val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("models") ?: return@use
+        val names = mutableSetOf<String>()
+        for (i in 0 until arr.length()) {
+          val rawName = arr.optJSONObject(i)?.optString("name").orEmpty().removePrefix("models/").trim()
+          if (rawName.isNotBlank()) names.add(rawName)
+        }
+        if (names.isNotEmpty()) {
+          cachedAvailableModels = names
+          cacheFetchedAtMs = nowMs
+        }
+      }
+    }
   }
 }
 
@@ -162,13 +224,15 @@ object FailureClassifier {
 }
 
 class ProviderCircuitBreaker(
-  private val failureThreshold: Int = 3,
-  private val cooldownMs: Long = 30_000L,
+  private val failureThreshold: Int = 2,
+  private val cooldownMs: Long = 45_000L,
+  private val authCooldownMs: Long = 120_000L,
 ) {
   private data class Entry(
     var state: ProviderCircuitState = ProviderCircuitState.CLOSED,
     var consecutiveFailures: Int = 0,
     var openedAtMs: Long = 0L,
+    var activeCooldownMs: Long = 0L,
   )
 
   private val entries = ConcurrentHashMap<String, Entry>()
@@ -176,10 +240,11 @@ class ProviderCircuitBreaker(
   @Synchronized
   fun allowRequest(providerId: String, nowMs: Long = System.currentTimeMillis()): Boolean {
     val entry = entries.getOrPut(providerId) { Entry() }
+    val effCooldown = if (entry.activeCooldownMs > 0L) entry.activeCooldownMs else cooldownMs
     return when (entry.state) {
       ProviderCircuitState.CLOSED -> true
       ProviderCircuitState.OPEN -> {
-        if (nowMs - entry.openedAtMs >= cooldownMs) {
+        if (nowMs - entry.openedAtMs >= effCooldown) {
           entry.state = ProviderCircuitState.HALF_OPEN
           true
         } else {
@@ -196,22 +261,29 @@ class ProviderCircuitBreaker(
     entry.state = ProviderCircuitState.CLOSED
     entry.consecutiveFailures = 0
     entry.openedAtMs = 0L
+    entry.activeCooldownMs = 0L
   }
 
   @Synchronized
-  fun recordFailure(providerId: String, nowMs: Long = System.currentTimeMillis()) {
+  fun recordFailure(
+    providerId: String,
+    nowMs: Long = System.currentTimeMillis(),
+    isAuthFailure: Boolean = false,
+  ) {
     val entry = entries.getOrPut(providerId) { Entry() }
     entry.consecutiveFailures += 1
-    if (entry.state == ProviderCircuitState.HALF_OPEN || entry.consecutiveFailures >= failureThreshold) {
+    if (isAuthFailure || entry.state == ProviderCircuitState.HALF_OPEN || entry.consecutiveFailures >= failureThreshold) {
       entry.state = ProviderCircuitState.OPEN
       entry.openedAtMs = nowMs
+      entry.activeCooldownMs = if (isAuthFailure) authCooldownMs else cooldownMs
     }
   }
 
   @Synchronized
   fun stateOf(providerId: String, nowMs: Long = System.currentTimeMillis()): ProviderCircuitState {
     val entry = entries[providerId] ?: return ProviderCircuitState.CLOSED
-    if (entry.state == ProviderCircuitState.OPEN && nowMs - entry.openedAtMs >= cooldownMs) {
+    val effCooldown = if (entry.activeCooldownMs > 0L) entry.activeCooldownMs else cooldownMs
+    if (entry.state == ProviderCircuitState.OPEN && nowMs - entry.openedAtMs >= effCooldown) {
       return ProviderCircuitState.HALF_OPEN
     }
     return entry.state
@@ -250,8 +322,13 @@ class ProviderHealthMonitor(
   }
 
   @Synchronized
-  fun onFailure(providerId: String, redactedErrorBn: String, nowMs: Long = System.currentTimeMillis()) {
-    breaker.recordFailure(providerId, nowMs)
+  fun onFailure(
+    providerId: String,
+    redactedErrorBn: String,
+    nowMs: Long = System.currentTimeMillis(),
+    isAuthFailure: Boolean = false,
+  ) {
+    breaker.recordFailure(providerId, nowMs, isAuthFailure = isAuthFailure)
     val s = statsMap.getOrPut(providerId) { Stats() }
     s.failures += 1
     s.lastErrorBn = LxrSecretRedactor.redactSecrets(redactedErrorBn).take(220)
@@ -310,6 +387,12 @@ class FreeFirstProviderRouter(
     openAiCompatBaseUrl: String = "",
     openAiCompatApiKey: String = "",
     openAiCompatModel: String = "",
+    freeLlmBaseUrl: String = "",
+    freeLlmApiKey: String = "",
+    freeLlmModel: String = "auto",
+    omniRouteBaseUrl: String = "",
+    omniRouteApiKey: String = "",
+    omniRouteModel: String = "auto",
   ): List<GatewayRouteCandidate> {
     val out = mutableListOf<GatewayRouteCandidate>()
     val cleanGeminiKey = geminiKey.trim()
@@ -328,6 +411,37 @@ class FreeFirstProviderRouter(
           )
         )
       }
+    }
+    val cleanFreeUrl = freeLlmBaseUrl.trim().trimEnd('/')
+    val cleanFreeKey = freeLlmApiKey.trim()
+    val cleanFreeModel = freeLlmModel.trim().ifBlank { "auto" }
+    if (cleanFreeUrl.startsWith("https://", ignoreCase = true) || cleanFreeKey.isNotBlank()) {
+      val effFreeUrl = (if (cleanFreeUrl.startsWith("https://", true)) cleanFreeUrl else "https://apifreellm.com/api/v1").trimEnd('/')
+      out.add(
+        GatewayRouteCandidate(
+          providerId = "freellmapi:$cleanFreeModel",
+          providerKind = "openai_compat",
+          modelId = cleanFreeModel,
+          endpointUrl = "$effFreeUrl/chat/completions",
+          apiKey = cleanFreeKey,
+          priorityTier = 8,
+        )
+      )
+    }
+    val cleanOmniUrl = omniRouteBaseUrl.trim().trimEnd('/')
+    val cleanOmniKey = omniRouteApiKey.trim()
+    val cleanOmniModel = omniRouteModel.trim().ifBlank { "auto" }
+    if (cleanOmniUrl.startsWith("https://", ignoreCase = true)) {
+      out.add(
+        GatewayRouteCandidate(
+          providerId = "omniroute:$cleanOmniModel",
+          providerKind = "openai_compat",
+          modelId = cleanOmniModel,
+          endpointUrl = "$cleanOmniUrl/chat/completions",
+          apiKey = cleanOmniKey,
+          priorityTier = 9,
+        )
+      )
     }
     val cleanCompatUrl = openAiCompatBaseUrl.trim().trimEnd('/')
     val cleanCompatKey = openAiCompatApiKey.trim()
@@ -429,10 +543,20 @@ class FreeFirstProviderRouter(
           )
         val errLabel = "${candidate.modelId}: ${kind.labelBn} ($detail)"
         diagnostics.add(errLabel)
-        healthMonitor.onFailure(candidate.providerId, errLabel, clockMs())
+        healthMonitor.onFailure(
+          candidate.providerId,
+          errLabel,
+          clockMs(),
+          isAuthFailure = (kind == GatewayFailureKind.AUTH_INVALID),
+        )
 
         if (kind.retryableSameRoute && retryCount < maxRetriesPerRoute) {
-          sleeper(ExponentialBackoffRetry.delayMsForAttempt(retryCount))
+          val backoff =
+            maxOf(
+              ExponentialBackoffRetry.delayMsForAttempt(retryCount),
+              resp.retryAfterMs.coerceAtMost(5_000L),
+            )
+          sleeper(backoff)
           retryCount += 1
         } else {
           break
@@ -543,7 +667,7 @@ class FreeFirstProviderRouter(
 }
 
 object LxrProviderGateway {
-  val circuitBreaker = ProviderCircuitBreaker(failureThreshold = 3, cooldownMs = 30_000L)
+  val circuitBreaker = ProviderCircuitBreaker(failureThreshold = 2, cooldownMs = 45_000L, authCooldownMs = 120_000L)
   val healthMonitor = ProviderHealthMonitor(circuitBreaker)
   private val defaultTransport = OkHttpGatewayTransport()
   private val defaultRouter = FreeFirstProviderRouter(circuitBreaker, healthMonitor, defaultTransport)
@@ -561,6 +685,16 @@ object LxrProviderGateway {
     val compatUrl = Store.openAiCompatBaseUrl(ctx).trim()
     val compatKey = Store.openAiCompatApiKey(ctx).trim()
     val compatModel = Store.openAiCompatModel(ctx).trim()
+    val freeUrl = Store.freeLlmApiBaseUrl(ctx).trim()
+    val freeKey = Store.freeLlmApiKey(ctx).trim()
+    val freeModel = Store.freeLlmModel(ctx).trim()
+    val omniUrl = Store.omniRouteBaseUrl(ctx).trim()
+    val omniKey = Store.omniRouteApiKey(ctx).trim()
+    val omniModel = Store.omniRouteModel(ctx).trim()
+
+    if (transport == null && geminiKey.isNotBlank()) {
+      LxrModelRegistry.refreshDiscoveredModelsIfStale(geminiKey)
+    }
 
     val router =
       if (transport == null) defaultRouter
@@ -574,6 +708,12 @@ object LxrProviderGateway {
         openAiCompatBaseUrl = compatUrl,
         openAiCompatApiKey = compatKey,
         openAiCompatModel = compatModel,
+        freeLlmBaseUrl = freeUrl,
+        freeLlmApiKey = freeKey,
+        freeLlmModel = freeModel,
+        omniRouteBaseUrl = omniUrl,
+        omniRouteApiKey = omniKey,
+        omniRouteModel = omniModel,
       )
     val promptBody =
       buildString {

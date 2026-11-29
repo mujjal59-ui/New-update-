@@ -57,8 +57,8 @@ class LxrV242UpdateTest {
 
   @Test
   fun versionCode60AndVersionName242_andZeroReaAiStringsAnywhere() {
-    assertEquals(61, BuildConfig.VERSION_CODE)
-    assertEquals("2.43.0", BuildConfig.VERSION_NAME)
+    assertEquals(62, BuildConfig.VERSION_CODE)
+    assertEquals("2.44.0", BuildConfig.VERSION_NAME)
 
     val allPersonaStrings =
       listOf(
@@ -200,7 +200,7 @@ class LxrV242UpdateTest {
 
   @Test
   fun aboutPage_displaysDynamicVersionAndHandlesBackNavigation() {
-    assertEquals("Version\n2.43.0", formatAboutVersionLabel("2.43.0"))
+    assertEquals("Version\n2.44.0", formatAboutVersionLabel("2.44.0"))
     var backed = false
     composeTestRule.setContent {
       AboutPage(

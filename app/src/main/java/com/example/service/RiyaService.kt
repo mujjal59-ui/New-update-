@@ -113,6 +113,22 @@ object LxrNetworkHealthMonitor {
     return snap
   }
 
+  fun probeDnsAndHttpsReachability(
+    host: String = "generativelanguage.googleapis.com",
+    port: Int = 443,
+    timeoutMs: Int = 2500,
+  ): Pair<Boolean, Long> {
+    val startMs = System.currentTimeMillis()
+    return runCatching {
+      val addr = java.net.InetAddress.getByName(host)
+      java.net.Socket().use { sock ->
+        sock.connect(java.net.InetSocketAddress(addr, port), timeoutMs)
+      }
+      val lat = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+      true to lat
+    }.getOrDefault(false to -1L)
+  }
+
   fun currentStatusBn(context: Context): String {
     val snap = refreshNow(context)
     return when {

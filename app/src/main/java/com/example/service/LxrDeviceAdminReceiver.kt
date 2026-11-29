@@ -164,7 +164,9 @@ class LxrReminderReceiver : BroadcastReceiver() {
     } catch (_: Throwable) {}
 
     try {
-      RiyaVoiceManager.speakUrgent(context, "বস, তোমার অ্যালার্ম রিমাইন্ডার: $msg")
+      if (!com.example.data.RiyaState.micMuted.value) {
+        RiyaVoiceManager.speakUrgent(context, "বস, তোমার অ্যালার্ম রিমাইন্ডার: $msg")
+      }
     } catch (_: Throwable) {}
 
     try {

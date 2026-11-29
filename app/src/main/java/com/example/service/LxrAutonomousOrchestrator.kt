@@ -193,3 +193,169 @@ object LxrAutonomousOrchestrator {
     return count
   }
 }
+
+/**
+ * 10-State Execution Lifecycle (Master Critical Network Specification)
+ */
+enum class TaskExecutionStatus(val labelBn: String) {
+  QUEUED("কিউতে আছে"),
+  ANALYZING("ইনটেন্ট বিশ্লেষণ চলছে"),
+  ROUTING("এজেন্ট ও নেটওয়ার্ক রুট নির্বাচন"),
+  EXECUTING("এজেন্ট কাজ করছে"),
+  RETRYING("অটো রিট্রাই ও রুট বদল চলছে"),
+  VERIFYING("QA গেট ও যাচাই চলছে"),
+  WAITING_FOR_PERMISSION("অনুমতির অপেক্ষায়"),
+  COMPLETED("যাচাইকৃত সম্পন্ন"),
+  PARTIALLY_COMPLETED("আংশিক সম্পন্ন"),
+  FAILED("ব্যর্থ"),
+}
+
+data class LxrExecutionTelemetryRecord(
+  val taskId: String,
+  val receivedTimeMs: Long,
+  val startTimeMs: Long,
+  val selectedAgents: List<LxrAgentCode>,
+  val selectedProvider: String,
+  val selectedModel: String,
+  val status: TaskExecutionStatus,
+  val verificationResult: String,
+  val totalDurationMs: Long,
+  val failureReason: String? = null,
+)
+
+object LxrExecutionMonitor {
+  private val records = java.util.concurrent.CopyOnWriteArrayList<LxrExecutionTelemetryRecord>()
+
+  fun record(entry: LxrExecutionTelemetryRecord) {
+    records.add(0, entry)
+    while (records.size > 40) {
+      runCatching { records.removeAt(records.lastIndex) }
+    }
+  }
+
+  fun recent(limit: Int = 10): List<LxrExecutionTelemetryRecord> =
+    records.take(limit.coerceIn(1, 40))
+
+  fun formatSummaryBn(limit: Int = 5): String {
+    val list = recent(limit)
+    if (list.isEmpty()) return ""
+    val fmt = java.text.SimpleDateFormat("hh:mm:ss a", Locale("bn", "BD"))
+    return buildString {
+      appendLine("🧠 LXR Critical Network টেলিমেট্রি (${list.size}টি):")
+      list.forEachIndexed { idx, r ->
+        val agentList = r.selectedAgents.joinToString("+") { it.name }
+        appendLine(
+          "${idx + 1}. [${r.status.name}] $agentList | ${r.selectedProvider}/${r.selectedModel} | ${r.totalDurationMs}ms | ${fmt.format(java.util.Date(r.receivedTimeMs))}",
+        )
+        if (r.verificationResult.isNotBlank()) {
+          appendLine("   QA: ${r.verificationResult.take(140)}")
+        }
+        if (!r.failureReason.isNullOrBlank()) {
+          appendLine("   ত্রুটি: ${LxrSecretRedactor.redactSecrets(r.failureReason).take(120)}")
+        }
+      }
+    }.trim()
+  }
+
+  fun clearForTest() {
+    records.clear()
+  }
+}
+
+data class CriticalNetworkResult(
+  val taskId: String,
+  val activatedCriticalNetwork: Boolean,
+  val status: TaskExecutionStatus,
+  val selectedAgents: List<LxrAgentCode>,
+  val report: AutonomousTaskReport,
+  val summaryBn: String,
+)
+
+/**
+ * Advanced Critical Network Engine:
+ * Automatically activates when complexity >= SPECIALIZED/MULTI_AGENT_PARALLEL or coding/security/research/planning
+ * domains are detected; coordinates Planning -> Research/Specialists -> Code Security -> QA Gate + Docs;
+ * records full 10-field [LxrExecutionMonitor] telemetry.
+ */
+object LxrCriticalNetworkEngine {
+  fun shouldActivateCriticalNetwork(prompt: String): Boolean {
+    val lower = prompt.trim().lowercase(Locale.ROOT)
+    val tier = LxrAutonomousOrchestrator.classifyComplexity(prompt)
+    if (tier != TaskComplexityTier.FAST_SINGLE) return true
+    val criticalTriggers =
+      listOf(
+        "architecture", "debug", "fix", "refactor", "security", "audit", "research",
+        "python", "kotlin", "java", "typescript", "javascript", "roadmap", "plan",
+        "ব্যাখ্যা", "রিসার্চ", "কোড", "নিরাপত্তা", "জটিল", "পরিকল্পনা",
+      )
+    return criticalTriggers.any { lower.contains(it) }
+  }
+
+  fun selectAgentCodesForPrompt(prompt: String): List<LxrAgentCode> {
+    val mapped = LxrAutonomousOrchestrator.selectAgents(prompt)
+    val codes = mutableListOf(LxrAgentCode.ORCHESTRATOR)
+    mapped.forEach { agent ->
+      LxrAgentCode.entries.firstOrNull { it.legacyAgentId == agent.id }?.let { codes.add(it) }
+    }
+    if (shouldActivateCriticalNetwork(prompt)) {
+      if (LxrAgentCode.EXTRA_CRITICAL !in codes && mapped.any { it.usesSharedCloudModel }) {
+        codes.add(LxrAgentCode.EXTRA_CRITICAL)
+      }
+      if (LxrAgentCode.QA_AGENT !in codes) codes.add(LxrAgentCode.QA_AGENT)
+    }
+    return codes.distinct()
+  }
+
+  fun executeWithCriticalNetwork(
+    ctx: Context,
+    prompt: String,
+    screenContext: String = "",
+  ): CriticalNetworkResult {
+    val taskId = "crit_" + java.util.UUID.randomUUID().toString().take(8)
+    val recvMs = System.currentTimeMillis()
+    val criticalActive = shouldActivateCriticalNetwork(prompt)
+    val selectedCodes = selectAgentCodesForPrompt(prompt)
+    val report =
+      LxrAutonomousOrchestrator.executeAutonomousTask(
+        ctx = ctx,
+        prompt = prompt,
+        screenContext = screenContext,
+        recordInMonitor = true,
+      )
+    val finalStatus =
+      when {
+        report.agentOutputs.isEmpty() -> TaskExecutionStatus.FAILED
+        report.verificationGate.succeeded && report.agentOutputs.all { it.succeeded } -> TaskExecutionStatus.COMPLETED
+        report.agentOutputs.any { it.succeeded } -> TaskExecutionStatus.PARTIALLY_COMPLETED
+        else -> TaskExecutionStatus.FAILED
+      }
+    val gwSnap = LxrProviderGateway.healthMonitor.allSnapshots().values.maxByOrNull { it.lastUpdatedMs }
+    val providerUsed = gwSnap?.providerId ?: "local-deterministic"
+    val modelUsed = providerUsed.substringAfter(":", com.example.data.Store.extraCriticalModel(ctx))
+    val durationMs = (System.currentTimeMillis() - recvMs).coerceAtLeast(1L)
+
+    LxrExecutionMonitor.record(
+      LxrExecutionTelemetryRecord(
+        taskId = taskId,
+        receivedTimeMs = recvMs,
+        startTimeMs = recvMs,
+        selectedAgents = selectedCodes,
+        selectedProvider = providerUsed,
+        selectedModel = modelUsed,
+        status = finalStatus,
+        verificationResult = report.verificationGate.summaryBn,
+        totalDurationMs = durationMs,
+        failureReason = if (finalStatus == TaskExecutionStatus.FAILED) report.verificationGate.summaryBn else null,
+      )
+    )
+    return CriticalNetworkResult(
+      taskId = taskId,
+      activatedCriticalNetwork = criticalActive,
+      status = finalStatus,
+      selectedAgents = selectedCodes,
+      report = report,
+      summaryBn = report.finalSummaryBn,
+    )
+  }
+}
+

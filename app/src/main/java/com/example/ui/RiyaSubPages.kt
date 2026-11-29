@@ -631,6 +631,14 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   var lowNetFast by remember { mutableStateOf(Store.lowNetFastMode(ctx)) }
   var perplexityKey by remember { mutableStateOf(Store.perplexityApiKey(ctx)) }
   var youKey by remember { mutableStateOf(Store.youApiKey(ctx)) }
+  var phindKey by remember { mutableStateOf(Store.phindApiKey(ctx)) }
+  var freeLlmUrl by remember { mutableStateOf(Store.freeLlmApiBaseUrl(ctx)) }
+  var freeLlmKey by remember { mutableStateOf(Store.freeLlmApiKey(ctx)) }
+  var freeLlmModel by remember { mutableStateOf(Store.freeLlmModel(ctx)) }
+  var omniRouteUrl by remember { mutableStateOf(Store.omniRouteBaseUrl(ctx)) }
+  var omniRouteKey by remember { mutableStateOf(Store.omniRouteApiKey(ctx)) }
+  var omniRouteModel by remember { mutableStateOf(Store.omniRouteModel(ctx)) }
+  var gatewayExpanded by remember { mutableStateOf(false) }
   var elevenLabsKey by remember { mutableStateOf(Store.elevenLabsApiKey(ctx)) }
   var elevenLabsVoiceId by remember { mutableStateOf(Store.elevenLabsVoiceId(ctx)) }
   var elevenLabsEnabled by remember { mutableStateOf(Store.elevenLabsEnabled(ctx)) }
@@ -760,6 +768,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   }
 
   val ttsStatus by RiyaVoiceManager.ttsStatusLabel.collectAsState()
+  val lastElevenError by RiyaVoiceManager.lastTtsError.collectAsState()
 
   val fieldColors =
     OutlinedTextFieldDefaults.colors(
@@ -785,6 +794,13 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     Store.setVoiceMatchSensitivity(ctx, vmSensitivity)
     Store.setPerplexityApiKey(ctx, perplexityKey)
     Store.setYouApiKey(ctx, youKey)
+    Store.setPhindApiKey(ctx, phindKey)
+    Store.setFreeLlmApiBaseUrl(ctx, freeLlmUrl)
+    Store.setFreeLlmApiKey(ctx, freeLlmKey)
+    Store.setFreeLlmModel(ctx, freeLlmModel)
+    Store.setOmniRouteBaseUrl(ctx, omniRouteUrl)
+    Store.setOmniRouteApiKey(ctx, omniRouteKey)
+    Store.setOmniRouteModel(ctx, omniRouteModel)
     Store.setElevenLabsApiKey(ctx, elevenLabsKey)
     Store.setElevenLabsVoiceId(ctx, elevenLabsVoiceId)
     Store.setElevenLabsEnabled(ctx, elevenLabsEnabled)
@@ -1558,6 +1574,111 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         colors = fieldColors,
         visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
       )
+      OutlinedTextField(
+        value = phindKey,
+        onValueChange = { phindKey = it },
+        modifier = Modifier.fillMaxWidth().testTag("phind_api_key_input"),
+        label = { Text("Phind Search API Key (ঐচ্ছিক)") },
+        singleLine = true,
+        colors = fieldColors,
+        visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+      )
+    }
+
+    // Optional FreeLLMAPI & OmniRoute Gateway Settings
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .testTag("gateway_optional_card")
+          .background(CYBER_CARD, RoundedCornerShape(18.dp))
+          .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+          .padding(14.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .clickable { gatewayExpanded = !gatewayExpanded }
+            .testTag("gateway_optional_toggle"),
+      ) {
+        Column(Modifier.weight(1f)) {
+          Text(
+            "অটোনোমাস এআই গেটওয়ে (FreeLLMAPI / OmniRoute)",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.5.sp,
+          )
+          Text(
+            if (freeLlmKey.isNotBlank() || omniRouteKey.isNotBlank())
+              "বিকল্প গেটওয়ে কনফিগার করা আছে ✓"
+            else "ঐচ্ছিক — ফ্রি কোটা বা অতিরিক্ত মডেল রাউটিংয়ের জন্য",
+            color = if (freeLlmKey.isNotBlank() || omniRouteKey.isNotBlank()) CYBER_GREEN else Color(0xFFAAB4D0),
+            fontSize = 11.sp,
+          )
+        }
+        Text(
+          if (gatewayExpanded) "বন্ধ করো" else "খোলো",
+          color = CYBER_CYAN,
+          fontSize = 12.sp,
+          fontWeight = FontWeight.Bold,
+        )
+      }
+      if (gatewayExpanded) {
+        OutlinedTextField(
+          value = freeLlmUrl,
+          onValueChange = { freeLlmUrl = it },
+          modifier = Modifier.fillMaxWidth().testTag("freellmapi_url_input"),
+          label = { Text("FreeLLMAPI Base URL (ঐচ্ছিক)") },
+          singleLine = true,
+          colors = fieldColors,
+        )
+        OutlinedTextField(
+          value = freeLlmKey,
+          onValueChange = { freeLlmKey = it },
+          modifier = Modifier.fillMaxWidth().testTag("freellmapi_key_input"),
+          label = { Text("FreeLLMAPI Key (ঐচ্ছিক)") },
+          singleLine = true,
+          colors = fieldColors,
+          visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+        )
+        OutlinedTextField(
+          value = freeLlmModel,
+          onValueChange = { freeLlmModel = it },
+          modifier = Modifier.fillMaxWidth().testTag("freellmapi_model_input"),
+          label = { Text("FreeLLMAPI Model (যেমন auto)") },
+          singleLine = true,
+          colors = fieldColors,
+        )
+        OutlinedTextField(
+          value = omniRouteUrl,
+          onValueChange = { omniRouteUrl = it },
+          modifier = Modifier.fillMaxWidth().testTag("omniroute_url_input"),
+          label = { Text("OmniRoute Base URL (ঐচ্ছিক)") },
+          singleLine = true,
+          colors = fieldColors,
+        )
+        OutlinedTextField(
+          value = omniRouteKey,
+          onValueChange = { omniRouteKey = it },
+          modifier = Modifier.fillMaxWidth().testTag("omniroute_key_input"),
+          label = { Text("OmniRoute API Key (ঐচ্ছিক)") },
+          singleLine = true,
+          colors = fieldColors,
+          visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
+        )
+        OutlinedTextField(
+          value = omniRouteModel,
+          onValueChange = { omniRouteModel = it },
+          modifier = Modifier.fillMaxWidth().testTag("omniroute_model_input"),
+          label = { Text("OmniRoute Model (যেমন auto)") },
+          singleLine = true,
+          colors = fieldColors,
+        )
+      }
     }
 
     // ElevenLabs Ultra-Sweet Bengali Female Voice API Section
@@ -1578,8 +1699,8 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Text("ElevenLabs API Key (মিষ্টি বাংলা ভয়েস)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
           Text(
             if (elevenLabsEnabled && elevenLabsKey.isNotBlank())
-              "সক্রিয় ✓ — (${Store.DEFAULT_ELEVENLABS_MODEL_ID})"
-            else "কী সেভ করে চালু করলে বাংলা কণ্ঠ আরও মিষ্টি ও জীবন্ত হবে",
+              "সক্রিয় ✓ — (${Store.DEFAULT_ELEVENLABS_MODEL_ID} • ২৪/৭ লো-কোটা)"
+            else "কী ও Voice ID সেভ করলে ${Store.DEFAULT_ELEVENLABS_MODEL_ID} লো-কোটা কণ্ঠ চলবে",
             color = if (elevenLabsEnabled && elevenLabsKey.isNotBlank()) CYBER_GREEN else Color(0xFFAAB4D0),
             fontSize = 11.sp,
           )
@@ -1647,6 +1768,22 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Spacer(Modifier.width(6.dp))
           Text("টেস্ট মিষ্টি ভয়েস", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
+      }
+      if (!lastElevenError.isNullOrBlank()) {
+        Text(
+          text = "ElevenLabs ত্রুটি: $lastElevenError",
+          color = CYBER_RED,
+          fontSize = 11.5.sp,
+          fontWeight = FontWeight.SemiBold,
+          modifier = Modifier.fillMaxWidth().testTag("elevenlabs_last_error_text"),
+        )
+      } else if (elevenLabsEnabled && elevenLabsKey.isNotBlank() && ttsStatus.contains("ElevenLabs", ignoreCase = true)) {
+        Text(
+          text = "স্ট্যাটাস: $ttsStatus",
+          color = CYBER_CYAN,
+          fontSize = 11.sp,
+          modifier = Modifier.fillMaxWidth().testTag("elevenlabs_status_text"),
+        )
       }
       Column(
         modifier =

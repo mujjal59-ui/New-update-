@@ -422,4 +422,23 @@ object LxrTermuxFrameworkAdapters {
       }
     }.trim()
   }
+
+  fun selectAdaptersForTask(taskPrompt: String): List<String> {
+    val lower = taskPrompt.lowercase(Locale.ROOT)
+    val selected = mutableListOf<String>()
+    if (lower.contains("workflow") || lower.contains("orchestrat") || lower.contains("graph")) selected.add("langgraph")
+    if (lower.contains("crew") || lower.contains("multi-agent") || lower.contains("এজেন্ট")) selected.add("crewai")
+    if (lower.contains("gateway") || lower.contains("router") || lower.contains("provider")) selected.add("litellm")
+    if (lower.contains("code") || lower.contains("refactor") || lower.contains("git") || lower.contains("কোড")) selected.add("aider")
+    if (lower.contains("sandbox") || lower.contains("openhands")) selected.add("openhands")
+    if (lower.contains("rag") || lower.contains("search") || lower.contains("document")) {
+      selected.add("haystack")
+      selected.add("llamaindex")
+    }
+    if (lower.contains("security") || lower.contains("audit") || lower.contains("vulnerability") || lower.contains("সিকিউরিটি")) {
+      selected.add("semgrep")
+    }
+    if (selected.isEmpty()) selected.add("langgraph")
+    return selected.distinct()
+  }
 }
