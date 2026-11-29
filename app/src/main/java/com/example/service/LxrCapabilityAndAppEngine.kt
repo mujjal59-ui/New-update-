@@ -93,7 +93,13 @@ object LxrCapabilityInspector {
     val geminiKeySet = runCatching { Store.apiKey(appCtx).isNotBlank() }.getOrDefault(false)
     val extraSearchKeys =
       runCatching {
-        Store.perplexityApiKey(appCtx).isNotBlank() || Store.youApiKey(appCtx).isNotBlank()
+        Store.perplexityApiKey(appCtx).isNotBlank() ||
+          Store.youApiKey(appCtx).isNotBlank() ||
+          Store.phindApiKey(appCtx).isNotBlank()
+      }.getOrDefault(false)
+    val extraGatewaySet =
+      runCatching {
+        Store.freeLlmApiKey(appCtx).isNotBlank() || Store.omniRouteBaseUrl(appCtx).isNotBlank()
       }.getOrDefault(false)
 
     val hasMessagingApps =
@@ -214,7 +220,7 @@ object LxrCapabilityInspector {
         // D. AI Intelligence
         LxrCapabilityItem(
           id = "live_voice_and_ai_reasoning",
-          nameBn = "Gemini Live ভয়েস, ElevenLabs ভয়েস, ভয়েস ম্যাচ ও ১৮০ দিনের স্মৃতি",
+          nameBn = "৪টি ভয়েস মডেল, ElevenLabs ২৪/৭ লো-কোটা ভয়েস, ভয়েস ম্যাচ ও ১৮০ দিনের স্মৃতি",
           category = LxrCapabilityCategory.AI_INTELLIGENCE,
           availability =
             when {
@@ -223,20 +229,29 @@ object LxrCapabilityInspector {
               else -> LxrCapabilityAvailability.REQUIRES_EXTERNAL_CONNECTION
             },
           detailBn =
-            "Mic: ${if (hasMic) "ON" else "OFF"}, Gemini Key: ${if (geminiKeySet) "সংযুক্ত" else "সেট নেই"}, ElevenLabs: ${if (elevenEnabled) "ON (${elevenVoiceId.ifBlank { "Rachel" }})" else "OFF"}, Default Assistant: ${if (defaultAssistantOn) "ON" else "OFF"}",
+            "Mic: ${if (hasMic) "ON" else "OFF"}, Gemini Key: ${if (geminiKeySet) "সংযুক্ত" else "সেট নেই"}, ElevenLabs (${Store.DEFAULT_ELEVENLABS_MODEL_ID}): ${if (elevenEnabled) "ON (${elevenVoiceId.ifBlank { "Rachel" }})" else "OFF"}, Default Assistant: ${if (defaultAssistantOn) "ON" else "OFF"}",
+        ),
+        LxrCapabilityItem(
+          id = "multi_agent_critical_network",
+          nameBn = "১৫টি Specialist Agent ও Master Critical Network (LxR অরকেস্ট্রেটর পরিচালিত)",
+          category = LxrCapabilityCategory.AI_INTELLIGENCE,
+          availability = LxrCapabilityAvailability.FULLY_OPERATIONAL,
+          detailBn =
+            "ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING ও QA_AGENT সক্রিয়" +
+              if (extraGatewaySet) " • FreeLLMAPI/OmniRoute যুক্ত ✓" else "",
         ),
         LxrCapabilityItem(
           id = "deep_research_and_studio",
-          nameBn = "ওয়েব রিসার্চ, Termux APK বিল্ড, স্বয়ংক্রিয় মাল্টি-এজেন্ট ও 3D স্টুডিও",
+          nameBn = "ওয়েব রিসার্চ, Termux APK বিল্ড, অটোনোমাস গেটওয়ে ও 3D স্টুডিও",
           category = LxrCapabilityCategory.AI_INTELLIGENCE,
           availability =
-            if (extraSearchKeys) LxrCapabilityAvailability.FULLY_OPERATIONAL
+            if (extraSearchKeys || extraGatewaySet) LxrCapabilityAvailability.FULLY_OPERATIONAL
             else LxrCapabilityAvailability.PARTIALLY_SUPPORTED,
           detailBn =
             buildString {
               append(
-                if (extraSearchKeys) "Google/DuckDuckGo/Wikipedia + Perplexity/You.com সক্রিয়"
-                else "ফ্রি Google/DuckDuckGo/Wikipedia সক্রিয় (ঐচ্ছিক Perplexity/You Key ছাড়া)"
+                if (extraSearchKeys) "Google/DuckDuckGo/Wikipedia + Perplexity/You.com/Phind সক্রিয়"
+                else "ফ্রি Google/DuckDuckGo/Wikipedia সক্রিয় (ঐচ্ছিক Perplexity/You/Phind Key ছাড়া)"
               )
               append(" • নেটওয়ার্ক: ${LxrNetworkHealthMonitor.currentStatusBn(appCtx)}")
             },

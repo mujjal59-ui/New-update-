@@ -188,6 +188,12 @@ class LxrV244UpdateTest {
       )
     assertTrue(secOut.succeeded)
     assertFalse(secOut.summaryBn.contains("AIzaSyDummySecretKey123456789012345"))
+
+    val capSummary = com.example.service.LxrCapabilityInspector.buildLiveCapabilityReportBn(ctx)
+    expectedNames.forEach { name ->
+      assertTrue("Missing $name in live capability report", capSummary.contains(name))
+    }
+    assertTrue(capSummary.contains("eleven_flash_v2_5"))
   }
 
   @Test
