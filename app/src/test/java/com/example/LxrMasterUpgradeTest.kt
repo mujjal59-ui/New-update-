@@ -78,7 +78,7 @@ class LxrMasterUpgradeTest {
     assertFalse(LiveSessionConfigBuilder.shouldIncludeOutputAudioTranscription(true))
 
     val formatOrder = RiyaVoiceManager.resolveElevenLabsFormatOrder()
-    assertEquals(listOf("pcm_24000", "pcm_16000", "mp3_44100_128"), formatOrder)
+    assertEquals(listOf("mp3_44100_128", "pcm_16000", "pcm_24000"), formatOrder)
     assertEquals("mp3_44100_128", RiyaVoiceManager.resolveElevenLabsFormatOrder("mp3_44100_128").first())
 
     val tierBlockedJson =
@@ -166,8 +166,8 @@ class LxrMasterUpgradeTest {
   fun providerGateway_usesVerifiedModels_circuitBreakerTransitions_andFailoverOn429() {
     val models = LxrModelRegistry.orderedGeminiModels("gemini-2.0-flash")
     assertFalse("Retired gemini-2.0-flash must never be used", models.contains("gemini-2.0-flash"))
-    assertTrue(models.contains("gemini-2.5-pro"))
-    assertTrue(models.contains("gemini-2.5-flash"))
+    assertTrue(models.contains("gemini-3.8-flash"))
+    assertTrue(models.contains("gemini-3.1-flash-lite"))
 
     assertEquals(GatewayFailureKind.AUTH_INVALID, FailureClassifier.classify(GatewayHttpResponse(401, "")))
     assertEquals(GatewayFailureKind.RATE_LIMITED, FailureClassifier.classify(GatewayHttpResponse(429, "")))
@@ -195,7 +195,7 @@ class LxrMasterUpgradeTest {
         var calls = 0
         override fun executePost(url: String, headers: Map<String, String>, jsonBody: String): GatewayHttpResponse {
           calls += 1
-          return if (url.contains("gemini-2.5-pro")) {
+          return if (url.contains("gemini-3.8-flash")) {
             GatewayHttpResponse(429, """{"error":{"message":"Quota exceeded for AIzaFakeSecret123456789"}}""")
           } else {
             GatewayHttpResponse(
@@ -207,7 +207,7 @@ class LxrMasterUpgradeTest {
       }
 
     Store.setApiKey(ctx, "AIzaFakeSecret123456789")
-    Store.setExtraCriticalModel(ctx, "gemini-2.5-pro")
+    Store.setExtraCriticalModel(ctx, "gemini-3.8-flash")
     val res =
       LxrProviderGateway.executeCriticalReasoning(
         ctx = ctx,
@@ -216,7 +216,7 @@ class LxrMasterUpgradeTest {
         sleeper = {},
       )
     assertTrue(res.succeeded)
-    assertEquals("gemini-2.5-flash", res.modelId)
+    assertEquals("gemini-3.1-flash-lite", res.modelId)
     assertTrue(res.formattedBn.contains("ফেলওভার সফল হয়েছে বস"))
     assertEquals(120L, LxrUsageLedger.snapshot.value.llmTokensUsed)
     assertFalse(LxrProviderRegistry.inspectProviders(ctx).isEmpty())

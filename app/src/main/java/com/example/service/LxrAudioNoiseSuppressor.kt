@@ -41,8 +41,9 @@ class LxrAudioNoiseSuppressor(
   private var consecutiveSpeechCandidates = 0
   private var consecutiveTonalFrames = 0
   private var initializedFloor = false
+  private var unmuteWarmupFrames = 0
 
-  fun reset(initialFloor: Double = 45.0) {
+  fun reset(initialFloor: Double = 38.0) {
     prevRaw = 0.0
     prevHp = 0.0
     noiseFloorRms = initialFloor
@@ -51,6 +52,7 @@ class LxrAudioNoiseSuppressor(
     consecutiveSpeechCandidates = 0
     consecutiveTonalFrames = 0
     initializedFloor = false
+    unmuteWarmupFrames = 1
   }
 
   fun processFrameInPlace(
@@ -98,10 +100,15 @@ class LxrAudioNoiseSuppressor(
     val spectralRoughness = if (rms > 1.0) diffRms / rms else 1.0
 
     if (!initializedFloor) {
-      noiseFloorRms =
-        if (bluetoothMode && whisperBoostOn) rms.coerceIn(14.0, 24.0)
-        else rms.coerceIn(14.0, 140.0)
-      initializedFloor = true
+      if (unmuteWarmupFrames > 0) {
+        unmuteWarmupFrames--
+        noiseFloorRms = if (bluetoothMode && whisperBoostOn) 24.0 else 38.0
+      } else {
+        noiseFloorRms =
+          if (bluetoothMode && whisperBoostOn) rms.coerceIn(14.0, 24.0)
+          else rms.coerceIn(14.0, 85.0)
+        initializedFloor = true
+      }
     }
 
     // 1. Vehicle horn / high-SPL steady siren / continuous tonal alarm detector:

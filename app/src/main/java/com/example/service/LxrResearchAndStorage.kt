@@ -504,7 +504,7 @@ object LxrResearchEngine {
         )
         .put("tools", JSONArray().put(JSONObject().put("google_search", JSONObject())))
 
-    for (model in listOf("gemini-flash-latest", "gemini-2.5-flash")) {
+    for (model in listOf("gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-flash-latest")) {
       try {
         val req =
           Request.Builder()
@@ -938,49 +938,50 @@ object LxrResearchEngine {
         )
         .put("generationConfig", JSONObject().put("responseMimeType", "application/json"))
 
-    return try {
-      val req =
-        Request.Builder()
-          .url("https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=$apiKey")
-          .post(body.toString().toRequestBody("application/json".toMediaType()))
-          .build()
-      http.newCall(req).execute().use { resp ->
-        if (!resp.isSuccessful) return null
-        val text =
-          JSONObject(resp.body?.string().orEmpty())
-            .optJSONArray("candidates")
-            ?.optJSONObject(0)
-            ?.optJSONObject("content")
-            ?.optJSONArray("parts")
-            ?.optJSONObject(0)
-            ?.optString("text")
-            .orEmpty()
-        if (text.isBlank()) return null
-        val j = JSONObject(text)
-        fun arrList(k: String): List<String> {
-          val a = j.optJSONArray(k) ?: return emptyList()
-          return (0 until a.length()).mapNotNull { idx -> a.optString(idx).trim().takeIf { it.isNotEmpty() } }
+    for (seoModel in listOf("gemini-3.8-flash", "gemini-3.1-flash-lite", "gemini-flash-latest")) {
+      try {
+        val req =
+          Request.Builder()
+            .url("https://generativelanguage.googleapis.com/v1beta/models/$seoModel:generateContent?key=$apiKey")
+            .post(body.toString().toRequestBody("application/json".toMediaType()))
+            .build()
+        http.newCall(req).execute().use { resp ->
+          if (!resp.isSuccessful) return@use
+          val text =
+            JSONObject(resp.body?.string().orEmpty())
+              .optJSONArray("candidates")
+              ?.optJSONObject(0)
+              ?.optJSONObject("content")
+              ?.optJSONArray("parts")
+              ?.optJSONObject(0)
+              ?.optString("text")
+              .orEmpty()
+          if (text.isBlank()) return@use
+          val j = JSONObject(text)
+          fun arrList(k: String): List<String> {
+            val a = j.optJSONArray(k) ?: return emptyList()
+            return (0 until a.length()).mapNotNull { idx -> a.optString(idx).trim().takeIf { it.isNotEmpty() } }
+          }
+          val titles = arrList("titles")
+          if (titles.isEmpty()) return@use
+          return YoutubeSeoPackage(
+            topic = topic,
+            languageLabel = languageLabel,
+            titles = titles,
+            keywords = arrList("keywords"),
+            hashtags = arrList("hashtags"),
+            description = j.optString("description"),
+            scriptHookBn = j.optString("scriptHookBn"),
+            thumbnailTextIdea = j.optString("thumbnailTextIdea"),
+            checklist = arrList("checklist"),
+            sources = sources,
+            providerLabel = "$seoModel SEO + Grounded Research",
+            checkedAtDhaka = checkedAt,
+          )
         }
-        val titles = arrList("titles")
-        if (titles.isEmpty()) return null
-        YoutubeSeoPackage(
-          topic = topic,
-          languageLabel = languageLabel,
-          titles = titles,
-          keywords = arrList("keywords"),
-          hashtags = arrList("hashtags"),
-          description = j.optString("description"),
-          scriptHookBn = j.optString("scriptHookBn"),
-          thumbnailTextIdea = j.optString("thumbnailTextIdea"),
-          checklist = arrList("checklist"),
-          sources = sources,
-          providerLabel = "Gemini 2.5 Flash SEO + Grounded Research",
-          checkedAtDhaka = checkedAt,
-        )
-      }
-    } catch (_: Throwable) {
-      null
+      } catch (_: Exception) {}
     }
+    return null
   }
 }
 

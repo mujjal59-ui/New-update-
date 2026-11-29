@@ -72,8 +72,12 @@ class LxrV237UpdateTest {
       VoiceMatchPhraseVerifier.ENROLL_VERIFICATION_MODELS.contains("gemini-2.5-pro"),
     )
     assertTrue(
-      "ENROLL_VERIFICATION_MODELS should include gemini-2.5-flash",
-      VoiceMatchPhraseVerifier.ENROLL_VERIFICATION_MODELS.contains("gemini-2.5-flash"),
+      "ENROLL_VERIFICATION_MODELS should include gemini-3.8-flash",
+      VoiceMatchPhraseVerifier.ENROLL_VERIFICATION_MODELS.contains("gemini-3.8-flash"),
+    )
+    assertTrue(
+      "ENROLL_VERIFICATION_MODELS should include gemini-3.1-flash-lite",
+      VoiceMatchPhraseVerifier.ENROLL_VERIFICATION_MODELS.contains("gemini-3.1-flash-lite"),
     )
 
     assertTrue(

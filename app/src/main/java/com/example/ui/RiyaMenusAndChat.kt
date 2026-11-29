@@ -32,6 +32,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Forum
 import androidx.compose.material.icons.filled.Hearing
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Lock
@@ -42,6 +43,7 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Tune
@@ -186,6 +188,16 @@ fun PremiumThreeDotButton(
             "lockvault",
             "ফোন ও অ্যাপ লক (PIN / Pattern)",
             Pair(Icons.Filled.Lock, listOf(CYBER_RED, CYBER_AMBER)),
+          ),
+          Triple(
+            "advanced_network",
+            "Advanced Network (AI রাউটিং)",
+            Pair(Icons.Filled.Router, listOf(CYBER_CYAN, CYBER_GREEN)),
+          ),
+          Triple(
+            "extra_logic",
+            "Extra Logic (১৫ এজেন্ট)",
+            Pair(Icons.Filled.Hub, listOf(CYBER_PURPLE, CYBER_RED)),
           ),
           Triple(
             "settings",
@@ -392,6 +404,28 @@ fun RiyaThreeLineMenuDialog(
         ) {
           onDismiss()
           onNavigate("lockvault")
+        }
+
+        MenuSectionRow(
+          icon = Icons.Filled.Router,
+          colors = listOf(CYBER_CYAN, CYBER_GREEN),
+          title = "Advanced Network (AI রাউটিং)",
+          subtitle = "Primary, Auto Failover, Circuit Breaker ও টোকেন কোটা",
+          tag = "menu_advanced_network",
+        ) {
+          onDismiss()
+          onNavigate("advanced_network")
+        }
+
+        MenuSectionRow(
+          icon = Icons.Filled.Hub,
+          colors = listOf(CYBER_PURPLE, CYBER_RED),
+          title = "Extra Logic (১৫ Specialist Agents)",
+          subtitle = "ORCHESTRATOR, PLANNING, QA_AGENT ও Autonomous Task",
+          tag = "menu_extra_logic",
+        ) {
+          onDismiss()
+          onNavigate("extra_logic")
         }
 
         MenuSectionRow(

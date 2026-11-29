@@ -39,7 +39,20 @@ data class ElevenLabsErrorInfo(
   val detailStatus: String,
   val detailMessage: String,
   val isOutputFormatTierBlocked: Boolean,
+  val isVoiceLibraryTierBlocked: Boolean = false,
+  val isActualQuotaExhausted: Boolean = false,
   val friendlyMessageBn: String,
+)
+
+data class ElevenLabsAccountStatus(
+  val configured: Boolean,
+  val reachable: Boolean,
+  val tier: String = "",
+  val characterCount: Long = 0L,
+  val characterLimit: Long = 0L,
+  val remainingCredits: Long = 0L,
+  val voiceLibraryWarningBn: String? = null,
+  val summaryBn: String,
 )
 
 data class DecodedTtsPcm(
@@ -53,9 +66,10 @@ object RiyaVoiceManager {
   const val ALLOW_ANDROID_SYSTEM_TTS_FALLBACK = false
   private const val SECONDARY_CLOUD_TTS_MODEL_ID = "gemini-2.5-flash-preview-tts"
 
-  val ELEVENLABS_FORMAT_PRIORITY = listOf("pcm_24000", "pcm_16000", "mp3_44100_128")
+  val ELEVENLABS_FORMAT_PRIORITY = listOf("mp3_44100_128", "pcm_16000", "pcm_24000")
   const val ELEVENLABS_MP3_LOW_BW = "mp3_22050_32"
   const val ELEVENLABS_QUOTA_MAX_CHARS = 520
+  val ELEVENLABS_PREMADE_FEMALE_VOICES = listOf(Store.DEFAULT_ELEVENLABS_VOICE_ID, "21m00Tcm4TlvDq8ikWAM")
 
   @Volatile private var appCtx: Context? = null
   @Volatile private var currentRate = Store.DEFAULT_VOICE_SPEED
@@ -63,6 +77,7 @@ object RiyaVoiceManager {
   @Volatile private var activeAudioTrack: AudioTrack? = null
   @Volatile private var activeMediaPlayer: MediaPlayer? = null
   @Volatile private var cachedElevenPreferredFormat: String? = null
+  @Volatile var lastElevenLabsAccountStatus: ElevenLabsAccountStatus? = null
   @Volatile var onBeforeLocalTtsPlay: (() -> Unit)? = null
   @Volatile var isLiveAudioActivelyPlaying: (() -> Boolean)? = null
 
@@ -179,18 +194,50 @@ object RiyaVoiceManager {
           combinedLower.contains("only_for_creator") ||
           combinedLower.contains("tier") ||
           combinedLower.contains("subscription"))
+    val actualQuotaExhausted =
+      combinedLower.contains("quota_exceeded") ||
+        combinedLower.contains("insufficient_credits") ||
+        combinedLower.contains("exceeds your quota") ||
+        combinedLower.contains("character limit") ||
+        (httpCode == 429 && combinedLower.contains("quota"))
+    val voiceLibraryBlocked =
+      !formatBlocked && !actualQuotaExhausted && (
+        (httpCode == 402 && (
+          combinedLower.contains("voice") ||
+            combinedLower.contains("library") ||
+            combinedLower.contains("paid") ||
+            combinedLower.contains("creator") ||
+            combinedLower.contains("plan") ||
+            combinedLower.contains("subscription") ||
+            combinedLower.contains("upgrade") ||
+            combinedLower.contains("free") ||
+            combinedLower.contains("payment_required") ||
+            combinedLower.isBlank()
+          )) ||
+          ((httpCode == 403 || httpCode == 400) && (
+            combinedLower.contains("voice_limit") ||
+              combinedLower.contains("library_voice") ||
+              combinedLower.contains("paid_plan")
+            ))
+        )
     val redactedMsg = LxrSecretRedactor.redactSecrets(detailMsg.take(140))
     val friendlyBn =
       when {
         formatBlocked -> "ElevenLabs অডিও ফরম্যাট ফলব্যাক চলছে ($detailStatus)"
+        voiceLibraryBlocked ->
+          "কাস্টম Voice ID ফ্রি প্ল্যানে সীমাবদ্ধ (HTTP $httpCode) — ফ্রি প্রিমেড ভয়েস দিয়ে চালানো হচ্ছে"
+        actualQuotaExhausted ->
+          "ElevenLabs ক্রেডিট শেষ হয়েছে (HTTP $httpCode${if (redactedMsg.isNotBlank()) ": $redactedMsg" else ""})"
         combinedLower.contains("missing_permissions") || combinedLower.contains("permission") ->
           "ElevenLabs কী-তে Text-to-Speech পারমিশন নেই (HTTP $httpCode)"
         httpCode == 401 -> "ElevenLabs API Key সঠিক নয় বা মেয়াদ শেষ (HTTP 401)"
         httpCode == 403 -> "ElevenLabs অনুমতি বা টায়ার সীমাবদ্ধতা (HTTP 403${if (redactedMsg.isNotBlank()) ": $redactedMsg" else ""})"
         httpCode == 404 || combinedLower.contains("voice_not_found") ->
-          "ElevenLabs Voice ID খুঁজে পাওয়া যায়নি (HTTP $httpCode) — Voice ID যাচাই করো বস"
-        httpCode == 402 || httpCode == 429 || combinedLower.contains("quota") ->
-          "ElevenLabs ক্রেডিট শেষ বা রেট লিমিট (HTTP $httpCode)"
+          "ElevenLabs Voice ID খুঁজে পাওয়া যায়নি (HTTP $httpCode) — প্রিমেড বা সঠিক Voice ID দাও বস"
+        httpCode == 402 ->
+          "ElevenLabs প্ল্যান/কোটা সীমাবদ্ধতা (HTTP 402${if (redactedMsg.isNotBlank()) ": $redactedMsg" else ""})"
+        httpCode == 429 ->
+          "ElevenLabs রেট লিমিট — কিছুক্ষণ পর আবার চেষ্টা হবে (HTTP 429)"
         else ->
           "ElevenLabs সার্ভার ত্রুটি (HTTP $httpCode${if (redactedMsg.isNotBlank()) ": $redactedMsg" else ""})"
       }
@@ -199,8 +246,67 @@ object RiyaVoiceManager {
       detailStatus = detailStatus,
       detailMessage = redactedMsg,
       isOutputFormatTierBlocked = formatBlocked,
+      isVoiceLibraryTierBlocked = voiceLibraryBlocked,
+      isActualQuotaExhausted = actualQuotaExhausted,
       friendlyMessageBn = friendlyBn,
     )
+  }
+
+  fun checkElevenLabsAccountHealth(ctx: Context): ElevenLabsAccountStatus {
+    val apiKey = Store.elevenLabsApiKey(ctx).trim()
+    if (apiKey.isBlank()) {
+      val st = ElevenLabsAccountStatus(configured = false, reachable = false, summaryBn = "ElevenLabs API Key সেট করা নেই")
+      lastElevenLabsAccountStatus = st
+      return st
+    }
+    val subReq =
+      Request.Builder()
+        .url("https://api.elevenlabs.io/v1/user/subscription")
+        .header("xi-api-key", apiKey)
+        .get()
+        .build()
+    val status =
+      runCatching {
+        ttsHttpClient.newCall(subReq).execute().use { resp ->
+          val raw = resp.body?.string().orEmpty()
+          if (!resp.isSuccessful) {
+            val err = parseElevenLabsError(resp.code, raw)
+            return@use ElevenLabsAccountStatus(
+              configured = true,
+              reachable = false,
+              summaryBn = err.friendlyMessageBn,
+            )
+          }
+          val j = JSONObject(raw)
+          val tier = j.optString("tier").ifBlank { "free" }
+          val count = j.optLong("character_count", 0L)
+          val limit = j.optLong("character_limit", 0L)
+          val remaining = (limit - count).coerceAtLeast(0L)
+          val voiceId = Store.elevenLabsVoiceId(ctx).trim()
+          val voiceWarning =
+            if (tier.equals("free", ignoreCase = true) && voiceId.isNotBlank() && voiceId !in ELEVENLABS_PREMADE_FEMALE_VOICES) {
+              "ফ্রি প্ল্যানে কিছু লাইব্রেরি Voice ID API দিয়ে ব্লক হতে পারে — প্রয়োজনে অটো প্রিমেড ভয়েস চালু হবে"
+            } else null
+          ElevenLabsAccountStatus(
+            configured = true,
+            reachable = true,
+            tier = tier,
+            characterCount = count,
+            characterLimit = limit,
+            remainingCredits = remaining,
+            voiceLibraryWarningBn = voiceWarning,
+            summaryBn = "ElevenLabs [$tier] • বাকি ক্রেডিট: $remaining / $limit ✓",
+          )
+        }
+      }.getOrElse { t ->
+        ElevenLabsAccountStatus(
+          configured = true,
+          reachable = false,
+          summaryBn = "ElevenLabs সংযোগ ব্যর্থ: ${LxrSecretRedactor.redactSecrets(t.message ?: "network error")}",
+        )
+      }
+    lastElevenLabsAccountStatus = status
+    return status
   }
 
   private fun updateActiveStatusLabel(ctx: Context) {
@@ -342,14 +448,20 @@ object RiyaVoiceManager {
     if (quotaText.isBlank()) return false
 
     val cleanVoiceId = voiceId.trim().ifBlank { Store.DEFAULT_ELEVENLABS_VOICE_ID }
-    val encodedVoiceId = Uri.encode(cleanVoiceId)
+    val voiceCandidates = (listOf(cleanVoiceId) + ELEVENLABS_PREMADE_FEMALE_VOICES).distinct()
     val speedVal = currentRate.coerceIn(0.75f, 1.20f)
     val modelsToTry = listOf(Store.DEFAULT_ELEVENLABS_MODEL_ID, Store.ELEVENLABS_FALLBACK_MODEL_ID).distinct()
     val persistedPreferred = cachedElevenPreferredFormat ?: Store.elevenLabsPreferredFormat(ctx)
     val formatsToTry = (resolveElevenLabsFormatOrder(persistedPreferred) + ELEVENLABS_MP3_LOW_BW).distinct()
     var lastErrMsg: String? = null
 
-    fun playElevenBytes(bytes: ByteArray, modelId: String, outputFmt: String, fromCache: Boolean): Boolean {
+    fun playElevenBytes(
+      bytes: ByteArray,
+      modelId: String,
+      outputFmt: String,
+      fromCache: Boolean,
+      usedFallbackVoice: Boolean,
+    ): Boolean {
       if (bytes.size < 64 || seq != speechSeq.get() || (RiyaState.micMuted.value && !allowWhenMicMuted)) return false
       val decoded =
         when {
@@ -357,12 +469,13 @@ object RiyaVoiceManager {
           outputFmt == "pcm_16000" -> DecodedTtsPcm(bytes, 16000, 1)
           else -> decodeCompressedAudioToPcm(ctx, bytes, seq)
         }
+      val voiceNote = if (usedFallbackVoice) " • ফ্রি প্রিমেড ভয়েস" else ""
       if (decoded != null && decoded.pcmBytes.size >= 64) {
         cachedElevenPreferredFormat = outputFmt
         Store.setElevenLabsPreferredFormat(ctx, outputFmt)
         _lastTtsError.value = null
         val cacheBadge = if (fromCache) "ক্যাশ • ০ ক্রেডিট" else "২৪/৭ লো-কোটা"
-        _ttsStatusLabel.value = "ElevenLabs ($modelId • $outputFmt • $cacheBadge)"
+        _ttsStatusLabel.value = "ElevenLabs ($modelId • $outputFmt • $cacheBadge$voiceNote)"
         return playPcmAudio(
           pcm = decoded.pcmBytes,
           sampleRate = decoded.sampleRate,
@@ -377,7 +490,7 @@ object RiyaVoiceManager {
           cachedElevenPreferredFormat = outputFmt
           Store.setElevenLabsPreferredFormat(ctx, outputFmt)
           _lastTtsError.value = null
-          _ttsStatusLabel.value = "ElevenLabs ($modelId • $outputFmt • MP3)"
+          _ttsStatusLabel.value = "ElevenLabs ($modelId • $outputFmt • MP3$voiceNote)"
           return true
         }
       }
@@ -385,97 +498,115 @@ object RiyaVoiceManager {
     }
 
     // 0. Check disk phrase cache first -> instant playback & 0 ElevenLabs credits consumed
-    for (modelId in modelsToTry) {
-      for (outputFmt in formatsToTry) {
-        val key = cacheKeyHash("$cleanVoiceId|$modelId|$outputFmt|${"%.2f".format(speedVal)}|$quotaText")
-        val f = elevenCacheFile(ctx, key, outputFmt)
-        if (f.exists() && f.length() >= 64L) {
-          val cached = runCatching { f.readBytes() }.getOrNull()
-          if (cached != null && playElevenBytes(cached, modelId, outputFmt, fromCache = true)) {
-            runCatching { f.setLastModified(System.currentTimeMillis()) }
-            return true
+    for (candidateVoice in voiceCandidates) {
+      val isFallbackVoice = candidateVoice != cleanVoiceId
+      for (modelId in modelsToTry) {
+        for (outputFmt in formatsToTry) {
+          val key = cacheKeyHash("$candidateVoice|$modelId|$outputFmt|${"%.2f".format(speedVal)}|$quotaText")
+          val f = elevenCacheFile(ctx, key, outputFmt)
+          if (f.exists() && f.length() >= 64L) {
+            val cached = runCatching { f.readBytes() }.getOrNull()
+            if (cached != null && playElevenBytes(cached, modelId, outputFmt, fromCache = true, usedFallbackVoice = isFallbackVoice)) {
+              runCatching { f.setLastModified(System.currentTimeMillis()) }
+              return true
+            }
           }
         }
       }
     }
 
-    for (modelId in modelsToTry) {
-      var modelRejected = false
-      for (outputFmt in formatsToTry) {
-        if (seq != speechSeq.get() || (RiyaState.micMuted.value && !allowWhenMicMuted)) return false
-        val urls =
-          listOf(
-            "https://api.elevenlabs.io/v1/text-to-speech/$encodedVoiceId/stream?optimize_streaming_latency=3&output_format=$outputFmt",
-            "https://api.elevenlabs.io/v1/text-to-speech/$encodedVoiceId?output_format=$outputFmt",
-          )
-        for (reqUrl in urls) {
+    for (candidateVoice in voiceCandidates) {
+      val isFallbackVoice = candidateVoice != cleanVoiceId
+      val encodedVoiceId = Uri.encode(candidateVoice)
+      var switchNextVoice = false
+
+      for (modelId in modelsToTry) {
+        var modelRejected = false
+        for (outputFmt in formatsToTry) {
           if (seq != speechSeq.get() || (RiyaState.micMuted.value && !allowWhenMicMuted)) return false
-          try {
-            val payload =
-              JSONObject()
-                .put("text", quotaText)
-                .put("model_id", modelId)
-                .put(
-                  "voice_settings",
-                  JSONObject()
-                    .put("stability", 0.50)
-                    .put("similarity_boost", 0.80)
-                    .put("style", 0.30)
-                    .put("use_speaker_boost", true)
-                    .put("speed", speedVal.toDouble()),
-                )
-            val req =
-              Request.Builder()
-                .url(reqUrl)
-                .header("xi-api-key", elevenApiKey)
-                .header("Accept", if (outputFmt.startsWith("mp3")) "audio/mpeg" else "application/octet-stream")
-                .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
-                .build()
+          val urls =
+            listOf(
+              "https://api.elevenlabs.io/v1/text-to-speech/$encodedVoiceId/stream?optimize_streaming_latency=3&output_format=$outputFmt",
+              "https://api.elevenlabs.io/v1/text-to-speech/$encodedVoiceId?output_format=$outputFmt",
+            )
+          for (reqUrl in urls) {
+            if (seq != speechSeq.get() || (RiyaState.micMuted.value && !allowWhenMicMuted)) return false
+            try {
+              val payload =
+                JSONObject()
+                  .put("text", quotaText)
+                  .put("model_id", modelId)
+                  .put(
+                    "voice_settings",
+                    JSONObject()
+                      .put("stability", 0.50)
+                      .put("similarity_boost", 0.80)
+                      .put("style", 0.30)
+                      .put("use_speaker_boost", true)
+                      .put("speed", speedVal.toDouble()),
+                  )
+              val req =
+                Request.Builder()
+                  .url(reqUrl)
+                  .header("xi-api-key", elevenApiKey)
+                  .header("Accept", if (outputFmt.startsWith("mp3")) "audio/mpeg" else "application/octet-stream")
+                  .post(payload.toString().toRequestBody("application/json; charset=utf-8".toMediaType()))
+                  .build()
 
-            var tryNextUrl = false
-            ttsHttpClient.newCall(req).execute().use { resp ->
-              if (!resp.isSuccessful) {
-                val rawErr = runCatching { resp.body?.string().orEmpty() }.getOrDefault("")
-                val parsed = parseElevenLabsError(resp.code, rawErr)
-                lastErrMsg = parsed.friendlyMessageBn
-                Log.w(TAG, "ElevenLabs TTS ($modelId / $outputFmt) HTTP ${resp.code}: ${parsed.detailStatus}")
-                if (reqUrl.contains("/stream") && (resp.code == 404 || resp.code == 405 || resp.code == 501)) {
-                  tryNextUrl = true
-                  return@use
+              var tryNextUrl = false
+              ttsHttpClient.newCall(req).execute().use { resp ->
+                if (!resp.isSuccessful) {
+                  val rawErr = runCatching { resp.body?.string().orEmpty() }.getOrDefault("")
+                  val parsed = parseElevenLabsError(resp.code, rawErr)
+                  lastErrMsg = parsed.friendlyMessageBn
+                  Log.w(TAG, "ElevenLabs TTS ($candidateVoice / $modelId / $outputFmt) HTTP ${resp.code}: ${parsed.detailStatus}")
+                  if (reqUrl.contains("/stream") && (resp.code == 404 || resp.code == 405 || resp.code == 501)) {
+                    tryNextUrl = true
+                    return@use
+                  }
+                  if (parsed.isOutputFormatTierBlocked) {
+                    if (cachedElevenPreferredFormat == outputFmt) cachedElevenPreferredFormat = null
+                    return@use
+                  }
+                  if (parsed.isVoiceLibraryTierBlocked || (!parsed.isActualQuotaExhausted && (resp.code == 402 || resp.code == 404))) {
+                    switchNextVoice = true
+                    return@use
+                  }
+                  if (resp.code == 400 || resp.code == 422) {
+                    modelRejected = true
+                    return@use
+                  }
+                  _lastTtsError.value = parsed.friendlyMessageBn
+                  _ttsStatusLabel.value = parsed.friendlyMessageBn
+                  return false
                 }
-                if (parsed.isOutputFormatTierBlocked) {
-                  if (cachedElevenPreferredFormat == outputFmt) cachedElevenPreferredFormat = null
-                  return@use // Try next format immediately
-                }
-                if (resp.code == 400 || resp.code == 422) {
-                  modelRejected = true
-                  return@use
-                }
-                _lastTtsError.value = parsed.friendlyMessageBn
-                _ttsStatusLabel.value = parsed.friendlyMessageBn
-                return false
-              }
 
-              val rawBytes = resp.body?.bytes() ?: return@use
-              if (rawBytes.size < 64 || seq != speechSeq.get()) return@use
-              val cacheKey = cacheKeyHash("$cleanVoiceId|$modelId|$outputFmt|${"%.2f".format(speedVal)}|$quotaText")
-              runCatching {
-                elevenCacheFile(ctx, cacheKey, outputFmt).writeBytes(rawBytes)
-                pruneElevenCacheIfNeeded(ctx)
+                val rawBytes = resp.body?.bytes() ?: return@use
+                if (rawBytes.size < 64 || seq != speechSeq.get()) return@use
+                val cacheKey = cacheKeyHash("$candidateVoice|$modelId|$outputFmt|${"%.2f".format(speedVal)}|$quotaText")
+                runCatching {
+                  elevenCacheFile(ctx, cacheKey, outputFmt).writeBytes(rawBytes)
+                  pruneElevenCacheIfNeeded(ctx)
+                }
+                if (playElevenBytes(rawBytes, modelId, outputFmt, fromCache = false, usedFallbackVoice = isFallbackVoice)) {
+                  if (isFallbackVoice) {
+                    RiyaState.addLog("🎙️ কাস্টম Voice ID ($cleanVoiceId) ফ্রি প্ল্যানে সীমাবদ্ধ — প্রিমেড ভয়েসে ($candidateVoice) চালানো হয়েছে ✓")
+                  }
+                  return true
+                }
+                lastErrMsg = "ElevenLabs অডিও ডিকোড বা প্লে করা যায়নি ($outputFmt)"
               }
-              if (playElevenBytes(rawBytes, modelId, outputFmt, fromCache = false)) {
-                return true
-              }
-              lastErrMsg = "ElevenLabs অডিও ডিকোড বা প্লে করা যায়নি ($outputFmt)"
+              if (switchNextVoice) break
+              if (!tryNextUrl) break
+            } catch (e: Exception) {
+              val safeMsg = LxrSecretRedactor.redactSecrets(e.message ?: "network error")
+              Log.w(TAG, "ElevenLabs TTS ($modelId/$outputFmt) error: $safeMsg")
+              lastErrMsg = "ElevenLabs নেটওয়ার্ক ত্রুটি: $safeMsg"
             }
-            if (!tryNextUrl) break
-          } catch (e: Exception) {
-            val safeMsg = LxrSecretRedactor.redactSecrets(e.message ?: "network error")
-            Log.w(TAG, "ElevenLabs TTS ($modelId/$outputFmt) error: $safeMsg")
-            lastErrMsg = "ElevenLabs নেটওয়ার্ক ত্রুটি: $safeMsg"
           }
+          if (switchNextVoice || modelRejected) break
         }
-        if (modelRejected) break
+        if (switchNextVoice) break
       }
     }
 

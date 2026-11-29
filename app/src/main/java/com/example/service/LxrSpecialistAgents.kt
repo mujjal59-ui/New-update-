@@ -955,6 +955,17 @@ class OrchestratorSpecialistAgent : LxrSpecialistAgent {
   }
 }
 
+data class LxrAgentRuntimeState(
+  val code: LxrAgentCode,
+  val statusLabel: String = "IDLE",
+  val lastTaskPrompt: String = "",
+  val lastLatencyMs: Long = 0L,
+  val lastSucceeded: Boolean? = null,
+  val lastSummaryBn: String = "",
+  val runCount: Int = 0,
+  val lastUpdatedMs: Long = 0L,
+)
+
 object LxrSpecialistRegistry {
   /**
    * All 15 named roles from the Master Upgrade architecture specification:
@@ -1005,6 +1016,11 @@ object LxrSpecialistRegistry {
     )
 
   private val orchestratorAgent: LxrSpecialistAgent = OrchestratorSpecialistAgent()
+  private val runtimeStates =
+    kotlinx.coroutines.flow.MutableStateFlow(
+      LxrAgentCode.entries.associateWith { LxrAgentRuntimeState(code = it) }
+    )
+  val runtimeStatesFlow: kotlinx.coroutines.flow.StateFlow<Map<LxrAgentCode, LxrAgentRuntimeState>> = runtimeStates
 
   fun findById(id: String): LxrSpecialistAgent? {
     val clean = id.trim()
@@ -1021,12 +1037,63 @@ object LxrSpecialistRegistry {
     if (code == LxrAgentCode.ORCHESTRATOR) orchestratorAgent
     else ALL_AGENTS.first { it.id == code.legacyAgentId }
 
+  fun codeForAgentId(agentId: String): LxrAgentCode? =
+    LxrAgentCode.entries.firstOrNull { it.legacyAgentId == agentId || it.name.equals(agentId, ignoreCase = true) }
+
+  fun runtimeStateFor(code: LxrAgentCode): LxrAgentRuntimeState =
+    runtimeStates.value[code] ?: LxrAgentRuntimeState(code = code)
+
+  fun markAgentRunning(code: LxrAgentCode, prompt: String) {
+    val cur = runtimeStates.value.toMutableMap()
+    val prev = cur[code] ?: LxrAgentRuntimeState(code = code)
+    cur[code] =
+      prev.copy(
+        statusLabel = "RUNNING",
+        lastTaskPrompt = prompt.take(120),
+        lastUpdatedMs = System.currentTimeMillis(),
+      )
+    runtimeStates.value = cur
+  }
+
+  fun recordExecution(code: LxrAgentCode, prompt: String, output: AgentExecutionOutput) {
+    val cur = runtimeStates.value.toMutableMap()
+    val prev = cur[code] ?: LxrAgentRuntimeState(code = code)
+    cur[code] =
+      prev.copy(
+        statusLabel = if (output.succeeded) "DONE" else "WARN",
+        lastTaskPrompt = prompt.take(120),
+        lastLatencyMs = output.latencyMs,
+        lastSucceeded = output.succeeded,
+        lastSummaryBn = LxrSecretRedactor.redactSecrets(output.summaryBn).take(300),
+        runCount = prev.runCount + 1,
+        lastUpdatedMs = System.currentTimeMillis(),
+      )
+    runtimeStates.value = cur
+  }
+
   fun executeByCode(
     ctx: Context,
     code: LxrAgentCode,
     taskPrompt: String,
     sharedContext: String = "",
-  ): AgentExecutionOutput = findByCode(code).execute(ctx, taskPrompt, sharedContext)
+  ): AgentExecutionOutput {
+    markAgentRunning(code, taskPrompt)
+    val out =
+      runCatching { findByCode(code).execute(ctx, taskPrompt, sharedContext) }.getOrElse { t ->
+        AgentExecutionOutput(
+          agentId = code.legacyAgentId,
+          agentNameBn = code.titleBn,
+          succeeded = false,
+          summaryBn = "এজেন্ট ত্রুটি (${code.name}): ${LxrSecretRedactor.redactSecrets(t.message.orEmpty())}",
+        )
+      }
+    recordExecution(code, taskPrompt, out)
+    return out
+  }
+
+  fun resetRuntimeStatesForTest() {
+    runtimeStates.value = LxrAgentCode.entries.associateWith { LxrAgentRuntimeState(code = it) }
+  }
 
   fun describeAll15AgentsBn(): String =
     buildString {

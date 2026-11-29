@@ -144,6 +144,31 @@ object LiveSessionConfigBuilder {
   ): Boolean = !micMuted && !blockedByLimit && !suppressingStale
 }
 
+object LxrVoiceListeningController {
+  const val MUTED_STATUS_BN = "মাইক মিউট (Mute)"
+  const val LISTENING_STATUS_BN = "শুনছি বস..."
+
+  fun shouldCaptureMicAudio(micMuted: Boolean, stopped: Boolean): Boolean = !micMuted && !stopped
+
+  fun shouldSendKeepaliveSilenceWhenMuted(): Boolean = false
+
+  fun shouldExecuteToolCall(micMuted: Boolean, stopped: Boolean): Boolean = !micMuted && !stopped
+
+  fun statusTextForState(
+    micMuted: Boolean,
+    ready: Boolean,
+    defaultConnectedStatus: String = LISTENING_STATUS_BN,
+  ): String =
+    when {
+      micMuted -> MUTED_STATUS_BN
+      ready -> defaultConnectedStatus
+      else -> "Connecting…"
+    }
+
+  fun staleSuppressionDeadlineOnMute(micMuted: Boolean, nowMs: Long = System.currentTimeMillis()): Long =
+    if (micMuted) Long.MAX_VALUE else 0L
+}
+
 /**
  * Classifies non-screen background tools so multiple independent tools in a single toolCall batch
  * execute concurrently via parallelToolExec while screen/UI tools stay strictly serialized.
@@ -502,17 +527,24 @@ class GeminiLive(private val ctx: Context) {
       audioPlaybackEpoch.incrementAndGet()
       waitingServerReply = false
       pendingVoiceDelayUntilMs = 0L
-      suppressStaleUntilMs = System.currentTimeMillis() + 2400L
+      suppressStaleUntilMs = Long.MAX_VALUE
       activeTurnHasStartedOutput = false
       currentTurnReceivedFirstChunk = false
       currentTurnEntry = null
       activeTurnProducedVoiceReply = false
       elevenSpeechPendingOrPlaying = false
+      pendingAudioChunks.set(0)
       uText.setLength(0)
       pText.setLength(0)
+      synchronized(recLock) {
+        val r = rec
+        if (r != null && r.state == AudioRecord.STATE_INITIALIZED && r.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+          runCatching { r.stop() }
+        }
+      }
       pauseTrackForMuteLocked()
       RiyaVoiceManager.stopSpeaking()
-      if (!stopped) RiyaState.status.value = "মাইক মিউট (Mute)"
+      if (!stopped) RiyaState.status.value = LxrVoiceListeningController.MUTED_STATUS_BN
     } else {
       suppressStaleUntilMs = 0L
       micMuteUntilMs = 0L
@@ -528,8 +560,14 @@ class GeminiLive(private val ctx: Context) {
       pendingAudioChunks.set(0)
       uText.setLength(0)
       pText.setLength(0)
-      micNoiseSuppressor.reset()
+      micNoiseSuppressor.reset(initialFloor = 38.0)
       micUnmuteEpoch.incrementAndGet()
+      synchronized(recLock) {
+        val r = rec
+        if (!stopped && r != null && r.state == AudioRecord.STATE_INITIALIZED && r.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+          runCatching { r.startRecording() }
+        }
+      }
       synchronized(trackLock) {
         val t = track
         if (!stopped && t != null && t.state == AudioTrack.STATE_INITIALIZED) {
@@ -540,7 +578,7 @@ class GeminiLive(private val ctx: Context) {
         }
       }
       if (!stopped) {
-        RiyaState.status.value = if (ready) "শুনছি বস..." else "Connecting…"
+        RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready)
       }
     }
   }
@@ -1629,7 +1667,7 @@ class GeminiLive(private val ctx: Context) {
       return
     }
     waitingServerReply = false
-    suppressStaleUntilMs = 0L
+    suppressStaleUntilMs = if (RiyaState.micMuted.value) Long.MAX_VALUE else 0L
     activeTurnHasStartedOutput = false
     activeTurnProducedVoiceReply = false
     activeTurnBlockedByLimit = false
@@ -1637,7 +1675,9 @@ class GeminiLive(private val ctx: Context) {
     try {
       ws?.cancel()
     } catch (_: Exception) {}
-    if (failCount == 0) {
+    if (RiyaState.micMuted.value) {
+      RiyaState.status.value = LxrVoiceListeningController.MUTED_STATUS_BN
+    } else if (failCount == 0) {
       RiyaState.status.value = "Connecting…"
     }
     val url =
@@ -1751,8 +1791,9 @@ class GeminiLive(private val ctx: Context) {
     val hasNet = NetworkStabilityGuard.hasValidatedInternet(cm)
     RiyaState.status.value =
       when {
+        RiyaState.micMuted.value -> LxrVoiceListeningController.MUTED_STATUS_BN
         !hasNet -> "ইন্টারনেট সংযোগের অপেক্ষায়…"
-        failCount <= 2 -> "শুনছি বস..."
+        failCount <= 2 -> LxrVoiceListeningController.LISTENING_STATUS_BN
         else -> "পুনরায় সংযোগ হচ্ছে…"
       }
     if (pending) return
@@ -2317,6 +2358,14 @@ class GeminiLive(private val ctx: Context) {
         }
       }
       j.optJSONObject("toolCall")?.optJSONArray("functionCalls")?.let { fc ->
+        if (!LxrVoiceListeningController.shouldExecuteToolCall(RiyaState.micMuted.value, stopped)) {
+          interruptSpeakerForBoss()
+          RiyaVoiceManager.stopSpeaking()
+          if (!stopped && RiyaState.micMuted.value) {
+            RiyaState.status.value = LxrVoiceListeningController.MUTED_STATUS_BN
+          }
+          return@let
+        }
         hadCommandOrToolThisTurn = true
         waitingServerReply = false
         suppressStaleUntilMs = 0L
@@ -2325,6 +2374,9 @@ class GeminiLive(private val ctx: Context) {
         LxrFloatingOverlayManager.cancelPendingHide()
         toolExec.execute {
           try {
+            if (!LxrVoiceListeningController.shouldExecuteToolCall(RiyaState.micMuted.value, stopped)) {
+              return@execute
+            }
             isExecutingTool = true
             activeWorkStartedAtMs = System.currentTimeMillis()
             val count = fc.length()
@@ -2389,6 +2441,9 @@ class GeminiLive(private val ctx: Context) {
                     .put("name", nm)
                     .put("response", JSONObject().put("result", r))
               }
+            }
+            if (!LxrVoiceListeningController.shouldExecuteToolCall(RiyaState.micMuted.value, stopped)) {
+              return@execute
             }
             val out = JSONArray()
             for (i in 0 until count) {
@@ -4119,34 +4174,12 @@ class GeminiLive(private val ctx: Context) {
           var lastSeenUnmuteEpoch = micUnmuteEpoch.get()
           while (!stopped) {
             val activeRec = synchronized(recLock) { rec } ?: break
-            val n =
-              try {
-                if (activeRec.state == AudioRecord.STATE_INITIALIZED) activeRec.read(buf, 0, buf.size)
-                else -1
-              } catch (_: Throwable) {
-                -1
-              }
-            if (n < 0) {
-              if (stopped) break
-              recReadFailures++
-              if (recReadFailures > 5) break
-              Thread.sleep(180L)
-              try {
-                val old = synchronized(recLock) { rec }
-                runCatching { old?.stop() }
-                runCatching { old?.release() }
-                val fresh = createBestAudioRecord(min)
-                if (usingBtAudio) findBluetoothInputDevice()?.let { fresh.setPreferredDevice(it) }
-                else findBuiltInMicDevice()?.let { fresh.setPreferredDevice(it) }
-                fresh.startRecording()
-                synchronized(recLock) { rec = fresh }
-              } catch (_: Throwable) {}
-              continue
-            }
-            recReadFailures = 0
-            if (RiyaState.micMuted.value) {
+            if (!LxrVoiceListeningController.shouldCaptureMicAudio(RiyaState.micMuted.value, stopped)) {
               wasMicMutedInLoop = true
-              buf.fill(0, 0, n.coerceAtLeast(0))
+              if (activeRec.state == AudioRecord.STATE_INITIALIZED && activeRec.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+                runCatching { activeRec.stop() }
+              }
+              buf.fill(0)
               lastVoiceMs = 0L
               bossActiveSpeechThisTurn = false
               sentSpeechChunksThisTurn = 0
@@ -4154,7 +4187,6 @@ class GeminiLive(private val ctx: Context) {
               lastBossVerifiedAtMs = 0L
               preRollRing.clear()
               bargeVerifyStream.reset()
-              silentFrameCounter++
               if (gateState != 0) {
                 gateState = 0
                 onsetChunks.clear()
@@ -4163,13 +4195,10 @@ class GeminiLive(private val ctx: Context) {
                 consecutiveRejects = 0
                 rejectedSpeechChunks = 0
               }
-              // Keep steady zero-PCM clock (~100ms) while muted without sending audioStreamEnd:true (fixes all 4 voice models)
-              if (ready && !stopped && (ws?.queueSize() ?: 0L) < 48_000L && silentFrameCounter % 2 == 0) {
-                sendAudioPcm(zeroSilence, zeroSilence.size)
+              if (RiyaState.status.value != LxrVoiceListeningController.MUTED_STATUS_BN) {
+                RiyaState.status.value = LxrVoiceListeningController.MUTED_STATUS_BN
               }
-              if (RiyaState.status.value != "মাইক মিউট (Mute)") {
-                RiyaState.status.value = "মাইক মিউট (Mute)"
-              }
+              Thread.sleep(60L)
               continue
             }
             val currentUnmuteEpoch = micUnmuteEpoch.get()
@@ -4190,8 +4219,42 @@ class GeminiLive(private val ctx: Context) {
               verifyStream.reset()
               consecutiveRejects = 0
               rejectedSpeechChunks = 0
-              micNoiseSuppressor.reset()
+              micNoiseSuppressor.reset(initialFloor = 38.0)
+              if (activeRec.state == AudioRecord.STATE_INITIALIZED) {
+                if (activeRec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+                  runCatching { activeRec.startRecording() }
+                }
+                if (usingBtAudio) findBluetoothInputDevice()?.let { activeRec.setPreferredDevice(it) }
+                else findBuiltInMicDevice()?.let { activeRec.setPreferredDevice(it) }
+                // Drain 1 residual buffer so hardware click/pop after unmuting does not block Boss speech
+                runCatching { activeRec.read(buf, 0, buf.size) }
+              }
             }
+            val n =
+              try {
+                if (activeRec.state == AudioRecord.STATE_INITIALIZED) activeRec.read(buf, 0, buf.size)
+                else -1
+              } catch (_: Throwable) {
+                -1
+              }
+            if (n < 0) {
+              if (stopped) break
+              recReadFailures++
+              if (recReadFailures > 5) break
+              Thread.sleep(180L)
+              try {
+                val old = synchronized(recLock) { rec }
+                runCatching { old?.stop() }
+                runCatching { old?.release() }
+                val fresh = createBestAudioRecord(min)
+                if (usingBtAudio) findBluetoothInputDevice()?.let { fresh.setPreferredDevice(it) }
+                else findBuiltInMicDevice()?.let { fresh.setPreferredDevice(it) }
+                if (!RiyaState.micMuted.value) fresh.startRecording()
+                synchronized(recLock) { rec = fresh }
+              } catch (_: Throwable) {}
+              continue
+            }
+            recReadFailures = 0
             if (n > 0 && ready && !stopped && (ws?.queueSize() ?: 0L) < 48_000L) {
               val now = System.currentTimeMillis()
               if (now - lastVmRefreshAt > 400L) {

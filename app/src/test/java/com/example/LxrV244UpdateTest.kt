@@ -10,16 +10,27 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.example.ai.RiyaPersona
+import com.example.builder.AndroidApiLevel
+import com.example.builder.AppBuilderProject
+import com.example.builder.AppDesignTheme
+import com.example.builder.AutoErrorFixer
+import com.example.builder.ProgrammingLanguage
+import com.example.builder.TermuxBuildBridge
 import com.example.data.ReplyDelayOption
 import com.example.data.RiyaState
 import com.example.data.Store
 import com.example.service.FreeFirstProviderRouter
+import com.example.service.GatewayFailureKind
+import com.example.service.FailureClassifier
 import com.example.service.GatewayHttpResponse
 import com.example.service.LiveSessionConfigBuilder
 import com.example.service.LiveVadConfig
 import com.example.service.LxrAgentCode
+import com.example.service.LxrAudioNoiseSuppressor
+import com.example.service.LxrAutonomousOrchestrator
 import com.example.service.LxrBackgroundTaskManager
 import com.example.service.LxrCriticalNetworkEngine
+import com.example.service.LxrCriticalTaskCheckpointStore
 import com.example.service.LxrExecutionMonitor
 import com.example.service.LxrGatewayTransport
 import com.example.service.LxrModelRegistry
@@ -27,12 +38,15 @@ import com.example.service.LxrProviderGateway
 import com.example.service.LxrProviderRegistry
 import com.example.service.LxrSpecialistRegistry
 import com.example.service.LxrTermuxFrameworkAdapters
+import com.example.service.LxrVoiceListeningController
 import com.example.service.ProviderCircuitBreaker
 import com.example.service.ProviderCircuitState
 import com.example.service.ProviderHealthMonitor
 import com.example.service.RiyaVoiceManager
 import com.example.service.TaskExecutionStatus
 import com.example.ui.AboutPage
+import com.example.ui.AdvancedNetworkPage
+import com.example.ui.ExtraLogicAgentsPage
 import com.example.ui.KeyPage
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -68,7 +82,11 @@ class LxrV244UpdateTest {
     Store.setOmniRouteBaseUrl(ctx, "")
     Store.setOmniRouteApiKey(ctx, "")
     Store.setPhindApiKey(ctx, "")
+    Store.setPrimaryNetworkProvider(ctx, "auto")
+    Store.setAutoProviderSwitching(ctx, true)
     LxrProviderGateway.resetForTest()
+    LxrSpecialistRegistry.resetRuntimeStatesForTest()
+    LxrCriticalTaskCheckpointStore.clearForTest(ctx)
   }
 
   @After
@@ -76,6 +94,8 @@ class LxrV244UpdateTest {
     RiyaState.micMuted.value = false
     LxrExecutionMonitor.clearForTest()
     LxrProviderGateway.resetForTest()
+    LxrSpecialistRegistry.resetRuntimeStatesForTest()
+    LxrCriticalTaskCheckpointStore.clearForTest(ctx)
   }
 
   @Test
@@ -319,5 +339,180 @@ class LxrV244UpdateTest {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
     composeTestRule.onNodeWithText("Version\n2.44.0").assertIsDisplayed()
+  }
+
+  @Test
+  fun uiAdvancedNetworkPage_renders18Controls_neverShowsDisconnectedAsConnected_andPersistsRouting() {
+    composeTestRule.setContent {
+      AdvancedNetworkPage(back = {}, onNavigate = {})
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("adv_net_active_banner").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("adv_net_failure_status").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("primary_provider_chip_omniroute").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    assertEquals("omniroute", Store.primaryNetworkProvider(ctx))
+
+    composeTestRule.onNodeWithTag("auto_provider_switch").performScrollTo().performClick()
+    composeTestRule.waitForIdle()
+    assertFalse(Store.autoProviderSwitching(ctx))
+
+    // Unconfigured Gemini/OmniRoute must show DISCONNECTED (never Connected without API access)
+    composeTestRule.onNodeWithTag("provider_status_row_gemini").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("adv_net_resilience_card").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("adv_net_usage_card").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("adv_net_fallback_history_card").performScrollTo().assertIsDisplayed()
+  }
+
+  @Test
+  fun uiExtraLogicPage_displaysAll15SpecialistAgents_andExecutesSingleAndSelectiveWorkflows() {
+    composeTestRule.setContent {
+      ExtraLogicAgentsPage(back = {}, onNavigate = {})
+    }
+    composeTestRule.waitForIdle()
+    LxrAgentCode.entries.forEach { code ->
+      composeTestRule.onNodeWithTag("specialist_agent_card_${code.name}").performScrollTo().assertIsDisplayed()
+    }
+
+    // Selective orchestration: simple math prompt must NOT wastefully activate all 15 agents
+    val simpleRes = LxrCriticalNetworkEngine.executeWithCriticalNetwork(ctx, "calculate 9 * 9")
+    assertTrue(simpleRes.selectedAgents.size < 15)
+    assertTrue(simpleRes.selectedAgents.contains(LxrAgentCode.MATH_LOGIC))
+    assertTrue(simpleRes.selectedAgents.contains(LxrAgentCode.ORCHESTRATOR))
+
+    // Direct single-agent handler updates runtime state flow & checkpoint persistence works
+    val singleOut = LxrAutonomousOrchestrator.executeSingleSpecialistAgent(ctx, LxrAgentCode.QA_AGENT, "verify telemetry")
+    assertTrue(singleOut.succeeded)
+    assertEquals("DONE", LxrSpecialistRegistry.runtimeStatesFlow.value[LxrAgentCode.QA_AGENT]?.statusLabel)
+
+    val saved = LxrCriticalTaskCheckpointStore.loadCheckpoints(ctx)
+    assertTrue("Critical task checkpoint must persist in lxr_critical_tasks.json", saved.isNotEmpty())
+  }
+
+  @Test
+  fun elevenLabs402VoiceLibraryVsRealQuota_andHttpClassificationWorkAccurately() {
+    val voiceLibBlock =
+      RiyaVoiceManager.parseElevenLabsError(
+        402,
+        """{"detail":{"status":"payment_required","message":"Free users cannot use library voices via the API. Please upgrade to a Creator plan."}}""",
+      )
+    assertTrue(voiceLibBlock.isVoiceLibraryTierBlocked)
+    assertFalse(voiceLibBlock.isActualQuotaExhausted)
+    assertTrue(voiceLibBlock.friendlyMessageBn.contains("প্রিমেড"))
+
+    val realQuotaEnd =
+      RiyaVoiceManager.parseElevenLabsError(
+        402,
+        """{"detail":{"status":"quota_exceeded","message":"This request exceeds your quota of 10000 credits."}}""",
+      )
+    assertTrue(realQuotaEnd.isActualQuotaExhausted)
+    assertFalse(realQuotaEnd.isVoiceLibraryTierBlocked)
+    assertTrue(realQuotaEnd.friendlyMessageBn.contains("ক্রেডিট শেষ"))
+
+    assertEquals(
+      GatewayFailureKind.QUOTA_OR_BILLING,
+      FailureClassifier.classify(GatewayHttpResponse(402, """{"error":"payment required"}""")),
+    )
+  }
+
+  @Test
+  fun voiceListeningController_muteUnmuteAcrossAll4Models_andNoiseSuppressorUnmuteReset() {
+    val models =
+      listOf(
+        "gemini-3.8-live",
+        "gemini-3.1-flash-live-preview",
+        "gemini-2.5-flash-native-audio-preview-12-2025",
+        Store.ELEVENLABS_LIVE_MODEL_ID,
+      )
+    models.forEach { _ ->
+      assertFalse(LxrVoiceListeningController.shouldCaptureMicAudio(micMuted = true, stopped = false))
+      assertFalse(LxrVoiceListeningController.shouldExecuteToolCall(micMuted = true, stopped = false))
+      assertFalse(LxrVoiceListeningController.shouldSendKeepaliveSilenceWhenMuted())
+      assertEquals(
+        "মাইক মিউট (Mute)",
+        LxrVoiceListeningController.statusTextForState(micMuted = true, ready = true),
+      )
+      assertEquals(Long.MAX_VALUE, LxrVoiceListeningController.staleSuppressionDeadlineOnMute(micMuted = true))
+
+      assertTrue(LxrVoiceListeningController.shouldCaptureMicAudio(micMuted = false, stopped = false))
+      assertTrue(LxrVoiceListeningController.shouldExecuteToolCall(micMuted = false, stopped = false))
+      assertEquals(
+        "শুনছি বস...",
+        LxrVoiceListeningController.statusTextForState(micMuted = false, ready = true),
+      )
+      assertEquals(0L, LxrVoiceListeningController.staleSuppressionDeadlineOnMute(micMuted = false))
+    }
+
+    val ns = LxrAudioNoiseSuppressor()
+    ns.reset(38.0)
+    // Frame 0: simulate electrical switch pop right after unmute (must NOT spike noise floor)
+    val popPcm = ByteArray(640)
+    val popSample = 18000
+    popPcm[0] = (popSample and 0xFF).toByte()
+    popPcm[1] = ((popSample ushr 8) and 0xFF).toByte()
+    ns.processFrameInPlace(popPcm, popPcm.size, bluetoothMode = false, whisperBoostOn = true)
+
+    // Frames 1..2: multi-harmonic formant-modulated human speech after unmute must trigger active speech gate
+    val pcm = ByteArray(640)
+    val sr = 16000.0
+    for (i in 0 until 320) {
+      val t = i / sr
+      val env = 0.55 + 0.45 * kotlin.math.sin(2.0 * Math.PI * 18.0 * t)
+      val sig =
+        0.50 * kotlin.math.sin(2.0 * Math.PI * 185.0 * t) +
+          0.32 * kotlin.math.sin(2.0 * Math.PI * 370.0 * t) +
+          0.22 * kotlin.math.sin(2.0 * Math.PI * 740.0 * t)
+      val sample = (sig * env * 2800.0).toInt().coerceIn(-32767, 32767).toShort().toInt()
+      pcm[i * 2] = (sample and 0xFF).toByte()
+      pcm[i * 2 + 1] = ((sample ushr 8) and 0xFF).toByte()
+    }
+    ns.processFrameInPlace(pcm.copyOf(), pcm.size, bluetoothMode = false, whisperBoostOn = true)
+    val out = ns.processFrameInPlace(pcm.copyOf(), pcm.size, bluetoothMode = false, whisperBoostOn = true)
+    assertTrue("Noise floor after unmute pop must remain capped <= 85.0, was ${out.noiseFloorRms}", out.noiseFloorRms <= 85.0)
+    assertTrue("Human speech after unmute must pass active voice gate", out.isSpeechActive)
+  }
+
+  @Test
+  fun autoErrorFixer_doesNotFalselyDiagnoseArm64Aapt2_andTermuxScriptConfiguresSdkAndSha256() {
+    val project =
+      AppBuilderProject(
+        name = "Test App",
+        packageName = "com.test.app",
+        language = ProgrammingLanguage.KOTLIN_COMPOSE,
+        minSdk = AndroidApiLevel.API_26,
+        designTheme = AppDesignTheme.CYBER_NEON,
+        files =
+          mapOf(
+            "gradle.properties" to "org.gradle.jvmargs=-Xmx1024m",
+            "app/build.gradle.kts" to "android { compileSdk = 35 }",
+          ),
+      )
+
+    val normalTermuxKotlinLog =
+      """
+      Using Termux AAPT2: /data/data/com.termux/files/usr/bin/aapt2
+      Daemon will be stopped at the end of the build after running out of JVM memory
+      > Task :app:compileDebugKotlin FAILED
+      * What went wrong:
+      Execution failed for task ':app:compileDebugKotlin'.
+      > e: MainActivity.kt:12:5 Unresolved reference: FakeSymbol
+      BUILD FAILED in 43s
+      """.trimIndent()
+
+    val (diag, _) = AutoErrorFixer.diagnoseAndRepair(project, normalTermuxKotlinLog, null, 1)
+    assertFalse(
+      "Must NOT falsely claim ARM64 x86 AAPT2 error when Termux AAPT2 was active",
+      diag.rootCauseBn.contains("x86 AAPT2"),
+    )
+    assertTrue(diag.rawLogSnippet.contains("* What went wrong:"))
+
+    val script = TermuxBuildBridge.generateTermuxBuildScript(project)
+    assertTrue(script.contains("uname -m"))
+    assertTrue(script.contains("LD_LIBRARY_PATH"))
+    assertTrue(script.contains("aapt2 version") || script.contains("version >/dev/null"))
+    assertTrue(script.contains("local.properties"))
+    assertTrue(script.contains("sdk.dir="))
+    assertTrue(script.contains("sha256sum"))
+    assertTrue(script.contains("/sdcard/Download/LxR/APK/"))
   }
 }

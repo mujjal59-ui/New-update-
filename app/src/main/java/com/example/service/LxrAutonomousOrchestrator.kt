@@ -1,6 +1,7 @@
 package com.example.service
 
 import android.content.Context
+import com.example.data.Store
 import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -104,30 +105,71 @@ object LxrAutonomousOrchestrator {
 
     val tier = classifyComplexity(cleanPrompt)
     val agents = selectAgents(cleanPrompt, tier)
+    val taskId = "task_" + java.util.UUID.randomUUID().toString().take(8)
+    val selectedCodes = agents.mapNotNull { LxrSpecialistRegistry.codeForAgentId(it.id) }
+
+    LxrSpecialistRegistry.markAgentRunning(LxrAgentCode.ORCHESTRATOR, cleanPrompt)
+    LxrCriticalTaskCheckpointStore.saveCheckpoint(
+      ctx,
+      CriticalTaskCheckpoint(
+        taskId = taskId,
+        prompt = cleanPrompt,
+        stepLabel = "ORCHESTRATOR_ROUTING",
+        completedAgents = listOf(LxrAgentCode.ORCHESTRATOR.name),
+        pendingAgents = agents.map { it.id },
+        partialSummary = "নির্বাচিত এজেন্ট: ${agents.joinToString(", ") { it.id }}",
+        status = TaskExecutionStatus.ROUTING.name,
+        updatedAtMs = System.currentTimeMillis(),
+      ),
+    )
 
     val outputs =
       runBlocking(Dispatchers.IO + SupervisorJob()) {
         agents.map { agent ->
           async {
-            withTimeoutOrNull(18_000L) {
-              runCatching { agent.execute(ctx, cleanPrompt, screenContext) }
-                .getOrElse { t ->
-                  AgentExecutionOutput(
-                    agentId = agent.id,
-                    agentNameBn = agent.displayNameBn,
-                    succeeded = false,
-                    summaryBn = "এজেন্ট ত্রুটি (${agent.id}): ${LxrSecretRedactor.redactSecrets(t.message.orEmpty())}",
-                  )
-                }
-            } ?: AgentExecutionOutput(
-              agentId = agent.id,
-              agentNameBn = agent.displayNameBn,
-              succeeded = false,
-              summaryBn = "${agent.displayNameBn} সময়সীমা অতিক্রম করেছে (Timeout)।",
-            )
+            val mappedCode = LxrSpecialistRegistry.codeForAgentId(agent.id)
+            if (mappedCode != null) LxrSpecialistRegistry.markAgentRunning(mappedCode, cleanPrompt)
+            var out =
+              withTimeoutOrNull(18_000L) {
+                runCatching { agent.execute(ctx, cleanPrompt, screenContext) }
+                  .getOrElse { t ->
+                    AgentExecutionOutput(
+                      agentId = agent.id,
+                      agentNameBn = agent.displayNameBn,
+                      succeeded = false,
+                      summaryBn = "এজেন্ট ত্রুটি (${agent.id}): ${LxrSecretRedactor.redactSecrets(t.message.orEmpty())}",
+                    )
+                  }
+              } ?: AgentExecutionOutput(
+                agentId = agent.id,
+                agentNameBn = agent.displayNameBn,
+                succeeded = false,
+                summaryBn = "${agent.displayNameBn} সময়সীমা অতিক্রম করেছে (Timeout)।",
+              )
+            // Single targeted retry for transient failures when not missing API keys
+            if (!out.succeeded && !out.summaryBn.contains("API Key", ignoreCase = true) && !out.summaryBn.contains("No configured", ignoreCase = true)) {
+              out =
+                withTimeoutOrNull(14_000L) {
+                  runCatching { agent.execute(ctx, cleanPrompt, screenContext) }.getOrElse { out }
+                } ?: out
+            }
+            if (mappedCode != null) LxrSpecialistRegistry.recordExecution(mappedCode, cleanPrompt, out)
+            out
           }
         }.awaitAll()
       }
+
+    LxrSpecialistRegistry.recordExecution(
+      LxrAgentCode.ORCHESTRATOR,
+      cleanPrompt,
+      AgentExecutionOutput(
+        agentId = "autonomous_orchestrator",
+        agentNameBn = LxrAgentCode.ORCHESTRATOR.titleBn,
+        succeeded = outputs.any { it.succeeded },
+        summaryBn = "সমন্বিত এজেন্ট (${agents.size}টি): ${agents.joinToString(", ") { it.id }}",
+        latencyMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L),
+      ),
+    )
 
     val combinedRaw =
       buildString {
@@ -140,13 +182,39 @@ object LxrAutonomousOrchestrator {
       }.trim()
 
     val critiqueAgent = VerificationCritiqueGateAgent()
+    LxrSpecialistRegistry.markAgentRunning(LxrAgentCode.QA_AGENT, cleanPrompt)
     val gateResult = critiqueAgent.execute(ctx, cleanPrompt, combinedRaw)
+    LxrSpecialistRegistry.recordExecution(LxrAgentCode.QA_AGENT, cleanPrompt, gateResult)
+
     val docAgent = DocumentationSummaryAgent()
     val docInput =
       if (gateResult.findings.isEmpty()) combinedRaw
       else "$combinedRaw\n\n🛡️ ${gateResult.summaryBn}"
+    LxrSpecialistRegistry.markAgentRunning(LxrAgentCode.TECH_DOCS, cleanPrompt)
     val finalDoc = docAgent.execute(ctx, cleanPrompt, docInput)
+    LxrSpecialistRegistry.recordExecution(LxrAgentCode.TECH_DOCS, cleanPrompt, finalDoc)
     val totalMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+
+    val finalCheckpointStatus =
+      when {
+        outputs.isEmpty() -> TaskExecutionStatus.FAILED.name
+        gateResult.succeeded && outputs.all { it.succeeded } -> TaskExecutionStatus.COMPLETED.name
+        outputs.any { it.succeeded } -> TaskExecutionStatus.PARTIALLY_COMPLETED.name
+        else -> TaskExecutionStatus.FAILED.name
+      }
+    LxrCriticalTaskCheckpointStore.saveCheckpoint(
+      ctx,
+      CriticalTaskCheckpoint(
+        taskId = taskId,
+        prompt = cleanPrompt,
+        stepLabel = "QA_VERIFIED_DONE",
+        completedAgents = (selectedCodes.map { it.name } + listOf(LxrAgentCode.QA_AGENT.name, LxrAgentCode.TECH_DOCS.name)).distinct(),
+        pendingAgents = emptyList(),
+        partialSummary = finalDoc.summaryBn.take(400),
+        status = finalCheckpointStatus,
+        updatedAtMs = System.currentTimeMillis(),
+      ),
+    )
 
     if (recordInMonitor) {
       runCatching {
@@ -173,6 +241,33 @@ object LxrAutonomousOrchestrator {
     )
   }
 
+  fun executeSingleSpecialistAgent(
+    ctx: Context,
+    code: LxrAgentCode,
+    prompt: String,
+    sharedContext: String = "",
+  ): AgentExecutionOutput {
+    val cleanPrompt = prompt.trim().ifBlank { "${code.name}: সেলফ-ডায়াগনস্টিক ও সক্ষমতা পরীক্ষা করো" }
+    val recvMs = System.currentTimeMillis()
+    val out = LxrSpecialistRegistry.executeByCode(ctx, code, cleanPrompt, sharedContext)
+    val status = if (out.succeeded) TaskExecutionStatus.COMPLETED else TaskExecutionStatus.FAILED
+    LxrExecutionMonitor.record(
+      LxrExecutionTelemetryRecord(
+        taskId = "agent_${code.name.lowercase(Locale.ROOT)}_" + java.util.UUID.randomUUID().toString().take(6),
+        receivedTimeMs = recvMs,
+        startTimeMs = recvMs,
+        selectedAgents = listOf(code),
+        selectedProvider = LxrProviderGateway.activeProviderDisplayId,
+        selectedModel = Store.extraCriticalModel(ctx),
+        status = status,
+        verificationResult = out.summaryBn.take(160),
+        totalDurationMs = out.latencyMs.coerceAtLeast(1L),
+        failureReason = if (!out.succeeded) out.summaryBn.take(140) else null,
+      )
+    )
+    return out
+  }
+
   private fun matchesKeyword(lower: String, kw: String): Boolean {
     if (kw.length <= 4 && kw.all { it.isLetter() && it.code < 128 }) {
       return Regex("""\b${Regex.escape(kw)}\b""").containsMatchIn(lower)
@@ -191,6 +286,87 @@ object LxrAutonomousOrchestrator {
       }
     }
     return count
+  }
+}
+
+data class CriticalTaskCheckpoint(
+  val taskId: String,
+  val prompt: String,
+  val stepLabel: String,
+  val completedAgents: List<String>,
+  val pendingAgents: List<String>,
+  val partialSummary: String,
+  val status: String,
+  val updatedAtMs: Long,
+)
+
+object LxrCriticalTaskCheckpointStore {
+  private const val FILE_NAME = "lxr_critical_tasks.json"
+  private val lock = Any()
+
+  private fun fileFor(ctx: Context): java.io.File = java.io.File(ctx.filesDir, FILE_NAME)
+
+  fun saveCheckpoint(ctx: Context, cp: CriticalTaskCheckpoint) {
+    synchronized(lock) {
+      runCatching {
+        val current = loadCheckpoints(ctx).filterNot { it.taskId == cp.taskId }.toMutableList()
+        current.add(0, cp)
+        val capped = current.take(20)
+        val arr = org.json.JSONArray()
+        capped.forEach { item ->
+          arr.put(
+            org.json.JSONObject()
+              .put("taskId", item.taskId)
+              .put("prompt", item.prompt)
+              .put("stepLabel", item.stepLabel)
+              .put("completedAgents", org.json.JSONArray(item.completedAgents))
+              .put("pendingAgents", org.json.JSONArray(item.pendingAgents))
+              .put("partialSummary", LxrSecretRedactor.redactSecrets(item.partialSummary))
+              .put("status", item.status)
+              .put("updatedAtMs", item.updatedAtMs)
+          )
+        }
+        fileFor(ctx).writeText(arr.toString(), Charsets.UTF_8)
+      }
+    }
+  }
+
+  fun loadCheckpoints(ctx: Context): List<CriticalTaskCheckpoint> {
+    synchronized(lock) {
+      return runCatching {
+        val f = fileFor(ctx)
+        if (!f.exists()) return@runCatching emptyList()
+        val arr = org.json.JSONArray(f.readText(Charsets.UTF_8))
+        (0 until arr.length()).mapNotNull { idx ->
+          val o = arr.optJSONObject(idx) ?: return@mapNotNull null
+          fun listOfStrings(key: String): List<String> {
+            val a = o.optJSONArray(key) ?: return emptyList()
+            return (0 until a.length()).mapNotNull { i -> a.optString(i).takeIf { it.isNotBlank() } }
+          }
+          CriticalTaskCheckpoint(
+            taskId = o.optString("taskId"),
+            prompt = o.optString("prompt"),
+            stepLabel = o.optString("stepLabel"),
+            completedAgents = listOfStrings("completedAgents"),
+            pendingAgents = listOfStrings("pendingAgents"),
+            partialSummary = o.optString("partialSummary"),
+            status = o.optString("status"),
+            updatedAtMs = o.optLong("updatedAtMs"),
+          )
+        }
+      }.getOrDefault(emptyList())
+    }
+  }
+
+  fun resumeInterruptedTask(ctx: Context, taskId: String): CriticalNetworkResult? {
+    val cp = loadCheckpoints(ctx).firstOrNull { it.taskId == taskId } ?: return null
+    return LxrCriticalNetworkEngine.executeWithCriticalNetwork(ctx, cp.prompt)
+  }
+
+  fun clearForTest(ctx: Context) {
+    synchronized(lock) {
+      runCatching { fileFor(ctx).delete() }
+    }
   }
 }
 

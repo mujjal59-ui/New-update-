@@ -21,13 +21,40 @@ enum class ProviderCircuitState {
 
 enum class GatewayFailureKind(val retryableSameRoute: Boolean, val shouldFailover: Boolean, val labelBn: String) {
   AUTH_INVALID(false, true, "API Key অনুমোদিত নয় বা সীমিত (401/403)"),
+  QUOTA_OR_BILLING(false, true, "প্ল্যান কোটা বা বিলিং সীমা (402)"),
   RATE_LIMITED(true, true, "রেট লিমিট বা কোটা পূর্ণ (429)"),
-  MODEL_NOT_FOUND(false, true, "মডেল পাওয়া যায়নি (404)"),
+  MODEL_NOT_FOUND(false, true, "মডেল পাওয়া যায়নি বা নিষ্ক্রিয় (404)"),
   SERVER_ERROR(true, true, "সার্ভার সাময়িক ব্যস্ত (5xx)"),
   TIMEOUT_OR_NETWORK(true, true, "নেটওয়ার্ক টাইমআউট বা সংযোগ বিচ্ছিন্ন"),
   BAD_RESPONSE(false, true, "অসম্পূর্ণ বা অগ্রহণযোগ্য রেসপন্স"),
   CIRCUIT_OPEN(false, true, "সার্কিট ব্রেকার কুলডাউনে আছে"),
 }
+
+data class FallbackHistoryEntry(
+  val fromProviderId: String,
+  val toProviderId: String,
+  val reasonBn: String,
+  val httpCode: Int,
+  val timestampMs: Long,
+)
+
+data class ModelAvailabilityReport(
+  val reachable: Boolean,
+  val httpCode: Int,
+  val discoveredModels: List<String>,
+  val generateContentModels: List<String>,
+  val latencyMs: Long,
+  val summaryBn: String,
+)
+
+data class ProviderConnectionTestResult(
+  val providerKey: String,
+  val configured: Boolean,
+  val connected: Boolean,
+  val httpCode: Int,
+  val latencyMs: Long,
+  val messageBn: String,
+)
 
 data class ProviderHealthMetrics(
   val providerId: String,
@@ -38,6 +65,7 @@ data class ProviderHealthMetrics(
   val avgLatencyMs: Long = 0L,
   val lastErrorBn: String? = null,
   val lastUpdatedMs: Long = 0L,
+  val lastHttpCode: Int = 0,
 )
 
 data class GatewayHttpResponse(
@@ -122,9 +150,8 @@ class OkHttpGatewayTransport(
 object LxrModelRegistry {
   val VERIFIED_GEMINI_CRITICAL_MODELS =
     listOf(
-      "gemini-2.5-pro",
-      "gemini-2.5-flash",
-      "gemini-2.5-flash-lite",
+      "gemini-3.8-flash",
+      "gemini-3.1-flash-lite",
       "gemini-flash-latest",
     )
 
@@ -132,73 +159,147 @@ object LxrModelRegistry {
     listOf(
       "gemini-3.8-flash",
       "gemini-3.1-flash-lite",
-      "gemini-2.5-pro",
-      "gemini-2.5-flash",
-      "gemini-2.5-flash-lite",
       "gemini-flash-latest",
     )
 
   @Volatile private var cachedAvailableModels: Set<String> = emptySet()
+  @Volatile private var cachedGenerateContentModels: Set<String> = emptySet()
   @Volatile private var cacheFetchedAtMs: Long = 0L
 
   fun normalizeVerifiedGeminiModel(preferred: String): String {
     val clean = preferred.trim()
     return when {
-      clean.isBlank() || clean.equals("auto", ignoreCase = true) -> "gemini-2.5-pro"
-      clean.contains("2.0-flash", ignoreCase = true) -> "gemini-2.5-flash"
-      clean.contains("1.5", ignoreCase = true) -> "gemini-2.5-flash"
+      clean.isBlank() || clean.equals("auto", ignoreCase = true) -> "gemini-3.8-flash"
+      clean.equals("gemini-2.5-pro", ignoreCase = true) -> "gemini-3.8-flash"
+      clean.equals("gemini-2.5-flash", ignoreCase = true) -> "gemini-3.8-flash"
+      clean.equals("gemini-2.5-flash-lite", ignoreCase = true) -> "gemini-3.1-flash-lite"
+      clean.contains("2.0-flash", ignoreCase = true) -> "gemini-3.8-flash"
+      clean.contains("1.5", ignoreCase = true) -> "gemini-3.8-flash"
       clean in VERIFIED_GEMINI_CRITICAL_MODELS -> clean
       clean in AUTO_FREE_FIRST_GEMINI_MODELS -> clean
-      clean.startsWith("gemini-2.5", ignoreCase = true) ||
-        clean.startsWith("gemini-3.", ignoreCase = true) ||
+      clean.startsWith("gemini-3.", ignoreCase = true) ||
         clean.startsWith("gemini-flash", ignoreCase = true) -> clean
-      else -> "gemini-2.5-pro"
+      else -> "gemini-3.8-flash"
     }
   }
 
   fun orderedGeminiModels(preferred: String): List<String> {
-    val clean = preferred.trim()
-    if (clean.equals("auto", ignoreCase = true) || clean.startsWith("gemini-3.", ignoreCase = true)) {
-      val first = normalizeVerifiedGeminiModel(clean)
-      val combined = (listOf(first) + AUTO_FREE_FIRST_GEMINI_MODELS).distinct()
-      val discovered = cachedAvailableModels
-      return if (discovered.isEmpty()) combined
-      else combined.filter { it in discovered || it in VERIFIED_GEMINI_CRITICAL_MODELS }.ifEmpty { combined }
-    }
     val first = normalizeVerifiedGeminiModel(preferred)
-    return (listOf(first) + VERIFIED_GEMINI_CRITICAL_MODELS).distinct()
+    val baseOrder = (listOf(first) + AUTO_FREE_FIRST_GEMINI_MODELS).distinct()
+    val genCapable = cachedGenerateContentModels
+    val discovered = cachedAvailableModels
+    return when {
+      genCapable.isNotEmpty() -> {
+        val supported = baseOrder.filter { it in genCapable }
+        if (supported.isNotEmpty()) (supported + baseOrder).distinct() else baseOrder
+      }
+      discovered.isNotEmpty() -> {
+        val known = baseOrder.filter { it in discovered || it in VERIFIED_GEMINI_CRITICAL_MODELS }
+        if (known.isNotEmpty()) known else baseOrder
+      }
+      else -> baseOrder
+    }
   }
 
-  fun updateDiscoveredModelsCache(models: Set<String>, nowMs: Long = System.currentTimeMillis()) {
+  fun discoveredGenerateContentModels(): Set<String> = cachedGenerateContentModels
+
+  fun updateDiscoveredModelsCache(
+    models: Set<String>,
+    generateContentModels: Set<String> = models,
+    nowMs: Long = System.currentTimeMillis(),
+  ) {
     cachedAvailableModels = models
+    cachedGenerateContentModels = generateContentModels
     cacheFetchedAtMs = nowMs
   }
 
   fun refreshDiscoveredModelsIfStale(apiKey: String, nowMs: Long = System.currentTimeMillis()) {
     if (apiKey.isBlank() || (cachedAvailableModels.isNotEmpty() && nowMs - cacheFetchedAtMs < 600_000L)) return
-    runCatching {
+    verifyModelsAvailability(apiKey, nowMs = nowMs)
+  }
+
+  fun verifyModelsAvailability(
+    apiKey: String,
+    nowMs: Long = System.currentTimeMillis(),
+  ): ModelAvailabilityReport {
+    val cleanKey = apiKey.trim()
+    if (cleanKey.isBlank()) {
+      return ModelAvailabilityReport(
+        reachable = false,
+        httpCode = 0,
+        discoveredModels = emptyList(),
+        generateContentModels = emptyList(),
+        latencyMs = 0L,
+        summaryBn = "Gemini API Key সেট করা নেই — তাই মডেল যাচাই করা যায়নি।",
+      )
+    }
+    val startMs = System.currentTimeMillis()
+    return runCatching {
       val client =
         OkHttpClient.Builder()
-          .connectTimeout(5, TimeUnit.SECONDS)
-          .readTimeout(6, TimeUnit.SECONDS)
+          .connectTimeout(6, TimeUnit.SECONDS)
+          .readTimeout(8, TimeUnit.SECONDS)
           .build()
       val req =
         Request.Builder()
-          .url("https://generativelanguage.googleapis.com/v1beta/models?key=$apiKey")
+          .url("https://generativelanguage.googleapis.com/v1beta/models?key=$cleanKey")
           .build()
       client.newCall(req).execute().use { resp ->
-        if (!resp.isSuccessful) return@use
-        val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("models") ?: return@use
-        val names = mutableSetOf<String>()
-        for (i in 0 until arr.length()) {
-          val rawName = arr.optJSONObject(i)?.optString("name").orEmpty().removePrefix("models/").trim()
-          if (rawName.isNotBlank()) names.add(rawName)
+        val lat = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+        val raw = resp.body?.string().orEmpty()
+        if (!resp.isSuccessful) {
+          val kind = FailureClassifier.classify(GatewayHttpResponse(resp.code, raw))
+          return@use ModelAvailabilityReport(
+            reachable = false,
+            httpCode = resp.code,
+            discoveredModels = emptyList(),
+            generateContentModels = emptyList(),
+            latencyMs = lat,
+            summaryBn = "মডেল যাচাই ব্যর্থ (HTTP ${resp.code}): ${kind.labelBn}",
+          )
         }
-        if (names.isNotEmpty()) {
-          cachedAvailableModels = names
-          cacheFetchedAtMs = nowMs
+        val arr = JSONObject(raw).optJSONArray("models")
+        val allNames = mutableSetOf<String>()
+        val genNames = mutableSetOf<String>()
+        if (arr != null) {
+          for (i in 0 until arr.length()) {
+            val obj = arr.optJSONObject(i) ?: continue
+            val rawName = obj.optString("name").removePrefix("models/").trim()
+            if (rawName.isBlank()) continue
+            allNames.add(rawName)
+            val methods = obj.optJSONArray("supportedGenerationMethods")
+            if (methods != null) {
+              for (j in 0 until methods.length()) {
+                if (methods.optString(j).equals("generateContent", ignoreCase = true)) {
+                  genNames.add(rawName)
+                  break
+                }
+              }
+            }
+          }
         }
+        if (allNames.isNotEmpty()) {
+          updateDiscoveredModelsCache(allNames, genNames, nowMs)
+        }
+        ModelAvailabilityReport(
+          reachable = true,
+          httpCode = resp.code,
+          discoveredModels = allNames.sorted(),
+          generateContentModels = genNames.sorted(),
+          latencyMs = lat,
+          summaryBn = "সফল (${lat}ms): মোট ${allNames.size}টি মডেল, ${genNames.size}টি generateContent সমর্থিত ✓",
+        )
       }
+    }.getOrElse { t ->
+      val lat = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+      ModelAvailabilityReport(
+        reachable = false,
+        httpCode = -1,
+        discoveredModels = emptyList(),
+        generateContentModels = emptyList(),
+        latencyMs = lat,
+        summaryBn = "মডেল এন্ডপয়েন্ট সংযোগ ত্রুটি: ${LxrSecretRedactor.redactSecrets(t.message ?: "timeout")}",
+      )
     }
   }
 }
@@ -214,6 +315,7 @@ object FailureClassifier {
     }
     return when (resp.code) {
       401, 403 -> GatewayFailureKind.AUTH_INVALID
+      402 -> GatewayFailureKind.QUOTA_OR_BILLING
       429 -> GatewayFailureKind.RATE_LIMITED
       404 -> GatewayFailureKind.MODEL_NOT_FOUND
       in 500..599 -> GatewayFailureKind.SERVER_ERROR
@@ -293,6 +395,25 @@ class ProviderCircuitBreaker(
   fun consecutiveFailuresOf(providerId: String): Int = entries[providerId]?.consecutiveFailures ?: 0
 
   @Synchronized
+  fun cooldownRemainingMs(providerId: String, nowMs: Long = System.currentTimeMillis()): Long {
+    val entry = entries[providerId] ?: return 0L
+    if (entry.state != ProviderCircuitState.OPEN) return 0L
+    val effCooldown = if (entry.activeCooldownMs > 0L) entry.activeCooldownMs else cooldownMs
+    return (effCooldown - (nowMs - entry.openedAtMs)).coerceAtLeast(0L)
+  }
+
+  @Synchronized
+  fun resetProvider(providerId: String) {
+    entries.remove(providerId)
+  }
+
+  @Synchronized
+  fun forceHalfOpen(providerId: String) {
+    val entry = entries.getOrPut(providerId) { Entry() }
+    entry.state = ProviderCircuitState.HALF_OPEN
+  }
+
+  @Synchronized
   fun reset() {
     entries.clear()
   }
@@ -307,18 +428,20 @@ class ProviderHealthMonitor(
     var totalLatencyMs: Long = 0L,
     var lastErrorBn: String? = null,
     var lastUpdatedMs: Long = 0L,
+    var lastHttpCode: Int = 0,
   )
 
   private val statsMap = ConcurrentHashMap<String, Stats>()
 
   @Synchronized
-  fun onSuccess(providerId: String, latencyMs: Long, nowMs: Long = System.currentTimeMillis()) {
+  fun onSuccess(providerId: String, latencyMs: Long, nowMs: Long = System.currentTimeMillis(), httpCode: Int = 200) {
     breaker.recordSuccess(providerId)
     val s = statsMap.getOrPut(providerId) { Stats() }
     s.successes += 1
     s.totalLatencyMs += latencyMs.coerceAtLeast(1L)
     s.lastErrorBn = null
     s.lastUpdatedMs = nowMs
+    s.lastHttpCode = httpCode
   }
 
   @Synchronized
@@ -327,12 +450,14 @@ class ProviderHealthMonitor(
     redactedErrorBn: String,
     nowMs: Long = System.currentTimeMillis(),
     isAuthFailure: Boolean = false,
+    httpCode: Int = 0,
   ) {
     breaker.recordFailure(providerId, nowMs, isAuthFailure = isAuthFailure)
     val s = statsMap.getOrPut(providerId) { Stats() }
     s.failures += 1
     s.lastErrorBn = LxrSecretRedactor.redactSecrets(redactedErrorBn).take(220)
     s.lastUpdatedMs = nowMs
+    s.lastHttpCode = httpCode
   }
 
   @Synchronized
@@ -348,12 +473,19 @@ class ProviderHealthMonitor(
       avgLatencyMs = avg,
       lastErrorBn = s?.lastErrorBn,
       lastUpdatedMs = s?.lastUpdatedMs ?: 0L,
+      lastHttpCode = s?.lastHttpCode ?: 0,
     )
   }
 
   @Synchronized
   fun allSnapshots(nowMs: Long = System.currentTimeMillis()): Map<String, ProviderHealthMetrics> =
     statsMap.keys.associateWith { snapshotFor(it, nowMs) }
+
+  @Synchronized
+  fun resetProvider(providerId: String) {
+    statsMap.remove(providerId)
+    breaker.resetProvider(providerId)
+  }
 
   @Synchronized
   fun reset() {
@@ -393,6 +525,8 @@ class FreeFirstProviderRouter(
     omniRouteBaseUrl: String = "",
     omniRouteApiKey: String = "",
     omniRouteModel: String = "auto",
+    primaryProvider: String = "auto",
+    autoSwitching: Boolean = true,
   ): List<GatewayRouteCandidate> {
     val out = mutableListOf<GatewayRouteCandidate>()
     val cleanGeminiKey = geminiKey.trim()
@@ -471,13 +605,22 @@ class FreeFirstProviderRouter(
         )
       )
     }
-    return out
+    val pref = primaryProvider.trim().lowercase()
+    if (pref.isNotBlank() && pref != "auto") {
+      val preferredList = out.filter { it.providerId.startsWith("$pref:") || it.providerKind == pref }
+      val restList = out.filterNot { it in preferredList }
+      if (preferredList.isNotEmpty()) {
+        return if (autoSwitching) preferredList + restList else preferredList
+      }
+    }
+    return if (autoSwitching) out else out.take(1)
   }
 
   fun execute(
     candidates: List<GatewayRouteCandidate>,
     promptBody: String,
     maxRetriesPerRoute: Int = 1,
+    onFallback: ((FallbackHistoryEntry) -> Unit)? = null,
   ): GatewayCallResult {
     if (candidates.isEmpty()) {
       return GatewayCallResult(
@@ -493,12 +636,32 @@ class FreeFirstProviderRouter(
 
     var totalAttempts = 0
     val diagnostics = mutableListOf<String>()
+    var previousFailedProvider: String? = null
+    var previousFailReasonBn = ""
+    var previousHttpCode = 0
 
-    for (candidate in candidates) {
+    for (idx in candidates.indices) {
+      val candidate = candidates[idx]
       val now = clockMs()
       if (!breaker.allowRequest(candidate.providerId, now)) {
-        diagnostics.add("${candidate.modelId}: সার্কিট ব্রেকার OPEN")
+        val remSec = ((breaker.cooldownRemainingMs(candidate.providerId, now) + 999L) / 1000L).coerceAtLeast(1L)
+        diagnostics.add("${candidate.modelId}: সার্কিট ব্রেকার OPEN (${remSec}s কুলডাউন)")
+        previousFailedProvider = candidate.providerId
+        previousFailReasonBn = "সার্কিট ব্রেকার OPEN (${remSec}s)"
+        previousHttpCode = 0
         continue
+      }
+
+      if (previousFailedProvider != null && previousFailedProvider != candidate.providerId) {
+        onFallback?.invoke(
+          FallbackHistoryEntry(
+            fromProviderId = previousFailedProvider,
+            toProviderId = candidate.providerId,
+            reasonBn = previousFailReasonBn.ifBlank { "পূর্ববর্তী রুট ব্যর্থ" },
+            httpCode = previousHttpCode,
+            timestampMs = now,
+          )
+        )
       }
 
       var retryCount = 0
@@ -520,7 +683,7 @@ class FreeFirstProviderRouter(
           val txt = parsed.first
           val tokens = parsed.second
           if (txt.isNotBlank()) {
-            healthMonitor.onSuccess(candidate.providerId, latency, clockMs())
+            healthMonitor.onSuccess(candidate.providerId, latency, clockMs(), httpCode = resp.code)
             LxrUsageLedger.recordTokenUsage(tokens)
             return GatewayCallResult(
               succeeded = true,
@@ -547,8 +710,12 @@ class FreeFirstProviderRouter(
           candidate.providerId,
           errLabel,
           clockMs(),
-          isAuthFailure = (kind == GatewayFailureKind.AUTH_INVALID),
+          isAuthFailure = (kind == GatewayFailureKind.AUTH_INVALID || kind == GatewayFailureKind.QUOTA_OR_BILLING),
+          httpCode = resp.code,
         )
+        previousFailedProvider = candidate.providerId
+        previousFailReasonBn = kind.labelBn
+        previousHttpCode = resp.code
 
         if (kind.retryableSameRoute && retryCount < maxRetriesPerRoute) {
           val backoff =
@@ -671,6 +838,23 @@ object LxrProviderGateway {
   val healthMonitor = ProviderHealthMonitor(circuitBreaker)
   private val defaultTransport = OkHttpGatewayTransport()
   private val defaultRouter = FreeFirstProviderRouter(circuitBreaker, healthMonitor, defaultTransport)
+  private val fallbackHistory = java.util.concurrent.CopyOnWriteArrayList<FallbackHistoryEntry>()
+
+  @Volatile var activeProviderDisplayId: String = "gemini:gemini-3.8-flash"
+    private set
+
+  @Volatile var lastActiveRouteStatusBn: String = "প্রস্তুত (Gemini 3.8 Flash Primary)"
+    private set
+
+  fun recordFallback(entry: FallbackHistoryEntry) {
+    fallbackHistory.add(0, entry)
+    while (fallbackHistory.size > 30) {
+      runCatching { fallbackHistory.removeAt(fallbackHistory.lastIndex) }
+    }
+  }
+
+  fun recentFallbackHistory(limit: Int = 15): List<FallbackHistoryEntry> =
+    fallbackHistory.take(limit.coerceIn(1, 30))
 
   fun executeCriticalReasoning(
     ctx: Context,
@@ -691,6 +875,8 @@ object LxrProviderGateway {
     val omniUrl = Store.omniRouteBaseUrl(ctx).trim()
     val omniKey = Store.omniRouteApiKey(ctx).trim()
     val omniModel = Store.omniRouteModel(ctx).trim()
+    val primaryProvider = Store.primaryNetworkProvider(ctx)
+    val autoSwitch = Store.autoProviderSwitching(ctx)
 
     if (transport == null && geminiKey.isNotBlank()) {
       LxrModelRegistry.refreshDiscoveredModelsIfStale(geminiKey)
@@ -714,6 +900,8 @@ object LxrProviderGateway {
         omniRouteBaseUrl = omniUrl,
         omniRouteApiKey = omniKey,
         omniRouteModel = omniModel,
+        primaryProvider = primaryProvider,
+        autoSwitching = autoSwitch,
       )
     val promptBody =
       buildString {
@@ -723,12 +911,142 @@ object LxrProviderGateway {
         }
         appendLine("কাজ/প্রশ্ন: $taskPrompt")
       }
-    return router.execute(candidates = candidates, promptBody = promptBody)
+    val res =
+      router.execute(
+        candidates = candidates,
+        promptBody = promptBody,
+        onFallback = { ev -> recordFallback(ev) },
+      )
+    if (res.succeeded) {
+      activeProviderDisplayId = res.providerId
+      lastActiveRouteStatusBn = "সক্রিয়: ${res.providerId} (${res.attempts} প্রচেষ্টা ✓)"
+    } else if (candidates.isNotEmpty()) {
+      lastActiveRouteStatusBn = "ব্যর্থ: ${res.failureSummaryBn?.take(90) ?: "অজানা ত্রুটি"}"
+    }
+    return res
+  }
+
+  fun testProviderConnection(
+    ctx: Context,
+    providerKey: String,
+    transport: LxrGatewayTransport? = null,
+  ): ProviderConnectionTestResult {
+    val startMs = System.currentTimeMillis()
+    val tx = transport ?: defaultTransport
+    return when (providerKey.lowercase()) {
+      "gemini" -> {
+        val key = Store.apiKey(ctx).trim()
+        if (key.isBlank()) {
+          return ProviderConnectionTestResult("gemini", configured = false, connected = false, httpCode = 0, latencyMs = 0L, messageBn = "DISCONNECTED — Gemini API Key ফাঁকা আছে।")
+        }
+        val model = LxrModelRegistry.normalizeVerifiedGeminiModel(Store.extraCriticalModel(ctx))
+        val resp =
+          tx.executePost(
+            url = "https://generativelanguage.googleapis.com/v1beta/models/$model:generateContent?key=$key",
+            headers = mapOf("Content-Type" to "application/json; charset=utf-8"),
+            jsonBody = """{"contents":[{"parts":[{"text":"Reply strictly with OK"}]}]}""",
+          )
+        val lat = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+        if (resp.code in 200..299 && resp.body.isNotBlank()) {
+          healthMonitor.onSuccess("gemini:$model", lat, httpCode = resp.code)
+          activeProviderDisplayId = "gemini:$model"
+          ProviderConnectionTestResult("gemini", true, true, resp.code, lat, "CONNECTED ($model • ${lat}ms ✓)")
+        } else {
+          val kind = FailureClassifier.classify(resp)
+          healthMonitor.onFailure("gemini:$model", kind.labelBn, isAuthFailure = (kind == GatewayFailureKind.AUTH_INVALID), httpCode = resp.code)
+          ProviderConnectionTestResult("gemini", true, false, resp.code, lat, "ব্যর্থ (HTTP ${resp.code}): ${kind.labelBn}")
+        }
+      }
+      "freellmapi" -> {
+        val baseUrl = Store.freeLlmApiBaseUrl(ctx).trim().trimEnd('/')
+        val key = Store.freeLlmApiKey(ctx).trim()
+        if (!baseUrl.startsWith("https://", true) && key.isBlank()) {
+          return ProviderConnectionTestResult("freellmapi", configured = false, connected = false, httpCode = 0, latencyMs = 0L, messageBn = "DISCONNECTED — FreeLLMAPI URL বা Key কনফিগার করা নেই।")
+        }
+        val effUrl = (if (baseUrl.startsWith("https://", true)) baseUrl else "https://apifreellm.com/api/v1").trimEnd('/')
+        val model = Store.freeLlmModel(ctx)
+        val headers = buildMap {
+          put("Content-Type", "application/json; charset=utf-8")
+          if (key.isNotBlank()) put("Authorization", "Bearer $key")
+        }
+        val resp = tx.executePost("$effUrl/chat/completions", headers, """{"model":"$model","messages":[{"role":"user","content":"OK"}]}""")
+        val lat = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+        if (resp.code in 200..299) {
+          healthMonitor.onSuccess("freellmapi:$model", lat, httpCode = resp.code)
+          ProviderConnectionTestResult("freellmapi", true, true, resp.code, lat, "CONNECTED (FreeLLMAPI • ${lat}ms ✓)")
+        } else {
+          val kind = FailureClassifier.classify(resp)
+          healthMonitor.onFailure("freellmapi:$model", kind.labelBn, isAuthFailure = (kind == GatewayFailureKind.AUTH_INVALID), httpCode = resp.code)
+          ProviderConnectionTestResult("freellmapi", true, false, resp.code, lat, "ব্যর্থ (HTTP ${resp.code}): ${kind.labelBn}")
+        }
+      }
+      "omniroute" -> {
+        val baseUrl = Store.omniRouteBaseUrl(ctx).trim().trimEnd('/')
+        val key = Store.omniRouteApiKey(ctx).trim()
+        if (!baseUrl.startsWith("https://", true)) {
+          return ProviderConnectionTestResult("omniroute", configured = false, connected = false, httpCode = 0, latencyMs = 0L, messageBn = "DISCONNECTED — OmniRoute HTTPS URL দেওয়া নেই।")
+        }
+        val model = Store.omniRouteModel(ctx)
+        val headers = buildMap {
+          put("Content-Type", "application/json; charset=utf-8")
+          if (key.isNotBlank()) put("Authorization", "Bearer $key")
+        }
+        val resp = tx.executePost("$baseUrl/chat/completions", headers, """{"model":"$model","messages":[{"role":"user","content":"OK"}]}""")
+        val lat = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+        if (resp.code in 200..299) {
+          healthMonitor.onSuccess("omniroute:$model", lat, httpCode = resp.code)
+          ProviderConnectionTestResult("omniroute", true, true, resp.code, lat, "CONNECTED (OmniRoute • ${lat}ms ✓)")
+        } else {
+          val kind = FailureClassifier.classify(resp)
+          healthMonitor.onFailure("omniroute:$model", kind.labelBn, isAuthFailure = (kind == GatewayFailureKind.AUTH_INVALID), httpCode = resp.code)
+          ProviderConnectionTestResult("omniroute", true, false, resp.code, lat, "ব্যর্থ (HTTP ${resp.code}): ${kind.labelBn}")
+        }
+      }
+      "openai_compat" -> {
+        val baseUrl = Store.openAiCompatBaseUrl(ctx).trim().trimEnd('/')
+        val model = Store.openAiCompatModel(ctx).trim()
+        val key = Store.openAiCompatApiKey(ctx).trim()
+        if (!baseUrl.startsWith("https://", true) || model.isBlank()) {
+          return ProviderConnectionTestResult("openai_compat", configured = false, connected = false, httpCode = 0, latencyMs = 0L, messageBn = "DISCONNECTED — OpenAI-Compat URL ও Model নাম দিন।")
+        }
+        val headers = buildMap {
+          put("Content-Type", "application/json; charset=utf-8")
+          if (key.isNotBlank()) put("Authorization", "Bearer $key")
+        }
+        val resp = tx.executePost("$baseUrl/chat/completions", headers, """{"model":"$model","messages":[{"role":"user","content":"OK"}]}""")
+        val lat = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+        if (resp.code in 200..299) {
+          healthMonitor.onSuccess("openai_compat:$model", lat, httpCode = resp.code)
+          ProviderConnectionTestResult("openai_compat", true, true, resp.code, lat, "CONNECTED ($model • ${lat}ms ✓)")
+        } else {
+          val kind = FailureClassifier.classify(resp)
+          healthMonitor.onFailure("openai_compat:$model", kind.labelBn, isAuthFailure = (kind == GatewayFailureKind.AUTH_INVALID), httpCode = resp.code)
+          ProviderConnectionTestResult("openai_compat", true, false, resp.code, lat, "ব্যর্থ (HTTP ${resp.code}): ${kind.labelBn}")
+        }
+      }
+      "perplexity" -> {
+        val key = Store.perplexityApiKey(ctx).trim()
+        if (key.isBlank()) {
+          return ProviderConnectionTestResult("perplexity", configured = false, connected = false, httpCode = 0, latencyMs = 0L, messageBn = "DISCONNECTED — Perplexity API Key দেওয়া নেই।")
+        }
+        val resp = tx.executePost("https://api.perplexity.ai/chat/completions", mapOf("Content-Type" to "application/json", "Authorization" to "Bearer $key"), """{"model":"sonar","messages":[{"role":"user","content":"OK"}]}""")
+        val lat = (System.currentTimeMillis() - startMs).coerceAtLeast(1L)
+        if (resp.code in 200..299) {
+          healthMonitor.onSuccess("perplexity:sonar", lat, httpCode = resp.code)
+          ProviderConnectionTestResult("perplexity", true, true, resp.code, lat, "CONNECTED (Sonar • ${lat}ms ✓)")
+        } else {
+          val kind = FailureClassifier.classify(resp)
+          healthMonitor.onFailure("perplexity:sonar", kind.labelBn, isAuthFailure = (kind == GatewayFailureKind.AUTH_INVALID), httpCode = resp.code)
+          ProviderConnectionTestResult("perplexity", true, false, resp.code, lat, "ব্যর্থ (HTTP ${resp.code}): ${kind.labelBn}")
+        }
+      }
+      else -> ProviderConnectionTestResult(providerKey, false, false, 0, 0L, "অজানা প্রোভাইডার")
+    }
   }
 
   fun healthSummaryBn(): String {
     val snaps = healthMonitor.allSnapshots()
-    if (snaps.isEmpty()) return "সব এআই গেটওয়ে রুট সতেজ ও CLOSED অবস্থায় আছে ✓"
+    if (snaps.isEmpty()) return "সব কনফিগার করা রুট CLOSED ও প্রস্তুত (Active: $activeProviderDisplayId)"
     return snaps.values.joinToString(" | ") { m ->
       "${m.providerId}=${m.circuitState.name} (OK=${m.successCount}, Err=${m.failureCount}, ${m.avgLatencyMs}ms)"
     }
@@ -736,5 +1054,8 @@ object LxrProviderGateway {
 
   fun resetForTest() {
     healthMonitor.reset()
+    fallbackHistory.clear()
+    activeProviderDisplayId = "gemini:gemini-3.8-flash"
+    lastActiveRouteStatusBn = "প্রস্তুত (Gemini 3.8 Flash Primary)"
   }
 }

@@ -109,10 +109,12 @@ class LxrV230UpdateTest {
   @Test
   fun extraCriticalModelAndFrontCameraStateAndUnlockGuardWork() {
     val ctx = ApplicationProvider.getApplicationContext<Context>()
-    assertEquals("gemini-2.5-pro", Store.extraCriticalModel(ctx))
-    Store.setExtraCriticalModel(ctx, "gemini-2.5-flash")
-    assertEquals("gemini-2.5-flash", Store.extraCriticalModel(ctx))
-    assertEquals("gemini-2.5-flash", RiyaState.extraCriticalModelId.value)
+    assertEquals("gemini-3.8-flash", Store.extraCriticalModel(ctx))
+    Store.setExtraCriticalModel(ctx, "gemini-2.5-pro")
+    assertEquals("gemini-3.8-flash", Store.extraCriticalModel(ctx))
+    Store.setExtraCriticalModel(ctx, "gemini-3.1-flash-lite")
+    assertEquals("gemini-3.1-flash-lite", Store.extraCriticalModel(ctx))
+    assertEquals("gemini-3.1-flash-lite", RiyaState.extraCriticalModelId.value)
 
     RiyaState.useFrontCamera.value = false
     RiyaState.useFrontCamera.value = true
@@ -197,7 +199,7 @@ class LxrV230UpdateTest {
   @Test
   fun keyPageAllowsSelectingExtraCriticalAiModel() {
     val ctx = ApplicationProvider.getApplicationContext<Context>()
-    Store.setExtraCriticalModel(ctx, "gemini-2.5-pro")
+    Store.setExtraCriticalModel(ctx, "gemini-3.8-flash")
 
     composeRule.setContent {
       MaterialTheme(colorScheme = darkColorScheme()) {
@@ -208,8 +210,8 @@ class LxrV230UpdateTest {
     composeRule.waitForIdle()
     composeRule.onNodeWithTag("extra_critical_model_card").performScrollTo()
     composeRule.onNodeWithTag("extra_critical_model_card").assertIsDisplayed()
-    composeRule.onNodeWithTag("extra_model_option_gemini_2_5_flash_critical").performClick()
+    composeRule.onNodeWithTag("extra_model_option_gemini_3_1_flash_lite_critical").performClick()
     composeRule.waitForIdle()
-    assertEquals("gemini-2.5-flash", Store.extraCriticalModel(ctx))
+    assertEquals("gemini-3.1-flash-lite", Store.extraCriticalModel(ctx))
   }
 }

@@ -287,6 +287,24 @@ object AppProjectGenerator {
 }
 
 object AutoErrorFixer {
+  fun extractRealErrorSnippet(errorLog: String, maxChars: Int = 900): String {
+    val lines = errorLog.lines()
+    val focusIdx =
+      lines.indexOfFirst { line ->
+        line.contains("* What went wrong:", ignoreCase = true) ||
+          line.contains("FAILURE: Build failed", ignoreCase = true) ||
+          line.contains("Execution failed for task", ignoreCase = true) ||
+          line.contains("error:", ignoreCase = true)
+      }
+    if (focusIdx >= 0) {
+      val from = (focusIdx - 2).coerceAtLeast(0)
+      val to = (focusIdx + 18).coerceAtMost(lines.size)
+      val joined = lines.subList(from, to).joinToString("\n").trim()
+      if (joined.isNotBlank()) return joined.take(maxChars)
+    }
+    return errorLog.trim().takeLast(maxChars)
+  }
+
   /**
    * Analyzes Gradle / AAPT2 / Kotlin / Java / XML error logs and returns a diagnosis + optional
    * automatic file repair map. If [previousSignature] matches the current error signature, sets
@@ -304,9 +322,10 @@ object AutoErrorFixer {
       errorLog
         .lineSequence()
         .firstOrNull { line ->
-          line.contains("error:", ignoreCase = true) ||
+          line.contains("What went wrong:", ignoreCase = true) ||
+            line.contains("Execution failed for task", ignoreCase = true) ||
+            line.contains("error:", ignoreCase = true) ||
             line.contains("exception", ignoreCase = true) ||
-            line.contains("failed", ignoreCase = true) ||
             line.contains("unresolved reference", ignoreCase = true)
         }
         ?.trim()
@@ -315,6 +334,7 @@ object AutoErrorFixer {
 
     val repeated = previousSignature != null && previousSignature == signature && attemptCount > 1
     val updatedFiles = project.files.toMutableMap()
+    val realSnippet = extractRealErrorSnippet(errorLog)
 
     // Rule 0: Gradle OOM / Daemon / Kotlin compiler daemon crash in Termux -> force low-memory in-process build
     if (lower.contains("outofmemory") || lower.contains("daemon disappeared") || lower.contains("metaspace") || lower.contains("heap space")) {
@@ -333,7 +353,7 @@ object AutoErrorFixer {
       if (!repeated) {
         updatedFiles["gradle.properties"] = patched
         return BuildErrorDiagnosis(
-          rawLogSnippet = errorLog.takeLast(600),
+          rawLogSnippet = realSnippet,
           rootCauseBn = "Termux র‍্যাম সীমাবদ্ধতার কারণে Gradle/Kotlin Daemon ক্র্যাশ করেছে।",
           suggestedFixBn = "gradle.properties-এ কম মেমোরি (-Xmx768m) ও in-process কম্পাইলার সেট করা হয়েছে।",
           affectedFile = "gradle.properties",
@@ -344,20 +364,24 @@ object AutoErrorFixer {
       }
     }
 
-    // Rule 1: Termux ARM64 aapt2 binary Exec format error
-    if (lower.contains("aapt2") && (lower.contains("exec format") || lower.contains("daemon") || lower.contains("cannot run program"))) {
+    // Rule 1: Genuine Termux ARM64 AAPT2 binary incompatibility (NOT triggered by "Using Termux AAPT2" + "Daemon will be stopped")
+    val isRealAapt2Failure =
+      lower.contains("exec format error") ||
+        (lower.contains("aapt2") &&
+          (lower.contains("cannot run program") ||
+            lower.contains("aapt2daemon") ||
+            lower.contains("failed to execute aapt2") ||
+            lower.contains("error while loading shared libraries") ||
+            lower.contains("aapt2 process unexpectedly exit")))
+    if (isRealAapt2Failure) {
       val gp = updatedFiles["gradle.properties"].orEmpty()
-      val patched =
-        if (!gp.contains("android.aapt2FromMavenOverride")) {
-          gp + "\nandroid.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2\n"
-        } else {
-          gp
-        }
+      val filteredLines = gp.lines().filterNot { it.trim().startsWith("android.aapt2FromMavenOverride=") }
+      val patched = (filteredLines + "android.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2").joinToString("\n").trim() + "\n"
       updatedFiles["gradle.properties"] = patched
       return BuildErrorDiagnosis(
-        rawLogSnippet = errorLog.takeLast(600),
-        rootCauseBn = "Termux ARM64 ফোনে ডিফল্ট x86 AAPT2 কাজ করেনি।",
-        suggestedFixBn = "gradle.properties-এ Termux নেটিভ aapt2 পাথ override যুক্ত করা হয়েছে।",
+        rawLogSnippet = realSnippet,
+        rootCauseBn = "Termux ARM64 ফোনে AAPT2 বাইনারি বা শেয়ার্ড লাইব্রেরি চালানো যায়নি।",
+        suggestedFixBn = "gradle.properties-এ Termux নেটিভ aapt2 পাথ ও LD_LIBRARY_PATH override আপডেট করা হয়েছে।",
         affectedFile = "gradle.properties",
         autoFixApplied = !repeated,
         attemptCount = attemptCount,
@@ -381,7 +405,7 @@ object AutoErrorFixer {
       if (patched != buildFile && !repeated) {
         updatedFiles["app/build.gradle.kts"] = patched
         return BuildErrorDiagnosis(
-          rawLogSnippet = errorLog.takeLast(600),
+          rawLogSnippet = realSnippet,
           rootCauseBn = "অপ্রস্তুত বা মিসিং AndroidX/Material ডিপেন্ডেন্সি বা ইম্পোর্ট শনাক্ত হয়েছে।",
           suggestedFixBn = "app/build.gradle.kts-এ প্রয়োজনীয় AndroidX ও Material ডিপেন্ডেন্সি যোগ করা হয়েছে।",
           affectedFile = "app/build.gradle.kts",
@@ -398,7 +422,7 @@ object AutoErrorFixer {
       if (!repeated) {
         cleanTemplate.filterKeys { it.endsWith(".xml") }.forEach { (k, v) -> updatedFiles[k] = v }
         return BuildErrorDiagnosis(
-          rawLogSnippet = errorLog.takeLast(600),
+          rawLogSnippet = realSnippet,
           rootCauseBn = "XML রিসোর্স ফাইলে সিনট্যাক্স বা ক্যারেক্টার ত্রুটি পাওয়া গেছে।",
           suggestedFixBn = "সব XML রিসোর্স ও ম্যানিফেস্ট ফাইল স্বয়ংক্রিয়ভাবে পরিষ্কার XML-এ মেরামত করা হয়েছে।",
           affectedFile = "app/src/main/res/",
@@ -420,7 +444,7 @@ object AutoErrorFixer {
       if (fallbackMain != null && updatedFiles[target] != fallbackMain && !repeated) {
         updatedFiles[target] = fallbackMain
         return BuildErrorDiagnosis(
-          rawLogSnippet = errorLog.takeLast(600),
+          rawLogSnippet = realSnippet,
           rootCauseBn = "$target ফাইলে কম্পাইলেশন বা সিনট্যাক্স ত্রুটি পাওয়া গেছে।",
           suggestedFixBn = "সোর্স কোডটি ভেরিফাইড কম্পাইলেবল কোডে অটো-ফিক্স করা হয়েছে।",
           affectedFile = target,
@@ -431,20 +455,22 @@ object AutoErrorFixer {
       }
     }
 
-    // Rule 5: Missing Termux packages / permission / generic repeated error -> report clearly
+    // Rule 5: Missing Termux packages / SDK / permission / generic repeated error -> report clearly
     val cause =
       when {
+        lower.contains("sdk location not found") || lower.contains("android_home") ->
+          "Android SDK পাথ (`local.properties` বা `ANDROID_HOME`) পাওয়া যায়নি — Termux সেটআপ পুনরায় চালান।"
         lower.contains("termux") && lower.contains("permission") ->
           "Termux-এ 'allow-external-apps=true' অথবা RUN_COMMAND পারমিশন চালু নেই।"
         lower.contains("gradle: command not found") || lower.contains("command not found") ->
           "Termux-এ Gradle বা OpenJDK ইনস্টল করা নেই — প্রথমে সেটআপ কমান্ড চালান।"
         lower.contains("network") || lower.contains("unknownhost") || lower.contains("resolve") ->
           "ডিপেন্ডেন্সি ডাউনলোডের সময় ইন্টারনেট সংযোগ বিচ্ছিন্ন হয়েছে।"
-        else -> "বিল্ড লগে ত্রুটি শনাক্ত হয়েছে — নিচের লগ দেখে কোড বা সেটআপ যাচাই করুন।"
+        else -> "বিল্ড লগে প্রকৃত ত্রুটি (* What went wrong) শনাক্ত হয়েছে — নিচের লগ দেখে যাচাই করুন।"
       }
 
     return BuildErrorDiagnosis(
-      rawLogSnippet = errorLog.takeLast(800),
+      rawLogSnippet = realSnippet,
       rootCauseBn = cause,
       suggestedFixBn =
         if (repeated) "একই ত্রুটি বারবার হচ্ছে — অনুগ্রহ করে Error Details দেখে Termux সেটআপ বা কোড ঠিক করুন।"

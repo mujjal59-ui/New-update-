@@ -70,6 +70,7 @@ import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.GraphicEq
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.Layers
 import androidx.compose.material.icons.filled.LocationOn
@@ -82,6 +83,7 @@ import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.RocketLaunch
+import androidx.compose.material.icons.filled.Router
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Speed
 import androidx.compose.material.icons.filled.Stop
@@ -954,6 +956,50 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       }
     }
 
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Row(
+        modifier =
+          Modifier
+            .weight(1f)
+            .heightIn(min = 56.dp)
+            .testTag("key_open_advanced_network_card")
+            .background(CYBER_CARD, RoundedCornerShape(14.dp))
+            .border(1.dp, CYBER_CYAN.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            .clickable { onNavigate("advanced_network") }
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        PremiumIconBadge(Icons.Filled.Router, "Advanced Network", listOf(CYBER_CYAN, CYBER_GREEN), sizeDp = 30)
+        Spacer(Modifier.width(8.dp))
+        Column {
+          Text("Advanced Network", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+          Text("18 কন্ট্রোল ও Failover", color = CYBER_CYAN, fontSize = 10.sp)
+        }
+      }
+      Row(
+        modifier =
+          Modifier
+            .weight(1f)
+            .heightIn(min = 56.dp)
+            .testTag("key_open_extra_logic_card")
+            .background(CYBER_CARD, RoundedCornerShape(14.dp))
+            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+            .clickable { onNavigate("extra_logic") }
+            .padding(10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        PremiumIconBadge(Icons.Filled.Hub, "Extra Logic", listOf(CYBER_PURPLE, CYBER_RED), sizeDp = 30)
+        Spacer(Modifier.width(8.dp))
+        Column {
+          Text("Extra Logic (15)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+          Text("Specialist Agents", color = CYBER_PURPLE, fontSize = 10.sp)
+        }
+      }
+    }
+
     // Google Free Voice Studio (Gemini 3.1 Flash TTS Preview • bn-BD)
     Column(
       modifier =
@@ -1699,8 +1745,8 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Text("ElevenLabs API Key (মিষ্টি বাংলা ভয়েস)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
           Text(
             if (elevenLabsEnabled && elevenLabsKey.isNotBlank())
-              "সক্রিয় ✓ — (${Store.DEFAULT_ELEVENLABS_MODEL_ID} • ২৪/৭ লো-কোটা)"
-            else "কী ও Voice ID সেভ করলে ${Store.DEFAULT_ELEVENLABS_MODEL_ID} লো-কোটা কণ্ঠ চলবে",
+              "সক্রিয় ✓ — (${Store.DEFAULT_ELEVENLABS_MODEL_ID} • ২৪/৭ লো-কোটা • অটো প্রিমেড ভয়েস ফলব্যাক)"
+            else "কী ও Voice ID সেভ করলে ${Store.DEFAULT_ELEVENLABS_MODEL_ID} লো-কোটা কণ্ঠ ও অটো প্রিমেড ফলব্যাক চলবে",
             color = if (elevenLabsEnabled && elevenLabsKey.isNotBlank()) CYBER_GREEN else Color(0xFFAAB4D0),
             fontSize = 11.sp,
           )
@@ -2540,6 +2586,53 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             )
           }
         }
+      }
+    }
+
+    // Dedicated Advanced Network & Extra Logic (15 Specialist Agents) Cards
+    Row(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .testTag("settings_advanced_network_card")
+          .background(CYBER_CARD, RoundedCornerShape(18.dp))
+          .border(1.dp, CYBER_CYAN.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+          .clickable { onNavigate("advanced_network") }
+          .padding(16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      PremiumIconBadge(Icons.Filled.Router, "Advanced Network", listOf(CYBER_CYAN, CYBER_GREEN), sizeDp = 40)
+      Spacer(Modifier.width(12.dp))
+      Column(Modifier.weight(1f)) {
+        Text("Advanced Network (18 কন্ট্রোল ও Failover)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(
+          "Primary Provider, Auto Switching, Circuit Breaker, Live Status ও Quota",
+          color = CYBER_CYAN,
+          fontSize = 11.5.sp,
+        )
+      }
+    }
+
+    Row(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .testTag("settings_extra_logic_card")
+          .background(CYBER_CARD, RoundedCornerShape(18.dp))
+          .border(1.dp, CYBER_PURPLE.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+          .clickable { onNavigate("extra_logic") }
+          .padding(16.dp),
+      verticalAlignment = Alignment.CenterVertically,
+    ) {
+      PremiumIconBadge(Icons.Filled.Hub, "Extra Logic", listOf(CYBER_PURPLE, CYBER_RED), sizeDp = 40)
+      Spacer(Modifier.width(12.dp))
+      Column(Modifier.weight(1f)) {
+        Text("Extra Logic / ১৫ Specialist Agents", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text(
+          "ORCHESTRATOR, PLANNING, QA_AGENT, Run প্যানেল ও চেকপয়েন্ট রিকভারি",
+          color = Color(0xFFD5DEF5),
+          fontSize = 11.5.sp,
+        )
       }
     }
 

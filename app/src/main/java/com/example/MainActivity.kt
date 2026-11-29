@@ -112,6 +112,7 @@ import com.example.service.RiyaRuntimeBridge
 import com.example.service.RiyaService
 import com.example.service.RiyaVoiceManager
 import com.example.ui.AboutPage
+import com.example.ui.AdvancedNetworkPage
 import com.example.ui.AppBuilderScreen
 import com.example.ui.AutoReplyPage
 import com.example.ui.CYBER_BLUE
@@ -119,6 +120,7 @@ import com.example.ui.CYBER_CYAN
 import com.example.ui.CYBER_GREEN
 import com.example.ui.CYBER_PURPLE
 import com.example.ui.CYBER_RED
+import com.example.ui.ExtraLogicAgentsPage
 import com.example.ui.KeyPage
 import com.example.ui.LiveCamera
 import com.example.ui.LockVaultPage
@@ -370,6 +372,8 @@ fun RiyaApp() {
       "app_builder" -> AppBuilderScreen(back = { page = "home" }, onNavigate = { page = it })
       "video_creator" -> VideoCreatorScreen(back = { page = "home" }, onNavigate = { page = it })
       "seo_studio" -> SeoStudioScreen(back = { page = "home" }, onNavigate = { page = it })
+      "advanced_network" -> AdvancedNetworkPage(back = { page = "home" }, onNavigate = { page = it })
+      "extra_logic" -> ExtraLogicAgentsPage(back = { page = "home" }, onNavigate = { page = it })
       "about" -> AboutPage(back = { page = "home" })
       else ->
         RiyaHomeScreen(

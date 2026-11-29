@@ -141,8 +141,11 @@ object TermuxBuildBridge {
     exec > >(tee -a "${'$'}LOG_FILE") 2>&1
 
     echo "=== LXR--AI Free Termux Build Engine ==="
-    echo "Project: ${project.name} (${project.packageName}) | Mode: ${project.buildMode.labelBn}"
+    echo "Project: ${project.name} (${project.packageName}) | Mode: ${project.buildMode.labelBn} | Arch: ${'$'}(uname -m)"
     echo "LXR_PROGRESS:STEP=1:ENV_CHECK"
+
+    export PREFIX="${'$'}{PREFIX:-/data/data/com.termux/files/usr}"
+    export LD_LIBRARY_PATH="${'$'}PREFIX/lib:${'$'}{LD_LIBRARY_PATH:-}"
 
     # 1. Install free open-source build packages from Termux repos if missing
     NEED_PKG=0
@@ -180,12 +183,16 @@ object TermuxBuildBridge {
       sdkmanager "platforms;android-36" "build-tools;35.0.0" "platform-tools"
     fi
 
-    # 3. Sync clean source files to Termux internal workspace
+    # 3. Sync clean source files to Termux internal workspace & Download/LxR/Apps/<slug>
     echo "LXR_PROGRESS:STEP=3:SYNC_SOURCE"
     rm -rf "${'$'}WORK_DIR"
     mkdir -p "${'$'}WORK_DIR"
     cp -r "${'$'}SRC_DIR"/. "${'$'}WORK_DIR"/
+    LXR_APPS_DIR="/sdcard/Download/LxR/Apps/$slug"
+    mkdir -p "${'$'}LXR_APPS_DIR"
+    cp -r "${'$'}SRC_DIR"/. "${'$'}LXR_APPS_DIR"/ 2>/dev/null || true
     cd "${'$'}WORK_DIR" || exit 1
+    printf "sdk.dir=%s\n" "${'$'}ANDROID_HOME" > "${'$'}WORK_DIR/local.properties"
 
     # Ensure persistent Play Store upload keystore if building Play Store AAB/Release without external keystore.properties
     KEYSTORE_BACKUP_DIR="/sdcard/Download/LxR/Backups/keystore"
@@ -204,16 +211,25 @@ object TermuxBuildBridge {
       fi
     fi
 
-    AAPT2_BIN="${'$'}(command -v aapt2)"
+    # Pick verified executable native Termux AAPT2
+    AAPT2_BIN=""
+    for CAND in "${'$'}(command -v aapt2 2>/dev/null)" "${'$'}PREFIX/bin/aapt2"; do
+      if [ -n "${'$'}CAND" ] && [ -x "${'$'}CAND" ] && "${'$'}CAND" version >/dev/null 2>&1; then
+        AAPT2_BIN="${'$'}CAND"
+        break
+      fi
+    done
+
     if [ -f "gradle.properties" ]; then
       grep -q 'kotlin.compiler.execution.strategy' gradle.properties || echo "kotlin.compiler.execution.strategy=in-process" >> gradle.properties
       grep -q 'org.gradle.daemon' gradle.properties || echo "org.gradle.daemon=false" >> gradle.properties
       if [ -n "${'$'}AAPT2_BIN" ]; then
-        grep -q 'android.aapt2FromMavenOverride' gradle.properties || echo "android.aapt2FromMavenOverride=${'$'}AAPT2_BIN" >> gradle.properties
+        sed -i '/^android\.aapt2FromMavenOverride=/d' gradle.properties 2>/dev/null || true
+        echo "android.aapt2FromMavenOverride=${'$'}AAPT2_BIN" >> gradle.properties
       fi
     fi
 
-    echo "Using Termux AAPT2: ${'$'}AAPT2_BIN"
+    echo "Verified Native Tool Binary: ${'$'}{AAPT2_BIN:-default-sdk}"
     echo "LXR_PROGRESS:STEP=4:GRADLE_BUILD"
     echo "Running Gradle task: $task..."
 
@@ -234,14 +250,15 @@ object TermuxBuildBridge {
     LXR_APK_DIR="/sdcard/Download/LxR/APK/$slug"
     LXR_LOG_DIR="/sdcard/Download/LxR/Logs/$slug"
     mkdir -p "${'$'}LXR_APK_DIR" "${'$'}LXR_LOG_DIR"
+    cp -f "${'$'}LOG_FILE" "${'$'}LXR_LOG_DIR/build.log" 2>/dev/null || true
     if [ "${'$'}BUILD_EXIT" -eq 0 ] && [ -n "${'$'}OUT_APK" ] && [ -f "${'$'}OUT_APK" ]; then
       cp -f "${'$'}OUT_APK" "${'$'}SRC_DIR/$apkOutName"
       cp -f "${'$'}OUT_APK" "${'$'}SHARED_ROOT/$apkOutName"
       cp -f "${'$'}OUT_APK" "${'$'}LXR_APK_DIR/$apkOutName"
-      cp -f "${'$'}LOG_FILE" "${'$'}LXR_LOG_DIR/build.log" 2>/dev/null || true
-      APK_SIZE=${'$'}(wc -c < "${'$'}SRC_DIR/$apkOutName")
-      echo "SUCCESS: Built $apkOutName (${'$'}APK_SIZE bytes) -> ${'$'}LXR_APK_DIR/$apkOutName"
-      JSON_LINE=${'$'}(printf '{"status":"success","exitCode":0,"apkPath":"%s","sizeBytes":%s}' "${'$'}LXR_APK_DIR/$apkOutName" "${'$'}APK_SIZE")
+      APK_SIZE=${'$'}(wc -c < "${'$'}LXR_APK_DIR/$apkOutName")
+      APK_SHA=${'$'}(sha256sum "${'$'}LXR_APK_DIR/$apkOutName" 2>/dev/null | awk '{print $1}')
+      echo "SUCCESS: Built $apkOutName (${'$'}APK_SIZE bytes | sha256=${'$'}{APK_SHA:-n/a}) -> ${'$'}LXR_APK_DIR/$apkOutName"
+      JSON_LINE=${'$'}(printf '{"status":"success","exitCode":0,"apkPath":"%s","sizeBytes":%s,"sha256":"%s"}' "${'$'}LXR_APK_DIR/$apkOutName" "${'$'}APK_SIZE" "${'$'}{APK_SHA:-}")
       printf '%s\n' "${'$'}JSON_LINE" > "${'$'}RESULT_JSON"
       echo "LXR_RESULT_JSON=${'$'}JSON_LINE"
       exit 0

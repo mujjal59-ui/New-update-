@@ -262,7 +262,8 @@ object RiyaState {
 object Store {
   const val CAP = 64L * 1024 * 1024 // 64 MB memory cap (6-month history)
   const val DEFAULT_LIVE_MODEL = "gemini-3.1-flash-live-preview"
-  const val DEFAULT_EXTRA_CRITICAL_MODEL = "gemini-2.5-pro"
+  const val DEFAULT_EXTRA_CRITICAL_MODEL = "gemini-3.8-flash"
+  const val FALLBACK_EXTRA_CRITICAL_MODEL = "gemini-3.1-flash-lite"
   const val TTS_MODEL_ID = "gemini-3.1-flash-tts-preview"
   const val TTS_MODEL_LABEL = "Gemini 3.1 Flash TTS (preview)"
   const val TTS_LOCALE_TAG = "bn-BD"
@@ -398,16 +399,22 @@ object Store {
   val EXTRA_CRITICAL_MODEL_OPTIONS =
     listOf(
       LiveVoiceModelOption(
-        id = "gemini_2_5_pro_critical",
-        title = "Gemini 2.5 Pro (গভীর বিশ্লেষণ ও জটিল কাজ)",
-        modelId = "gemini-2.5-pro",
-        badge = "Deep Logic",
+        id = "gemini_3_8_flash_critical",
+        title = "Gemini 3.8 Flash (প্রাইমারি ক্রিটিক্যাল রিজনিং)",
+        modelId = "gemini-3.8-flash",
+        badge = "Primary",
       ),
       LiveVoiceModelOption(
-        id = "gemini_2_5_flash_critical",
-        title = "Gemini 2.5 Flash (দ্রুত অতিরিক্ত রিজনিং)",
-        modelId = "gemini-2.5-flash",
-        badge = "Fast Extra",
+        id = "gemini_3_1_flash_lite_critical",
+        title = "Gemini 3.1 Flash Lite (দ্রুত ও ফ্রি ফলব্যাক)",
+        modelId = "gemini-3.1-flash-lite",
+        badge = "Fallback",
+      ),
+      LiveVoiceModelOption(
+        id = "gemini_auto_critical",
+        title = "Auto Free-First (3.8 Flash → 3.1 Flash Lite → Gateway)",
+        modelId = "auto",
+        badge = "Auto",
       ),
     )
 
@@ -522,14 +529,41 @@ object Store {
     RiyaState.liveModelId.value = clean
   }
 
-  fun extraCriticalModel(c: Context): String =
-    p(c).getString("extraCriticalModel", DEFAULT_EXTRA_CRITICAL_MODEL)
-      ?.trim()
-      ?.ifBlank { DEFAULT_EXTRA_CRITICAL_MODEL }
-      ?: DEFAULT_EXTRA_CRITICAL_MODEL
+  fun primaryNetworkProvider(c: Context): String =
+    p(c).getString("primaryNetworkProvider", "auto")?.trim()?.ifBlank { "auto" } ?: "auto"
+
+  fun setPrimaryNetworkProvider(c: Context, providerId: String) =
+    p(c).edit().putString("primaryNetworkProvider", providerId.trim().ifBlank { "auto" }).commit()
+
+  fun autoProviderSwitching(c: Context): Boolean =
+    p(c).getBoolean("autoProviderSwitching", true)
+
+  fun setAutoProviderSwitching(c: Context, enabled: Boolean) =
+    p(c).edit().putBoolean("autoProviderSwitching", enabled).commit()
+
+  fun extraCriticalModel(c: Context): String {
+    val raw = p(c).getString("extraCriticalModel", DEFAULT_EXTRA_CRITICAL_MODEL)?.trim().orEmpty()
+    return when {
+      raw.isBlank() -> DEFAULT_EXTRA_CRITICAL_MODEL
+      raw.equals("gemini-2.5-pro", ignoreCase = true) ||
+        raw.equals("gemini-2.5-flash", ignoreCase = true) ||
+        raw.contains("2.0-flash", ignoreCase = true) ||
+        raw.contains("1.5-", ignoreCase = true) -> {
+        p(c).edit().putString("extraCriticalModel", DEFAULT_EXTRA_CRITICAL_MODEL).apply()
+        DEFAULT_EXTRA_CRITICAL_MODEL
+      }
+      else -> raw
+    }
+  }
 
   fun setExtraCriticalModel(c: Context, modelId: String) {
-    val clean = modelId.trim().ifBlank { DEFAULT_EXTRA_CRITICAL_MODEL }
+    val raw = modelId.trim().ifBlank { DEFAULT_EXTRA_CRITICAL_MODEL }
+    val clean =
+      if (raw.equals("gemini-2.5-pro", ignoreCase = true) || raw.equals("gemini-2.5-flash", ignoreCase = true)) {
+        DEFAULT_EXTRA_CRITICAL_MODEL
+      } else {
+        raw
+      }
     p(c).edit().putString("extraCriticalModel", clean).commit()
     RiyaState.extraCriticalModelId.value = clean
   }
