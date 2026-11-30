@@ -111,6 +111,8 @@ class LxrV230UpdateTest {
     val ctx = ApplicationProvider.getApplicationContext<Context>()
     assertEquals("gemini-3.8-flash", Store.extraCriticalModel(ctx))
     Store.setExtraCriticalModel(ctx, "gemini-2.5-pro")
+    assertEquals("gemini-2.5-pro", Store.extraCriticalModel(ctx))
+    Store.setExtraCriticalModel(ctx, "gemini-2.0-flash")
     assertEquals("gemini-3.8-flash", Store.extraCriticalModel(ctx))
     Store.setExtraCriticalModel(ctx, "gemini-3.1-flash-lite")
     assertEquals("gemini-3.1-flash-lite", Store.extraCriticalModel(ctx))

@@ -667,6 +667,7 @@ fun IdeBuildAndTermuxTab(
       Text(
         text =
           when {
+            state.isVerifyingApk -> "যাচাই চলছে..."
             apk?.exists == true -> "Verified APK ✓"
             state.isBuilding -> "বিল্ড চলছে..."
             else -> "প্রস্তুত / অপেক্ষমান"
@@ -674,6 +675,34 @@ fun IdeBuildAndTermuxTab(
         color = if (apk?.exists == true) CYBER_GREEN else CYBER_AMBER,
         fontWeight = FontWeight.Bold,
         fontSize = 12.sp,
+      )
+    }
+
+    if (state.isVerifyingApk || state.apkVerifySummaryBn.isNotBlank()) {
+      val inlineBg =
+        when {
+          state.isVerifyingApk -> Color(0xFF172554)
+          apk?.exists == true -> Color(0xFF064E3B)
+          else -> Color(0xFF1E293B)
+        }
+      val inlineColor =
+        when {
+          state.isVerifyingApk -> CYBER_CYAN
+          apk?.exists == true -> CYBER_GREEN
+          else -> CYBER_AMBER
+        }
+      Text(
+        text = if (state.isVerifyingApk) "⏳ APK ও বিল্ড লগ যাচাই চলছে..." else state.apkVerifySummaryBn,
+        color = inlineColor,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.SemiBold,
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .testTag("builder_apk_verify_inline_status")
+            .clip(RoundedCornerShape(10.dp))
+            .background(inlineBg)
+            .padding(horizontal = 10.dp, vertical = 7.dp),
       )
     }
 

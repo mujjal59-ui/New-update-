@@ -61,8 +61,6 @@ class LxrMasterUpgradeTest {
     RiyaState.isBluetoothMicActive.value = false
     RiyaState.isBtCommOutputVerified.value = false
     Store.setApiKey(ctx, "")
-    Store.setElevenLabsApiKey(ctx, "")
-    Store.setElevenLabsEnabled(ctx, true)
     Store.setModel(ctx, Store.DEFAULT_LIVE_MODEL)
     LxrProviderGateway.resetForTest()
     LxrUsageLedger.resetForTest()
@@ -70,28 +68,18 @@ class LxrMasterUpgradeTest {
   }
 
   @Test
-  fun bug1_elevenLabsLiveSetupAlwaysNegotiatesAudio_andSupportsMp3Fallback() {
-    val modalities = LiveSessionConfigBuilder.buildResponseModalities(isElevenMode = true)
+  fun bug1_liveSetupAlwaysNegotiatesAudio_andControlsOutputTranscription() {
+    val modalities = LiveSessionConfigBuilder.buildResponseModalities()
     assertEquals(1, modalities.length())
     assertEquals("AUDIO", modalities.getString(0))
     assertTrue(LiveSessionConfigBuilder.shouldIncludeOutputAudioTranscription(false))
     assertFalse(LiveSessionConfigBuilder.shouldIncludeOutputAudioTranscription(true))
-
-    val formatOrder = RiyaVoiceManager.resolveElevenLabsFormatOrder()
-    assertEquals(listOf("mp3_44100_128", "pcm_16000", "pcm_24000"), formatOrder)
-    assertEquals("mp3_44100_128", RiyaVoiceManager.resolveElevenLabsFormatOrder("mp3_44100_128").first())
-
-    val tierBlockedJson =
-      """{"detail":{"status":"output_format_not_allowed","message":"pcm_24000 requires Creator tier for key sk-testsecret999999999"}}"""
-    val parsed = RiyaVoiceManager.parseElevenLabsError(403, tierBlockedJson)
-    assertTrue(parsed.isOutputFormatTierBlocked)
-    assertFalse(parsed.detailMessage.contains("sk-testsecret999999999"))
   }
 
   @Test
-  fun bug2_micMuteWorksAcrossAllFourVoiceModels_andBlocksSpeechOutput() {
+  fun bug2_micMuteWorksAcrossAllThreeVoiceModels_andBlocksSpeechOutput() {
     val allModels = Store.ALL_VOICE_MODEL_OPTIONS
-    assertEquals(4, allModels.size)
+    assertEquals(3, allModels.size)
 
     for (opt in allModels) {
       Store.setModel(ctx, opt.modelId)
@@ -117,7 +105,6 @@ class LxrMasterUpgradeTest {
       )
     }
 
-    Store.setElevenLabsApiKey(ctx, "eleven-dummy-key")
     RiyaState.micMuted.value = true
     RiyaVoiceManager.speak(
       rawText = "বস টেস্ট মিউট",

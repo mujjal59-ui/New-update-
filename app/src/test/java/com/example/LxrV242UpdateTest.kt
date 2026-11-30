@@ -51,8 +51,6 @@ class LxrV242UpdateTest {
   fun setUp() {
     ctx = ApplicationProvider.getApplicationContext()
     LxrBackgroundTaskManager.clearAllForTesting(ctx)
-    Store.setElevenLabsApiKey(ctx, "")
-    Store.setElevenLabsEnabled(ctx, false)
   }
 
   @Test
@@ -90,7 +88,8 @@ class LxrV242UpdateTest {
     val caps = RiyaPersona.CAPABILITIES_A_TO_Z_BN
     assertTrue(caps.contains("Device Admin এবং Apps Lock"))
     assertTrue(caps.contains("মোবাইল ডাটা"))
-    assertTrue(caps.contains("ElevenLabs"))
+    assertFalse(caps.contains("ElevenLabs"))
+    assertTrue(caps.contains("Gemini 3.1 Flash TTS"))
     assertTrue(caps.contains("Notes ও Keep Notes"))
     assertTrue(caps.contains("১."))
     assertTrue(caps.contains("১৫."))
@@ -121,21 +120,13 @@ class LxrV242UpdateTest {
   }
 
   @Test
-  fun elevenLabsSettings_persistAndConfigureVoiceManagerSafely() {
-    assertFalse(RiyaVoiceManager.isElevenLabsConfigured(ctx))
-    assertEquals("https://elevenlabs.io/app/developers/api-keys", Store.ELEVENLABS_API_KEY_URL)
-
-    Store.setElevenLabsApiKey(ctx, "xi_test_key_v242")
-    Store.setElevenLabsEnabled(ctx, true)
-    assertEquals("xi_test_key_v242", Store.elevenLabsApiKey(ctx))
-    assertTrue(Store.elevenLabsEnabled(ctx))
-    assertTrue(RiyaVoiceManager.isElevenLabsConfigured(ctx))
-
+  fun geminiTtsSettings_persistAndConfigureVoiceManagerSafely() {
+    Store.setVoice(ctx, "Leda")
+    Store.setTtsCloudEnabled(ctx, true)
     RiyaVoiceManager.initialize(ctx)
-    assertTrue(RiyaVoiceManager.ttsStatusLabel.value.contains("ElevenLabs"))
-
-    Store.setElevenLabsEnabled(ctx, false)
-    assertFalse(RiyaVoiceManager.isElevenLabsConfigured(ctx))
+    assertEquals("Leda", Store.voice(ctx))
+    assertTrue(Store.ttsCloudEnabled(ctx))
+    assertTrue(RiyaVoiceManager.ttsStatusLabel.value.contains("Leda"))
   }
 
   @Test
@@ -178,22 +169,17 @@ class LxrV242UpdateTest {
     composeTestRule.setContent {
       RiyaThreeLineMenuDialog(
         health = AccessibilityStatusMonitor.refreshNow(ctx, speakIfTurnedOff = false),
-        alwaysListening = false,
-        arWa = false,
-        arImo = false,
-        arMsg = false,
-        onToggleAlways = {},
-        onToggleWa = {},
-        onToggleImo = {},
-        onToggleMsg = {},
         onNavigate = { navigated = it },
         onDismiss = {},
       )
     }
 
+    composeTestRule.onNodeWithTag("menu_always").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("menu_ar_wa").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("menu_advanced_network").assertDoesNotExist()
     composeTestRule.onNodeWithTag("menu_about").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("About").assertIsDisplayed()
-    composeTestRule.onNodeWithText("LXR--AI ডেভেলপার ও ভার্সন তথ্য").assertIsDisplayed()
+    composeTestRule.onNodeWithText("About LXR--AI").assertIsDisplayed()
+    composeTestRule.onNodeWithText("ডেভেলপার ও ভার্সন তথ্য").assertIsDisplayed()
     composeTestRule.onNodeWithTag("menu_about").performClick()
     assertEquals("about", navigated)
   }
@@ -218,16 +204,17 @@ class LxrV242UpdateTest {
   }
 
   @Test
-  fun keyPage_showsElevenLabsApiSectionAndCollectLink() {
+  fun keyPage_omitsElevenLabsAndOptionalCards_andShowsDeepReasoningAndVoiceStudio() {
     composeTestRule.setContent {
       KeyPage(back = {}, onNavigate = {})
     }
 
-    composeTestRule.onNodeWithTag("elevenlabs_api_key_card").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("elevenlabs_api_key_input").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("elevenlabs_enable_switch").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("elevenlabs_test_voice_btn").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("elevenlabs_api_key_link").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText(Store.ELEVENLABS_API_KEY_URL).assertIsDisplayed()
+    composeTestRule.onNodeWithTag("elevenlabs_api_key_card").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("gateway_optional_card").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("key_open_advanced_network_card").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("extra_critical_model_card").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("key_open_extra_logic_card").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("voice_match_card").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("save_key_voice_button").performScrollTo().assertIsDisplayed()
   }
 }

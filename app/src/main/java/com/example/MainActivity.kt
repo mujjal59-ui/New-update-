@@ -3,9 +3,12 @@ package com.example
 import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.hardware.display.DisplayManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.provider.ContactsContract
+import android.view.Display
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -112,7 +115,6 @@ import com.example.service.RiyaRuntimeBridge
 import com.example.service.RiyaService
 import com.example.service.RiyaVoiceManager
 import com.example.ui.AboutPage
-import com.example.ui.AdvancedNetworkPage
 import com.example.ui.AppBuilderScreen
 import com.example.ui.AutoReplyPage
 import com.example.ui.CYBER_BLUE
@@ -190,6 +192,7 @@ class MainActivity : ComponentActivity() {
       statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
       navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
     )
+    requestHighRefreshRateMode()
 
     setContent {
       val lifecycleOwner = LocalLifecycleOwner.current
@@ -209,6 +212,33 @@ class MainActivity : ComponentActivity() {
         colorScheme = darkColorScheme(primary = CYBER_RED, secondary = CYBER_BLUE)
       ) {
         RiyaApp()
+      }
+    }
+  }
+
+  private fun requestHighRefreshRateMode() {
+    runCatching {
+      val dm = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+      val display =
+        if (Build.VERSION.SDK_INT >= 30) this.display ?: dm?.getDisplay(Display.DEFAULT_DISPLAY)
+        else dm?.getDisplay(Display.DEFAULT_DISPLAY)
+      val bestMode =
+        display?.supportedModes?.maxWithOrNull(
+          compareBy<Display.Mode> { if (it.refreshRate >= 120f) 1 else 0 }
+            .thenBy { it.refreshRate }
+        )
+      val lp = window.attributes
+      var changed = false
+      if (bestMode != null && lp.preferredDisplayModeId != bestMode.modeId) {
+        lp.preferredDisplayModeId = bestMode.modeId
+        changed = true
+      }
+      if (Build.VERSION.SDK_INT >= 30 && lp.preferredRefreshRate < 120f) {
+        lp.preferredRefreshRate = bestMode?.refreshRate?.coerceAtLeast(120f) ?: 120f
+        changed = true
+      }
+      if (changed) {
+        window.attributes = lp
       }
     }
   }
@@ -257,18 +287,6 @@ fun RiyaApp() {
   var page by remember { mutableStateOf("home") }
   var menu by remember { mutableStateOf(false) }
   var chat by remember { mutableStateOf(false) }
-  var always by remember { mutableStateOf(Store.always(ctx)) }
-  val prefsSettings by prefs.settingsFlow.collectAsState(initial = null)
-  var arWa by remember { mutableStateOf(Store.autoReplyWhatsApp(ctx)) }
-  var arImo by remember { mutableStateOf(Store.autoReplyImo(ctx)) }
-  var arMsg by remember { mutableStateOf(Store.autoReplyMessenger(ctx)) }
-  LaunchedEffect(prefsSettings) {
-    prefsSettings?.let { s ->
-      arWa = Store.autoReplyWhatsApp(ctx) && s.whatsAppAutoReply
-      arImo = Store.autoReplyImo(ctx) && s.imoAutoReply
-      arMsg = Store.autoReplyMessenger(ctx) && s.messengerAutoReply
-    }
-  }
   val camOn by RiyaState.visionCameraActive.collectAsState()
 
   LaunchedEffect(Unit) {
@@ -310,19 +328,9 @@ fun RiyaApp() {
     }
   }
 
-  // Continuous background check off Main Thread so Binder IPC never causes UI ANRs
-  LaunchedEffect(Unit) {
-    while (true) {
-      withContext(Dispatchers.IO) {
-        AccessibilityStatusMonitor.refreshNow(ctx, speakIfTurnedOff = true)
-      }
-      delay(3500)
-    }
-  }
-
   LaunchedEffect(Unit) {
     if (
-      always &&
+      Store.always(ctx) &&
         !running &&
         hasPerm(ctx, Manifest.permission.RECORD_AUDIO) &&
         Store.apiKey(ctx).isNotBlank()
@@ -372,7 +380,6 @@ fun RiyaApp() {
       "app_builder" -> AppBuilderScreen(back = { page = "home" }, onNavigate = { page = it })
       "video_creator" -> VideoCreatorScreen(back = { page = "home" }, onNavigate = { page = it })
       "seo_studio" -> SeoStudioScreen(back = { page = "home" }, onNavigate = { page = it })
-      "advanced_network" -> AdvancedNetworkPage(back = { page = "home" }, onNavigate = { page = it })
       "extra_logic" -> ExtraLogicAgentsPage(back = { page = "home" }, onNavigate = { page = it })
       "about" -> AboutPage(back = { page = "home" })
       else ->
@@ -418,29 +425,6 @@ fun RiyaApp() {
   if (menu) {
     RiyaThreeLineMenuDialog(
       health = health,
-      alwaysListening = always,
-      arWa = arWa,
-      arImo = arImo,
-      arMsg = arMsg,
-      onToggleAlways = {
-        always = it
-        Store.setAlways(ctx, it)
-      },
-      onToggleWa = {
-        arWa = it
-        Store.setAutoReplyWhatsApp(ctx, it)
-        scope.launch { prefs.updateAppAutoReply("com.whatsapp", it) }
-      },
-      onToggleImo = {
-        arImo = it
-        Store.setAutoReplyImo(ctx, it)
-        scope.launch { prefs.updateAppAutoReply("com.imo.android.imoim", it) }
-      },
-      onToggleMsg = {
-        arMsg = it
-        Store.setAutoReplyMessenger(ctx, it)
-        scope.launch { prefs.updateAppAutoReply("com.facebook.orca", it) }
-      },
       onNavigate = { page = it },
       onDismiss = { menu = false },
     )
@@ -1211,21 +1195,7 @@ fun RiyaHomeScreen(
         onSelectModel = { option ->
           com.example.service.LockVaultManager.markHomeOrAppExitTransition()
           Store.setModel(ctx, option.modelId)
-          if (option.modelId == Store.ELEVENLABS_LIVE_MODEL_ID) {
-            Store.setElevenLabsEnabled(ctx, true)
-            if (Store.elevenLabsApiKey(ctx).isBlank()) {
-              Toast.makeText(
-                  ctx,
-                  "ElevenLabs Voice সিলেক্ট হয়েছে — Menu > Key পেজে API Key সেভ করো বস!",
-                  Toast.LENGTH_LONG,
-                )
-                .show()
-            } else {
-              Toast.makeText(ctx, "Voice model: ElevenLabs Voice (জীবন্ত কণ্ঠ) ✓", Toast.LENGTH_SHORT).show()
-            }
-          } else {
-            Toast.makeText(ctx, "Voice model: ${option.title} ✓", Toast.LENGTH_SHORT).show()
-          }
+          Toast.makeText(ctx, "Voice model: ${option.title} ✓", Toast.LENGTH_SHORT).show()
           RiyaState.live?.switchModelAndReconnect(option.modelId)
           showVoiceModelDialog = false
         },

@@ -4,9 +4,14 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Settings
 import android.widget.Toast
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -25,13 +30,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AccessibilityNew
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Forum
-import androidx.compose.material.icons.filled.Hearing
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
@@ -43,8 +45,6 @@ import androidx.compose.material.icons.filled.NotificationsActive
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Router
-import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -57,8 +57,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -74,6 +72,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -81,11 +80,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ai.RiyaAiRepository
-import com.example.data.HomeTheme
 import com.example.data.RiyaPreferences
 import com.example.data.RiyaState
 import com.example.data.Store
-import androidx.compose.foundation.horizontalScroll
 import com.example.service.AccessibilityStatusMonitor
 import com.example.service.Keep
 import com.example.service.RiyaAccessibilityService
@@ -190,11 +187,6 @@ fun PremiumThreeDotButton(
             Pair(Icons.Filled.Lock, listOf(CYBER_RED, CYBER_AMBER)),
           ),
           Triple(
-            "advanced_network",
-            "Advanced Network (AI রাউটিং)",
-            Pair(Icons.Filled.Router, listOf(CYBER_CYAN, CYBER_GREEN)),
-          ),
-          Triple(
             "extra_logic",
             "Extra Logic (১৫ এজেন্ট)",
             Pair(Icons.Filled.Hub, listOf(CYBER_PURPLE, CYBER_RED)),
@@ -271,14 +263,6 @@ fun PremiumThreeDotButton(
 @Composable
 fun RiyaThreeLineMenuDialog(
   health: SystemHealthSnapshot,
-  alwaysListening: Boolean,
-  arWa: Boolean,
-  arImo: Boolean,
-  arMsg: Boolean,
-  onToggleAlways: (Boolean) -> Unit,
-  onToggleWa: (Boolean) -> Unit,
-  onToggleImo: (Boolean) -> Unit,
-  onToggleMsg: (Boolean) -> Unit,
   onNavigate: (String) -> Unit,
   onDismiss: () -> Unit,
 ) {
@@ -387,7 +371,7 @@ fun RiyaThreeLineMenuDialog(
         MenuSectionRow(
           icon = Icons.Filled.Memory,
           colors = listOf(CYBER_BLUE, CYBER_CYAN),
-          title = "Memory (30 MB)",
+          title = "Memory (60 MB)",
           subtitle = "সংরক্ষিত স্মৃতি ও কথোপকথন",
           tag = "menu_mem",
         ) {
@@ -398,8 +382,8 @@ fun RiyaThreeLineMenuDialog(
         MenuSectionRow(
           icon = Icons.Filled.Lock,
           colors = listOf(CYBER_RED, CYBER_AMBER),
-          title = "ফোন ও অ্যাপ লক (PIN / Pattern)",
-          subtitle = "৮ ডিজিট PIN / প্যাটার্ন সেভ ও অটো আনলক",
+          title = "Phone & App Lock",
+          subtitle = "৮ ডিজিট PIN / প্যাটার্ন ভল্ট ও অটো আনলক",
           tag = "menu_lockvault",
         ) {
           onDismiss()
@@ -407,21 +391,10 @@ fun RiyaThreeLineMenuDialog(
         }
 
         MenuSectionRow(
-          icon = Icons.Filled.Router,
-          colors = listOf(CYBER_CYAN, CYBER_GREEN),
-          title = "Advanced Network (AI রাউটিং)",
-          subtitle = "Primary, Auto Failover, Circuit Breaker ও টোকেন কোটা",
-          tag = "menu_advanced_network",
-        ) {
-          onDismiss()
-          onNavigate("advanced_network")
-        }
-
-        MenuSectionRow(
           icon = Icons.Filled.Hub,
           colors = listOf(CYBER_PURPLE, CYBER_RED),
-          title = "Extra Logic (১৫ Specialist Agents)",
-          subtitle = "ORCHESTRATOR, PLANNING, QA_AGENT ও Autonomous Task",
+          title = "Extra Logic (15 Agents)",
+          subtitle = "স্বয়ংক্রিয় ১৫ স্পেশালিস্ট এজেন্ট ও রিকভারি",
           tag = "menu_extra_logic",
         ) {
           onDismiss()
@@ -432,7 +405,7 @@ fun RiyaThreeLineMenuDialog(
           icon = Icons.Filled.Tune,
           colors = listOf(CYBER_CYAN, CYBER_PURPLE),
           title = "System Control Settings",
-          subtitle = "Wi-Fi, Bluetooth, Flashlight, Sound, Battery",
+          subtitle = "Wi-Fi, Bluetooth, Always Listening, Extra Themes",
           tag = "menu_settings",
         ) {
           onDismiss()
@@ -442,8 +415,8 @@ fun RiyaThreeLineMenuDialog(
         MenuSectionRow(
           icon = Icons.Filled.NotificationsActive,
           colors = listOf(CYBER_AMBER, CYBER_PURPLE),
-          title = "Notification Access দিন",
-          subtitle = "অটো রিপ্লাই ও মেসেজ শোনার জন্য বাধ্যতামূলক",
+          title = "Notification Access",
+          subtitle = "অটো রিপ্লাই ও মেসেজ শোনার জন্য অনুমতি",
           tag = "menu_notif_access",
         ) {
           onDismiss()
@@ -455,97 +428,12 @@ fun RiyaThreeLineMenuDialog(
           } catch (_: Exception) {}
         }
 
-        HorizontalDivider(
-          modifier = Modifier.padding(vertical = 4.dp),
-          color = Color.White.copy(alpha = 0.14f),
-        )
-
-        val currentThemeId by RiyaState.homeThemeIndex.collectAsState()
-        Column(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .background(Color(0xFF150E2A), RoundedCornerShape(12.dp))
-              .border(1.dp, CYBER_CYAN.copy(alpha = 0.3f), RoundedCornerShape(12.dp))
-              .padding(horizontal = 10.dp, vertical = 8.dp),
-          verticalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-          Text(
-            "হোম অ্যানিমেটেড থিম (Extra Themes)",
-            color = CYBER_CYAN,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.Bold,
-          )
-          Row(
-            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-          ) {
-            HomeTheme.entries.forEach { t ->
-              val selected = currentThemeId == t.id
-              Text(
-                text =
-                  when (t) {
-                    HomeTheme.LXR_STUDIO -> "LXR স্টুডিও"
-                    HomeTheme.ARIA_CYBER_ROOM -> "Aria রুম"
-                    HomeTheme.MITALI_CYBER_STUDIO -> "মীতালী থিম"
-                  },
-                color = if (selected) Color.Black else Color.White,
-                fontSize = 11.5.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier =
-                  Modifier
-                    .testTag("menu_theme_chip_${t.id}")
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(if (selected) CYBER_CYAN else Color(0xFF231942))
-                    .border(
-                      1.dp,
-                      if (selected) CYBER_CYAN else Color(0xFF475073),
-                      RoundedCornerShape(20.dp),
-                    )
-                    .clickable {
-                      Store.setHomeTheme(ctx, t)
-                      Toast.makeText(ctx, "${t.titleBn} চালু হয়েছে ✓", Toast.LENGTH_SHORT).show()
-                    }
-                    .padding(horizontal = 12.dp, vertical = 7.dp),
-              )
-            }
-          }
-        }
-
-        MenuToggleRow(
-          icon = Icons.Filled.Shield,
-          colors = listOf(CYBER_GREEN, Color(0xFF009688)),
-          label = "WhatsApp অটো রিপ্লাই",
-          checked = arWa,
-          onCheckedChange = onToggleWa,
-        )
-        MenuToggleRow(
-          icon = Icons.Filled.Forum,
-          colors = listOf(CYBER_BLUE, CYBER_CYAN),
-          label = "imo অটো রিপ্লাই",
-          checked = arImo,
-          onCheckedChange = onToggleImo,
-        )
-        MenuToggleRow(
-          icon = Icons.AutoMirrored.Filled.Send,
-          colors = listOf(CYBER_PURPLE, CYBER_RED),
-          label = "Messenger অটো রিপ্লাই",
-          checked = arMsg,
-          onCheckedChange = onToggleMsg,
-        )
-        MenuToggleRow(
-          icon = Icons.Filled.Hearing,
-          colors = listOf(CYBER_RED, CYBER_AMBER),
-          label = "Always Listening (App খুললেই)",
-          checked = alwaysListening,
-          onCheckedChange = onToggleAlways,
-        )
         MenuSectionRow(
           tag = "menu_about",
           icon = Icons.Filled.Info,
           colors = listOf(CYBER_CYAN, CYBER_BLUE),
-          title = "About",
-          subtitle = "LXR--AI ডেভেলপার ও ভার্সন তথ্য",
+          title = "About LXR--AI",
+          subtitle = "ডেভেলপার ও ভার্সন তথ্য",
           onClick = {
             onDismiss()
             onNavigate("about")
@@ -572,56 +460,35 @@ private fun MenuSectionRow(
   tag: String,
   onClick: () -> Unit,
 ) {
+  val interaction = remember { MutableInteractionSource() }
+  val pressed by interaction.collectIsPressedAsState()
+  val scale by animateFloatAsState(
+    targetValue = if (pressed) 0.965f else 1f,
+    animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
+    label = "menu_row_scale",
+  )
   Row(
     modifier =
       Modifier
         .fillMaxWidth()
+        .graphicsLayer {
+          scaleX = scale
+          scaleY = scale
+        }
         .testTag(tag)
         .clip(RoundedCornerShape(14.dp))
         .background(CYBER_CARD)
         .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
-        .clickable(onClick = onClick)
+        .clickable(interactionSource = interaction, indication = null, onClick = onClick)
         .padding(horizontal = 12.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     PremiumIconBadge(icon = icon, contentDescription = title, colors = colors, sizeDp = 36)
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
-      Text(title, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+      Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, letterSpacing = 0.2.sp)
       Text(subtitle, color = Color(0xFFAAB4D0), fontSize = 11.sp, maxLines = 1)
     }
-  }
-}
-
-@Composable
-private fun MenuToggleRow(
-  icon: ImageVector,
-  colors: List<Color>,
-  label: String,
-  checked: Boolean,
-  onCheckedChange: (Boolean) -> Unit,
-) {
-  Row(
-    modifier =
-      Modifier
-        .fillMaxWidth()
-        .clip(RoundedCornerShape(12.dp))
-        .background(Color(0xFF150E2A))
-        .padding(horizontal = 10.dp, vertical = 6.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    PremiumIconBadge(icon = icon, contentDescription = label, colors = colors, sizeDp = 32)
-    Spacer(Modifier.width(10.dp))
-    Text(label, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
-    Switch(
-      checked = checked,
-      onCheckedChange = onCheckedChange,
-      colors =
-        SwitchDefaults.colors(
-          checkedThumbColor = Color.White,
-          checkedTrackColor = CYBER_CYAN,
-        ),
-    )
   }
 }
 

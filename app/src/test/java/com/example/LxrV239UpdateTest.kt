@@ -372,9 +372,8 @@ class LxrV239UpdateTest {
         TasksPage(back = {}, onNavigate = {})
       }
     }
-    composeTestRule.onNodeWithTag("lxr_activity_monitor_card").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("GPS / Maps • get_live_location").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("ত্রুটি: কোনো ত্রুটি নেই").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("lxr_activity_monitor_card").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("run_fast_task_button").performScrollTo().assertIsDisplayed()
   }
 
   @Test

@@ -38,6 +38,6 @@ class LxrBackgroundJobService : JobService() {
 
   override fun onStopJob(params: JobParameters?): Boolean {
     activeJob?.cancel()
-    return true
+    return false
   }
 }

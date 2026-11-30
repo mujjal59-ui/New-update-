@@ -242,19 +242,27 @@ fun LxrVoiceModelPopupDialog(
         Store.ALL_VOICE_MODEL_OPTIONS.forEachIndexed { index, option ->
           val isSelected = selectedOption.id == option.id
           val rowShape = RoundedCornerShape(14.dp)
+          val rowInteraction = remember { MutableInteractionSource() }
+          val rowPressed by rowInteraction.collectIsPressedAsState()
+          val rowScale by animateFloatAsState(
+            targetValue = if (rowPressed) 0.965f else 1f,
+            animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+            label = "vm_row_scale_$index",
+          )
           Row(
             modifier =
               Modifier
                 .fillMaxWidth()
+                .scale(rowScale)
                 .heightIn(min = 52.dp)
                 .testTag("voice_model_option_$index")
                 .clip(rowShape)
                 .background(
-                  if (isSelected) Color(0xFF7C3AED).copy(alpha = 0.14f) else Color.Transparent,
+                  if (isSelected) Color(0xFF7C3AED).copy(alpha = 0.16f) else Color.Transparent,
                   rowShape,
                 )
-                .clickable { onSelectModel(option) }
-                .padding(horizontal = 6.dp, vertical = 10.dp),
+                .clickable(interactionSource = rowInteraction, indication = null) { onSelectModel(option) }
+                .padding(horizontal = 8.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
@@ -262,7 +270,7 @@ fun LxrVoiceModelPopupDialog(
               color = if (isSelected) Color.White else Color(0xFFE5E7EB),
               fontSize = 16.5.sp,
               lineHeight = 22.sp,
-              fontWeight = if (isSelected) FontWeight.Medium else FontWeight.Normal,
+              fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
               modifier = Modifier.weight(1f).padding(end = 12.dp),
             )
             if (isSelected) {

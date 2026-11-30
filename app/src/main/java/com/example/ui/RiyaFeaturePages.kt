@@ -69,9 +69,6 @@ import com.example.data.Store
 import com.example.service.ImoSendPrecisionEngine
 import com.example.service.InfinixDevicePlaybook
 import com.example.service.Keep
-import com.example.service.LxrBackgroundTaskManager
-import com.example.service.LxrBackgroundTaskStatus
-import com.example.service.LxrVoiceCommandQueue
 import com.example.service.ReplyPolicyScheduler
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -85,9 +82,6 @@ import android.graphics.Rect
 import com.example.service.IncomingMessageEvent
 import com.example.service.IncomingReplyStatus
 import com.example.service.PendingIncomingMessage
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 import java.util.UUID
 import kotlinx.coroutines.launch
 
@@ -97,10 +91,6 @@ fun TasksPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   val snapshot by RiyaRuntimeBridge.latestScreenSnapshot.collectAsState()
   val lastCompleted by RiyaState.lastCompletedTask.collectAsState()
   val motivation by RiyaState.motivationalBanner.collectAsState()
-  val activityRecords by LxrBackgroundTaskManager.activities.collectAsState()
-  val voiceMetrics by LxrVoiceCommandQueue.liveMetrics.collectAsState()
-  val timeFmt = remember { SimpleDateFormat("hh:mm:ss a", Locale.US) }
-  LaunchedEffect(Unit) { LxrBackgroundTaskManager.recoverInterruptedTasks(ctx) }
   var query by remember { mutableStateOf("") }
   var busy by remember { mutableStateOf(false) }
   var showOsintDialog by remember { mutableStateOf(false) }
@@ -259,147 +249,6 @@ fun TasksPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         PremiumIconBadge(Icons.Filled.AutoAwesome, item, listOf(CYBER_AMBER, CYBER_RED), 30)
         Spacer(Modifier.width(10.dp))
         Text(item, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
-      }
-    }
-
-    // LXR Activity Monitor — Real-Time Verified Background & Tool Operations
-    Column(
-      Modifier
-        .fillMaxWidth()
-        .testTag("lxr_activity_monitor_card")
-        .background(CYBER_CARD, RoundedCornerShape(16.dp))
-        .border(1.dp, CYBER_PURPLE.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-        .padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-      ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          PremiumIconBadge(Icons.Filled.Bolt, "Activity Monitor", listOf(CYBER_PURPLE, CYBER_CYAN), 30)
-          Spacer(Modifier.width(8.dp))
-          Text(
-            "LXR Activity Monitor",
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = 15.sp,
-          )
-        }
-        Text(
-          "${activityRecords.size} টি রেকর্ড",
-          color = CYBER_CYAN,
-          fontSize = 12.sp,
-          fontWeight = FontWeight.SemiBold,
-        )
-      }
-      if (activityRecords.isEmpty()) {
-        Text(
-          "এখনো কোনো ব্যাকগ্রাউন্ড বা অটোমেশন কাজ রেকর্ড হয়নি। যেকোনো কাজ চালালে এখান থেকে লাইভ ধাপ ও যাচাইকৃত ফলাফল দেখা যাবে।",
-          color = Color.LightGray,
-          fontSize = 12.sp,
-        )
-      } else {
-        activityRecords.take(8).forEach { rec ->
-          val statusColor =
-            when (rec.status) {
-              LxrBackgroundTaskStatus.COMPLETED -> CYBER_GREEN
-              LxrBackgroundTaskStatus.RUNNING -> CYBER_CYAN
-              LxrBackgroundTaskStatus.WAITING_FOR_SYSTEM -> CYBER_AMBER
-              LxrBackgroundTaskStatus.PARTIALLY_COMPLETED -> CYBER_AMBER
-              LxrBackgroundTaskStatus.VERIFICATION_REQUIRED -> Color(0xFFF59E0B)
-              LxrBackgroundTaskStatus.FAILED -> CYBER_RED
-              LxrBackgroundTaskStatus.PENDING -> Color.LightGray
-            }
-          val recvStr = timeFmt.format(Date(rec.receivedAtMs))
-          val startStr = timeFmt.format(Date(rec.startedAtMs))
-          val durStr = "${rec.executionDurationMs} ms"
-          Column(
-            Modifier
-              .fillMaxWidth()
-              .background(Color(0xFF0A1428), RoundedCornerShape(12.dp))
-              .border(1.dp, statusColor.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-              .padding(10.dp),
-            verticalArrangement = Arrangement.spacedBy(4.dp),
-          ) {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Text(
-                "${rec.targetApp} • ${rec.command}",
-                color = Color.White,
-                fontWeight = FontWeight.SemiBold,
-                fontSize = 13.sp,
-                modifier = Modifier.weight(1f),
-              )
-              Text(
-                "${rec.status.labelBn} (${rec.progressPercent}%)",
-                color = statusColor,
-                fontWeight = FontWeight.Bold,
-                fontSize = 11.5.sp,
-              )
-            }
-            LinearProgressIndicator(
-              progress = { (rec.progressPercent / 100f).coerceIn(0f, 1f) },
-              modifier = Modifier.fillMaxWidth(),
-              color = statusColor,
-              trackColor = Color(0xFF1F2B47),
-            )
-            Text(
-              "প্রাপ্ত: $recvStr • শুরু: $startStr • মোড: ${rec.executionMode} • সময়: $durStr",
-              color = Color(0xFF93A5C0),
-              fontSize = 11.sp,
-            )
-            if (rec.currentOperation.isNotBlank()) {
-              Text("অপারেশন: ${rec.currentOperation}", color = CYBER_CYAN, fontSize = 11.5.sp)
-            }
-            if (rec.retrievedInfo.isNotBlank()) {
-              Text(
-                "ফলাফল: ${rec.retrievedInfo.replace('\n', ' ').take(150)}",
-                color = Color.LightGray,
-                fontSize = 11.5.sp,
-              )
-            }
-            if (rec.generatedFiles.isNotEmpty()) {
-              Text(
-                "ফাইল: ${rec.generatedFiles.joinToString(", ")}",
-                color = CYBER_GREEN,
-                fontSize = 11.sp,
-              )
-            }
-            if (rec.verificationNote.isNotBlank()) {
-              Text(
-                "যাচাই: ${rec.verificationNote}",
-                color = Color(0xFF93A5C0),
-                fontSize = 11.sp,
-              )
-            }
-            val errLine = rec.errorDetails?.takeIf { it.isNotBlank() } ?: "কোনো ত্রুটি নেই"
-            Text(
-              "ত্রুটি: $errLine",
-              color = if (rec.errorDetails.isNullOrBlank()) Color(0xFF7B8CA8) else CYBER_RED,
-              fontSize = 11.sp,
-            )
-          }
-        }
-      }
-      if (voiceMetrics.isNotEmpty()) {
-        Text(
-          "⏱️ ভয়েস কিউ ল্যাটেন্সি (${voiceMetrics.size})",
-          color = CYBER_CYAN,
-          fontWeight = FontWeight.SemiBold,
-          fontSize = 12.sp,
-        )
-        voiceMetrics.take(3).forEach { m ->
-          Text(
-            m.toSummaryBn(),
-            color = Color(0xFFB6C3DA),
-            fontSize = 10.5.sp,
-          )
-        }
       }
     }
 

@@ -276,13 +276,6 @@ object Store {
   const val MIC_TAP_GREETING_BN =
     "আসসালামু,ওয়ালাইকুম কেমন আছো আমার প্রাণপ্রিয় বস ❤️ বলো কি করতে হবে ❤️"
   const val WAKE_CALL_GREETING_BN = "বস ❤️ কেন ডেকেছো? বলো, কী করতে হবে?"
-  const val ELEVENLABS_API_KEY_URL = "https://elevenlabs.io/app/developers/api-keys"
-  const val DEFAULT_ELEVENLABS_VOICE_ID = "EXAVITQu4vr4xnSDxMaL"
-  const val DEFAULT_ELEVENLABS_MODEL_ID = "eleven_flash_v2_5"
-  const val ELEVENLABS_FALLBACK_MODEL_ID = "eleven_turbo_v2_5"
-  const val ELEVENLABS_MULTILINGUAL_MODEL_ID = "eleven_multilingual_v2"
-  const val ELEVENLABS_LIVE_MODEL_ID = "elevenlabs-voice"
-  const val DEFAULT_ELEVENLABS_FORMAT = "mp3_44100_128"
 
   val VOICE_OPTIONS =
     listOf(
@@ -317,16 +310,7 @@ object Store {
       ),
     )
 
-  val ELEVENLABS_VOICE_MODEL_OPTION =
-    LiveVoiceModelOption(
-      id = "elevenlabs_voice",
-      title = "ElevenLabs Voice",
-      modelId = ELEVENLABS_LIVE_MODEL_ID,
-      badge = "Natural",
-    )
-
-  val ALL_VOICE_MODEL_OPTIONS: List<LiveVoiceModelOption> =
-    LIVE_VOICE_MODEL_OPTIONS + ELEVENLABS_VOICE_MODEL_OPTION
+  val ALL_VOICE_MODEL_OPTIONS: List<LiveVoiceModelOption> = LIVE_VOICE_MODEL_OPTIONS
 
   fun liveVoiceModelById(modelId: String): LiveVoiceModelOption {
     val clean = modelId.trim()
@@ -335,26 +319,14 @@ object Store {
         it.title.equals(clean, ignoreCase = true) ||
         it.id.equals(clean, ignoreCase = true)
     } ?: when {
-      clean.contains("eleven", ignoreCase = true) -> ELEVENLABS_VOICE_MODEL_OPTION
       clean.contains("3.8") -> LIVE_VOICE_MODEL_OPTIONS[0]
       clean.contains("2.5") -> LIVE_VOICE_MODEL_OPTIONS[2]
       else -> LIVE_VOICE_MODEL_OPTIONS[1]
     }
   }
 
-  fun resolveLiveTransportModelId(modelId: String): String {
-    val clean = modelId.trim()
-    return if (clean.equals(ELEVENLABS_LIVE_MODEL_ID, ignoreCase = true) || clean.contains("eleven", ignoreCase = true)) {
-      DEFAULT_LIVE_MODEL
-    } else {
-      liveVoiceModelById(clean).modelId
-    }
-  }
-
-  fun isElevenLabsVoiceModeSelected(c: Context): Boolean {
-    val m = model(c).trim()
-    return m.equals(ELEVENLABS_LIVE_MODEL_ID, ignoreCase = true) || m.contains("eleven", ignoreCase = true)
-  }
+  fun resolveLiveTransportModelId(modelId: String): String =
+    liveVoiceModelById(modelId.trim()).modelId
 
   val ALL_MODEL_TIMING_PROFILES: Map<String, LiveModelTimingProfile> =
     mapOf(
@@ -376,12 +348,6 @@ object Store {
           displayName = "Gemini 2.5 Flash Native Audio (Dec 2025)",
           supportsMinimalThinking = false,
         ),
-      ELEVENLABS_LIVE_MODEL_ID to
-        LiveModelTimingProfile(
-          modelId = ELEVENLABS_LIVE_MODEL_ID,
-          displayName = "ElevenLabs Voice",
-          supportsMinimalThinking = true,
-        ),
     )
 
   fun timingProfileForModel(modelId: String): LiveModelTimingProfile {
@@ -399,20 +365,32 @@ object Store {
   val EXTRA_CRITICAL_MODEL_OPTIONS =
     listOf(
       LiveVoiceModelOption(
+        id = "gemini_3_1_flash_lite_critical",
+        title = "Gemini 3.1 Flash Lite (দ্রুত ও ফ্রি রিজনিং)",
+        modelId = "gemini-3.1-flash-lite",
+        badge = "Fast Free",
+      ),
+      LiveVoiceModelOption(
+        id = "gemini_2_5_pro_critical",
+        title = "Gemini 2.5 Pro (সর্বোচ্চ গভীর বিশ্লেষণ ও কোডিং)",
+        modelId = "gemini-2.5-pro",
+        badge = "Deep Pro",
+      ),
+      LiveVoiceModelOption(
         id = "gemini_3_8_flash_critical",
         title = "Gemini 3.8 Flash (প্রাইমারি ক্রিটিক্যাল রিজনিং)",
         modelId = "gemini-3.8-flash",
         badge = "Primary",
       ),
       LiveVoiceModelOption(
-        id = "gemini_3_1_flash_lite_critical",
-        title = "Gemini 3.1 Flash Lite (দ্রুত ও ফ্রি ফলব্যাক)",
-        modelId = "gemini-3.1-flash-lite",
-        badge = "Fallback",
+        id = "gemini_2_5_flash_critical",
+        title = "Gemini 2.5 Flash (স্থিতিশীল ভারসাম্যপূর্ণ রিজনিং)",
+        modelId = "gemini-2.5-flash",
+        badge = "Balanced",
       ),
       LiveVoiceModelOption(
         id = "gemini_auto_critical",
-        title = "Auto Free-First (3.8 Flash → 3.1 Flash Lite → Gateway)",
+        title = "Auto Deep Logic (কাজের জটিলতা বুঝে অটো নির্বাচন)",
         modelId = "auto",
         badge = "Auto",
       ),
@@ -490,41 +468,17 @@ object Store {
   fun setPhindApiKey(c: Context, v: String) =
     p(c).edit().putString("phindApiKey", v.trim()).apply()
 
-  fun elevenLabsApiKey(c: Context): String = p(c).getString("elevenLabsApiKey", "") ?: ""
-
-  fun setElevenLabsApiKey(c: Context, v: String) =
-    p(c).edit().putString("elevenLabsApiKey", v.trim()).commit()
-
-  fun elevenLabsEnabled(c: Context): Boolean = p(c).getBoolean("elevenLabsEnabled", true)
-
-  fun setElevenLabsEnabled(c: Context, v: Boolean) =
-    p(c).edit().putBoolean("elevenLabsEnabled", v).commit()
-
-  fun elevenLabsVoiceId(c: Context): String =
-    p(c).getString("elevenLabsVoiceId", DEFAULT_ELEVENLABS_VOICE_ID)
-      ?.trim()
-      ?.ifBlank { DEFAULT_ELEVENLABS_VOICE_ID }
-      ?: DEFAULT_ELEVENLABS_VOICE_ID
-
-  fun setElevenLabsVoiceId(c: Context, v: String) =
-    p(c).edit().putString("elevenLabsVoiceId", v.trim().ifBlank { DEFAULT_ELEVENLABS_VOICE_ID }).commit()
-
-  fun elevenLabsPreferredFormat(c: Context): String =
-    p(c).getString("elevenLabsPreferredFmt", DEFAULT_ELEVENLABS_FORMAT)
-      ?.trim()
-      ?.ifBlank { DEFAULT_ELEVENLABS_FORMAT }
-      ?: DEFAULT_ELEVENLABS_FORMAT
-
-  fun setElevenLabsPreferredFormat(c: Context, fmt: String) =
-    p(c).edit().putString("elevenLabsPreferredFmt", fmt.trim().ifBlank { DEFAULT_ELEVENLABS_FORMAT }).commit()
-
   fun model(c: Context): String {
     val m = p(c).getString("model", null) ?: legacyPrefs(c).getString("model", DEFAULT_LIVE_MODEL) ?: DEFAULT_LIVE_MODEL
-    return if (m.contains("2.0-flash")) DEFAULT_LIVE_MODEL else m
+    if (m.contains("2.0-flash") || m.contains("eleven", ignoreCase = true)) {
+      return DEFAULT_LIVE_MODEL
+    }
+    return m
   }
 
   fun setModel(c: Context, v: String) {
-    val clean = v.trim().ifBlank { DEFAULT_LIVE_MODEL }
+    val raw = v.trim().ifBlank { DEFAULT_LIVE_MODEL }
+    val clean = if (raw.contains("eleven", ignoreCase = true)) DEFAULT_LIVE_MODEL else raw
     p(c).edit().putString("model", clean).commit()
     RiyaState.liveModelId.value = clean
   }
@@ -545,10 +499,7 @@ object Store {
     val raw = p(c).getString("extraCriticalModel", DEFAULT_EXTRA_CRITICAL_MODEL)?.trim().orEmpty()
     return when {
       raw.isBlank() -> DEFAULT_EXTRA_CRITICAL_MODEL
-      raw.equals("gemini-2.5-pro", ignoreCase = true) ||
-        raw.equals("gemini-2.5-flash", ignoreCase = true) ||
-        raw.contains("2.0-flash", ignoreCase = true) ||
-        raw.contains("1.5-", ignoreCase = true) -> {
+      raw.contains("2.0-flash", ignoreCase = true) || raw.contains("1.5-", ignoreCase = true) -> {
         p(c).edit().putString("extraCriticalModel", DEFAULT_EXTRA_CRITICAL_MODEL).apply()
         DEFAULT_EXTRA_CRITICAL_MODEL
       }
@@ -559,7 +510,7 @@ object Store {
   fun setExtraCriticalModel(c: Context, modelId: String) {
     val raw = modelId.trim().ifBlank { DEFAULT_EXTRA_CRITICAL_MODEL }
     val clean =
-      if (raw.equals("gemini-2.5-pro", ignoreCase = true) || raw.equals("gemini-2.5-flash", ignoreCase = true)) {
+      if (raw.contains("2.0-flash", ignoreCase = true) || raw.contains("1.5-", ignoreCase = true)) {
         DEFAULT_EXTRA_CRITICAL_MODEL
       } else {
         raw

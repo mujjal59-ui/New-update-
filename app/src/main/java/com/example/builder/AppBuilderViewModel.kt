@@ -52,6 +52,8 @@ data class AppBuilderUiState(
   val termuxTelemetry: TermuxCommandTelemetry = TermuxCommandTelemetry(),
   val isGenerating: Boolean = false,
   val isBuilding: Boolean = false,
+  val isVerifyingApk: Boolean = false,
+  val apkVerifySummaryBn: String = "",
   val consoleLogs: List<String> = emptyList(),
   val termuxStatus: TermuxEnvironmentStatus = TermuxEnvironmentStatus(),
   val errorDiagnosis: BuildErrorDiagnosis? = null,
@@ -304,7 +306,7 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
       try {
         val completed =
           withContext(Dispatchers.Default) {
-            AppProjectGenerator.runAutomaticDevelopmentPipeline(draft) { stage, prog, logLine ->
+            AppProjectGenerator.runAutomaticDevelopmentPipeline(draft, context = ctx) { stage, prog, logLine ->
               val mapped = mapToReplicaStage(stage)
               val safeLog = LxrSecretRedactor.redactSecrets(logLine)
               _uiState.update { cur ->
@@ -637,6 +639,12 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
 
   fun verifyAndFinalizeSharedBuild(extraLog: String = "") {
     val project = _uiState.value.activeProject ?: return
+    _uiState.update {
+      it.copy(
+        isVerifyingApk = true,
+        apkVerifySummaryBn = "APK ও Termux বিল্ড লগ যাচাই চলছে...",
+      )
+    }
     viewModelScope.launch(Dispatchers.IO) {
       val (diskLog, parsedJson, foundApk) = TermuxBuildBridge.readSharedBuildArtifacts(repo, project)
       val mergedLogs = buildList {
@@ -668,9 +676,12 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
             ReplicaPipelineStage.entries.filter { it.stepNumber <= ReplicaPipelineStage.LAUNCH.stepNumber }
         persistStagesJson(updated, ReplicaPipelineStage.LAUNCH, doneSet)
         val history = repo.loadProjectHistory()
+        val kb = verified.sizeBytes / 1024
         _uiState.update {
           it.copy(
             isBuilding = false,
+            isVerifyingApk = false,
+            apkVerifySummaryBn = "Verified APK ✓ ($kb KB • $exportName)",
             activeProject = updated,
             history = history,
             replicaStage = ReplicaPipelineStage.LAUNCH,
@@ -685,7 +696,7 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
                 finishedAtLabel = dhakaTimeLabel(),
                 changedFilesSummary = "${updated.files.size} files",
               ),
-            statusBanner = "APK সফলভাবে যাচাই হয়েছে (${verified.sizeBytes / 1024} KB) ✓",
+            statusBanner = "APK সফলভাবে যাচাই হয়েছে ($kb KB) ✓",
           )
         }
       } else {
@@ -694,11 +705,19 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
             (!diskLog.isNullOrBlank() &&
               (diskLog.contains("BUILD FAILED") || diskLog.contains("ERROR:", ignoreCase = true)))
         if (isFailed) {
+          _uiState.update {
+            it.copy(
+              isVerifyingApk = false,
+              apkVerifySummaryBn = "বিল্ড ব্যর্থ হয়েছে (Exit ${parsedJson?.exitCode ?: -1}) — নিচের Error Panel দেখুন।",
+            )
+          }
           handleBuildFailureLog(diskLog ?: "Termux বিল্ড ব্যর্থ হয়েছে (Exit ${parsedJson?.exitCode ?: -1})")
         } else {
           _uiState.update {
             it.copy(
               isBuilding = false,
+              isVerifyingApk = false,
+              apkVerifySummaryBn = "এখনো APK পাওয়া যায়নি — Termux বিল্ড শেষ হলে অথবা Download SAF অনুমতি দিয়ে পুনরায় যাচাই করুন।",
               consoleLogs = mergedLogs,
               statusBanner = "Termux বিল্ড শেষ হলে অথবা Download ফোল্ডার SAF অনুমোদন দিয়ে পুনরায় যাচাই করুন।",
             )
@@ -716,10 +735,7 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
     val (diagnosis, repairedFiles) =
       AutoErrorFixer.diagnoseAndRepair(project, redactedError, prevSig, nextAttempt)
 
-    val signature =
-      redactedError.lineSequence().firstOrNull {
-        it.contains("error", ignoreCase = true) || it.contains("failed", ignoreCase = true)
-      }?.trim()?.take(120) ?: redactedError.trim().take(120)
+    val signature = AutoErrorFixer.computeErrorSignature(redactedError)
 
     viewModelScope.launch(Dispatchers.IO) {
       val updatedProject =

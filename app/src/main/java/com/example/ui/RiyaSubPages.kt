@@ -69,6 +69,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Contacts
 import androidx.compose.material.icons.filled.DoNotDisturbOn
 import androidx.compose.material.icons.filled.GraphicEq
+import androidx.compose.material.icons.filled.Hearing
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Key
@@ -628,23 +629,10 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   var voice by remember { mutableStateOf(Store.voice(ctx)) }
   var ttsCloud by remember { mutableStateOf(Store.ttsCloudEnabled(ctx)) }
   var ttsStyle by remember { mutableStateOf(Store.ttsStyleInstruction(ctx)) }
+  val ttsStatus by RiyaVoiceManager.ttsStatusLabel.collectAsState()
   var voiceSpeed by remember { mutableFloatStateOf(Store.voiceSpeed(ctx)) }
   var whisperBoost by remember { mutableStateOf(Store.whisperBoost(ctx)) }
   var lowNetFast by remember { mutableStateOf(Store.lowNetFastMode(ctx)) }
-  var perplexityKey by remember { mutableStateOf(Store.perplexityApiKey(ctx)) }
-  var youKey by remember { mutableStateOf(Store.youApiKey(ctx)) }
-  var phindKey by remember { mutableStateOf(Store.phindApiKey(ctx)) }
-  var freeLlmUrl by remember { mutableStateOf(Store.freeLlmApiBaseUrl(ctx)) }
-  var freeLlmKey by remember { mutableStateOf(Store.freeLlmApiKey(ctx)) }
-  var freeLlmModel by remember { mutableStateOf(Store.freeLlmModel(ctx)) }
-  var omniRouteUrl by remember { mutableStateOf(Store.omniRouteBaseUrl(ctx)) }
-  var omniRouteKey by remember { mutableStateOf(Store.omniRouteApiKey(ctx)) }
-  var omniRouteModel by remember { mutableStateOf(Store.omniRouteModel(ctx)) }
-  var gatewayExpanded by remember { mutableStateOf(false) }
-  var elevenLabsKey by remember { mutableStateOf(Store.elevenLabsApiKey(ctx)) }
-  var elevenLabsVoiceId by remember { mutableStateOf(Store.elevenLabsVoiceId(ctx)) }
-  var elevenLabsEnabled by remember { mutableStateOf(Store.elevenLabsEnabled(ctx)) }
-  var elevenLabsShow by remember { mutableStateOf(false) }
   var genderFilter by remember { mutableStateOf<VoiceGender?>(null) }
   var show by remember { mutableStateOf(false) }
   val voicePrefs = remember { RiyaPreferences(ctx) }
@@ -769,9 +757,6 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     }
   }
 
-  val ttsStatus by RiyaVoiceManager.ttsStatusLabel.collectAsState()
-  val lastElevenError by RiyaVoiceManager.lastTtsError.collectAsState()
-
   val fieldColors =
     OutlinedTextFieldDefaults.colors(
       focusedTextColor = Color.White,
@@ -794,18 +779,6 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     Store.setLowNetFastMode(ctx, lowNetFast)
     Store.setVoiceMatchEnabled(ctx, vmEnabled)
     Store.setVoiceMatchSensitivity(ctx, vmSensitivity)
-    Store.setPerplexityApiKey(ctx, perplexityKey)
-    Store.setYouApiKey(ctx, youKey)
-    Store.setPhindApiKey(ctx, phindKey)
-    Store.setFreeLlmApiBaseUrl(ctx, freeLlmUrl)
-    Store.setFreeLlmApiKey(ctx, freeLlmKey)
-    Store.setFreeLlmModel(ctx, freeLlmModel)
-    Store.setOmniRouteBaseUrl(ctx, omniRouteUrl)
-    Store.setOmniRouteApiKey(ctx, omniRouteKey)
-    Store.setOmniRouteModel(ctx, omniRouteModel)
-    Store.setElevenLabsApiKey(ctx, elevenLabsKey)
-    Store.setElevenLabsVoiceId(ctx, elevenLabsVoiceId)
-    Store.setElevenLabsEnabled(ctx, elevenLabsEnabled)
     RiyaVoiceManager.refreshVoicePreferences(ctx)
     RiyaState.live?.updatePlaybackSpeed(voiceSpeed)
   }
@@ -957,46 +930,22 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     }
 
     Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .heightIn(min = 56.dp)
+          .testTag("key_open_extra_logic_card")
+          .background(CYBER_CARD, RoundedCornerShape(14.dp))
+          .border(1.dp, CYBER_PURPLE.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+          .clickable { onNavigate("extra_logic") }
+          .padding(12.dp),
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      Row(
-        modifier =
-          Modifier
-            .weight(1f)
-            .heightIn(min = 56.dp)
-            .testTag("key_open_advanced_network_card")
-            .background(CYBER_CARD, RoundedCornerShape(14.dp))
-            .border(1.dp, CYBER_CYAN.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-            .clickable { onNavigate("advanced_network") }
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        PremiumIconBadge(Icons.Filled.Router, "Advanced Network", listOf(CYBER_CYAN, CYBER_GREEN), sizeDp = 30)
-        Spacer(Modifier.width(8.dp))
-        Column {
-          Text("Advanced Network", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-          Text("18 কন্ট্রোল ও Failover", color = CYBER_CYAN, fontSize = 10.sp)
-        }
-      }
-      Row(
-        modifier =
-          Modifier
-            .weight(1f)
-            .heightIn(min = 56.dp)
-            .testTag("key_open_extra_logic_card")
-            .background(CYBER_CARD, RoundedCornerShape(14.dp))
-            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
-            .clickable { onNavigate("extra_logic") }
-            .padding(10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        PremiumIconBadge(Icons.Filled.Hub, "Extra Logic", listOf(CYBER_PURPLE, CYBER_RED), sizeDp = 30)
-        Spacer(Modifier.width(8.dp))
-        Column {
-          Text("Extra Logic (15)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-          Text("Specialist Agents", color = CYBER_PURPLE, fontSize = 10.sp)
-        }
+      PremiumIconBadge(Icons.Filled.Hub, "Extra Logic", listOf(CYBER_PURPLE, CYBER_RED), sizeDp = 34)
+      Spacer(Modifier.width(10.dp))
+      Column {
+        Text("Extra Logic (15 Agents)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("স্বয়ংক্রিয় ১৫ স্পেশালিস্ট এজেন্ট প্যানেল খুলুন", color = CYBER_CYAN, fontSize = 11.sp)
       }
     }
 
@@ -1582,293 +1531,6 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       }
     }
 
-    Column(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-          .padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Text(
-        "ঐচ্ছিক অতিরিক্ত সার্চ ইঞ্জিন কী (Deep Research)",
-        color = Color.White,
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.5.sp,
-      )
-      Text(
-        "Google Search ও DuckDuckGo/Wikipedia ফ্রি ও সক্রিয়। চাইলে নিচে আপনার অফিশিয়াল Perplexity / You.com কী যোগ করতে পারেন।",
-        color = Color(0xFFAAB4D0),
-        fontSize = 11.sp,
-      )
-      OutlinedTextField(
-        value = perplexityKey,
-        onValueChange = { perplexityKey = it },
-        modifier = Modifier.fillMaxWidth().testTag("perplexity_api_key_input"),
-        label = { Text("Perplexity Sonar API Key (ঐচ্ছিক)") },
-        singleLine = true,
-        colors = fieldColors,
-        visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
-      )
-      OutlinedTextField(
-        value = youKey,
-        onValueChange = { youKey = it },
-        modifier = Modifier.fillMaxWidth().testTag("you_api_key_input"),
-        label = { Text("You.com Search API Key (ঐচ্ছিক)") },
-        singleLine = true,
-        colors = fieldColors,
-        visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
-      )
-      OutlinedTextField(
-        value = phindKey,
-        onValueChange = { phindKey = it },
-        modifier = Modifier.fillMaxWidth().testTag("phind_api_key_input"),
-        label = { Text("Phind Search API Key (ঐচ্ছিক)") },
-        singleLine = true,
-        colors = fieldColors,
-        visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
-      )
-    }
-
-    // Optional FreeLLMAPI & OmniRoute Gateway Settings
-    Column(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .testTag("gateway_optional_card")
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
-          .padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .clickable { gatewayExpanded = !gatewayExpanded }
-            .testTag("gateway_optional_toggle"),
-      ) {
-        Column(Modifier.weight(1f)) {
-          Text(
-            "অটোনোমাস এআই গেটওয়ে (FreeLLMAPI / OmniRoute)",
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-            fontSize = 13.5.sp,
-          )
-          Text(
-            if (freeLlmKey.isNotBlank() || omniRouteKey.isNotBlank())
-              "বিকল্প গেটওয়ে কনফিগার করা আছে ✓"
-            else "ঐচ্ছিক — ফ্রি কোটা বা অতিরিক্ত মডেল রাউটিংয়ের জন্য",
-            color = if (freeLlmKey.isNotBlank() || omniRouteKey.isNotBlank()) CYBER_GREEN else Color(0xFFAAB4D0),
-            fontSize = 11.sp,
-          )
-        }
-        Text(
-          if (gatewayExpanded) "বন্ধ করো" else "খোলো",
-          color = CYBER_CYAN,
-          fontSize = 12.sp,
-          fontWeight = FontWeight.Bold,
-        )
-      }
-      if (gatewayExpanded) {
-        OutlinedTextField(
-          value = freeLlmUrl,
-          onValueChange = { freeLlmUrl = it },
-          modifier = Modifier.fillMaxWidth().testTag("freellmapi_url_input"),
-          label = { Text("FreeLLMAPI Base URL (ঐচ্ছিক)") },
-          singleLine = true,
-          colors = fieldColors,
-        )
-        OutlinedTextField(
-          value = freeLlmKey,
-          onValueChange = { freeLlmKey = it },
-          modifier = Modifier.fillMaxWidth().testTag("freellmapi_key_input"),
-          label = { Text("FreeLLMAPI Key (ঐচ্ছিক)") },
-          singleLine = true,
-          colors = fieldColors,
-          visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
-        )
-        OutlinedTextField(
-          value = freeLlmModel,
-          onValueChange = { freeLlmModel = it },
-          modifier = Modifier.fillMaxWidth().testTag("freellmapi_model_input"),
-          label = { Text("FreeLLMAPI Model (যেমন auto)") },
-          singleLine = true,
-          colors = fieldColors,
-        )
-        OutlinedTextField(
-          value = omniRouteUrl,
-          onValueChange = { omniRouteUrl = it },
-          modifier = Modifier.fillMaxWidth().testTag("omniroute_url_input"),
-          label = { Text("OmniRoute Base URL (ঐচ্ছিক)") },
-          singleLine = true,
-          colors = fieldColors,
-        )
-        OutlinedTextField(
-          value = omniRouteKey,
-          onValueChange = { omniRouteKey = it },
-          modifier = Modifier.fillMaxWidth().testTag("omniroute_key_input"),
-          label = { Text("OmniRoute API Key (ঐচ্ছিক)") },
-          singleLine = true,
-          colors = fieldColors,
-          visualTransformation = if (show) VisualTransformation.None else PasswordVisualTransformation(),
-        )
-        OutlinedTextField(
-          value = omniRouteModel,
-          onValueChange = { omniRouteModel = it },
-          modifier = Modifier.fillMaxWidth().testTag("omniroute_model_input"),
-          label = { Text("OmniRoute Model (যেমন auto)") },
-          singleLine = true,
-          colors = fieldColors,
-        )
-      }
-    }
-
-    // ElevenLabs Ultra-Sweet Bengali Female Voice API Section
-    Column(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .testTag("elevenlabs_api_key_card")
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.2.dp, CYBER_PURPLE.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
-          .padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        PremiumIconBadge(Icons.Filled.RecordVoiceOver, "ElevenLabs Voice", listOf(CYBER_PURPLE, CYBER_RED), sizeDp = 36)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-          Text("ElevenLabs API Key (মিষ্টি বাংলা ভয়েস)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-          Text(
-            if (elevenLabsEnabled && elevenLabsKey.isNotBlank())
-              "সক্রিয় ✓ — (${Store.DEFAULT_ELEVENLABS_MODEL_ID} • ২৪/৭ লো-কোটা • অটো প্রিমেড ভয়েস ফলব্যাক)"
-            else "কী ও Voice ID সেভ করলে ${Store.DEFAULT_ELEVENLABS_MODEL_ID} লো-কোটা কণ্ঠ ও অটো প্রিমেড ফলব্যাক চলবে",
-            color = if (elevenLabsEnabled && elevenLabsKey.isNotBlank()) CYBER_GREEN else Color(0xFFAAB4D0),
-            fontSize = 11.sp,
-          )
-        }
-        Switch(
-          checked = elevenLabsEnabled,
-          onCheckedChange = {
-            elevenLabsEnabled = it
-            Store.setElevenLabsEnabled(ctx, it)
-            RiyaVoiceManager.refreshVoicePreferences(ctx)
-          },
-          modifier = Modifier.testTag("elevenlabs_enable_switch"),
-          colors = SwitchDefaults.colors(checkedTrackColor = CYBER_PURPLE, checkedThumbColor = Color.White),
-        )
-      }
-      OutlinedTextField(
-        value = elevenLabsKey,
-        onValueChange = { elevenLabsKey = it },
-        modifier = Modifier.fillMaxWidth().testTag("elevenlabs_api_key_input"),
-        label = { Text("ElevenLabs API Key") },
-        singleLine = true,
-        colors = fieldColors,
-        visualTransformation = if (elevenLabsShow) VisualTransformation.None else PasswordVisualTransformation(),
-      )
-      OutlinedTextField(
-        value = elevenLabsVoiceId,
-        onValueChange = { elevenLabsVoiceId = it },
-        modifier = Modifier.fillMaxWidth().testTag("elevenlabs_voice_id_input"),
-        label = { Text("ElevenLabs Voice ID (ভয়েস আইডি)") },
-        placeholder = { Text(Store.DEFAULT_ELEVENLABS_VOICE_ID) },
-        singleLine = true,
-        colors = fieldColors,
-      )
-      Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
-        modifier = Modifier.fillMaxWidth(),
-      ) {
-        TextButton(
-          onClick = { elevenLabsShow = !elevenLabsShow },
-          modifier = Modifier.heightIn(min = 48.dp).testTag("elevenlabs_show_key_btn"),
-        ) {
-          Text(if (elevenLabsShow) "Hide Key" else "Show Key", color = CYBER_CYAN)
-        }
-        OutlinedButton(
-          onClick = {
-            if (elevenLabsKey.isBlank()) {
-              Toast.makeText(ctx, "আগে ElevenLabs API Key দিন বস", Toast.LENGTH_SHORT).show()
-            } else {
-              elevenLabsEnabled = true
-              applyVoiceSettings()
-              RiyaVoiceManager.speak(
-                rawText = "হ্যালো বস, আমি এল এক্স আর। ElevenLabs এর মিষ্টি বাংলা কণ্ঠে তোমার সাথে কথা বলছি।",
-                interrupt = true,
-                forceSpeak = true,
-                forceElevenLabsOnly = true,
-                allowWhenMicMuted = true,
-              )
-              Toast.makeText(ctx, "ElevenLabs ভয়েস টেস্ট চলছে...", Toast.LENGTH_SHORT).show()
-            }
-          },
-          modifier = Modifier.heightIn(min = 48.dp).testTag("elevenlabs_test_voice_btn"),
-        ) {
-          Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = CYBER_PURPLE, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(6.dp))
-          Text("টেস্ট মিষ্টি ভয়েস", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        }
-      }
-      if (!lastElevenError.isNullOrBlank()) {
-        Text(
-          text = "ElevenLabs ত্রুটি: $lastElevenError",
-          color = CYBER_RED,
-          fontSize = 11.5.sp,
-          fontWeight = FontWeight.SemiBold,
-          modifier = Modifier.fillMaxWidth().testTag("elevenlabs_last_error_text"),
-        )
-      } else if (elevenLabsEnabled && elevenLabsKey.isNotBlank() && ttsStatus.contains("ElevenLabs", ignoreCase = true)) {
-        Text(
-          text = "স্ট্যাটাস: $ttsStatus",
-          color = CYBER_CYAN,
-          fontSize = 11.sp,
-          modifier = Modifier.fillMaxWidth().testTag("elevenlabs_status_text"),
-        )
-      }
-      Column(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .testTag("elevenlabs_api_key_link")
-            .clip(RoundedCornerShape(12.dp))
-            .background(CYBER_PURPLE.copy(alpha = 0.12f))
-            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-            .clickable {
-              try {
-                ctx.startActivity(
-                  Intent(Intent.ACTION_VIEW, Uri.parse(Store.ELEVENLABS_API_KEY_URL))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-              } catch (_: Throwable) {
-                Toast.makeText(ctx, "ব্রাউজার খোলা যায়নি", Toast.LENGTH_SHORT).show()
-              }
-            }
-            .padding(horizontal = 12.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(2.dp),
-      ) {
-        Text(
-          "ElevenLabs API key সংগ্রহ করুন:",
-          color = Color.White,
-          fontSize = 12.sp,
-          fontWeight = FontWeight.Bold,
-        )
-        Text(
-          Store.ELEVENLABS_API_KEY_URL,
-          color = CYBER_CYAN,
-          fontSize = 11.5.sp,
-          fontWeight = FontWeight.SemiBold,
-          textDecoration = TextDecoration.Underline,
-        )
-      }
-    }
-
     Button(
       onClick = {
         applyVoiceSettings()
@@ -2295,6 +1957,7 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   var torchOn by remember { mutableStateOf(false) }
   var note by remember { mutableStateOf("") }
   var floatingOrbOn by remember { mutableStateOf(Store.floatingOrbEnabled(ctx)) }
+  var alwaysListening by remember { mutableStateOf(Store.always(ctx)) }
   val liveSnap by LxrCompanionAgent.snapshot.collectAsState()
   val health by AccessibilityStatusMonitor.healthState.collectAsState()
   val audioDevice by RiyaState.connectedAudioDevice.collectAsState()
@@ -2589,28 +2252,43 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       }
     }
 
-    // Dedicated Advanced Network & Extra Logic (15 Specialist Agents) Cards
+    // Always Listening (App খুললেই) Switch Card — lives exclusively in SettingsPage
     Row(
       modifier =
         Modifier
           .fillMaxWidth()
-          .testTag("settings_advanced_network_card")
+          .testTag("settings_always_listening_card")
           .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.dp, CYBER_CYAN.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
-          .clickable { onNavigate("advanced_network") }
+          .border(
+            1.dp,
+            if (alwaysListening) CYBER_GREEN.copy(alpha = 0.55f) else Color(0xFF3A4260),
+            RoundedCornerShape(18.dp),
+          )
           .padding(16.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      PremiumIconBadge(Icons.Filled.Router, "Advanced Network", listOf(CYBER_CYAN, CYBER_GREEN), sizeDp = 40)
+      PremiumIconBadge(Icons.Filled.Hearing, "Always Listening", listOf(CYBER_RED, CYBER_AMBER), sizeDp = 40)
       Spacer(Modifier.width(12.dp))
       Column(Modifier.weight(1f)) {
-        Text("Advanced Network (18 কন্ট্রোল ও Failover)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("Always Listening (Auto Start)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(
-          "Primary Provider, Auto Switching, Circuit Breaker, Live Status ও Quota",
-          color = CYBER_CYAN,
+          if (alwaysListening) "সক্রিয় ✓ — অ্যাপ খুললেই সাথে সাথে মাইক শুনবে"
+          else "বন্ধ — অ্যাপ খুললে শুধু মাইক ট্যাপে শুনবে",
+          color = if (alwaysListening) CYBER_GREEN else Color(0xFFAAB4D0),
           fontSize = 11.5.sp,
         )
       }
+      Spacer(Modifier.width(8.dp))
+      Switch(
+        checked = alwaysListening,
+        onCheckedChange = { enabled ->
+          alwaysListening = enabled
+          Store.setAlways(ctx, enabled)
+          note = if (enabled) "Always Listening চালু (ON) করা হয়েছে ✓" else "Always Listening বন্ধ (OFF) করা হয়েছে ✓"
+        },
+        modifier = Modifier.testTag("settings_always_listening_toggle"),
+        colors = SwitchDefaults.colors(checkedTrackColor = CYBER_GREEN, checkedThumbColor = Color.White),
+      )
     }
 
     Row(

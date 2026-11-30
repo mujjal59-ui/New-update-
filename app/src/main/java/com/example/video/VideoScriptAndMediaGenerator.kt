@@ -8,6 +8,9 @@ import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.util.Base64
 import com.example.data.Store
+import com.example.service.LxrAutonomousOrchestrator
+import com.example.service.LxrCriticalNetworkEngine
+import com.example.service.LxrResearchEngine
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import java.io.ByteArrayOutputStream
@@ -89,6 +92,7 @@ object VideoScriptAndMediaGenerator {
     animationFormat: AnimationFormat = settings.animationFormat,
     episodeNumber: Int = 1,
     seriesContinuityNote: String = "",
+    allowNetworkCloudTry: Boolean = true,
   ): GeneratedStoryBlueprint {
     val cleanPrompt = prompt.trim().ifBlank { VideoStudioCatalog.DEFAULT_EXAMPLE_PROMPT }
     val targetTotalSec = when (durationPreset) {
@@ -105,6 +109,16 @@ object VideoScriptAndMediaGenerator {
       else -> 4
     }
     val primaryVoice = pickBestGoogleVoice(cleanPrompt, videoType, settings)
+    val specialistAgents = LxrCriticalNetworkEngine.selectAgentCodesForPrompt("$cleanPrompt video story script")
+    val researchHint =
+      if (context != null && allowNetworkCloudTry) {
+        runCatching {
+          withTimeout(3_000L) {
+            val trend = LxrResearchEngine.fetchBangladeshTrendingTopics(maxItems = 2)
+            trend.joinToString(" • ") { it.title }
+          }
+        }.getOrDefault("")
+      } else ""
 
     val aiBlueprint = runCatching {
       withTimeout(10_000L) {
@@ -114,11 +128,13 @@ object VideoScriptAndMediaGenerator {
           "CastCharacters: " + selectedCast.take(4).joinToString("; ") { "${it.name} (${it.roleBn}, Voice=${it.recommendedVoiceId})" }
         } else ""
         val epPromptHint = if (seriesContinuityNote.isNotBlank()) "Episode $episodeNumber Continuity: $seriesContinuityNote" else ""
+        val agentHint = "Specialist Agents (${specialistAgents.joinToString(", ") { it.name }})${if (researchHint.isNotBlank()) " | Live Trends: $researchHint" else ""}"
         val systemReq = """
           You are an LXR--AI 3D Cartoon Movie & Episodic Series Director. Create a lively, expressive multi-scene storyboard JSON in ${if (cleanPrompt.any { it in '\u0980'..'\u09FF' }) "Bengali" else "English"}.
           Prompt: $cleanPrompt
           Format: $typeName
           Environment: ${settings.preferredEnvironment.labelBn} | Weather: ${settings.preferredWeatherMood.labelBn}
+          $agentHint
           $castPromptHint
           $epPromptHint
           TargetDurationSec: $targetTotalSec
@@ -149,7 +165,7 @@ object VideoScriptAndMediaGenerator {
       }
     }.getOrNull()
 
-    return aiBlueprint ?: buildDeterministicRichStoryboard(
+    val resolved = aiBlueprint ?: buildDeterministicRichStoryboard(
       context = context,
       prompt = cleanPrompt,
       videoType = videoType,
@@ -164,6 +180,12 @@ object VideoScriptAndMediaGenerator {
       animationFormat = animationFormat,
       episodeNumber = episodeNumber,
       seriesContinuityNote = seriesContinuityNote,
+    )
+    val agentSuffix = " [${specialistAgents.size} Agents: ${specialistAgents.joinToString(",") { it.name }}]"
+    return if (resolved.usedAiEngine.contains("Agents")) resolved
+    else resolved.copy(
+      usedAiEngine = resolved.usedAiEngine + agentSuffix,
+      topicAnalysisSummary = if (researchHint.isNotBlank()) "${resolved.topicAnalysisSummary} • ট্রেন্ডিং প্রসঙ্গ: $researchHint" else resolved.topicAnalysisSummary,
     )
   }
 

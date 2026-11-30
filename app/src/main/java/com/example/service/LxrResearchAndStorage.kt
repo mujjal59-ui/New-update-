@@ -752,6 +752,8 @@ object LxrResearchEngine {
         .filter { it.isNotBlank() && it.length <= 42 }
         .take(3)
     val apiKey = Store.apiKey(context)
+    val agentCodes = LxrCriticalNetworkEngine.selectAgentCodesForPrompt("$cleanTopic youtube seo research")
+    val specialistHint = "Active Specialist Agents: ${agentCodes.joinToString(", ") { it.name }}"
 
     if (apiKey.isNotBlank()) {
       val aiPkg =
@@ -763,6 +765,7 @@ object LxrResearchEngine {
           sources = mergedSources,
           trendingTerms = trendingTerms,
           checkedAt = checkedAt,
+          specialistHint = specialistHint,
         )
       if (aiPkg != null) return aiPkg
     }
@@ -880,16 +883,16 @@ object LxrResearchEngine {
       description = desc,
       scriptHookBn = hook,
       thumbnailTextIdea = "${words.take(3).joinToString(" ").ifBlank { cleanTopic.take(18) }} | $yearStr",
-      checklist =
+    checklist =
         listOf(
-          "সাম্প্রতিক ট্রেন্ড ও বিষয়ভিত্তিক অনন্য শিরোনাম নির্বাচন করা হয়েছে",
+          "১৫-এজেন্ট (${agentCodes.joinToString(", ") { it.name }}) ও সাম্প্রতিক ট্রেন্ড অনুযায়ী শিরোনাম নির্বাচন করা হয়েছে",
           "প্রতিটি টপিকের জন্য আলাদা হ্যাশট্যাগ ও লং-টেইল কিওয়ার্ড সাজানো হয়েছে",
           "ড্রামা-মুক্ত অথচ কৌতূহল তৈরি করা ওপেনিং হুক যুক্ত হয়েছে",
           "সময়সূচি (Chapters) এবং $audienceGoal অনুযায়ী ডেসক্রিপশন তৈরি হয়েছে",
         ),
       sources = mergedSources,
       providerLabel =
-        if (mergedSources.isNotEmpty()) "Dynamic Trending SEO + Live Sources" else "Dynamic Topic-Varied SEO Builder",
+        if (mergedSources.isNotEmpty()) "15-Agent + Dynamic Trending SEO" else "15-Agent + Dynamic Topic-Varied SEO",
       checkedAtDhaka = checkedAt,
     )
   }
@@ -902,6 +905,7 @@ object LxrResearchEngine {
     sources: List<ResearchSourceItem>,
     trendingTerms: List<String>,
     checkedAt: String,
+    specialistHint: String = "",
   ): YoutubeSeoPackage? {
     val trendContext =
       if (trendingTerms.isNotEmpty()) "Live Bangladesh/Topic Trending Angles: ${trendingTerms.joinToString(", ")}"
@@ -912,6 +916,7 @@ object LxrResearchEngine {
       Topic: $topic
       Language: $languageLabel
       Audience Goal: $audienceGoal
+      $specialistHint
       $trendContext
       Stamp: $checkedAt
       IMPORTANT: NEVER reuse generic boilerplate titles or hashtags like #BanglaTutorial or #LxRAI. Tailor EVERY title, hashtag, hook, and description uniquely to this exact topic and current trending context.

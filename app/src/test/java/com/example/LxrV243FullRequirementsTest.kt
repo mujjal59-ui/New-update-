@@ -76,19 +76,15 @@ class LxrV243FullRequirementsTest {
   fun setUp() {
     ctx = ApplicationProvider.getApplicationContext()
     RiyaState.micMuted.value = false
-    Store.setElevenLabsApiKey(ctx, "")
-    Store.setElevenLabsEnabled(ctx, false)
     Store.setModel(ctx, Store.DEFAULT_LIVE_MODEL)
     RiyaVoiceManager.initialize(ctx)
   }
 
   @Test
-  fun voiceModelPopup_listsElevenLabsVoiceFourthBelowGemini25_andMapsTransportModel() {
+  fun voiceModelPopup_listsThreeGeminiLiveModels_andOmitsElevenLabsOption() {
     assertEquals(3, Store.LIVE_VOICE_MODEL_OPTIONS.size)
-    assertEquals(4, Store.ALL_VOICE_MODEL_OPTIONS.size)
-    assertEquals(Store.ELEVENLABS_LIVE_MODEL_ID, Store.ALL_VOICE_MODEL_OPTIONS[3].modelId)
-    assertEquals("ElevenLabs Voice", Store.ALL_VOICE_MODEL_OPTIONS[3].title)
-    assertEquals(Store.DEFAULT_LIVE_MODEL, Store.resolveLiveTransportModelId(Store.ELEVENLABS_LIVE_MODEL_ID))
+    assertEquals(3, Store.ALL_VOICE_MODEL_OPTIONS.size)
+    assertTrue(Store.ALL_VOICE_MODEL_OPTIONS.none { it.title.contains("ElevenLabs", ignoreCase = true) })
 
     var selectedModelId = ""
     composeTestRule.setContent {
@@ -102,12 +98,12 @@ class LxrV243FullRequirementsTest {
     composeTestRule.onNodeWithTag("voice_model_option_0").assertIsDisplayed()
     composeTestRule.onNodeWithTag("voice_model_option_1").assertIsDisplayed()
     composeTestRule.onNodeWithTag("voice_model_option_2").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("voice_model_option_3").assertIsDisplayed()
-    composeTestRule.onNodeWithText("ElevenLabs Voice").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("voice_model_option_3").assertDoesNotExist()
+    composeTestRule.onNodeWithText("ElevenLabs Voice").assertDoesNotExist()
 
-    composeTestRule.onNodeWithTag("voice_model_option_3").performClick()
+    composeTestRule.onNodeWithTag("voice_model_option_1").performClick()
     composeTestRule.waitForIdle()
-    assertEquals(Store.ELEVENLABS_LIVE_MODEL_ID, selectedModelId)
+    assertEquals("gemini-3.1-flash-live-preview", selectedModelId)
   }
 
   @Test
@@ -150,22 +146,18 @@ class LxrV243FullRequirementsTest {
   }
 
   @Test
-  fun elevenLabsVoiceMode_reportsExplicitErrorWhenApiKeyMissing_andDoesNotFakeSpeaking() {
-    Store.setElevenLabsEnabled(ctx, true)
-    Store.setElevenLabsApiKey(ctx, "")
+  fun voiceManager_muteGateBlocksSpeechImmediately() {
+    RiyaState.micMuted.value = true
     RiyaVoiceManager.initialize(ctx)
 
     RiyaVoiceManager.speak(
       rawText = "হ্যালো বস",
       interrupt = true,
       forceSpeak = true,
-      forceElevenLabsOnly = true,
+      allowWhenMicMuted = false,
     )
 
     assertFalse(RiyaVoiceManager.isActivelySpeaking())
-    val err = RiyaVoiceManager.lastTtsError.value
-    assertNotNull(err)
-    assertTrue(err!!.contains("API Key", ignoreCase = true))
   }
 
   @Test

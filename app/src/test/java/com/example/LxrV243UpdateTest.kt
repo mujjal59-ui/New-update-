@@ -12,7 +12,6 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
-import androidx.compose.ui.test.performTextReplacement
 import androidx.test.core.app.ApplicationProvider
 import com.example.ai.RiyaAiRepository
 import com.example.ai.RiyaPersona
@@ -54,9 +53,6 @@ class LxrV243UpdateTest {
   fun setUp() {
     ctx = ApplicationProvider.getApplicationContext()
     LxrBackgroundTaskManager.clearAllForTesting(ctx)
-    Store.setElevenLabsApiKey(ctx, "")
-    Store.setElevenLabsEnabled(ctx, false)
-    Store.setElevenLabsVoiceId(ctx, "")
   }
 
   @Test
@@ -91,8 +87,9 @@ class LxrV243UpdateTest {
     }
     assertTrue(caps.contains("Device Admin এবং Apps Lock"))
     assertTrue(caps.contains("Alarms & reminders"))
-    assertTrue(caps.contains("Control Center-এর বাম ↑↓ বাটন ও Network Settings"))
-    assertTrue(caps.contains("ElevenLabs Voice ID"))
+    assertTrue(caps.contains("Control Center ও Network Settings থেকে বাস্তব যাচাইসহ"))
+    assertFalse(caps.contains("ElevenLabs"))
+    assertTrue(caps.contains("Gemini 3.1 Flash TTS"))
     assertTrue(caps.contains("Notes ও Keep Notes"))
     assertFalse(caps.contains("আপনি"))
     assertFalse(caps.contains("আপনার"))
@@ -299,24 +296,20 @@ class LxrV243UpdateTest {
   }
 
   @Test
-  fun keyPage_acceptsAndPersistsElevenLabsVoiceIdAndCapabilityReportReflectsState() {
-    Store.setElevenLabsApiKey(ctx, "xi_test_key")
-    Store.setElevenLabsEnabled(ctx, true)
-    Store.setElevenLabsVoiceId(ctx, "21m00Tcm4TlvDq8ikWAM")
-
+  fun keyPage_acceptsAndPersistsGeminiVoiceAndCapabilityReportReflectsState() {
     composeTestRule.setContent {
       KeyPage(back = {}, onNavigate = {})
     }
 
-    composeTestRule.onNodeWithTag("elevenlabs_voice_id_input").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("elevenlabs_voice_id_input").performTextReplacement("EXAVITQu4vr4xnSDxMaL")
+    composeTestRule.onNodeWithTag("elevenlabs_voice_id_input").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("voice_option_leda").performScrollTo().performClick()
     composeTestRule.onNodeWithTag("save_key_voice_button").performScrollTo().performClick()
 
-    assertEquals("EXAVITQu4vr4xnSDxMaL", Store.elevenLabsVoiceId(ctx))
+    assertEquals("Leda", Store.voice(ctx))
 
     val capReport = LxrCapabilityInspector.inspectLive(ctx)
     assertTrue(capReport.summaryBn.contains("মোবাইল ডাটা"))
-    assertTrue(capReport.summaryBn.contains("EXAVITQu4vr4xnSDxMaL"))
+    assertFalse(capReport.summaryBn.contains("ElevenLabs"))
   }
 
   @Test

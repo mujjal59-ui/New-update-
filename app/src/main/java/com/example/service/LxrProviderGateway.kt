@@ -152,6 +152,8 @@ object LxrModelRegistry {
     listOf(
       "gemini-3.8-flash",
       "gemini-3.1-flash-lite",
+      "gemini-2.5-pro",
+      "gemini-2.5-flash",
       "gemini-flash-latest",
     )
 
@@ -159,6 +161,8 @@ object LxrModelRegistry {
     listOf(
       "gemini-3.8-flash",
       "gemini-3.1-flash-lite",
+      "gemini-2.5-flash",
+      "gemini-2.5-pro",
       "gemini-flash-latest",
     )
 
@@ -166,26 +170,48 @@ object LxrModelRegistry {
   @Volatile private var cachedGenerateContentModels: Set<String> = emptySet()
   @Volatile private var cacheFetchedAtMs: Long = 0L
 
-  fun normalizeVerifiedGeminiModel(preferred: String): String {
+  fun isComplexDeepPrompt(taskPrompt: String): Boolean {
+    val lower = taskPrompt.trim().lowercase()
+    if (lower.isBlank()) return false
+    val words = lower.split(Regex("\\s+")).filter { it.isNotBlank() }
+    val markers =
+      listOf(
+        "architecture", "refactor", "debug", "algorithm", "gradle", "kotlin", "compose",
+        "android", "security", "audit", "multi-step", "deep", "analysis", "script",
+        "story", "series", "seo", "youtube", "code", "আর্কিটেকচার", "কোডিং", "জটিল",
+        "গভীর", "পরিকল্পনা", "বিশ্লেষণ", "যাচাই", "রিফ্যাক্টর", "প্রজেক্ট",
+      )
+    return words.size >= 16 || markers.any { lower.contains(it) }
+  }
+
+  fun normalizeVerifiedGeminiModel(preferred: String, taskPrompt: String = ""): String {
     val clean = preferred.trim()
     return when {
-      clean.isBlank() || clean.equals("auto", ignoreCase = true) -> "gemini-3.8-flash"
-      clean.equals("gemini-2.5-pro", ignoreCase = true) -> "gemini-3.8-flash"
-      clean.equals("gemini-2.5-flash", ignoreCase = true) -> "gemini-3.8-flash"
+      clean.isBlank() || clean.equals("auto", ignoreCase = true) ->
+        if (isComplexDeepPrompt(taskPrompt)) "gemini-2.5-pro" else "gemini-3.8-flash"
+      clean.equals("gemini-2.5-pro", ignoreCase = true) -> "gemini-2.5-pro"
+      clean.equals("gemini-2.5-flash", ignoreCase = true) -> "gemini-2.5-flash"
       clean.equals("gemini-2.5-flash-lite", ignoreCase = true) -> "gemini-3.1-flash-lite"
       clean.contains("2.0-flash", ignoreCase = true) -> "gemini-3.8-flash"
       clean.contains("1.5", ignoreCase = true) -> "gemini-3.8-flash"
       clean in VERIFIED_GEMINI_CRITICAL_MODELS -> clean
       clean in AUTO_FREE_FIRST_GEMINI_MODELS -> clean
       clean.startsWith("gemini-3.", ignoreCase = true) ||
+        clean.startsWith("gemini-2.5-", ignoreCase = true) ||
         clean.startsWith("gemini-flash", ignoreCase = true) -> clean
       else -> "gemini-3.8-flash"
     }
   }
 
-  fun orderedGeminiModels(preferred: String): List<String> {
-    val first = normalizeVerifiedGeminiModel(preferred)
-    val baseOrder = (listOf(first) + AUTO_FREE_FIRST_GEMINI_MODELS).distinct()
+  fun orderedGeminiModels(preferred: String, taskPrompt: String = ""): List<String> {
+    val first = normalizeVerifiedGeminiModel(preferred, taskPrompt)
+    val autoOrder =
+      if (preferred.trim().equals("auto", ignoreCase = true) && isComplexDeepPrompt(taskPrompt)) {
+        listOf("gemini-2.5-pro", "gemini-3.8-flash", "gemini-2.5-flash", "gemini-3.1-flash-lite", "gemini-flash-latest")
+      } else {
+        AUTO_FREE_FIRST_GEMINI_MODELS
+      }
+    val baseOrder = (listOf(first) + autoOrder).distinct()
     val genCapable = cachedGenerateContentModels
     val discovered = cachedAvailableModels
     return when {
@@ -527,11 +553,12 @@ class FreeFirstProviderRouter(
     omniRouteModel: String = "auto",
     primaryProvider: String = "auto",
     autoSwitching: Boolean = true,
+    taskPrompt: String = "",
   ): List<GatewayRouteCandidate> {
     val out = mutableListOf<GatewayRouteCandidate>()
     val cleanGeminiKey = geminiKey.trim()
     if (cleanGeminiKey.isNotBlank()) {
-      val models = LxrModelRegistry.orderedGeminiModels(preferredGeminiModel)
+      val models = LxrModelRegistry.orderedGeminiModels(preferredGeminiModel, taskPrompt)
       models.forEachIndexed { idx, modelId ->
         val tier = if (modelId.contains("flash-lite") || modelId.contains("flash")) 0 else 1
         out.add(
@@ -902,6 +929,7 @@ object LxrProviderGateway {
         omniRouteModel = omniModel,
         primaryProvider = primaryProvider,
         autoSwitching = autoSwitch,
+        taskPrompt = taskPrompt,
       )
     val promptBody =
       buildString {

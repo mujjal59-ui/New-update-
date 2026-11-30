@@ -80,7 +80,7 @@ object LxrAutonomousOrchestrator {
     ctx: Context,
     prompt: String,
     screenContext: String = "",
-    recordInMonitor: Boolean = true,
+    recordInMonitor: Boolean = false,
   ): AutonomousTaskReport {
     val startMs = System.currentTimeMillis()
     val cleanPrompt = prompt.trim()
@@ -129,7 +129,7 @@ object LxrAutonomousOrchestrator {
           async {
             val mappedCode = LxrSpecialistRegistry.codeForAgentId(agent.id)
             if (mappedCode != null) LxrSpecialistRegistry.markAgentRunning(mappedCode, cleanPrompt)
-            var out =
+            val out =
               withTimeoutOrNull(18_000L) {
                 runCatching { agent.execute(ctx, cleanPrompt, screenContext) }
                   .getOrElse { t ->
@@ -146,13 +146,6 @@ object LxrAutonomousOrchestrator {
                 succeeded = false,
                 summaryBn = "${agent.displayNameBn} সময়সীমা অতিক্রম করেছে (Timeout)।",
               )
-            // Single targeted retry for transient failures when not missing API keys
-            if (!out.succeeded && !out.summaryBn.contains("API Key", ignoreCase = true) && !out.summaryBn.contains("No configured", ignoreCase = true)) {
-              out =
-                withTimeoutOrNull(14_000L) {
-                  runCatching { agent.execute(ctx, cleanPrompt, screenContext) }.getOrElse { out }
-                } ?: out
-            }
             if (mappedCode != null) LxrSpecialistRegistry.recordExecution(mappedCode, cleanPrompt, out)
             out
           }

@@ -91,25 +91,12 @@ object LxrCapabilityInspector {
     val hasCallPhone = hasPermission(appCtx, Manifest.permission.CALL_PHONE)
     val gpsEnabled = runCatching { LxrDeviceAndHardwareEngine.isLocationEnabledNow(appCtx) }.getOrDefault(false)
     val geminiKeySet = runCatching { Store.apiKey(appCtx).isNotBlank() }.getOrDefault(false)
-    val extraSearchKeys =
-      runCatching {
-        Store.perplexityApiKey(appCtx).isNotBlank() ||
-          Store.youApiKey(appCtx).isNotBlank() ||
-          Store.phindApiKey(appCtx).isNotBlank()
-      }.getOrDefault(false)
-    val extraGatewaySet =
-      runCatching {
-        Store.freeLlmApiKey(appCtx).isNotBlank() || Store.omniRouteBaseUrl(appCtx).isNotBlank()
-      }.getOrDefault(false)
-
     val hasMessagingApps =
       installedApps.any { e ->
         val p = e.packageName.lowercase()
         p.contains("whatsapp") || p.contains("imo") || p.contains("orca") || p.contains("telegram")
       }
-
-    val elevenEnabled = runCatching { Store.elevenLabsEnabled(appCtx) && Store.elevenLabsApiKey(appCtx).isNotBlank() }.getOrDefault(false)
-    val elevenVoiceId = runCatching { Store.elevenLabsVoiceId(appCtx) }.getOrDefault("")
+    val extraModelId = runCatching { Store.extraCriticalModel(appCtx) }.getOrDefault(Store.DEFAULT_EXTRA_CRITICAL_MODEL)
     val mobileDataOn = runCatching { LxrDeviceAndHardwareEngine.isMobileDataEnabledNow(appCtx) }.getOrNull()
 
     val items =
@@ -220,7 +207,7 @@ object LxrCapabilityInspector {
         // D. AI Intelligence
         LxrCapabilityItem(
           id = "live_voice_and_ai_reasoning",
-          nameBn = "৪টি ভয়েস মডেল, ElevenLabs ২৪/৭ লো-কোটা ভয়েস, ভয়েস ম্যাচ ও ১৮০ দিনের স্মৃতি",
+          nameBn = "৩টি ভয়েস মডেল, Gemini 3.1 Flash TTS (bn-BD), ভয়েস ম্যাচ ও ১৮০ দিনের স্মৃতি",
           category = LxrCapabilityCategory.AI_INTELLIGENCE,
           availability =
             when {
@@ -229,43 +216,33 @@ object LxrCapabilityInspector {
               else -> LxrCapabilityAvailability.REQUIRES_EXTERNAL_CONNECTION
             },
           detailBn =
-            "Mic: ${if (hasMic) "ON" else "OFF"}, Gemini Key: ${if (geminiKeySet) "সংযুক্ত" else "সেট নেই"}, ElevenLabs (${Store.DEFAULT_ELEVENLABS_MODEL_ID}): ${if (elevenEnabled) "ON (${elevenVoiceId.ifBlank { "Rachel" }})" else "OFF"}, Default Assistant: ${if (defaultAssistantOn) "ON" else "OFF"}",
+            "Mic: ${if (hasMic) "ON" else "OFF"}, Gemini Key: ${if (geminiKeySet) "সংযুক্ত" else "সেট নেই"}, Deep Reasoning: $extraModelId, TTS: ${Store.TTS_MODEL_LABEL} (bn-BD), Default Assistant: ${if (defaultAssistantOn) "ON" else "OFF"}",
         ),
         LxrCapabilityItem(
           id = "multi_agent_critical_network",
-          nameBn = "১৫টি Specialist Agent ও Master Critical Network (LxR অরকেস্ট্রেটর পরিচালিত)",
+          nameBn = "১৫টি Specialist Agent ও ৫টি Deep Reasoning মডেল (LxR অরকেস্ট্রেটর পরিচালিত)",
           category = LxrCapabilityCategory.AI_INTELLIGENCE,
           availability = LxrCapabilityAvailability.FULLY_OPERATIONAL,
           detailBn =
-            "ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING ও QA_AGENT সক্রিয়" +
-              if (extraGatewaySet) " • FreeLLMAPI/OmniRoute যুক্ত ✓" else "",
+            "ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING ও QA_AGENT সক্রিয়",
         ),
         LxrCapabilityItem(
           id = "deep_research_and_studio",
-          nameBn = "ওয়েব রিসার্চ, Termux APK বিল্ড, অটোনোমাস গেটওয়ে ও 3D স্টুডিও",
+          nameBn = "ওয়েব রিসার্চ, ১৫-এজেন্ট App Builder (Termux APK), 3D ভিডিও ও YouTube SEO স্টুডিও",
           category = LxrCapabilityCategory.AI_INTELLIGENCE,
-          availability =
-            if (extraSearchKeys || extraGatewaySet) LxrCapabilityAvailability.FULLY_OPERATIONAL
-            else LxrCapabilityAvailability.PARTIALLY_SUPPORTED,
-          detailBn =
-            buildString {
-              append(
-                if (extraSearchKeys) "Google/DuckDuckGo/Wikipedia + Perplexity/You.com/Phind সক্রিয়"
-                else "ফ্রি Google/DuckDuckGo/Wikipedia সক্রিয় (ঐচ্ছিক Perplexity/You/Phind Key ছাড়া)"
-              )
-              append(" • নেটওয়ার্ক: ${LxrNetworkHealthMonitor.currentStatusBn(appCtx)}")
-            },
+          availability = LxrCapabilityAvailability.FULLY_OPERATIONAL,
+          detailBn = "ফ্রি Google/DuckDuckGo/Wikipedia ওয়েব রিসার্চ + ১৫ এজেন্ট সমন্বয়ে অ্যাপ/ভিডিও/SEO স্টুডিও সক্রিয়",
         ),
         // E. Background Operations
         LxrCapabilityItem(
           id = "background_task_queue_and_monitor",
-          nameBn = "২৪/৭ ব্যাকগ্রাউন্ড টাস্ক কিউ, সরাসরি ফোনের অ্যালার্ম সেট/বন্ধ ও Activity Monitor",
+          nameBn = "একক নির্ভুল টাস্ক এক্সিকিউশন ও সরাসরি ফোনের অ্যালার্ম সেট/বন্ধ",
           category = LxrCapabilityCategory.BACKGROUND_OPERATIONS,
           availability =
             if (exactAlarmOn) LxrCapabilityAvailability.FULLY_OPERATIONAL
             else LxrCapabilityAvailability.PARTIALLY_SUPPORTED,
           detailBn =
-            "JobScheduler + Foreground Service + Disk Persistence সক্রিয়; Alarms & reminders: ${if (exactAlarmOn) "ON" else "OFF (Settings পেজ থেকে Allow দিন)"}; Clock (Set/Dismiss): ${LxrDeviceAndHardwareEngine.resolvePhoneClockPackage(appCtx) ?: "LXR AlarmClock"}",
+            "রিসোর্স-সাশ্রয়ী সিঙ্গেল-রান টাস্ক (অতিরিক্ত ব্যাকগ্রাউন্ড লুপ নেই); Alarms & reminders: ${if (exactAlarmOn) "ON" else "OFF (Settings পেজ থেকে Allow দিন)"}; Clock (Set/Dismiss): ${LxrDeviceAndHardwareEngine.resolvePhoneClockPackage(appCtx) ?: "LXR AlarmClock"}",
         ),
         LxrCapabilityItem(
           id = "os_protected_root_restrictions",

@@ -1,6 +1,9 @@
 package com.example.builder
 
+import android.content.Context
 import android.util.Log
+import com.example.service.LxrAutonomousOrchestrator
+import com.example.service.LxrCriticalNetworkEngine
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Schema
@@ -8,6 +11,7 @@ import com.google.firebase.ai.type.generationConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withTimeout
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 
 object AppProjectGenerator {
@@ -79,6 +83,7 @@ object AppProjectGenerator {
 
   suspend fun runAutomaticDevelopmentPipeline(
     draft: AppBuilderProject,
+    context: Context? = null,
     onStageProgress: (stage: DevelopmentStage, progress: Float, logLine: String) -> Unit,
   ): AppBuilderProject {
     val pkg = AppProjectTemplates.sanitizePackageName(draft.packageName, draft.slug)
@@ -92,9 +97,27 @@ object AppProjectGenerator {
       onStageProgress(stage, progress, formatted)
     }
 
-    // 1. Requirement Analysis (Free Firebase AI + Local Offline Hybrid)
-    step(DevelopmentStage.REQUIREMENT_ANALYSIS, "অ্যাপের বিবরণ ও ক্যাটাগরি বিশ্লেষণ চলছে...")
-    val (analysisText, archText) = analyzeRequirementsWithFreeAiOrLocal(baseProject)
+    // 1. Requirement Analysis (15-Agent Collaboration + Free Firebase AI + Local Offline Hybrid)
+    val agentCodes = LxrCriticalNetworkEngine.selectAgentCodesForPrompt("${baseProject.name} ${baseProject.description} android app kotlin compose")
+    val specialistReport =
+      if (context != null) {
+        withTimeoutOrNull(4_500L) {
+          runCatching {
+            LxrAutonomousOrchestrator.executeAutonomousTask(
+              ctx = context,
+              prompt = "Android App architecture & QA plan for ${baseProject.name}: ${baseProject.description}",
+              screenContext = "AppBuilder:${baseProject.category.titleEn}",
+              recordInMonitor = false,
+            )
+          }.getOrNull()
+        }
+      } else null
+
+    step(
+      DevelopmentStage.REQUIREMENT_ANALYSIS,
+      "১৫-এজেন্ট (${agentCodes.joinToString(", ") { it.name }}) ও বিবরণ বিশ্লেষণ চলছে...",
+    )
+    val (analysisText, archText) = analyzeRequirementsWithFreeAiOrLocal(baseProject, specialistReport?.finalSummaryBn)
     delay(120)
 
     // 2. App Architecture
@@ -162,12 +185,16 @@ object AppProjectGenerator {
 
   private suspend fun analyzeRequirementsWithFreeAiOrLocal(
     project: AppBuilderProject,
+    specialistNotes: String? = null,
   ): Pair<String, String> {
     val fallbackAnalysis = buildString {
       appendLine("অ্যাপের নাম: ${project.name}")
       appendLine("ক্যাটাগরি: ${project.category.titleEn} (${project.category.titleBn})")
       appendLine("মূল ফিচার: ${project.description.ifBlank { project.category.defaultFeatureHint }}")
       appendLine("ভাষা ও টার্গেট: ${project.language.labelBn} • ${project.minSdk.label}")
+      if (!specialistNotes.isNullOrBlank()) {
+        appendLine("বিশেষজ্ঞ এজেন্ট নোট: ${specialistNotes.take(240)}")
+      }
     }.trim()
 
     val fallbackArch = buildString {
@@ -186,6 +213,7 @@ object AppProjectGenerator {
         Language: ${project.language.labelBn}
         Description: ${project.description.ifBlank { project.category.defaultFeatureHint }}
         MinSDK: ${project.minSdk.label}
+        ${if (!specialistNotes.isNullOrBlank()) "Specialist Context: ${specialistNotes.take(220)}" else ""}
         সংক্ষেপে বাংলায় requirementSummary, architecturePlan এবং keyFeatures দাও।
         """.trimIndent()
       val resp = withTimeout(18_000L) { freePlanModel.generateContent(prompt) }
@@ -305,11 +333,27 @@ object AutoErrorFixer {
     return errorLog.trim().takeLast(maxChars)
   }
 
+  fun computeErrorSignature(errorLog: String): String =
+    errorLog
+      .lineSequence()
+      .firstOrNull { line ->
+        line.contains("What went wrong:", ignoreCase = true) ||
+          line.contains("Execution failed for task", ignoreCase = true) ||
+          line.contains("error:", ignoreCase = true) ||
+          line.contains("exception", ignoreCase = true) ||
+          line.contains("unresolved reference", ignoreCase = true) ||
+          line.contains("BUILD FAILED", ignoreCase = true) ||
+          line.contains("failed with exit code", ignoreCase = true)
+      }
+      ?.trim()
+      ?.take(120)
+      ?: errorLog.trim().take(120)
+
   /**
    * Analyzes Gradle / AAPT2 / Kotlin / Java / XML error logs and returns a diagnosis + optional
-   * automatic file repair map. If [previousSignature] matches the current error signature, sets
-   * [BuildErrorDiagnosis.isRepeatedSameError] = true to avoid infinite retry loops and surface
-   * clear details to the user.
+   * automatic file repair map. If [previousSignature] matches the current error signature (or
+   * repeated auto-fix attempts exceed safe limit), sets [BuildErrorDiagnosis.isRepeatedSameError] = true
+   * and [BuildErrorDiagnosis.autoFixApplied] = false to prevent infinite retry loops.
    */
   fun diagnoseAndRepair(
     project: AppBuilderProject,
@@ -318,21 +362,8 @@ object AutoErrorFixer {
     attemptCount: Int,
   ): Pair<BuildErrorDiagnosis, Map<String, String>> {
     val lower = errorLog.lowercase()
-    val signature =
-      errorLog
-        .lineSequence()
-        .firstOrNull { line ->
-          line.contains("What went wrong:", ignoreCase = true) ||
-            line.contains("Execution failed for task", ignoreCase = true) ||
-            line.contains("error:", ignoreCase = true) ||
-            line.contains("exception", ignoreCase = true) ||
-            line.contains("unresolved reference", ignoreCase = true)
-        }
-        ?.trim()
-        ?.take(120)
-        ?: errorLog.trim().take(120)
-
-    val repeated = previousSignature != null && previousSignature == signature && attemptCount > 1
+    val signature = computeErrorSignature(errorLog)
+    val repeatedSignature = previousSignature != null && previousSignature == signature && attemptCount > 1
     val updatedFiles = project.files.toMutableMap()
     val realSnippet = extractRealErrorSnippet(errorLog)
 
@@ -350,7 +381,7 @@ object AutoErrorFixer {
           if (line != null) appendLine(line)
         }
       }.trimEnd()
-      if (!repeated) {
+      if (!repeatedSignature && attemptCount < 3) {
         updatedFiles["gradle.properties"] = patched
         return BuildErrorDiagnosis(
           rawLogSnippet = realSnippet,
@@ -375,19 +406,27 @@ object AutoErrorFixer {
             lower.contains("aapt2 process unexpectedly exit")))
     if (isRealAapt2Failure) {
       val gp = updatedFiles["gradle.properties"].orEmpty()
-      val filteredLines = gp.lines().filterNot { it.trim().startsWith("android.aapt2FromMavenOverride=") }
-      val patched = (filteredLines + "android.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2").joinToString("\n").trim() + "\n"
-      updatedFiles["gradle.properties"] = patched
+      val aapt2OverrideLine = "android.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2"
+      val alreadyPatched = gp.contains(aapt2OverrideLine)
+      val repeatedAapt2 = repeatedSignature || attemptCount >= 3 || (alreadyPatched && attemptCount > 1)
+      if (!repeatedAapt2) {
+        val filteredLines = gp.lines().filterNot { it.trim().startsWith("android.aapt2FromMavenOverride=") }
+        val patched = (filteredLines + aapt2OverrideLine).joinToString("\n").trim() + "\n"
+        updatedFiles["gradle.properties"] = patched
+      }
       return BuildErrorDiagnosis(
         rawLogSnippet = realSnippet,
         rootCauseBn = "Termux ARM64 ফোনে AAPT2 বাইনারি বা শেয়ার্ড লাইব্রেরি চালানো যায়নি।",
-        suggestedFixBn = "gradle.properties-এ Termux নেটিভ aapt2 পাথ ও LD_LIBRARY_PATH override আপডেট করা হয়েছে।",
+        suggestedFixBn =
+          if (repeatedAapt2) "অটো-ফিক্স ইতিমধ্যেই gradle.properties-এ প্রয়োগ করা আছে, কিন্তু ত্রুটিটি রয়ে গেছে — অনুগ্রহ করে Error Details দেখে Termux-এ 'pkg install aapt2' যাচাই করুন।"
+          else "gradle.properties-এ Termux নেটিভ aapt2 পাথ ও LD_LIBRARY_PATH override আপডেট করা হয়েছে।",
         affectedFile = "gradle.properties",
-        autoFixApplied = !repeated,
+        autoFixApplied = !repeatedAapt2,
         attemptCount = attemptCount,
-        isRepeatedSameError = repeated,
+        isRepeatedSameError = repeatedAapt2,
       ) to updatedFiles
     }
+    val repeated = repeatedSignature || attemptCount >= 3
 
     // Rule 2: Missing dependency / unresolved material or appcompat
     if (lower.contains("unresolved reference") || lower.contains("package androidx.appcompat") || lower.contains("does not exist")) {

@@ -159,7 +159,7 @@ object AppBuilderRuntimeBridge {
 
     try {
       val generated =
-        AppProjectGenerator.runAutomaticDevelopmentPipeline(draft) { stage, prog, line ->
+        AppProjectGenerator.runAutomaticDevelopmentPipeline(draft, context = ctx) { stage, prog, line ->
           _snapshot.update { cur ->
             cur.copy(
               currentStage = stage,

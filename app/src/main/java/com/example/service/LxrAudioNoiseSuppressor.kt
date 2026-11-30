@@ -102,11 +102,11 @@ class LxrAudioNoiseSuppressor(
     if (!initializedFloor) {
       if (unmuteWarmupFrames > 0) {
         unmuteWarmupFrames--
-        noiseFloorRms = if (bluetoothMode && whisperBoostOn) 24.0 else 38.0
+        noiseFloorRms = if (bluetoothMode) 20.0 else 36.0
       } else {
         noiseFloorRms =
-          if (bluetoothMode && whisperBoostOn) rms.coerceIn(14.0, 24.0)
-          else rms.coerceIn(14.0, 85.0)
+          if (bluetoothMode) rms.coerceIn(12.0, 26.0)
+          else rms.coerceIn(14.0, 82.0)
         initializedFloor = true
       }
     }
@@ -126,27 +126,28 @@ class LxrAudioNoiseSuppressor(
     // 2. Sharp bird chirp / shrill pure whistle / dog bark transient detector:
     // Narrowband high-freq whistles/chirps have high ZCR + low crest factor (<2.2); wideband human fricatives (শ, স, থ, ছ) have higher crest/roughness or accompany active speech.
     val looksLikeChirpOrHiss = zcrRate > 0.44 && crestFactor < 2.2 && speechHangFrames == 0 && !bluetoothMode
-    val looksLikeBtChirpOrHiss = zcrRate > 0.48 && crestFactor < 2.2 && speechHangFrames == 0 && bluetoothMode
+    val looksLikeBtChirpOrHiss = zcrRate > 0.50 && crestFactor < 2.1 && speechHangFrames == 0 && bluetoothMode
     val looksLikeSuddenBarkOrClap = crestFactor > 7.4 && zcrRate > 0.30 && consecutiveSpeechCandidates == 0 && speechHangFrames == 0
 
-    // Speech thresholds: ultra-sensitive for soft Bluetooth whispers when whisperBoostOn is active
+    // Speech thresholds: bring Bluetooth SCO/BLE wireless clarity & sensitivity to Phone Mic parity
     val baseMinSpeech =
       when {
-        bluetoothMode && whisperBoostOn -> 34.0
-        bluetoothMode -> 58.0
-        whisperBoostOn -> 46.0
-        else -> 82.0
+        bluetoothMode && whisperBoostOn -> 28.0
+        bluetoothMode -> 46.0
+        whisperBoostOn -> 44.0
+        else -> 78.0
       }
     val requiredSnr =
       when {
-        bluetoothMode && whisperBoostOn -> 1.55
+        bluetoothMode && whisperBoostOn -> 1.48
+        bluetoothMode -> 1.68
         whisperBoostOn -> 1.72
         else -> 2.15
       }
     val snrThreshold = max(baseMinSpeech, noiseFloorRms * requiredSnr)
 
     val speechBandOk =
-      if (bluetoothMode) zcrRate in 0.012..0.58 else zcrRate in 0.012..0.58
+      if (bluetoothMode) zcrRate in 0.010..0.60 else zcrRate in 0.012..0.58
     val acousticNotNonHuman =
       !rejectedTonalHorn &&
         !looksLikeChirpOrHiss &&
@@ -200,17 +201,17 @@ class LxrAudioNoiseSuppressor(
         val subtractRatio =
           ((rms - 0.35 * noiseFloorRms) / max(rms, 1.0)).coerceIn(0.75, 1.0)
         val speechBoost =
-          if (!whisperBoostOn) 1.02
+          if (!whisperBoostOn && !bluetoothMode) 1.02
           else {
-            val btWhisperFactor = if (bluetoothMode) 1.14 else 1.06
+            val btWhisperFactor = if (bluetoothMode) 1.18 else 1.06
             when {
-              rms < 120.0 -> 1.65 * btWhisperFactor
-              rms < 280.0 -> 1.40 * btWhisperFactor
-              rms < 650.0 -> 1.18 * btWhisperFactor
-              else -> 1.0
+              rms < 130.0 -> 1.65 * btWhisperFactor
+              rms < 300.0 -> 1.40 * btWhisperFactor
+              rms < 680.0 -> 1.18 * btWhisperFactor
+              else -> 1.02
             }
           }
-        (subtractRatio * speechBoost).coerceIn(0.75, 1.95)
+        (subtractRatio * speechBoost).coerceIn(0.75, 2.0)
       }
 
     val attackReleaseAlpha =

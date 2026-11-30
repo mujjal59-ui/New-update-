@@ -519,7 +519,12 @@ class VideoStudioViewModel(application: Application) : AndroidViewModel(applicat
       if (startFromStageIndex <= PipelineStage.CHARACTER_PLANNING.ordinal) {
         currentStage = PipelineStage.TOPIC_ANALYSIS
         checkpointWaitIfPaused()
-        updateStageProgress(currentStage, script = 0.25f, msg = "১/১২: প্রম্পট ও OpenMontage টপিক বিশ্লেষণ চলছে...")
+        val activeAgentCodes = com.example.service.LxrCriticalNetworkEngine.selectAgentCodesForPrompt("$prompt video")
+        updateStageProgress(
+          currentStage,
+          script = 0.25f,
+          msg = "১/১২: ১৫-এজেন্ট (${activeAgentCodes.joinToString(",") { it.name }}) ও টপিক বিশ্লেষণ চলছে...",
+        )
         blueprint = VideoScriptAndMediaGenerator.generateTopicAndScript(
           context = ctx,
           prompt = prompt,
@@ -534,6 +539,7 @@ class VideoStudioViewModel(application: Application) : AndroidViewModel(applicat
           animationFormat = st0.settings.animationFormat,
           episodeNumber = epNum,
           seriesContinuityNote = continuityNote,
+          allowNetworkCloudTry = allowNetworkCloudTry,
         )
         completed.add(PipelineStage.TOPIC_ANALYSIS)
 

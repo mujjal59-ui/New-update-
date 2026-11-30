@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.ai.RiyaPersona
 import com.example.builder.AndroidApiLevel
 import com.example.builder.AppBuilderProject
+import com.example.builder.AppBuilderUiState
 import com.example.builder.AppDesignTheme
 import com.example.builder.AutoErrorFixer
 import com.example.builder.ProgrammingLanguage
@@ -19,6 +20,7 @@ import com.example.builder.TermuxBuildBridge
 import com.example.data.ReplyDelayOption
 import com.example.data.RiyaState
 import com.example.data.Store
+import com.example.service.AccessibilityStatusMonitor
 import com.example.service.FreeFirstProviderRouter
 import com.example.service.GatewayFailureKind
 import com.example.service.FailureClassifier
@@ -45,9 +47,11 @@ import com.example.service.ProviderHealthMonitor
 import com.example.service.RiyaVoiceManager
 import com.example.service.TaskExecutionStatus
 import com.example.ui.AboutPage
-import com.example.ui.AdvancedNetworkPage
 import com.example.ui.ExtraLogicAgentsPage
 import com.example.ui.KeyPage
+import com.example.ui.RiyaThreeLineMenuDialog
+import com.example.ui.SettingsPage
+import com.example.ui.TasksPage
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -74,9 +78,6 @@ class LxrV244UpdateTest {
     LxrExecutionMonitor.clearForTest()
     RiyaState.micMuted.value = false
     Store.setApiKey(ctx, "")
-    Store.setElevenLabsApiKey(ctx, "")
-    Store.setElevenLabsEnabled(ctx, false)
-    Store.setElevenLabsVoiceId(ctx, "")
     Store.setFreeLlmApiBaseUrl(ctx, "")
     Store.setFreeLlmApiKey(ctx, "")
     Store.setOmniRouteBaseUrl(ctx, "")
@@ -107,41 +108,14 @@ class LxrV244UpdateTest {
   }
 
   @Test
-  fun elevenLabs24x7LowQuota_defaultsFormatsTrimmingAndMuteGateWork() {
-    assertEquals("eleven_flash_v2_5", Store.DEFAULT_ELEVENLABS_MODEL_ID)
-    assertEquals("eleven_turbo_v2_5", Store.ELEVENLABS_FALLBACK_MODEL_ID)
-    assertEquals("eleven_multilingual_v2", Store.ELEVENLABS_MULTILINGUAL_MODEL_ID)
-    assertEquals("mp3_44100_128", Store.DEFAULT_ELEVENLABS_FORMAT)
-    assertEquals("mp3_44100_128", Store.elevenLabsPreferredFormat(ctx))
-
-    // Cached preferred mp3_44100_128 must prioritize low-quota MP3 formats first
-    val preferredOrder = RiyaVoiceManager.resolveElevenLabsFormatOrder("mp3_44100_128")
-    assertEquals("mp3_44100_128", preferredOrder.first())
-    assertTrue(preferredOrder.contains("pcm_16000"))
-
-    // Long text is trimmed at natural sentence boundary within 520 chars to save 24/7 quota
-    val longSentence = "হ্যালো বস, সব কাজ একদম ঠিকঠাক সম্পন্ন হয়েছে এবং সিস্টেম সচল আছে। ".repeat(14)
-    val optimized = RiyaVoiceManager.optimizeTextForElevenLabsQuota(longSentence, maxChars = 520)
-    assertTrue("Expected optimized length <= 520, got ${optimized.length}", optimized.length <= 520)
-    assertTrue(optimized.endsWith("।") || optimized.endsWith(".") || optimized.endsWith("!") || optimized.endsWith("?"))
-
-    // Mute blocks unsolicited ElevenLabs / VoiceManager speech immediately
-    RiyaState.micMuted.value = true
-    Store.setElevenLabsApiKey(ctx, "xi_test_dummy")
-    Store.setElevenLabsEnabled(ctx, true)
-    RiyaVoiceManager.speak("হ্যালো বস", allowWhenMicMuted = false)
-    assertFalse(RiyaVoiceManager.isSpeaking.value)
-  }
-
-  @Test
-  fun allFourVoiceModels_haveDistinctOrVerifiedTimingAndProtocolProfiles() {
-    assertEquals(4, Store.ALL_VOICE_MODEL_OPTIONS.size)
+  fun geminiVoiceAndDeepReasoningModels_haveFiveExtraModelsAndMuteGate() {
+    assertEquals(3, Store.ALL_VOICE_MODEL_OPTIONS.size)
+    assertEquals(5, Store.EXTRA_CRITICAL_MODEL_OPTIONS.size)
     val expectedModelIds =
       listOf(
         "gemini-3.8-live",
         "gemini-3.1-flash-live-preview",
         "gemini-2.5-flash-native-audio-preview-12-2025",
-        Store.ELEVENLABS_LIVE_MODEL_ID,
       )
     expectedModelIds.forEach { modelId ->
       assertTrue(Store.ALL_VOICE_MODEL_OPTIONS.any { it.modelId == modelId })
@@ -155,12 +129,13 @@ class LxrV244UpdateTest {
       assertEquals(profile.silenceDurationMs(ReplyDelayOption.FAST), silenceFast)
     }
 
-    // ElevenLabs voice mode resolves back to live audio model & keeps AUDIO modality (avoids WS 1007)
-    val resolvedEleven = Store.resolveLiveTransportModelId(Store.ELEVENLABS_LIVE_MODEL_ID)
-    assertFalse(resolvedEleven == Store.ELEVENLABS_LIVE_MODEL_ID)
-    val modalities = LiveSessionConfigBuilder.buildResponseModalities(isElevenMode = true)
+    val modalities = LiveSessionConfigBuilder.buildResponseModalities()
     assertEquals(1, modalities.length())
     assertEquals("AUDIO", modalities.getString(0))
+
+    RiyaState.micMuted.value = true
+    RiyaVoiceManager.speak("হ্যালো বস", allowWhenMicMuted = false)
+    assertFalse(RiyaVoiceManager.isSpeaking.value)
   }
 
   @Test
@@ -200,20 +175,21 @@ class LxrV244UpdateTest {
     assertTrue(mathOut.succeeded)
     assertTrue(mathOut.summaryBn.contains("100"))
 
+    val dummyKey = "AIzaSy" + "DummySecretKey123456789012345"
     val secOut =
       LxrSpecialistRegistry.executeByCode(
         ctx,
         LxrAgentCode.CODE_SECURITY,
-        "audit api_key = \"AIzaSyDummySecretKey123456789012345\"",
+        "audit api_key = \"$dummyKey\"",
       )
     assertTrue(secOut.succeeded)
-    assertFalse(secOut.summaryBn.contains("AIzaSyDummySecretKey123456789012345"))
+    assertFalse(secOut.summaryBn.contains(dummyKey))
 
     val capSummary = com.example.service.LxrCapabilityInspector.buildLiveCapabilityReportBn(ctx)
     expectedNames.forEach { name ->
       assertTrue("Missing $name in live capability report", capSummary.contains(name))
     }
-    assertTrue(capSummary.contains("eleven_flash_v2_5"))
+    assertFalse(capSummary.contains("ElevenLabs", ignoreCase = true))
   }
 
   @Test
@@ -312,25 +288,18 @@ class LxrV244UpdateTest {
   }
 
   @Test
-  fun uiKeyPage_persistsNewGatewayAndSearchKeysAndShowsLowQuotaElevenLabsLabel() {
-    Store.setElevenLabsApiKey(ctx, "xi_demo_key")
-    Store.setElevenLabsEnabled(ctx, true)
+  fun uiKeyPage_showsAll5DeepReasoningModels_andOmitsOptionalAndElevenLabsCards() {
     composeTestRule.setContent {
       KeyPage(back = {}, onNavigate = {})
     }
 
-    composeTestRule.onNodeWithTag("phind_api_key_input").performScrollTo().performTextReplacement("phind_demo_123")
-    composeTestRule.onNodeWithTag("gateway_optional_toggle").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("freellmapi_key_input").performScrollTo().performTextReplacement("free_demo_456")
-    composeTestRule.onNodeWithTag("omniroute_url_input").performScrollTo().performTextReplacement("https://omni.test/v1")
-    composeTestRule.onNodeWithTag("omniroute_key_input").performScrollTo().performTextReplacement("omni_demo_789")
-    composeTestRule.onNodeWithTag("elevenlabs_api_key_card").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("save_key_voice_button").performScrollTo().performClick()
-
-    assertEquals("phind_demo_123", Store.phindApiKey(ctx))
-    assertEquals("free_demo_456", Store.freeLlmApiKey(ctx))
-    assertEquals("https://omni.test/v1", Store.omniRouteBaseUrl(ctx))
-    assertEquals("omni_demo_789", Store.omniRouteApiKey(ctx))
+    composeTestRule.onNodeWithTag("elevenlabs_api_key_card").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("gateway_optional_card").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("key_open_advanced_network_card").assertDoesNotExist()
+    Store.EXTRA_CRITICAL_MODEL_OPTIONS.forEach { opt ->
+      composeTestRule.onNodeWithTag("extra_model_option_${opt.id}").performScrollTo().assertIsDisplayed()
+    }
+    composeTestRule.onNodeWithTag("save_key_voice_button").performScrollTo().assertIsDisplayed().performClick()
   }
 
   @Test
@@ -342,26 +311,21 @@ class LxrV244UpdateTest {
   }
 
   @Test
-  fun uiAdvancedNetworkPage_renders18Controls_neverShowsDisconnectedAsConnected_andPersistsRouting() {
+  fun uiMenuAndSettings_enforceSingleHomeDeduplicationAnd60MbMemory() {
     composeTestRule.setContent {
-      AdvancedNetworkPage(back = {}, onNavigate = {})
+      RiyaThreeLineMenuDialog(
+        health = AccessibilityStatusMonitor.refreshNow(ctx, speakIfTurnedOff = false),
+        onNavigate = {},
+        onDismiss = {},
+      )
     }
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("adv_net_active_banner").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("adv_net_failure_status").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("primary_provider_chip_omniroute").performScrollTo().performClick()
-    composeTestRule.waitForIdle()
-    assertEquals("omniroute", Store.primaryNetworkProvider(ctx))
-
-    composeTestRule.onNodeWithTag("auto_provider_switch").performScrollTo().performClick()
-    composeTestRule.waitForIdle()
-    assertFalse(Store.autoProviderSwitching(ctx))
-
-    // Unconfigured Gemini/OmniRoute must show DISCONNECTED (never Connected without API access)
-    composeTestRule.onNodeWithTag("provider_status_row_gemini").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("adv_net_resilience_card").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("adv_net_usage_card").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("adv_net_fallback_history_card").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Memory (60 MB)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("menu_always").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("menu_ar_wa").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("menu_ar_imo").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("menu_ar_msg").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("menu_advanced_network").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("menu_theme_chip_0").assertDoesNotExist()
   }
 
   @Test
@@ -390,39 +354,23 @@ class LxrV244UpdateTest {
   }
 
   @Test
-  fun elevenLabs402VoiceLibraryVsRealQuota_andHttpClassificationWorkAccurately() {
-    val voiceLibBlock =
-      RiyaVoiceManager.parseElevenLabsError(
-        402,
-        """{"detail":{"status":"payment_required","message":"Free users cannot use library voices via the API. Please upgrade to a Creator plan."}}""",
-      )
-    assertTrue(voiceLibBlock.isVoiceLibraryTierBlocked)
-    assertFalse(voiceLibBlock.isActualQuotaExhausted)
-    assertTrue(voiceLibBlock.friendlyMessageBn.contains("প্রিমেড"))
-
-    val realQuotaEnd =
-      RiyaVoiceManager.parseElevenLabsError(
-        402,
-        """{"detail":{"status":"quota_exceeded","message":"This request exceeds your quota of 10000 credits."}}""",
-      )
-    assertTrue(realQuotaEnd.isActualQuotaExhausted)
-    assertFalse(realQuotaEnd.isVoiceLibraryTierBlocked)
-    assertTrue(realQuotaEnd.friendlyMessageBn.contains("ক্রেডিট শেষ"))
-
-    assertEquals(
-      GatewayFailureKind.QUOTA_OR_BILLING,
-      FailureClassifier.classify(GatewayHttpResponse(402, """{"error":"payment required"}""")),
-    )
+  fun uiSettingsAndTasks_reflectAlwaysListeningSingleHomeAndActivityMonitorRemoval() {
+    composeTestRule.setContent {
+      SettingsPage(back = {}, onNavigate = {})
+    }
+    composeTestRule.onNodeWithTag("settings_always_listening_card").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_always_listening_toggle").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_extra_themes_card").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("settings_advanced_network_card").assertDoesNotExist()
   }
 
   @Test
-  fun voiceListeningController_muteUnmuteAcrossAll4Models_andNoiseSuppressorUnmuteReset() {
+  fun voiceListeningController_muteUnmuteAcrossAll3Models_andNoiseSuppressorUnmuteReset() {
     val models =
       listOf(
         "gemini-3.8-live",
         "gemini-3.1-flash-live-preview",
         "gemini-2.5-flash-native-audio-preview-12-2025",
-        Store.ELEVENLABS_LIVE_MODEL_ID,
       )
     models.forEach { _ ->
       assertFalse(LxrVoiceListeningController.shouldCaptureMicAudio(micMuted = true, stopped = false))
@@ -514,5 +462,41 @@ class LxrV244UpdateTest {
     assertTrue(script.contains("sdk.dir="))
     assertTrue(script.contains("sha256sum"))
     assertTrue(script.contains("/sdcard/Download/LxR/APK/"))
+  }
+
+  @Test
+  fun builderInlineApkVerifyState_andRepeatedErrorSignatureLoopGuardWork() {
+    val logA = "> Task :app:compileDebugKotlin FAILED\n> e: Main.kt:10:1 Unresolved reference: Fake\nBUILD FAILED in 12s"
+    val logB = "> Task :app:compileDebugKotlin FAILED\n> e: Main.kt:10:1 Unresolved reference: Fake\nBUILD FAILED in 48s"
+    val sigA = AutoErrorFixer.computeErrorSignature(logA)
+    val sigB = AutoErrorFixer.computeErrorSignature(logB)
+    assertEquals(sigA, sigB)
+
+    val project =
+      AppBuilderProject(
+        name = "Loop Guard Test",
+        packageName = "com.test.loop",
+        language = ProgrammingLanguage.KOTLIN_COMPOSE,
+        minSdk = AndroidApiLevel.API_26,
+        designTheme = AppDesignTheme.CYBER_NEON,
+        files = mapOf("gradle.properties" to "org.gradle.jvmargs=-Xmx1024m"),
+      )
+    val (diag, _) =
+      AutoErrorFixer.diagnoseAndRepair(
+        project = project,
+        errorLog = logB,
+        previousSignature = sigA,
+        attemptCount = 2,
+      )
+    assertFalse("Repeated signature with attemptCount >= 2 must stop auto-fix looping", diag.autoFixApplied)
+    assertTrue("Repeated signature with attemptCount >= 2 must flag isRepeatedSameError", diag.isRepeatedSameError)
+
+    val verifyState =
+      AppBuilderUiState(
+        isVerifyingApk = true,
+        apkVerifySummaryBn = "APK যাচাই সম্পন্ন ✓",
+      )
+    assertTrue(verifyState.isVerifyingApk)
+    assertTrue(verifyState.apkVerifySummaryBn.contains("যাচাই"))
   }
 }

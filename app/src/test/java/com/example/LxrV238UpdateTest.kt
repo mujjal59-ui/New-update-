@@ -228,9 +228,8 @@ class LxrV238UpdateTest {
         TasksPage(back = {}, onNavigate = {})
       }
     }
-    composeTestRule.onNodeWithTag("lxr_activity_monitor_card").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("LXR Activity Monitor").assertIsDisplayed()
-    composeTestRule.onNodeWithText("GPS / Maps • get_live_location").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("lxr_activity_monitor_card").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("run_fast_task_button").performScrollTo().assertIsDisplayed()
   }
 
   @Test
