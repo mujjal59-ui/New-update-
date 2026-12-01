@@ -107,6 +107,13 @@ interface LxrGatewayTransport {
 class OkHttpGatewayTransport(
   private val client: OkHttpClient =
     OkHttpClient.Builder()
+      .dispatcher(
+        okhttp3.Dispatcher().apply {
+          maxRequests = 24
+          maxRequestsPerHost = 12
+        }
+      )
+      .connectionPool(okhttp3.ConnectionPool(6, 3, TimeUnit.MINUTES))
       .connectTimeout(12, TimeUnit.SECONDS)
       .readTimeout(28, TimeUnit.SECONDS)
       .writeTimeout(12, TimeUnit.SECONDS)

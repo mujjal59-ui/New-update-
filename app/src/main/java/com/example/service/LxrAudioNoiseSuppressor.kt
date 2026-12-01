@@ -181,13 +181,14 @@ class LxrAudioNoiseSuppressor(
     val isSpeechActive = rawSpeechDetected || speechHangFrames > 0
 
     if (!rawSpeechDetected) {
+      val floorMax = if (bluetoothMode) 260.0 else 680.0
       noiseFloorRms =
         if (rms < noiseFloorRms) {
           noiseFloorRms * 0.84 + rms * 0.16
         } else {
           val steadyStep = if (crestFactor < 3.6 || rejectedTonalHorn) 0.10 else 0.03
           noiseFloorRms * (1.0 - steadyStep) + rms * steadyStep
-        }.coerceIn(14.0, 750.0)
+        }.coerceIn(14.0, floorMax)
     }
 
     val desiredGain =

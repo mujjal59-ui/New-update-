@@ -101,10 +101,10 @@ class LxrV244UpdateTest {
 
   @Test
   fun versionMetadata_upgradedTo244AndPreservesApplicationId() {
-    assertEquals(62, BuildConfig.VERSION_CODE)
-    assertEquals("2.44.0", BuildConfig.VERSION_NAME)
+    assertEquals(63, BuildConfig.VERSION_CODE)
+    assertEquals("2.45.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
-    assertTrue(RiyaPersona.TEXT.contains("v2.44.0"))
+    assertTrue(RiyaPersona.TEXT.contains("v2.45.0"))
   }
 
   @Test
@@ -307,7 +307,7 @@ class LxrV244UpdateTest {
     composeTestRule.setContent {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
-    composeTestRule.onNodeWithText("Version\n2.44.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.45.0").assertIsDisplayed()
   }
 
   @Test
@@ -319,7 +319,7 @@ class LxrV244UpdateTest {
         onDismiss = {},
       )
     }
-    composeTestRule.onNodeWithText("Memory (60 MB)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Memory (64 MB)").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("menu_always").assertDoesNotExist()
     composeTestRule.onNodeWithTag("menu_ar_wa").assertDoesNotExist()
     composeTestRule.onNodeWithTag("menu_ar_imo").assertDoesNotExist()

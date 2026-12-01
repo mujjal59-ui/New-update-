@@ -218,19 +218,26 @@ object LxrSocialAndBrowserAgent {
     val sw = dm.widthPixels.coerceAtLeast(720).toFloat()
     val sh = dm.heightPixels.coerceAtLeast(1280).toFloat()
 
-    // Up to 2 safe horizontal home-page sweeps strictly at mid-screen (y = 0.42f * sh, never touching bottom edge)
+    // Up to 3 safe horizontal home-page sweeps strictly at mid-screen (y = 0.42f * sh, never touching bottom edge)
     val horiz = buildSafeHomeHorizontalSwipe(sw, sh)
-    repeat(2) {
+    repeat(3) {
       acc.swipe(horiz.startX, horiz.startY, horiz.endX, horiz.endY, horiz.durationMs)
-      Thread.sleep(360L)
+      Thread.sleep(320L)
       tryClickBilingualOnCurrentScreen()?.let { return it }
     }
 
     // 1 safe vertical App Drawer pull strictly in mid-screen zone (startY < 0.75f * sh so NEVER triggers Slide again to unlock)
     val drawer = buildSafeDrawerOpenSwipe(sw, sh)
     acc.swipe(drawer.startX, drawer.startY, drawer.endX, drawer.endY, drawer.durationMs)
-    Thread.sleep(420L)
+    Thread.sleep(380L)
     tryClickBilingualOnCurrentScreen()?.let { return it }
+
+    // Scroll drawer down/right up to 2 times to locate any remaining app tiles
+    repeat(2) {
+      acc.scroll("down")
+      Thread.sleep(280L)
+      tryClickBilingualOnCurrentScreen()?.let { return it }
+    }
 
     val finalRead = acc.readScreen().take(1200)
     return "হোম স্ক্রিন, অ্যাপ ড্রয়ার এবং দ্বিভাষিক (En->Bn) অনুসন্ধান দেখে নিশ্চিত হলাম: '$rawQuery' নামে কোনো অ্যাপ পাওয়া যায়নি বস।\n[শেষ স্ক্রিন]: $finalRead"

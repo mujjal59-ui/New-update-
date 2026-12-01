@@ -167,7 +167,7 @@ data class LiveModelTimingProfile(
   val wsPingIntervalSec: Long = 30L,
   val setupTimeoutMs: Long = 12_000L,
   val reconnectDelayMs: Long = 3_000L,
-  val micChunkBytes: Int = 1600,
+  val micChunkBytes: Int = 3200,
   val minAudioRecordBufferBytes: Int = 6400,
   val audioTrackBufferMultiplier: Int = 4,
   val screenWatchIntervalMs: Long = 3_500L,
@@ -208,7 +208,7 @@ data class LiveModelTimingProfile(
     }
 
   fun toSummaryBn(): String =
-    "Model=$displayName ($modelId) | Mic=${micChunkBytes}B(50ms)/RecBuf>=${minAudioRecordBufferBytes}B(0.2s) | Track=24kHz(min*${audioTrackBufferMultiplier}) | Ping=${wsPingIntervalSec}s | Setup=${setupTimeoutMs / 1000L}s | Reconnect=${reconnectDelayMs / 1000L}s | ScreenWatch=${screenWatchIntervalMs}ms/ScanGap=${screenScanMinGapMs}ms | Silence=${silenceInstantMs}/${silenceFastMs}/${silenceNormalMs}ms | Flush=${flushInstantMs}/${flushFastMs}/${flushNormalMs}ms | TailHold=${phoneTailHoldMs}ms | BossGap=${bossSpeakingGapMs}ms"
+    "Model=$displayName ($modelId) | Mic=${micChunkBytes}B(100ms)/RecBuf>=${minAudioRecordBufferBytes}B(0.2s) | Track=24kHz(min*${audioTrackBufferMultiplier}) | Ping=${wsPingIntervalSec}s | Setup=${setupTimeoutMs / 1000L}s | Reconnect=${reconnectDelayMs / 1000L}s | ScreenWatch=${screenWatchIntervalMs}ms/ScanGap=${screenScanMinGapMs}ms | Silence=${silenceInstantMs}/${silenceFastMs}/${silenceNormalMs}ms | Flush=${flushInstantMs}/${flushFastMs}/${flushNormalMs}ms | TailHold=${phoneTailHoldMs}ms | BossGap=${bossSpeakingGapMs}ms"
 }
 
 object RiyaState {
@@ -566,6 +566,20 @@ object Store {
   fun whisperBoost(c: Context): Boolean = p(c).getBoolean("whisperBoost", true)
 
   fun setWhisperBoost(c: Context, v: Boolean) = p(c).edit().putBoolean("whisperBoost", v).apply()
+
+  fun eqLowGainDb(c: Context): Float = p(c).getFloat("eqLowDb", 0.5f).coerceIn(-6f, 6f)
+
+  fun eqMidGainDb(c: Context): Float = p(c).getFloat("eqMidDb", 1.5f).coerceIn(-6f, 6f)
+
+  fun eqHighGainDb(c: Context): Float = p(c).getFloat("eqHighDb", 1.0f).coerceIn(-6f, 6f)
+
+  fun setEqBands(c: Context, lowDb: Float, midDb: Float, highDb: Float) {
+    p(c).edit()
+      .putFloat("eqLowDb", lowDb.coerceIn(-6f, 6f))
+      .putFloat("eqMidDb", midDb.coerceIn(-6f, 6f))
+      .putFloat("eqHighDb", highDb.coerceIn(-6f, 6f))
+      .apply()
+  }
 
   fun lowNetFastMode(c: Context): Boolean = p(c).getBoolean("lowNetFast", true)
 

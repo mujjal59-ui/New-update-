@@ -129,6 +129,7 @@ import com.example.ui.LockVaultPage
 import com.example.ui.LxrDockAppsRow
 import com.example.ui.LxrLiveAvatarOverlay
 import com.example.ui.LxrMicMutePillButton
+import com.example.ui.LxrSplashAndLaunchOverlay
 import com.example.ui.LxrThreeSectionRow
 import com.example.ui.LxrTopLeftMenuButton
 import com.example.ui.LxrVoiceControlStrip
@@ -192,10 +193,16 @@ class MainActivity : ComponentActivity() {
       statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
       navigationBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),
     )
-    requestHighRefreshRateMode()
+    requestDynamicRefreshRateMode(highRefreshActive = true)
 
     setContent {
       val lifecycleOwner = LocalLifecycleOwner.current
+      val running by RiyaState.running.collectAsState()
+      val camOn by RiyaState.visionCameraActive.collectAsState()
+      var splashActive by remember { mutableStateOf(true) }
+      LaunchedEffect(splashActive, running, camOn) {
+        requestDynamicRefreshRateMode(highRefreshActive = splashActive || running || camOn)
+      }
       DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
           if (event == Lifecycle.Event.ON_RESUME) {
@@ -211,30 +218,41 @@ class MainActivity : ComponentActivity() {
       MaterialTheme(
         colorScheme = darkColorScheme(primary = CYBER_RED, secondary = CYBER_BLUE)
       ) {
-        RiyaApp()
+        RiyaApp(
+          showSplash = true,
+          onSplashFinished = { splashActive = false },
+        )
       }
     }
   }
 
-  private fun requestHighRefreshRateMode() {
+  private fun requestDynamicRefreshRateMode(highRefreshActive: Boolean) {
     runCatching {
       val dm = getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
       val display =
         if (Build.VERSION.SDK_INT >= 30) this.display ?: dm?.getDisplay(Display.DEFAULT_DISPLAY)
         else dm?.getDisplay(Display.DEFAULT_DISPLAY)
-      val bestMode =
-        display?.supportedModes?.maxWithOrNull(
-          compareBy<Display.Mode> { if (it.refreshRate >= 120f) 1 else 0 }
-            .thenBy { it.refreshRate }
-        )
+      val modes = display?.supportedModes.orEmpty()
+      val targetMode =
+        if (highRefreshActive) {
+          modes.maxWithOrNull(
+            compareBy<Display.Mode> { if (it.refreshRate >= 90f) 1 else 0 }
+              .thenBy { it.refreshRate }
+          )
+        } else {
+          modes.minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
+        }
       val lp = window.attributes
       var changed = false
-      if (bestMode != null && lp.preferredDisplayModeId != bestMode.modeId) {
-        lp.preferredDisplayModeId = bestMode.modeId
+      if (targetMode != null && lp.preferredDisplayModeId != targetMode.modeId) {
+        lp.preferredDisplayModeId = targetMode.modeId
         changed = true
       }
-      if (Build.VERSION.SDK_INT >= 30 && lp.preferredRefreshRate < 120f) {
-        lp.preferredRefreshRate = bestMode?.refreshRate?.coerceAtLeast(120f) ?: 120f
+      val desiredHz =
+        if (highRefreshActive) (targetMode?.refreshRate?.coerceAtLeast(90f) ?: 120f)
+        else 60f
+      if (Build.VERSION.SDK_INT >= 30 && kotlin.math.abs(lp.preferredRefreshRate - desiredHz) > 1f) {
+        lp.preferredRefreshRate = desiredHz
         changed = true
       }
       if (changed) {
@@ -279,7 +297,10 @@ private fun launchPkg(c: Context, vararg pkgs: String) {
 }
 
 @Composable
-fun RiyaApp() {
+fun RiyaApp(
+  showSplash: Boolean = false,
+  onSplashFinished: () -> Unit = {},
+) {
   val ctx = LocalContext.current
   val prefs = remember { RiyaPreferences(ctx) }
   val scope = rememberCoroutineScope()
@@ -432,6 +453,10 @@ fun RiyaApp() {
 
   if (chat) {
     RiyaChatDialog(close = { chat = false })
+  }
+
+  if (showSplash) {
+    LxrSplashAndLaunchOverlay(onSplashFinished = onSplashFinished)
   }
 }
 

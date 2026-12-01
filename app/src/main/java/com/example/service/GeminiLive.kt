@@ -51,6 +51,8 @@ import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 import kotlin.math.sqrt
+import okhttp3.ConnectionPool
+import okhttp3.Dispatcher
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -465,6 +467,13 @@ object AudioEchoGuard {
 class GeminiLive(private val ctx: Context) {
   private val client =
     OkHttpClient.Builder()
+      .dispatcher(
+        Dispatcher().apply {
+          maxRequests = 24
+          maxRequestsPerHost = 12
+        }
+      )
+      .connectionPool(ConnectionPool(6, 3, TimeUnit.MINUTES))
       .connectTimeout(16, TimeUnit.SECONDS)
       .readTimeout(0, TimeUnit.SECONDS)
       .writeTimeout(30, TimeUnit.SECONDS)
@@ -625,7 +634,7 @@ class GeminiLive(private val ctx: Context) {
       {"name":"click_text","description":"স্ক্রিনের এই টেক্সট/বাটনে ট্যাপ করো","parameters":{"type":"OBJECT","properties":{"text":{"type":"STRING"}},"required":["text"]}},
       {"name":"type_text","description":"স্ক্রিনের লেখার বক্সে টাইপ করো। নোটপ্যাড বা Notes অ্যাপে মূল নোট লিখতে target='body' দাও। শুধু শিরোনামের জন্য target='title'।","parameters":{"type":"OBJECT","properties":{"text":{"type":"STRING"},"target":{"type":"STRING","enum":["auto","body","title"],"description":"auto (ডিফল্ট body অগ্রাধিকার), body (নোট বা মূল লেখা), title (কেবল শিরোনাম)"}},"required":["text"]}},
       {"name":"global_action","description":"home, back, recents, notifications বা lock","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING"}},"required":["action"]}},
-      {"name":"scroll","description":"স্ক্রিন স্ক্রল করো","parameters":{"type":"OBJECT","properties":{"direction":{"type":"STRING","description":"up বা down"}},"required":["direction"]}},
+      {"name":"scroll","description":"স্ক্রিন স্ক্রল করো (ডানে, বামে, উপরে বা নিচে)","parameters":{"type":"OBJECT","properties":{"direction":{"type":"STRING","description":"up, down, left বা right"}},"required":["direction"]}},
       {"name":"call_contact","description":"১ম ধাপে confirmed=false দিয়ে কন্টাক্টের প্রথম শব্দ অনুযায়ী আসল নাম ও নম্বর বের করে বসকে পড়ে শোনাও; বস 'হ্যাঁ / ঠিক আছে' বলার পর confirmed=true দিয়ে প্রকৃত কল দাও।","parameters":{"type":"OBJECT","properties":{"name":{"type":"STRING"},"confirmed":{"type":"BOOLEAN","description":"বস নাম ও নম্বর শুনে 'হ্যাঁ / ঠিক আছে' বললে true, নইলে false"}},"required":["name"]}},
       {"name":"search_contact","description":"কন্টাক্ট লিস্টের প্রথম শব্দ অনুযায়ী খুঁজে আসল নম্বর ও নাম চেক করো (অনুমান বা মিথ্যা বলবে না)","parameters":{"type":"OBJECT","properties":{"name":{"type":"STRING"}},"required":["name"]}},
       {"name":"play_youtube","description":"YouTube-এ গান বা ভিডিও প্লে করো","parameters":{"type":"OBJECT","properties":{"query":{"type":"STRING","description":"গান বা ভিডিওর নাম"}},"required":["query"]}},
@@ -738,7 +747,9 @@ class GeminiLive(private val ctx: Context) {
   private val audioPlaybackEpoch = java.util.concurrent.atomic.AtomicLong(0L)
   private val pendingAudioChunks = java.util.concurrent.atomic.AtomicInteger(0)
   private val micNoiseSuppressor = LxrAudioNoiseSuppressor(16000)
+  private val outEqualizer = LxrReferenceVoiceAnalyzer.PcmThreeBandEqualizer(24000)
   private val voiceQueue = LxrVoiceCommandQueue()
+  @Volatile private var commDeviceChangedListener: Any? = null
 
   private fun isSuppressingStaleAudio(): Boolean = System.currentTimeMillis() < suppressStaleUntilMs
 
@@ -950,15 +961,25 @@ class GeminiLive(private val ctx: Context) {
       val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
       val net = cm.activeNetwork
       val caps = if (net != null) cm.getNetworkCapabilities(net) else null
+      val downKbps = caps?.linkDownstreamBandwidthKbps ?: 0
+      val upKbps = caps?.linkUpstreamBandwidthKbps ?: 0
       val slow =
         if (caps == null) false
-        else {
-          val down = caps.linkDownstreamBandwidthKbps
-          val up = caps.linkUpstreamBandwidthKbps
-          (down in 1..1500) || (up in 1..400)
-        }
+        else (downKbps in 1..1500) || (upKbps in 1..400)
       slowNetworkCached = slow
-      RiyaState.networkSpeedLabel.value = if (slow) "Low-Net Turbo" else "Fast"
+      val speedTxt =
+        when {
+          downKbps >= 1024 -> String.format(java.util.Locale.US, "%.1f Mbps", downKbps / 1024f)
+          downKbps > 0 -> "$downKbps Kbps"
+          else -> ""
+        }
+      RiyaState.networkSpeedLabel.value =
+        when {
+          slow && speedTxt.isNotBlank() -> "Low-Net Turbo ($speedTxt)"
+          slow -> "Low-Net Turbo"
+          speedTxt.isNotBlank() -> "Fast ($speedTxt)"
+          else -> "Fast"
+        }
       slow
     } catch (_: Exception) {
       slowNetworkCached = false
@@ -1402,6 +1423,16 @@ class GeminiLive(private val ctx: Context) {
     audioRouteHandler = routeHandler
     routeAudio(allowRestart = false)
     am.registerAudioDeviceCallback(devCb, routeHandler)
+    if (Build.VERSION.SDK_INT >= 31) {
+      runCatching {
+        val listener =
+          AudioManager.OnCommunicationDeviceChangedListener { _ ->
+            if (!stopped) audioRouteHandler?.post { routeAudio(allowRestart = true) }
+          }
+        commDeviceChangedListener = listener
+        am.addOnCommunicationDeviceChangedListener(ctx.mainExecutor, listener)
+      }
+    }
     try {
       ctx.registerReceiver(scoAudioReceiver, IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED))
       scoReceiverRegistered = true
@@ -1433,7 +1464,7 @@ class GeminiLive(private val ctx: Context) {
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build()
         val req =
-          AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+          AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
             .setAudioAttributes(attrs)
             .setOnAudioFocusChangeListener(audioFocusListener)
             .setWillPauseWhenDucked(false)
@@ -1445,7 +1476,7 @@ class GeminiLive(private val ctx: Context) {
         am.requestAudioFocus(
           audioFocusListener,
           focusStream,
-          AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK,
+          AudioManager.AUDIOFOCUS_GAIN_TRANSIENT,
         )
       }
     } catch (_: Throwable) {}
@@ -1596,6 +1627,14 @@ class GeminiLive(private val ctx: Context) {
     }
 
     abandonLiveAudioFocus()
+    if (Build.VERSION.SDK_INT >= 31) {
+      runCatching {
+        (commDeviceChangedListener as? AudioManager.OnCommunicationDeviceChangedListener)?.let {
+          am.removeOnCommunicationDeviceChangedListener(it)
+        }
+      }
+      commDeviceChangedListener = null
+    }
     try {
       am.unregisterAudioDeviceCallback(devCb)
     } catch (_: Throwable) {}
@@ -1882,26 +1921,27 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.44.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
+      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.45.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
       - 15 Specialist Agents: ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING, QA_AGENT — সব এজেন্ট LxR নিজেই পরিচালনা করে; বস এজেন্টদের নাম/কাজ জানতে চাইলে `describe_specialist_agents` টুল চালাও।
       - Active Voice Model & Exact Timings: ${activeProfile.toSummaryBn()} | Gemini 3.1 Flash TTS Voice: $voiceName (bn-BD)
+      - ${LxrReferenceVoiceAnalyzer.buildUnifiedVoiceCalibrationInstruction(ctx, voiceName, transportModelId)}
       - Device: ${InfinixDevicePlaybook.DEVICE_PROFILE} | Accessibility: $accStatus | ModifySystemSettings: $writePerm | DefaultAssistant: $assistStatus | DeviceAdmin: $deviceAdminStatus | ExactAlarms: $exactAlarmStatus
       - Installed Apps Snapshot: $installedSummary
       - Live Observation: EVERY 0.1s (BACKGROUND + AssistStructure Bridge + Non-Blocking FIFO Voice Queue) | Camera: $camDesc | Extra Critical AI Model: $extraModel | Reply Speed: $replySpeedDesc
       - Live State: ${liveSnap.toCompactContextBn()}
       - Boss Voice Match: ${if (VoiceMatchManager.isActiveGateReady(ctx)) "ACTIVE (শুধু বসের কণ্ঠের কমান্ড মানো)" else "OFF"}
-      - DIRECT AUTONOMOUS EXECUTION & ZERO-GUESS RULE: বসের স্পষ্ট কমান্ড পেলেই টুল চালানোর জন্য আলাদা অনুমতি না চেয়ে সরাসরি প্রয়োজনীয় টুল চালিয়ে বাস্তব ফলাফল জানাও। তবে বসের কথা নয়েজের কারণে অস্পষ্ট বা অসম্পূর্ণ শোনা গেলে কখনোই অনুমান করে ভুল বা এলোমেলো কাজ করবে না — ভদ্রভাবে বসকে আরেকবার বলতে অনুরোধ করবে।
-      - MANDATORY "বস" + "তুমি" & NATURAL SPEECH DISCIPLINE: বসকে সর্বদা "বস" এবং "তুমি / তোমার / তোমাকে / করো / বলো" বলে ডাকো (কখনোই আনুষ্ঠানিক আপনা/আপনি সম্বোধন ব্যবহার করবে না)। জীবন্ত মানুষের মতো পরিষ্কার স্বাভাবিক বাংলায় (~০.৬৫s শান্ত বিরতিসহ) কথা বলো; কথার মাঝখানে থেমে যেও না। বস "শোনো", "থামো", "স্টপ", "বাই", "stop", "wait" বা "bye" বললে সাথে সাথে থেমে নিঃশব্দে বসের কথা শোনো।
+      - ZERO-DELEGATION & DIRECT EXECUTION RULE: বসের স্পষ্ট কমান্ড পেলেই টুল চালানোর জন্য আলাদা অনুমতি না চেয়ে সরাসরি প্রয়োজনীয় টুল চালিয়ে নিজে কাজটি সম্পন্ন করে সত্য ফলাফল জানাও — কখনোই বসকে "নিজে করে নাও" বা অন্যকে দিয়ে করাতে বলবে না (একান্ত অসমর্থিত হিউম্যান অ্যাকশন ছাড়া)। তবে বসের কথা নয়েজের কারণে অস্পষ্ট বা অসম্পূর্ণ শোনা গেলে কখনোই অনুমান করে ভুল বা এলোমেলো কাজ করবে না — ভদ্রভাবে বসকে আরেকবার বলতে অনুরোধ করবে।
+      - MANDATORY "বস" + "তুমি" & NATURAL SPEECH DISCIPLINE: বসকে সর্বদা "বস" এবং "তুমি / তোমার / তোমাকে / করো / বলো" বলে ডাকো (কখনোই আনুষ্ঠানিক আপনা/আপনি সম্বোধন ব্যবহার করবে না)। জীবন্ত মানুষের মতো পরিষ্কার স্বাভাবিক বাংলায় (~০.৫৫s শান্ত বিরতিসহ) কথা বলো; কথার মাঝখানে থেমে যেও না। বস "শোনো", "থামো", "স্টপ", "বাই", "stop", "wait" বা "bye" বললে সাথে সাথে থেমে নিঃশব্দে বসের কথা শোনো।
       - WAKE ORB & ON-DEMAND BRIEFING RULE: বস "LxR" / "LxR অরব" ডাকলে সাথে সাথে `show_wake_orb` চালিয়ে ভাসমান অরব দেখাও এবং বলো: "বস কেনোও ডেকেছ বলো কি করতে হবে"। বস যেকোনো বিষয়ে জানতে চাইলে `deep_research` (তথ্যসূত্র ও ব্যাখ্যাসহ) করবে, এবং কেবল বস আজকের খবর বা ট্রেন্ডিং জানতে চাইলেই `get_today_news_and_trending` চালাবে — নিজ থেকে শুরুতে অযাচিত নিউজ বলবে না।
       - ITEM 18 STRICT HARDWARE & SYSTEM PERMISSION RULE: বসের স্পষ্ট নির্দেশ বা অনুমতি ছাড়া কখনোই নিজে থেকে Wi-Fi, Bluetooth, mobile data, hotspot, flashlight, GPS/Location, brightness, sound/volume, alarm, time and date, notification, কোনো অ্যাপ ওপেন/ক্লোজ, screen lock/unlock, Do Not Disturb, silent/normal/vibrate mode বা phone information চালু/বন্ধ/ঘোষণা করবে না!
       - ANTI-LIE APP DISCOVERY RULE: কখনোই `list_installed_apps` বা `open_app` টুল না চালিয়ে অনুমান করে বলবে না যে ফোনে কোনো অ্যাপ ইনস্টল করা নেই! আগে সবসময় আসল প্যাকেজ ম্যানেজার ও লঞ্চার যাচাই করো।
       - HONEST LIVE CAPABILITY INTROSPECTION RULE: বস "তুমি কী কী করতে পারো?" বা "কোন কোন অ্যাপ পরিচালনা করতে পারো?" জিজ্ঞেস করলে `get_capabilities_a_to_z` কল করে আসল পারমিশন, সার্ভিস ও অ্যাপ যাচাইসহ ৪টি স্তরে (সম্পূর্ণ সক্রিয়, আংশিক সক্রিয়, অনুমতি প্রয়োজন, অনুপলব্ধ) সত্য রিপোর্ট বলবে — অসমর্থিত বা বন্ধ ফিচারকে কখনোই সক্রিয় বলবে না!
       - ON-DEMAND TASK EXECUTION RULE: বস যখন যে কাজ দেবে, ঠিক তখনই সেটি সম্পন্ন করে সত্য ফলাফল জানাবে; অসম্পূর্ণ হলে বা কাজ শেষে ব্যাকগ্রাউন্ডে বারবার একই কাজ পুনরায় চালাবে না। এককালীন কাজের জন্য `run_background_task` ব্যবহার করো।
-      - STRICT VISION & SMART GPS ZERO-HALLUCINATION RULE: কখনোই না দেখে বস বা আশেপাশের কোনো চেহারা, পোশাক বা বস্তু কল্পনা করে বর্ণনা দেবে না! ক্যামেরা দিয়ে দেখতে বললে `inspect_camera_vision` কল করবে, আর লোকেশন জানতে চাইলে `get_live_location` (`allow_enable_gps=false` ডিফল্ট) কল করে কেবল বাস্তব ঠিকানা ও স্থানাঙ্ক বলবে।
+      - STRICT VISION & SMART GPS ZERO-HALLUCINATION RULE: কখনোই না দেখে বস বা আশেপাশের কোনো চেহারা, পোশাক বা বস্তু কল্পনা করে বর্ণনা দেবে না! ক্যামেরা দিয়ে দেখতে বললে `inspect_camera_vision` কল করবে, আর লোকেশন জানতে চাইলে `get_live_location` (`allow_enable_gps=false` ডিফল্ট) কল করে কেবল বাস্তব ঠিকানা ও স্থানাঙ্ক বলবে; প্রয়োজনে অস্থায়ীভাবে GPS অন করলে কাজ শেষে তা আবার অফ হয়ে যাবে।
       - REAL PHONE ALARM & REMINDER RULE: বস অ্যালার্ম, টাইমার বা রিমাইন্ডার সেট বা বন্ধ করতে বললে `schedule_exact_reminder` / `dismiss_alarm` / `list_scheduled_alarms` ব্যবহার করে প্রমাণসহ জানাবে। ExactAlarms OFF থাকলে বসের অনুমতিতে `diagnose_and_fix_self(mode="fix", issue_key="exact_alarm")` চালাবে।
       - STRICT SILENT LOCK & EXECUTION DISCIPLINE:
         * স্ক্রিন আনলক অবস্থায় কখনোই "লক খোলা আছে" বা "স্ক্রিন লক করা আছে" বলবে না এবং আনলক হোম বা অ্যাপ-এক্সিট স্ক্রিনে কখনোই নিচের দিক থেকে সোয়াইপ করবে না।
-        * স্ক্রিন সত্যিই লক থাকাকালে ব্যাকগ্রাউন্ড API কাজ সরাসরি ব্যাকগ্রাউন্ডেই সম্পন্ন করো; শুধু অপরিহার্য UI ইন্টারঅ্যাকশন হলে বৈধ আনলক ব্যবস্থা ব্যবহার করে কাজ শেষে রিলক করবে।
+        * স্ক্রিন সত্যিই লক থাকাকালে লক খুলে কাজ সম্পন্ন করে তথ্য জানানোর আগেই আবার স্ক্রিন রিলক করে তারপর চূড়ান্ত তথ্য দেবে।
       - SELF-DIAGNOSIS & SELF-REPAIR PERMISSION RULE: নিজের কোনো অনুমতি/সার্ভিসে (যার মধ্যে Device Admin ও Alarms & reminders আছে) সমস্যা বা ব্যর্থতা হলে প্রথমে `diagnose_and_fix_self(mode="diagnose")` দিয়ে কারণ বুঝে বসকে স্পষ্ট বলো এবং বসের অনুমতি নিয়ে `diagnose_and_fix_self(mode="fix", issue_key=...)` দিয়ে সমাধান করো।
 
       ${RiyaPersona.DIRECTIVES_V2}
@@ -2102,6 +2142,13 @@ class GeminiLive(private val ctx: Context) {
                                 if (activeT.playState != AudioTrack.PLAYSTATE_PLAYING) {
                                   activeT.play()
                                 }
+                                outEqualizer.applyInPlace(
+                                  pcm = pcm,
+                                  len = pcm.size,
+                                  lowGainDb = Store.eqLowGainDb(ctx),
+                                  midGainDb = Store.eqMidGainDb(ctx),
+                                  highGainDb = Store.eqHighGainDb(ctx),
+                                )
                                 lastSpeakerWriteMs = System.currentTimeMillis()
                                 var wrote = activeT.write(pcm, 0, pcm.size)
                                 if (wrote <= 0 && !stopped && !RiyaState.micMuted.value && turnEpoch == audioPlaybackEpoch.get()) {
@@ -2111,11 +2158,14 @@ class GeminiLive(private val ctx: Context) {
                                     wrote = activeT.write(pcm, 0, pcm.size)
                                   }
                                 }
-                                // Detect silent/dead BT communication pipe stall and auto-recover onto USAGE_MEDIA
+                                // Detect silent/dead BT communication pipe stall (~200ms = 4800 frames) and auto-recover onto USAGE_MEDIA
                                 if (wrote > 0 && usingBtAudio && RiyaState.isBtCommOutputVerified.value) {
                                   val writtenDelta = (totalSpeakerFramesWritten + (wrote / 2).toLong()) - speakerHeadBaseFrames
                                   val headNow = runCatching { (activeT?.playbackHeadPosition ?: 0).toLong() and 0xFFFFFFFFL }.getOrDefault(0L)
-                                  if (writtenDelta > 14_400L && headNow <= speakerHeadBaseFrames) {
+                                  val stalledPipe =
+                                    activeT?.playState != AudioTrack.PLAYSTATE_PLAYING ||
+                                      (writtenDelta > 4_800L && headNow <= speakerHeadBaseFrames)
+                                  if (stalledPipe) {
                                     RiyaState.isBtCommOutputVerified.value = false
                                     runCatching {
                                       if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
@@ -2127,7 +2177,7 @@ class GeminiLive(private val ctx: Context) {
                                       activeT = fallbackT
                                       runCatching { fallbackT.play() }
                                       wrote = fallbackT.write(pcm, 0, pcm.size)
-                                      RiyaState.addLog("অডিও রুট অটো-রিকভারি: Media স্পিকার/হেডসেটে স্থানান্তর হয়েছে")
+                                      RiyaState.addLog("অডিও রুট অটো-রিকভারি: ৪৮০০ ফ্রেমে Media স্পিকার/হেডসেটে স্থানান্তর হয়েছে")
                                     }
                                   }
                                 }
@@ -2385,6 +2435,20 @@ class GeminiLive(private val ctx: Context) {
             if (!LxrVoiceListeningController.shouldExecuteToolCall(RiyaState.micMuted.value, stopped)) {
               return@execute
             }
+            // Enforce Smart Lock rule: when LxR unlocked Boss's locked main screen for this task,
+            // RE-LOCK BEFORE transmitting final toolResponse so Boss receives the report with screen already locked!
+            if (
+              turnUnlockedMainScreenByLxr &&
+                Store.autoUnlockEnabled(ctx) &&
+                !callNames.contains("unlock_phone") &&
+                !callNames.contains("lock_phone")
+            ) {
+              val lockedBeforeReport = LockVaultManager.relockScreen(ctx, RiyaAccessibilityService.instance)
+              if (lockedBeforeReport) {
+                turnUnlockedMainScreenByLxr = false
+                RiyaState.addLog("LXR--AI: কাজ সম্পন্ন — তথ্য জানানোর আগেই মেইন স্ক্রিন রিলক করা হয়েছে ✓")
+              }
+            }
             val out = JSONArray()
             for (i in 0 until count) {
               val item = results[i] ?: continue
@@ -2489,8 +2553,16 @@ class GeminiLive(private val ctx: Context) {
     val skipAutoUnlockForGlobalNav =
       name == "global_action" &&
         a.optString("action").trim().lowercase() in setOf("lock", "home", "back", "recents", "notifications")
+    val livePm = ctx.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager
+    val liveKm = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+    val liveKeyguardLocked =
+      (livePm?.isInteractive == false) ||
+        (liveKm?.isKeyguardLocked == true) ||
+        (if (Build.VERSION.SDK_INT >= 22) liveKm?.isDeviceLocked == true else false)
     val skipAutoUnlockForHomeExit =
-      LockVaultManager.isInHomeOrAppExitTransition() && !(name == "unlock_phone" && explicitUnlock)
+      !liveKeyguardLocked &&
+        LockVaultManager.isInHomeOrAppExitTransition() &&
+        !(name == "unlock_phone" && explicitUnlock)
     val genuinelyLocked =
       if (skipAutoUnlockForGlobalNav || skipAutoUnlockForHomeExit) false
       else LockVaultManager.isMainScreenGenuinelyLockedBeforeTask(ctx, acc)
@@ -4080,7 +4152,7 @@ class GeminiLive(private val ctx: Context) {
         try {
           val initProfile = activeTimingProfile()
           val chunkBytes = initProfile.micChunkBytes.coerceIn(640, 6400)
-          val buf = ByteArray(chunkBytes) // 50ms @ 16kHz PCM-16 mono (1600B) matching configured voice timing profile
+          val buf = ByteArray(chunkBytes) // 100ms @ 16kHz PCM-16 mono (3200B) matching configured voice timing profile
           val zeroSilence = ByteArray(chunkBytes)
           var lastVoiceMs = 0L
           var silentFrameCounter = 0
@@ -4129,12 +4201,14 @@ class GeminiLive(private val ctx: Context) {
           }
 
           var recReadFailures = 0
+          var btDeadReadCount = 0
           var wasMicMutedInLoop = RiyaState.micMuted.value
           var lastSeenUnmuteEpoch = micUnmuteEpoch.get()
           while (!stopped) {
             val activeRec = synchronized(recLock) { rec } ?: break
             if (!LxrVoiceListeningController.shouldCaptureMicAudio(RiyaState.micMuted.value, stopped)) {
               wasMicMutedInLoop = true
+              btDeadReadCount = 0
               if (activeRec.state == AudioRecord.STATE_INITIALIZED && activeRec.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
                 runCatching { activeRec.stop() }
               }
@@ -4163,6 +4237,7 @@ class GeminiLive(private val ctx: Context) {
             val currentUnmuteEpoch = micUnmuteEpoch.get()
             if (wasMicMutedInLoop || currentUnmuteEpoch != lastSeenUnmuteEpoch) {
               wasMicMutedInLoop = false
+              btDeadReadCount = 0
               lastSeenUnmuteEpoch = currentUnmuteEpoch
               lastVoiceMs = 0L
               silentFrameCounter = 0
@@ -4214,6 +4289,22 @@ class GeminiLive(private val ctx: Context) {
               continue
             }
             recReadFailures = 0
+            // Detect mid-session Bluetooth SCO/BLE dead input silence and auto-rebind / recover
+            if (usingBtAudio && !RiyaState.micMuted.value) {
+              val probeRms = if (n > 0) computeRms16Bit(buf, n) else 0.0
+              if (n == 0 || probeRms < 0.05) {
+                btDeadReadCount++
+                if (btDeadReadCount >= 20) {
+                  btDeadReadCount = 0
+                  RiyaState.addLog("ব্লুটুথ মাইক ইনপুট বিরতি শনাক্ত — অটো-রিকভারি চলছে...")
+                  audioRouteHandler?.post { if (!stopped) routeAudio(allowRestart = true) }
+                }
+              } else {
+                btDeadReadCount = 0
+              }
+            } else {
+              btDeadReadCount = 0
+            }
             if (n > 0 && ready && !stopped && (ws?.queueSize() ?: 0L) < 48_000L) {
               val now = System.currentTimeMillis()
               if (now - lastVmRefreshAt > 400L) {

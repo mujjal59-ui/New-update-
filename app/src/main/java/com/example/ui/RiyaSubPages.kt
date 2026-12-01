@@ -166,6 +166,7 @@ import com.example.service.AccessibilityStatusMonitor
 import com.example.service.Keep
 import com.example.service.LxrCompanionAgent
 import com.example.service.LxrDeviceAndHardwareEngine
+import com.example.service.LxrReferenceVoiceAnalyzer
 import com.example.service.ReplyPolicyScheduler
 import com.example.service.RiyaAccessibilityService
 import com.example.service.RiyaVoiceManager
@@ -633,6 +634,10 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   var voiceSpeed by remember { mutableFloatStateOf(Store.voiceSpeed(ctx)) }
   var whisperBoost by remember { mutableStateOf(Store.whisperBoost(ctx)) }
   var lowNetFast by remember { mutableStateOf(Store.lowNetFastMode(ctx)) }
+  var eqLowDb by remember { mutableFloatStateOf(Store.eqLowGainDb(ctx)) }
+  var eqMidDb by remember { mutableFloatStateOf(Store.eqMidGainDb(ctx)) }
+  var eqHighDb by remember { mutableFloatStateOf(Store.eqHighGainDb(ctx)) }
+  val refVoiceAnalysis = remember { LxrReferenceVoiceAnalyzer.analyzeReferenceVoice(ctx) }
   var genderFilter by remember { mutableStateOf<VoiceGender?>(null) }
   var show by remember { mutableStateOf(false) }
   val voicePrefs = remember { RiyaPreferences(ctx) }
@@ -775,6 +780,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     Store.setTtsCloudEnabled(ctx, ttsCloud)
     Store.setTtsStyleInstruction(ctx, ttsStyle)
     Store.setVoiceSpeed(ctx, voiceSpeed)
+    Store.setEqBands(ctx, eqLowDb, eqMidDb, eqHighDb)
     Store.setWhisperBoost(ctx, whisperBoost)
     Store.setLowNetFastMode(ctx, lowNetFast)
     Store.setVoiceMatchEnabled(ctx, vmEnabled)
@@ -1155,6 +1161,140 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text("🔊 টেস্ট ভয়েস শুনুন ($voice)", color = CYBER_CYAN, fontWeight = FontWeight.Bold)
+      }
+
+      // Voice Equalizer & Reference MP3 Pitch/Amplitude Dual-Wave Graph (R.raw.best_voice_over_lxr)
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .testTag("voice_equalizer_card")
+            .background(Color(0xFF0A1229), RoundedCornerShape(16.dp))
+            .border(1.dp, CYBER_CYAN.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Icon(Icons.Filled.GraphicEq, contentDescription = "Voice Equalizer", tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
+          Text(
+            "ভয়েস ইকুয়ালাইজার ও পিচ গ্রাফ (Best Voice LxR)",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = 13.sp,
+          )
+        }
+        Text(
+          refVoiceAnalysis.summaryBn(),
+          color = Color(0xFFB8C4E0),
+          fontSize = 11.sp,
+        )
+        Canvas(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .height(84.dp)
+              .testTag("voice_reference_pitch_graph")
+              .clip(RoundedCornerShape(10.dp))
+              .background(Color(0xFF060B1A))
+              .border(1.dp, Color(0xFF1F2A4A), RoundedCornerShape(10.dp)),
+        ) {
+          val w = size.width
+          val h = size.height
+          val amps = refVoiceAnalysis.amplitudeBins
+          val pitches = refVoiceAnalysis.pitchContourNorm
+          val n = minOf(amps.size, pitches.size).coerceAtLeast(1)
+          val stepX = w / n.toFloat()
+          for (i in 0 until n) {
+            val barH = (amps[i].coerceIn(0.05f, 1f)) * (h * 0.72f)
+            val x = i * stepX + stepX * 0.18f
+            drawRoundRect(
+              color = CYBER_CYAN.copy(alpha = 0.55f),
+              topLeft = Offset(x, h - barH - 4.dp.toPx()),
+              size = Size((stepX * 0.64f).coerceAtLeast(2f), barH),
+              cornerRadius = CornerRadius(2.dp.toPx(), 2.dp.toPx()),
+            )
+          }
+          if (pitches.size >= 2) {
+            val pPath = Path()
+            pitches.forEachIndexed { idx, norm ->
+              val px = (idx + 0.5f) * stepX
+              val py = h - (norm.coerceIn(0.08f, 0.98f) * (h * 0.80f)) - 4.dp.toPx()
+              if (idx == 0) pPath.moveTo(px, py) else pPath.lineTo(px, py)
+            }
+            drawPath(
+              path = pPath,
+              color = CYBER_PURPLE,
+              style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round),
+            )
+          }
+        }
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          listOf(
+            Triple("লক্সআর রেফারেন্স", Triple(1.0f, 2.5f, 1.5f), "eq_preset_lxr"),
+            Triple("মিষ্টি নরম", Triple(2.0f, 1.5f, -0.5f), "eq_preset_sweet"),
+            Triple("সুষম ফ্ল্যাট", Triple(0f, 0f, 0f), "eq_preset_flat"),
+          ).forEach { (title, gains, tag) ->
+            val selected =
+              kotlin.math.abs(eqLowDb - gains.first) < 0.25f &&
+                kotlin.math.abs(eqMidDb - gains.second) < 0.25f &&
+                kotlin.math.abs(eqHighDb - gains.third) < 0.25f
+            FilterChip(
+              selected = selected,
+              onClick = {
+                eqLowDb = gains.first
+                eqMidDb = gains.second
+                eqHighDb = gains.third
+                Store.setEqBands(ctx, eqLowDb, eqMidDb, eqHighDb)
+              },
+              modifier = Modifier.testTag(tag),
+              label = { Text(title, fontSize = 11.sp) },
+              colors =
+                FilterChipDefaults.filterChipColors(
+                  selectedContainerColor = CYBER_CYAN,
+                  selectedLabelColor = Color.Black,
+                  labelColor = Color(0xFFB8C4E0),
+                ),
+            )
+          }
+        }
+        val bands =
+          listOf(
+            Triple("Bass / Low (<350 Hz)", eqLowDb) { v: Float ->
+              eqLowDb = v
+              Store.setEqBands(ctx, eqLowDb, eqMidDb, eqHighDb)
+            },
+            Triple("Warmth / Mid (350–2.2k Hz)", eqMidDb) { v: Float ->
+              eqMidDb = v
+              Store.setEqBands(ctx, eqLowDb, eqMidDb, eqHighDb)
+            },
+            Triple("Clarity / High (>2.2k Hz)", eqHighDb) { v: Float ->
+              eqHighDb = v
+              Store.setEqBands(ctx, eqLowDb, eqMidDb, eqHighDb)
+            },
+          )
+        bands.forEachIndexed { idx, (label, value, onUpdate) ->
+          Column {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+              Text(label, color = Color(0xFFD5DEF5), fontSize = 11.sp)
+              Text("${if (value >= 0f) "+" else ""}${String.format("%.1f", value)} dB", color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            }
+            Slider(
+              value = value,
+              onValueChange = { onUpdate(((it * 2f).toInt() / 2f).coerceIn(-6f, 6f)) },
+              valueRange = -6f..6f,
+              modifier = Modifier.fillMaxWidth().testTag("eq_band_slider_$idx"),
+              colors =
+                SliderDefaults.colors(
+                  thumbColor = CYBER_CYAN,
+                  activeTrackColor = CYBER_PURPLE,
+                  inactiveTrackColor = Color(0xFF283358),
+                ),
+            )
+          }
+        }
       }
     }
 

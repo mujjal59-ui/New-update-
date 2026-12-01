@@ -1424,84 +1424,92 @@ object LxrDeviceAndHardwareEngine {
       autoEnabledLocation = true
     }
 
-    val candidates = mutableListOf<Location>()
-    val enabledProviders = lm.getProviders(true)
-    for (provider in enabledProviders) {
-      runCatching { lm.getLastKnownLocation(provider) }.getOrNull()?.let { candidates.add(it) }
-    }
-    var best = selectBestLocation(candidates)
-    val now = System.currentTimeMillis()
-    val needsFreshFix = best == null || (best.time > 0L && (now - best.time) > 120_000L)
+    try {
+      val candidates = mutableListOf<Location>()
+      val enabledProviders = lm.getProviders(true)
+      for (provider in enabledProviders) {
+        runCatching { lm.getLastKnownLocation(provider) }.getOrNull()?.let { candidates.add(it) }
+      }
+      var best = selectBestLocation(candidates)
+      val now = System.currentTimeMillis()
+      val needsFreshFix = best == null || (best.time > 0L && (now - best.time) > 120_000L)
 
-    if (Build.VERSION.SDK_INT >= 30 && needsFreshFix && !Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
-      val preferredProvider =
-        listOf("fused", LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-          .firstOrNull { it in enabledProviders }
-      if (preferredProvider != null) {
-        runCatching {
-          val latch = CountDownLatch(1)
-          val cancelSignal = CancellationSignal()
-          lm.getCurrentLocation(preferredProvider, cancelSignal, ctx.mainExecutor) { fresh ->
-            if (fresh != null) candidates.add(fresh)
-            latch.countDown()
+      if (Build.VERSION.SDK_INT >= 30 && needsFreshFix && !Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
+        val preferredProvider =
+          listOf("fused", LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+            .firstOrNull { it in enabledProviders }
+        if (preferredProvider != null) {
+          runCatching {
+            val latch = CountDownLatch(1)
+            val cancelSignal = CancellationSignal()
+            lm.getCurrentLocation(preferredProvider, cancelSignal, ctx.mainExecutor) { fresh ->
+              if (fresh != null) candidates.add(fresh)
+              latch.countDown()
+            }
+            if (!latch.await(2600L, TimeUnit.MILLISECONDS)) {
+              cancelSignal.cancel()
+            }
           }
-          if (!latch.await(2600L, TimeUnit.MILLISECONDS)) {
-            cancelSignal.cancel()
-          }
+          best = selectBestLocation(candidates)
         }
-        best = selectBestLocation(candidates)
       }
-    }
 
-    if (best == null) {
-      val prefix = if (autoEnabledLocation) "✅ ফোনের GPS / Location স্বয়ংক্রিয়ভাবে চালু করেছি।\n" else ""
-      return "${prefix}GPS সংযোগ নিচ্ছে বস — খোলা জায়গা বা জানালার পাশে কয়েক সেকেন্ড ধরে থাকলে তোমার সঠিক লাইভ লোকেশন পাওয়া যাবে (Google Maps দিয়েও চেক করতে পারো)।"
-    }
+      if (best == null) {
+        val prefix = if (autoEnabledLocation) "✅ ফোনের GPS / Location স্বয়ংক্রিয়ভাবে চালু করে খোঁজা হয়েছে।\n" else ""
+        return "${prefix}GPS সংযোগ নিচ্ছে বস — খোলা জায়গা বা জানালার পাশে কয়েক সেকেন্ড ধরে থাকলে তোমার সঠিক লাইভ লোকেশন পাওয়া যাবে (Google Maps দিয়েও চেক করতে পারো)।"
+      }
 
-    val addr = reverseGeocodeAddressObject(ctx, best.latitude, best.longitude)
-    val addressLine = addr?.let { formatAddress(it) }
-    val areaDistrict =
-      addr?.let { a ->
-        listOfNotNull(
-          a.subLocality?.takeIf { it.isNotBlank() },
-          a.locality?.takeIf { it.isNotBlank() },
-          a.subAdminArea?.takeIf { it.isNotBlank() },
-          a.adminArea?.takeIf { it.isNotBlank() },
-        ).distinct().joinToString(", ").ifBlank { null }
-      }
-    val country = addr?.countryName?.takeIf { it.isNotBlank() }
-    val streetPlace =
-      addr?.let { a ->
-        listOfNotNull(
-          a.featureName?.takeIf { it.isNotBlank() && it != a.locality },
-          a.thoroughfare?.takeIf { it.isNotBlank() },
-        ).distinct().joinToString(", ").ifBlank { null }
-      }
-    val capturedAt =
-      SimpleDateFormat("dd MMM yyyy, hh:mm:ss a", Locale("bn", "BD")).format(Date(best.time.takeIf { it > 0L } ?: System.currentTimeMillis()))
-    val mapsUrl = String.format(Locale.US, "https://maps.google.com/?q=%.6f,%.6f", best.latitude, best.longitude)
-    val accM = best.accuracy.roundToInt()
-    return buildString {
+      val addr = reverseGeocodeAddressObject(ctx, best.latitude, best.longitude)
+      val addressLine = addr?.let { formatAddress(it) }
+      val areaDistrict =
+        addr?.let { a ->
+          listOfNotNull(
+            a.subLocality?.takeIf { it.isNotBlank() },
+            a.locality?.takeIf { it.isNotBlank() },
+            a.subAdminArea?.takeIf { it.isNotBlank() },
+            a.adminArea?.takeIf { it.isNotBlank() },
+          ).distinct().joinToString(", ").ifBlank { null }
+        }
+      val country = addr?.countryName?.takeIf { it.isNotBlank() }
+      val streetPlace =
+        addr?.let { a ->
+          listOfNotNull(
+            a.featureName?.takeIf { it.isNotBlank() && it != a.locality },
+            a.thoroughfare?.takeIf { it.isNotBlank() },
+          ).distinct().joinToString(", ").ifBlank { null }
+        }
+      val capturedAt =
+        SimpleDateFormat("dd MMM yyyy, hh:mm:ss a", Locale("bn", "BD")).format(Date(best.time.takeIf { it > 0L } ?: System.currentTimeMillis()))
+      val mapsUrl = String.format(Locale.US, "https://maps.google.com/?q=%.6f,%.6f", best.latitude, best.longitude)
+      val accM = best.accuracy.roundToInt()
+      return buildString {
+        if (autoEnabledLocation) {
+          appendLine("✅ ফোনের GPS / Location বন্ধ ছিল — অস্থায়ীভাবে চালু করে লাইভ ঠিকানা বের করেছি ও কাজ শেষে পুনরায় বন্ধ করে দিয়েছি:")
+        }
+        appendLine("📍 তোমার বর্তমান লাইভ লোকেশন:")
+        if (!addressLine.isNullOrBlank()) {
+          appendLine("• পূর্ণ ঠিকানা: $addressLine")
+        }
+        if (!streetPlace.isNullOrBlank()) {
+          appendLine("• স্থান ও সড়ক: $streetPlace")
+        }
+        if (!areaDistrict.isNullOrBlank()) {
+          appendLine("• এলাকা / জেলা: $areaDistrict")
+        }
+        if (!country.isNullOrBlank()) {
+          appendLine("• দেশ: $country")
+        }
+        appendLine(String.format(Locale.US, "• স্থানাঙ্ক: %.6f, %.6f (নির্ভুলতা ~%d মিটার)", best.latitude, best.longitude, accM))
+        appendLine("• লোকেশন সময়: $capturedAt")
+        appendLine("• ম্যাপ লিংক: $mapsUrl")
+      }.trim()
+    } finally {
       if (autoEnabledLocation) {
-        appendLine("✅ ফোনের GPS / Location বন্ধ ছিল — স্বয়ংক্রিয়ভাবে চালু করে লাইভ ঠিকানা বের করেছি:")
+        runCatching {
+          controlDeviceSetting(ctx, RiyaAccessibilityService.instance, "location", enabled = false)
+        }
       }
-      appendLine("📍 তোমার বর্তমান লাইভ লোকেশন:")
-      if (!addressLine.isNullOrBlank()) {
-        appendLine("• পূর্ণ ঠিকানা: $addressLine")
-      }
-      if (!streetPlace.isNullOrBlank()) {
-        appendLine("• স্থান ও সড়ক: $streetPlace")
-      }
-      if (!areaDistrict.isNullOrBlank()) {
-        appendLine("• এলাকা / জেলা: $areaDistrict")
-      }
-      if (!country.isNullOrBlank()) {
-        appendLine("• দেশ: $country")
-      }
-      appendLine(String.format(Locale.US, "• স্থানাঙ্ক: %.6f, %.6f (নির্ভুলতা ~%d মিটার)", best.latitude, best.longitude, accM))
-      appendLine("• লোকেশন সময়: $capturedAt")
-      appendLine("• ম্যাপ লিংক: $mapsUrl")
-    }.trim()
+    }
   }
 
   @Suppress("DEPRECATION")

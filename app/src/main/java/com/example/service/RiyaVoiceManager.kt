@@ -204,8 +204,11 @@ object RiyaVoiceManager {
         currentRate >= 1.12f -> "Deliver briskly yet clearly."
         else -> "Deliver in a balanced, warm cadence."
       }
+    val refCalibration =
+      appCtx?.let { LxrReferenceVoiceAnalyzer.buildUnifiedVoiceCalibrationInstruction(it, voiceName, Store.TTS_MODEL_ID) }
+        .orEmpty()
     val promptText =
-      "$styleInstruction $paceHint Match the emotional tone of the content naturally (warm joy and light smile for happy topics, tender caring softness for sad stories, respectful empathy when comforting Boss, expressive rhythm for poems or jokes). Speak in natural Bengali (Bangladesh, bn-BD): $cleanText"
+      "$styleInstruction $paceHint $refCalibration Match the emotional tone of the content naturally (warm joy and light smile for happy topics, tender caring softness for sad stories, respectful empathy when comforting Boss, expressive rhythm for poems or jokes). Speak in natural Bengali (Bangladesh, bn-BD): $cleanText"
 
     val payload =
       JSONObject()
@@ -314,6 +317,15 @@ object RiyaVoiceManager {
     if (seq != speechSeq.get()) return false
     if (RiyaState.micMuted.value && !allowWhenMicMuted) return false
     val ctx = appCtx
+    if (ctx != null) {
+      LxrReferenceVoiceAnalyzer.PcmThreeBandEqualizer(sampleRate).applyInPlace(
+        pcm = pcm,
+        len = pcm.size,
+        lowGainDb = Store.eqLowGainDb(ctx),
+        midGainDb = Store.eqMidGainDb(ctx),
+        highGainDb = Store.eqHighGainDb(ctx),
+      )
+    }
     val audioManager = ctx?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
     val usage =
       selectOutputAudioUsage(
@@ -336,19 +348,21 @@ object RiyaVoiceManager {
         .setUsage(usage)
         .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
         .build()
+    // Preserve live session's continuous AudioFocus while Live is running so BT SCO routing never flickers
+    val shouldManageStandaloneFocus = !RiyaState.running.value
     var focusRequest: AudioFocusRequest? = null
     try {
-      if (audioManager != null) {
+      if (audioManager != null && shouldManageStandaloneFocus) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
           val req =
-            AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+            AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
               .setAudioAttributes(attrs)
               .build()
           focusRequest = req
           audioManager.requestAudioFocus(req)
         } else {
           @Suppress("DEPRECATION")
-          audioManager.requestAudioFocus(null, streamType, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+          audioManager.requestAudioFocus(null, streamType, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
         }
       }
     } catch (_: Throwable) {}

@@ -371,7 +371,7 @@ fun RiyaThreeLineMenuDialog(
         MenuSectionRow(
           icon = Icons.Filled.Memory,
           colors = listOf(CYBER_BLUE, CYBER_CYAN),
-          title = "Memory (60 MB)",
+          title = "Memory (64 MB)",
           subtitle = "সংরক্ষিত স্মৃতি ও কথোপকথন",
           tag = "menu_mem",
         ) {

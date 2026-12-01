@@ -64,7 +64,7 @@ class LxrV240UpdateTest {
       assertEquals(30L, profile.wsPingIntervalSec)
       assertEquals(12_000L, profile.setupTimeoutMs)
       assertEquals(3_000L, profile.reconnectDelayMs)
-      assertEquals(1600, profile.micChunkBytes)
+      assertEquals(3200, profile.micChunkBytes)
       assertEquals(6400, profile.minAudioRecordBufferBytes)
       assertEquals(4, profile.audioTrackBufferMultiplier)
       assertEquals(3_500L, profile.screenWatchIntervalMs)
@@ -109,7 +109,7 @@ class LxrV240UpdateTest {
       "RiyaAiRepository.SYSTEM_INSTRUCTION must not contain Slide again to unlock",
       RiyaAiRepository.SYSTEM_INSTRUCTION.contains("Slide again to unlock", ignoreCase = true),
     )
-    assertTrue(RiyaPersona.TEXT.contains("v2.44.0"))
+    assertTrue(RiyaPersona.TEXT.contains("v2.45.0"))
     assertTrue(RiyaPersona.TEXT.contains(RiyaPersona.CREATOR_IDENTITY_BN))
 
     // Home/app-exit transition guard suppresses lock/swipe false positives

@@ -811,7 +811,9 @@ object LockVaultManager {
     val activeRootEarly = acc?.rootInActiveWindow?.packageName?.toString()?.lowercase()?.trim().orEmpty()
     val explicitKeyguardPkgEarly =
       activeRootEarly.contains("keyguard") || activeRootEarly.contains("lockscreen")
-    if (pm?.isInteractive != false && !keyguardLockedEarly && !deviceLockedEarly &&
+    val realHardwareLocked =
+      pm?.isInteractive == false || keyguardLockedEarly || deviceLockedEarly
+    if (!realHardwareLocked &&
       ((kmEarly != null && !explicitKeyguardPkgEarly) ||
         isInHomeOrAppExitTransition() ||
         hasVisibleRegularAppOrLauncherWindow(acc) ||
@@ -819,10 +821,11 @@ object LockVaultManager {
     ) {
       return UnlockAttemptResult(UnlockStatus.ALREADY_UNLOCKED, "ফোন আগেই আনলক আছে।")
     }
-    if (pm?.isInteractive != false && (isInHomeOrAppExitTransition() || isLauncherPackage(ctx, activeRootEarly))) {
+    if (!realHardwareLocked && (isInHomeOrAppExitTransition() || isLauncherPackage(ctx, activeRootEarly))) {
       return UnlockAttemptResult(UnlockStatus.ALREADY_UNLOCKED, "ফোন আগেই আনলক আছে।")
     }
     val lockType = Store.phoneLockType(ctx)
+    val swipeOnlyKeyguard = kmEarly != null && !kmEarly.isDeviceSecure
     val initiallyLocked = (pm != null && !pm.isInteractive) || !isScreenUnlockedNow(ctx, acc, lockType)
     if (!initiallyLocked) {
       return UnlockAttemptResult(UnlockStatus.ALREADY_UNLOCKED, "ফোন আগেই আনলক আছে।")
@@ -833,7 +836,7 @@ object LockVaultManager {
         "ফোন লক অবস্থায় আছে বস।",
       )
     }
-    if (!Store.hasAnyPhoneLockSaved(ctx) || lockType == ScreenLockType.NONE) {
+    if (!swipeOnlyKeyguard && (!Store.hasAnyPhoneLockSaved(ctx) || lockType == ScreenLockType.NONE)) {
       return UnlockAttemptResult(
         UnlockStatus.NO_CREDENTIALS_SAVED,
         "ফোন লক অবস্থায় আছে বস, এই মুহূর্তে সরাসরি আনলক করা যাচ্ছে না।",
@@ -845,7 +848,7 @@ object LockVaultManager {
         "ফোন আনলক করতে Accessibility চালু থাকা প্রয়োজন বস।",
       )
     }
-    if (isInHomeOrAppExitTransition() || (pm?.isInteractive != false && kmEarly != null && !kmEarly.isKeyguardLocked && !deviceLockedEarly)) {
+    if (!realHardwareLocked && (isInHomeOrAppExitTransition() || (pm?.isInteractive != false && kmEarly != null && !kmEarly.isKeyguardLocked && !deviceLockedEarly))) {
       return UnlockAttemptResult(UnlockStatus.ALREADY_UNLOCKED, "ফোন আগেই আনলক আছে।")
     }
 
@@ -889,7 +892,13 @@ object LockVaultManager {
     val strategies = buildLockscreenSwipeStrategies(dm.widthPixels.toFloat(), dm.heightPixels.toFloat())
     if (!hasBouncerUiShowing(acc, lockType)) {
       for (swipe in strategies) {
-        if (isInHomeOrAppExitTransition()) {
+        val pmLoop = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+        val kmCheckLoop = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+        val hwLockedLoop =
+          pmLoop?.isInteractive == false ||
+            kmCheckLoop?.isKeyguardLocked == true ||
+            (Build.VERSION.SDK_INT >= 22 && kmCheckLoop?.isDeviceLocked == true)
+        if (!hwLockedLoop && isInHomeOrAppExitTransition()) {
           return UnlockAttemptResult(UnlockStatus.ALREADY_UNLOCKED, "হোম স্ক্রিন আনলক অবস্থায় আছে।")
         }
         val kmLoop = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
@@ -1032,22 +1041,31 @@ object LockVaultManager {
     return unlockAppLockWithResult(ctx, acc).status == UnlockStatus.UNLOCKED_SUCCESSFULLY
   }
 
+  @Volatile private var lastRelockAtMs: Long = 0L
+
   fun relockScreen(acc: RiyaAccessibilityService?): Boolean {
     return relockScreen(acc?.applicationContext, acc)
   }
 
   fun relockScreen(ctx: Context?, acc: RiyaAccessibilityService?): Boolean {
+    val now = System.currentTimeMillis()
+    if (now - lastRelockAtMs in 0L..2500L) {
+      return false
+    }
     if (ctx != null && LxrDeviceAndHardwareEngine.isDeviceAdminActive(ctx)) {
       try {
         val dpm = ctx.getSystemService(Context.DEVICE_POLICY_SERVICE) as? android.app.admin.DevicePolicyManager
         if (dpm != null) {
+          lastRelockAtMs = now
           dpm.lockNow()
           return true
         }
       } catch (_: Throwable) {}
     }
     return try {
-      acc?.global("lock") == "সম্পন্ন"
+      val ok = acc?.global("lock") == "সম্পন্ন"
+      if (ok) lastRelockAtMs = now
+      ok
     } catch (t: Throwable) {
       Log.w(TAG, "Failed to lock screen", t)
       false

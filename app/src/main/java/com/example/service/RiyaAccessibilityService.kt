@@ -1408,15 +1408,37 @@ class RiyaAccessibilityService : AccessibilityService() {
   }
 
   fun scroll(dir: String): String {
+    val norm = dir.trim().lowercase()
+    val horizontalDir =
+      when (norm) {
+        "left", "বাম", "বামে" -> "left"
+        "right", "ডান", "ডানে" -> "right"
+        else -> null
+      }
     fun find(n: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
       if (n == null) return null
       if (n.isScrollable) return n
       for (i in 0 until n.childCount) find(n.getChild(i))?.let { return it }
       return null
     }
+    if (horizontalDir != null) {
+      val s = find(rootInActiveWindow)
+      val nodeAct =
+        if (horizontalDir == "left") AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+        else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+      if (s != null && s.performAction(nodeAct)) {
+        return "স্ক্রল সম্পন্ন"
+      }
+      val dm = runCatching { resources.displayMetrics }.getOrNull()
+      val w = (dm?.widthPixels ?: 1080).coerceAtLeast(720).toFloat()
+      val h = (dm?.heightPixels ?: 2400).coerceAtLeast(1280).toFloat()
+      val y = h * 0.45f
+      val (sx, ex) = if (horizontalDir == "right") (w * 0.82f) to (w * 0.18f) else (w * 0.18f) to (w * 0.82f)
+      return if (swipe(sx, y, ex, y, 300L)) "স্ক্রল সম্পন্ন" else "স্ক্রল ব্যর্থ"
+    }
     val s = find(rootInActiveWindow) ?: return "স্ক্রল করার জায়গা পাওয়া যায়নি"
     val a =
-      if (dir == "up") AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
+      if (norm == "up" || norm == "উপরে" || norm == "উপর") AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD
       else AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
     return if (s.performAction(a)) "স্ক্রল সম্পন্ন" else "স্ক্রল ব্যর্থ"
   }
