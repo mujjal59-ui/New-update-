@@ -31,7 +31,18 @@ enum class LxrBackgroundTaskStatus(val labelBn: String) {
   COMPLETED("যাচাইকৃত সম্পন্ন"),
   FAILED("ব্যর্থ"),
   PARTIALLY_COMPLETED("আংশিক সম্পন্ন"),
-  VERIFICATION_REQUIRED("যাচাই প্রয়োজন"),
+  VERIFICATION_REQUIRED("যাচাই প্রয়োজন");
+
+  fun canonicalStatusName(isBlocked: Boolean = false): String {
+    if (isBlocked) return "Blocked"
+    return when (this) {
+      COMPLETED -> "Complete"
+      PENDING, RUNNING -> "In Progress"
+      PARTIALLY_COMPLETED -> "Partial"
+      FAILED -> "Failed"
+      WAITING_FOR_SYSTEM, VERIFICATION_REQUIRED -> "Waiting for User"
+    }
+  }
 }
 
 data class LxrTaskCompletionNotification(
@@ -62,6 +73,8 @@ data class LxrActivityRecord(
   val executionMode: String = "BACKGROUND",
   val dependsOnTaskId: String? = null,
   val dedupKey: String? = null,
+  val pendingSteps: List<String> = emptyList(),
+  val reportedToBoss: Boolean = false,
 ) {
   val executionDurationMs: Long
     get() =
@@ -87,6 +100,8 @@ data class LxrActivityRecord(
       .put("executionMode", executionMode)
       .put("dependsOnTaskId", dependsOnTaskId ?: JSONObject.NULL)
       .put("dedupKey", dedupKey ?: JSONObject.NULL)
+      .put("pendingSteps", JSONArray(pendingSteps))
+      .put("reportedToBoss", reportedToBoss)
 
   companion object {
     fun fromJson(obj: JSONObject): LxrActivityRecord {
@@ -98,6 +113,10 @@ data class LxrActivityRecord(
       val files =
         if (filesArr != null) (0 until filesArr.length()).mapNotNull { filesArr.optString(it).takeIf { s -> s.isNotBlank() } }
         else emptyList()
+      val pendingArr = obj.optJSONArray("pendingSteps")
+      val pendingList =
+        if (pendingArr != null) (0 until pendingArr.length()).mapNotNull { pendingArr.optString(it).takeIf { s -> s.isNotBlank() } }
+        else emptyList()
       val statusName = obj.optString("status", LxrBackgroundTaskStatus.PENDING.name)
       val status = LxrBackgroundTaskStatus.entries.firstOrNull { it.name == statusName } ?: LxrBackgroundTaskStatus.VERIFICATION_REQUIRED
       val completedRaw = obj.opt("completedAtMs")
@@ -108,6 +127,7 @@ data class LxrActivityRecord(
       val modeRaw = obj.optString("executionMode", "BACKGROUND").ifBlank { "BACKGROUND" }
       val depRaw = obj.optString("dependsOnTaskId").takeIf { it.isNotBlank() && it != "null" }
       val dedupRaw = obj.optString("dedupKey").takeIf { it.isNotBlank() && it != "null" }
+      val reported = obj.optBoolean("reportedToBoss", false)
       return LxrActivityRecord(
         taskId = obj.optString("taskId", UUID.randomUUID().toString().take(8)),
         command = obj.optString("command"),
@@ -126,6 +146,8 @@ data class LxrActivityRecord(
         executionMode = modeRaw,
         dependsOnTaskId = depRaw,
         dedupKey = dedupRaw,
+        pendingSteps = pendingList,
+        reportedToBoss = reported,
       )
     }
   }
@@ -297,6 +319,12 @@ object LxrTaskVerificationEngine {
  * Supports background coroutine execution + Android JobScheduler scheduling + disk recovery.
  */
 object LxrBackgroundTaskManager {
+  const val LONG_TASK_WAIT_NOTICE_BN =
+    "বস, কাজটি সম্পূর্ণভাবে যাচাই করতে একটু সময় লাগবে। আমি তথ্যগুলো সংগ্রহ ও পরীক্ষা করে তোমাকে জানাচ্ছি।"
+  const val LONG_TASK_AUTO_COMPLETE_BN =
+    "বস, তোমার দেওয়া কাজটি সম্পন্ন করেছি। প্রয়োজনীয় তথ্য সংগ্রহ ও যাচাই করে সম্পূর্ণ ফলাফল প্রস্তুত করেছি।"
+  const val STATUS_BLOCKED = "Blocked"
+
   private const val MAX_RECORDS = 60
   private const val STATE_FILE_NAME = "lxr_activity_monitor.json"
   private const val LOG_DIR_NAME = "LxR/Logs"
@@ -436,20 +464,64 @@ object LxrBackgroundTaskManager {
     }
   }
 
+  fun markReportedToBoss(ctx: Context, taskId: String) {
+    ensureLoaded(ctx)
+    notifiedTaskIds.add(taskId)
+    synchronized(lock) {
+      val current = _activities.value.toMutableList()
+      val idx = current.indexOfFirst { it.taskId == taskId }
+      if (idx >= 0) {
+        val old = current[idx]
+        if (!old.reportedToBoss) {
+          current[idx] =
+            old.copy(
+              reportedToBoss = true,
+              pendingSteps = if (isTerminalStatus(old.status)) emptyList() else old.pendingSteps,
+            )
+          _activities.value = current
+          persistLocked(ctx)
+        }
+      }
+    }
+  }
+
+  fun resetLoadedCacheForTesting() {
+    loadedContexts.clear()
+  }
+
   fun recoverInterruptedTasks(ctx: Context): Int {
     ensureLoaded(ctx)
     var recovered = 0
     synchronized(lock) {
       val updated =
         _activities.value.map { rec ->
+          if (rec.reportedToBoss) {
+            notifiedTaskIds.add(rec.taskId)
+          }
           if (rec.status == LxrBackgroundTaskStatus.RUNNING) {
             recovered++
             rec.copy(
               status = LxrBackgroundTaskStatus.WAITING_FOR_SYSTEM,
               currentOperation = "সিস্টেম/সার্ভিস রিস্টার্টে রিকভার করা হয়েছে",
               verificationNote = "আগের সেশনে চলমান ছিল — রিকভার করে অপেক্ষমাণ রাখা হয়েছে",
+              pendingSteps = rec.pendingSteps.ifEmpty { listOf("রিস্টার্ট-পরবর্তী যাচাই ও চূড়ান্ত রিপোর্ট") },
             )
           } else {
+            if (isTerminalStatus(rec.status) && !rec.reportedToBoss && rec.retrievedInfo.isNotBlank()) {
+              requeueCompletionNotice(
+                LxrTaskCompletionNotification(
+                  taskId = rec.taskId,
+                  command = rec.command,
+                  targetApp = rec.targetApp,
+                  status = rec.status,
+                  headlineBn =
+                    if (rec.status == LxrBackgroundTaskStatus.COMPLETED)
+                      "$LONG_TASK_AUTO_COMPLETE_BN ${rec.retrievedInfo.take(180)}"
+                    else "বস, রিস্টার্টের আগে ${rec.targetApp}-এর কাজটির অবস্থা: ${rec.status.labelBn}। ${rec.retrievedInfo.take(180)}",
+                  detailBn = rec.retrievedInfo.take(500),
+                ),
+              )
+            }
             rec
           }
         }
@@ -603,7 +675,7 @@ object LxrBackgroundTaskManager {
           LxrBackgroundTaskStatus.PARTIALLY_COMPLETED ->
             "বস, ${finalized.targetApp}-এর কাজটি (${finalized.command}) আংশিক সম্পন্ন হয়েছে। $cleanOut$filesSuffix"
           else ->
-            "বস, ${finalized.targetApp}-এর কাজটি (${finalized.command}) সম্পন্ন হয়েছে। $cleanOut$filesSuffix"
+            "$LONG_TASK_AUTO_COMPLETE_BN ${finalized.targetApp} (${finalized.command}): $cleanOut$filesSuffix"
         }
       emitExternalCompletionNotice(
         ctx = ctx,

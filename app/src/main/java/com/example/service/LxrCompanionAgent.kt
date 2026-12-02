@@ -145,6 +145,7 @@ object UnlockPolicyGuard {
       "schedule_exact_reminder",
       "dismiss_alarm",
       "list_scheduled_alarms",
+      "verify_owner_identity",
     )
 
   /**
@@ -210,22 +211,141 @@ object LxrSpeechTranscriptSanitizer {
   }
 }
 
+data class ContactDuplicateAnalysis(
+  val uniqueCandidates: List<ContactLookupMatch>,
+  val totalRawMatches: Int,
+  val duplicateEntryCount: Int,
+  val ambiguousMultipleCandidates: Boolean,
+)
+
 object ContactFirstWordMatcher {
   private val HONORIFIC_TOKENS =
-    setOf("md", "md.", "mr", "mr.", "ms", "mrs", "dr", "dr.", "মোঃ", "মোহাম্মদ", "ভাই", "আপু", "স্যার", "বস")
+    setOf(
+      "md",
+      "md.",
+      "mr",
+      "mr.",
+      "ms",
+      "mrs",
+      "dr",
+      "dr.",
+      "মোঃ",
+      "মোহাম্মদ",
+      "ভাই",
+      "ভাইয়া",
+      "ভাইয়া",
+      "আপু",
+      "স্যার",
+      "বস",
+      "vai",
+      "bhai",
+      "boss",
+      "sir",
+      "manager",
+      "sr",
+      "jr",
+      "ম্যানেজার",
+      "সিনিয়র",
+      "সিনিয়র",
+    )
 
   fun normalizeTokenText(raw: String): String =
-    raw.lowercase()
+    java.text.Normalizer.normalize(raw, java.text.Normalizer.Form.NFC)
+      .lowercase(Locale.ROOT)
       .replace(Regex("[.,_\\-]+"), " ")
       .replace(Regex("\\s+"), " ")
       .trim()
+
+  private fun hasBengali(s: String): Boolean = s.any { it in '\u0980'..'\u09FF' }
+
+  private fun bengaliToRomanPhonetic(word: String): String {
+    val sb = StringBuilder()
+    var i = 0
+    while (i < word.length) {
+      val ch = word[i]
+      val nextIsVirama = (i + 1 < word.length && word[i + 1] == '্')
+      val mapped =
+        when (ch) {
+          'অ' -> "o"
+          'আ', 'া' -> "a"
+          'ই', 'ঈ', 'ি', 'ী' -> "i"
+          'উ', 'ঊ', 'ু', 'ূ' -> "u"
+          'ঋ', 'ৃ' -> "ri"
+          'এ', 'ঐ', 'ে', 'ৈ' -> "e"
+          'ও', 'ঔ', 'ো', 'ৌ' -> "o"
+          'ক', 'খ' -> "k"
+          'গ', 'ঘ' -> "g"
+          'ঙ', 'ং' -> "ng"
+          'চ', 'ছ' -> "c"
+          'জ', 'ঝ', 'য' -> "j"
+          'ঞ' -> "n"
+          'ট', 'ঠ', 'ত', 'থ' -> "t"
+          'ড', 'ঢ', 'দ', 'ধ' -> "d"
+          'ণ', 'ন' -> "n"
+          'প' -> "p"
+          'ফ' -> "f"
+          'ব', 'ভ' -> "b"
+          'ম' -> "m"
+          'র', '\u09DC', '\u09DD' -> "r"
+          'ল' -> "l"
+          'শ', 'ষ', 'স' -> "s"
+          'হ' -> "h"
+          '\u09DF' -> "y"
+          'ৎ' -> "t"
+          '্', 'ঁ', 'ঃ', '\u09BC' -> ""
+          in 'a'..'z', in '0'..'9' -> ch.toString()
+          else -> ""
+        }
+      sb.append(mapped)
+      if (!nextIsVirama && ch in listOf('ক','খ','গ','ঘ','চ','ছ','জ','ঝ','ট','ঠ','ড','ঢ','ণ','ত','থ','দ','ধ','ন','প','ফ','ব','ভ','ম','য','র','ল','শ','ষ','স','হ','\u09DC','\u09DD','\u09DF')) {
+        val next = word.getOrNull(i + 1)
+        val hasVowelSign = next in listOf('া','ি','ী','ু','ূ','ৃ','ে','ৈ','ো','ৌ','্')
+        if (!hasVowelSign && i < word.length - 1) {
+          sb.append('a')
+        }
+      }
+      i++
+    }
+    return sb.toString()
+  }
+
+  private fun normalizePhoneticLatin(rawWord: String): String {
+    val roman = if (hasBengali(rawWord)) bengaliToRomanPhonetic(rawWord) else rawWord.lowercase(Locale.ROOT)
+    val clean = roman.replace(Regex("[^a-z0-9]"), "")
+    if (clean.isEmpty()) return ""
+    val normalized =
+      clean
+        .replace("ph", "f")
+        .replace("bh", "b")
+        .replace("kh", "k")
+        .replace("gh", "g")
+        .replace("th", "t")
+        .replace("dh", "d")
+        .replace("sh", "s")
+        .replace("ch", "c")
+        .replace("v", "b")
+        .replace("z", "j")
+        .replace("q", "k")
+        .replace("w", "o")
+    val dedup = StringBuilder()
+    for (c in normalized) {
+      if (dedup.isEmpty() || dedup.last() != c) dedup.append(c)
+    }
+    return dedup.toString()
+  }
+
+  private fun stripHonorificEdges(tokens: List<String>): List<String> {
+    if (tokens.isEmpty()) return emptyList()
+    val filtered = tokens.filter { it !in HONORIFIC_TOKENS && it.length >= 2 }
+    return if (filtered.isNotEmpty()) filtered else tokens
+  }
 
   fun extractSearchKeywords(query: String): Pair<String, String> {
     val tokens = normalizeTokenText(query).split(" ").filter { it.isNotBlank() }
     if (tokens.isEmpty()) return "" to ""
     val firstRaw = tokens.first()
-    val primaryToken =
-      tokens.firstOrNull { it !in HONORIFIC_TOKENS && it.length >= 2 } ?: firstRaw
+    val coreTokens = stripHonorificEdges(tokens)
+    val primaryToken = coreTokens.firstOrNull() ?: firstRaw
     return firstRaw to primaryToken
   }
 
@@ -238,18 +358,43 @@ object ContactFirstWordMatcher {
     val nCompact = cleanName.replace(" ", "")
     val qDigits = query.filter { it.isDigit() }
     val nDigits = phoneNumber.filter { it.isDigit() }
+    val qAllTokens = cleanQuery.split(" ").filter { it.isNotBlank() }
+    val nAllTokens = cleanName.split(" ").filter { it.isNotBlank() }
+    val qCore = stripHonorificEdges(qAllTokens)
+    val nCore = stripHonorificEdges(nAllTokens)
+
     val (firstRaw, primaryFirst) = extractSearchKeywords(query)
-    val nameWords = cleanName.split(" ").filter { it.isNotBlank() }
-    val namePrimaryFirst = nameWords.firstOrNull { it !in HONORIFIC_TOKENS } ?: nameWords.firstOrNull().orEmpty()
+    val namePrimaryFirst = nCore.firstOrNull() ?: nAllTokens.firstOrNull().orEmpty()
+
+    val qCoreJoined = qCore.joinToString(" ")
+    val nCoreJoined = nCore.joinToString(" ")
+    val qCorePhonetic = qCore.map { normalizePhoneticLatin(it) }.filter { it.isNotEmpty() }
+    val nCorePhonetic = nCore.map { normalizePhoneticLatin(it) }.filter { it.isNotEmpty() }
+
+    val phoneticCoreAllMatch =
+      qCorePhonetic.isNotEmpty() &&
+        nCorePhonetic.isNotEmpty() &&
+        qCorePhonetic.all { qt ->
+          nCorePhonetic.any { nt ->
+            nt == qt || (minOf(nt.length, qt.length) >= 4 && (nt.contains(qt) || qt.contains(nt)))
+          }
+        }
+    val phoneticFirstMatch =
+      qCorePhonetic.firstOrNull()?.let { qt ->
+        qt.length >= 3 && nCorePhonetic.any { nt -> nt == qt || nt.startsWith(qt) || qt.startsWith(nt) }
+      } ?: false
 
     return when {
       nCompact == qCompact -> 120
+      qCoreJoined.isNotBlank() && nCoreJoined == qCoreJoined -> 114
       qDigits.length >= 5 && nDigits.contains(qDigits) -> 110
       cleanName.startsWith(cleanQuery) -> 100
-      primaryFirst.isNotBlank() && namePrimaryFirst == primaryFirst -> 94
-      primaryFirst.isNotBlank() && nameWords.firstOrNull()?.startsWith(primaryFirst) == true -> 90
+      primaryFirst.isNotBlank() && namePrimaryFirst == primaryFirst -> 96
+      phoneticCoreAllMatch -> 92
+      primaryFirst.isNotBlank() && nAllTokens.firstOrNull()?.startsWith(primaryFirst) == true -> 90
       primaryFirst.isNotBlank() && namePrimaryFirst.startsWith(primaryFirst) -> 88
-      firstRaw.isNotBlank() && nameWords.any { it.startsWith(firstRaw) } -> 80
+      phoneticFirstMatch -> 84
+      firstRaw.isNotBlank() && nAllTokens.any { it.startsWith(firstRaw) } -> 80
       cleanName.contains(cleanQuery) -> 70
       primaryFirst.length >= 2 && cleanName.contains(primaryFirst) -> 62
       qCompact.length >= 3 && qCompact.contains(nCompact) -> 50
@@ -257,29 +402,55 @@ object ContactFirstWordMatcher {
     }
   }
 
-  fun rankMatches(query: String, entries: List<Pair<String, String>>, maxResults: Int = 5): List<ContactLookupMatch> {
+  fun analyzeMatches(
+    query: String,
+    entries: List<Pair<String, String>>,
+    maxResults: Int = 8,
+  ): ContactDuplicateAnalysis {
     val (_, primaryFirst) = extractSearchKeywords(query)
-    return entries
-      .mapNotNull { (name, num) ->
-        val score = scoreCandidate(query, name, num)
-        if (score > 0) {
-          val nLow = normalizeTokenText(name)
-          ContactLookupMatch(
-            displayName = name.trim(),
-            phoneNumber = num.trim(),
-            score = score,
-            matchedByFirstWord = primaryFirst.isNotBlank() && nLow.split(" ").any { it.startsWith(primaryFirst) },
-          )
-        } else {
-          null
+    val primaryPhonetic = normalizePhoneticLatin(primaryFirst)
+    val rawMatched =
+      entries
+        .mapNotNull { (name, num) ->
+          val score = scoreCandidate(query, name, num)
+          if (score > 0) {
+            val nTokens = stripHonorificEdges(normalizeTokenText(name).split(" ").filter { it.isNotBlank() })
+            val firstWordHit =
+              (primaryFirst.isNotBlank() && nTokens.any { it.startsWith(primaryFirst) }) ||
+                (primaryPhonetic.length >= 3 && nTokens.any { normalizePhoneticLatin(it).startsWith(primaryPhonetic) })
+            ContactLookupMatch(
+              displayName = name.trim(),
+              phoneNumber = num.trim(),
+              score = score,
+              matchedByFirstWord = firstWordHit,
+            )
+          } else {
+            null
+          }
         }
-      }
-      .distinctBy { "${it.displayName.lowercase()}|${it.phoneNumber.filter { ch -> ch.isDigit() }}" }
-      .sortedWith(compareByDescending<ContactLookupMatch> { it.score }.thenBy { it.displayName.length })
-      .take(maxResults)
+        .sortedWith(compareByDescending<ContactLookupMatch> { it.score }.thenBy { it.displayName.length })
+
+    val distinctList =
+      rawMatched.distinctBy { "${normalizeTokenText(it.displayName)}|${it.phoneNumber.filter { ch -> ch.isDigit() }}" }
+    val deduped = distinctList.take(maxResults)
+    val dupCount = (rawMatched.size - distinctList.size).coerceAtLeast(0)
+    return ContactDuplicateAnalysis(
+      uniqueCandidates = deduped,
+      totalRawMatches = rawMatched.size,
+      duplicateEntryCount = dupCount,
+      ambiguousMultipleCandidates = deduped.size > 1,
+    )
   }
 
-  fun buildReadBackConfirmationPrompt(query: String, matches: List<ContactLookupMatch>, actionLabelBn: String = "কল"): String {
+  fun rankMatches(query: String, entries: List<Pair<String, String>>, maxResults: Int = 5): List<ContactLookupMatch> =
+    analyzeMatches(query, entries, maxResults).uniqueCandidates
+
+  fun buildReadBackConfirmationPrompt(
+    query: String,
+    matches: List<ContactLookupMatch>,
+    actionLabelBn: String = "কল",
+    duplicateCount: Int = 0,
+  ): String {
     if (matches.isEmpty()) {
       return "কন্টাক্ট লিস্টে '$query' নামের প্রথম অংশ দিয়ে সার্চ করেও কোনো নম্বর পাওয়া যায়নি বস।"
     }
@@ -288,7 +459,14 @@ object ContactFirstWordMatcher {
       matches.mapIndexed { idx, m ->
         "${idx + 1}. ${m.displayName} (${m.phoneNumber})"
       }.joinToString("\n")
-    return "সার্চ কীওয়ার্ড '${firstWord.ifBlank { query }}' অনুযায়ী কন্টাক্ট পাওয়া গেছে:\n$lines\n" +
+    val dupNote =
+      if (duplicateCount > 0) " (এবং $duplicateCount টি ডুপ্লিকেট এন্ট্রি আলাদা করা হয়েছে)"
+      else ""
+    val multiNote =
+      if (matches.size > 1) "একাধিক কন্টাক্ট (${matches.size} জন)$dupNote পাওয়া গেছে—বসকে সবগুলো পড়ে শুনিয়ে নির্দিষ্ট নাম বেছে নিতে বলো।\n"
+      else if (duplicateCount > 0) "ডুপ্লিকেট এন্ট্রি বাদ দিয়ে$dupNote নিচের কন্টাক্টটি পাওয়া গেছে:\n"
+      else ""
+    return "${multiNote}সার্চ কীওয়ার্ড '${firstWord.ifBlank { query }}' অনুযায়ী কন্টাক্ট পাওয়া গেছে:\n$lines\n" +
       "বসকে সঠিক নাম ও নম্বরটি পড়ে শোনাও এবং জিজ্ঞেস করো: \"আমি ${matches.first().displayName} (${matches.first().phoneNumber})-কে $actionLabelBn করবো কি? হ্যাঁ বা ঠিক আছে বলো।\" — বসের স্পষ্ট 'হ্যাঁ / ঠিক আছে' সম্মতি পাওয়ার পরই confirmed=true দিয়ে $actionLabelBn করবে।"
   }
 }

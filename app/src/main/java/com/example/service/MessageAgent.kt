@@ -25,6 +25,55 @@ object MessageAgent {
     val isAi: Boolean,
   )
 
+  data class LxrPerAppSearchProfile(
+    val appKey: String,
+    val preferTopSearchBar: Boolean,
+    val supportsBottomSearchIcon: Boolean,
+    val preferredKeywords: List<String>,
+  )
+
+  fun appSearchProfile(appKey: String): LxrPerAppSearchProfile =
+    when (appKey.trim().lowercase()) {
+      "imo" ->
+        LxrPerAppSearchProfile(
+          appKey = "imo",
+          preferTopSearchBar = false,
+          supportsBottomSearchIcon = true,
+          preferredKeywords = listOf("search", "সার্চ", "খুঁজুন", "ic_search"),
+        )
+      "messenger" ->
+        LxrPerAppSearchProfile(
+          appKey = "messenger",
+          preferTopSearchBar = true,
+          supportsBottomSearchIcon = false,
+          preferredKeywords = listOf("search", "ask meta ai", "খুঁজুন", "সার্চ"),
+        )
+      "contacts" ->
+        LxrPerAppSearchProfile(
+          appKey = "contacts",
+          preferTopSearchBar = true,
+          supportsBottomSearchIcon = false,
+          preferredKeywords = listOf("search", "find", "menu_search", "action_search", "সার্চ"),
+        )
+      else ->
+        LxrPerAppSearchProfile(
+          appKey = "whatsapp",
+          preferTopSearchBar = true,
+          supportsBottomSearchIcon = false,
+          preferredKeywords = listOf("search", "ask meta ai", "menu_search", "খুঁজুন", "সার্চ"),
+        )
+    }
+
+  private fun inferAppKeyFromPkg(pkg: String): String {
+    val p = pkg.lowercase()
+    return when {
+      p.contains("imo") -> "imo"
+      p.contains("orca") || p.contains("mlite") || p.contains("messenger") -> "messenger"
+      p.contains("contacts") || p.contains("dialer") -> "contacts"
+      else -> "whatsapp"
+    }
+  }
+
   private val APPS =
     listOf(
       AppSpec(
@@ -373,7 +422,11 @@ object MessageAgent {
       .map { it.trim() }
       .filter {
         it.length >= 2 &&
-          it !in setOf("ভাই", "ভাইয়া", "আপু", "স্যার", "বস", "ডাক্তার", "bhai", "vai", "md", "dr", "mr", "ms")
+          it !in setOf(
+            "ভাই", "ভাইয়া", "ভাইয়া", "আপু", "স্যার", "বস", "ডাক্তার",
+            "ম্যানেজার", "সিনিয়র", "সিনিয়র",
+            "bhai", "vai", "boss", "sir", "manager", "sr", "jr", "md", "dr", "mr", "ms", "mrs",
+          )
       }
 
   fun matchesContactName(haystackRaw: String, queryRaw: String): Boolean {
@@ -411,7 +464,14 @@ object MessageAgent {
         .lowercase()
         .split(Regex("[\\s.,:\\-_]+"))
         .map { norm(it) }
-        .filter { it.length >= 2 && it !in setOf("ভাই", "ভাইয়া", "ভাইয়া", "আপু", "স্যার", "বস", "bhai", "vai", "md") }
+        .filter {
+          it.length >= 2 &&
+            it !in setOf(
+              "ভাই", "ভাইয়া", "ভাইয়া", "আপু", "স্যার", "বস",
+              "ম্যানেজার", "সিনিয়র", "সিনিয়র",
+              "bhai", "vai", "boss", "sir", "manager", "sr", "jr", "md", "mr", "ms", "mrs", "dr",
+            )
+        }
     if (tokens.isNotEmpty() && tokens.all { tok -> h.contains(tok) }) return true
     return false
   }
@@ -544,7 +604,25 @@ object MessageAgent {
     return true
   }
 
-  fun openChat(acc: RiyaAccessibilityService, contact: String): Boolean {
+  fun extractVisibleChatCandidates(
+    nodes: List<ScreenNodeInfo>,
+    screenHeight: Int,
+    screenWidth: Int,
+  ): List<String> {
+    val minTop = (screenHeight * 0.115f).toInt()
+    val maxBottom = (screenHeight * 0.90f).toInt()
+    return nodes
+      .asSequence()
+      .filter { !it.isEditable }
+      .filter { it.bounds.top >= minTop && it.bounds.bottom <= maxBottom && it.bounds.right > (screenWidth * 0.22f).toInt() }
+      .map { stripInvisible(it.text.ifBlank { it.contentDescription }).trim() }
+      .filter { isLikelyChatHeaderContactText(it) }
+      .distinct()
+      .take(20)
+      .toList()
+  }
+
+  fun openChat(acc: RiyaAccessibilityService, contact: String, appKey: String = ""): Boolean {
     val h = screenH(acc)
     acc.readEntireScreenTree()
     // 0. If already inside target chat, done immediately
@@ -555,8 +633,9 @@ object MessageAgent {
     // 1. First look directly on the visible top chat list (WhatsApp / imo / Messenger main list)
     if (clickRowFor(acc, contact)) return true
 
-    // 2. Not visible on initial top screen -> search autonomously WITHOUT asking Boss
-    searchInApp(acc, contact)
+    // 2. Not visible on initial top screen -> search using app-specific profile (WhatsApp/Messenger top bar vs imo search icon)
+    val resolvedAppKey = appKey.ifBlank { inferAppKeyFromPkg(rootPkg(acc)) }
+    searchInApp(acc, contact, resolvedAppKey)
     Thread.sleep(750)
     acc.readEntireScreenTree()
     if (clickRowFor(acc, contact)) return true
@@ -640,14 +719,15 @@ object MessageAgent {
     return false
   }
 
-  private fun searchInApp(acc: RiyaAccessibilityService, query: String) {
+  private fun searchInApp(acc: RiyaAccessibilityService, query: String, appKey: String = "") {
     val h = screenH(acc)
+    val w = screenW(acc)
+    val profile = appSearchProfile(appKey.ifBlank { inferAppKeyFromPkg(rootPkg(acc)) })
     val allNodes = all(acc)
     val searchNodes =
       allNodes.filter { n ->
         val l = (label(n) + " " + (n.viewIdResourceName ?: "")).lowercase()
         val r = bounds(n)
-        // WhatsApp/Messenger have top search bar; imo has search magnifying glass at bottom-right!
         val notFabPlusOrCamera =
           !l.contains("camera") &&
             !l.contains("new chat") &&
@@ -655,7 +735,8 @@ object MessageAgent {
             !l.contains("invite") &&
             !l.contains("story")
         val hasSearchKeyword =
-          InfinixDevicePlaybook.searchButtonKeywords.any { l.contains(it) } ||
+          profile.preferredKeywords.any { l.contains(it) } ||
+            InfinixDevicePlaybook.searchButtonKeywords.any { l.contains(it) } ||
             l.contains("ask meta ai")
         notFabPlusOrCamera &&
           hasSearchKeyword &&
@@ -663,13 +744,18 @@ object MessageAgent {
           r.height() > 0 &&
           (n.isEditable || clickableAncestor(n) != null)
       }
-    // Prefer editable search field near top first, otherwise top/bottom search button
     val s =
-      searchNodes.firstOrNull { it.isEditable && bounds(it).top < (h * 0.35f).toInt() }
-        ?: searchNodes.firstOrNull { bounds(it).top < (h * 0.35f).toInt() }
-        ?: searchNodes.firstOrNull { it.isEditable }
-        ?: searchNodes.firstOrNull()
-        ?: return
+      if (profile.supportsBottomSearchIcon && !profile.preferTopSearchBar) {
+        searchNodes.firstOrNull { it.isEditable }
+          ?: searchNodes.firstOrNull { bounds(it).top > (h * 0.65f).toInt() && bounds(it).right > (w * 0.55f).toInt() }
+          ?: searchNodes.firstOrNull { bounds(it).top < (h * 0.35f).toInt() }
+          ?: searchNodes.firstOrNull()
+      } else {
+        searchNodes.firstOrNull { it.isEditable && bounds(it).top < (h * 0.35f).toInt() }
+          ?: searchNodes.firstOrNull { bounds(it).top < (h * 0.35f).toInt() }
+          ?: searchNodes.firstOrNull { it.isEditable }
+          ?: searchNodes.firstOrNull()
+      } ?: return
 
     if (s.isEditable) {
       setText(s, query)
@@ -969,7 +1055,7 @@ object MessageAgent {
             (openChatHeader != null && matchesContactName(openChatHeader, effectiveContact)))
       if (!alreadyInRightChat) {
         prepareChatSurface(ctx, acc, app, effectiveContact)
-        if (!openChat(acc, effectiveContact)) {
+        if (!openChat(acc, effectiveContact, app.key)) {
           return "${app.label}-এ '$effectiveContact' নামের চ্যাট পাইনি বস"
         }
         val until = System.currentTimeMillis() + 3000
@@ -1042,7 +1128,7 @@ object MessageAgent {
           (headerHas(acc, cleanContact) || (openHdr != null && matchesContactName(openHdr, cleanContact)))
       if (!alreadyInChat) {
         prepareChatSurface(ctx, acc, app, cleanContact)
-        if (!openChat(acc, cleanContact)) {
+        if (!openChat(acc, cleanContact, app.key)) {
           val screenText = acc.readScreen().take(1200)
           return "${app.label}-এ '$cleanContact' নামের চ্যাট খুঁজে পাওয়া যায়নি বস।\n[বর্তমান তালিকা]:\n$screenText"
         }
