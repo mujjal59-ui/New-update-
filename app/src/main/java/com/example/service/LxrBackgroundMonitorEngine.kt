@@ -75,6 +75,7 @@ data class LxrActivityRecord(
   val dedupKey: String? = null,
   val pendingSteps: List<String> = emptyList(),
   val reportedToBoss: Boolean = false,
+  val requiresCompletionReport: Boolean = false,
 ) {
   val executionDurationMs: Long
     get() =
@@ -102,6 +103,7 @@ data class LxrActivityRecord(
       .put("dedupKey", dedupKey ?: JSONObject.NULL)
       .put("pendingSteps", JSONArray(pendingSteps))
       .put("reportedToBoss", reportedToBoss)
+      .put("requiresCompletionReport", requiresCompletionReport)
 
   companion object {
     fun fromJson(obj: JSONObject): LxrActivityRecord {
@@ -127,7 +129,16 @@ data class LxrActivityRecord(
       val modeRaw = obj.optString("executionMode", "BACKGROUND").ifBlank { "BACKGROUND" }
       val depRaw = obj.optString("dependsOnTaskId").takeIf { it.isNotBlank() && it != "null" }
       val dedupRaw = obj.optString("dedupKey").takeIf { it.isNotBlank() && it != "null" }
-      val reported = obj.optBoolean("reportedToBoss", false)
+      val terminal =
+        status == LxrBackgroundTaskStatus.COMPLETED ||
+          status == LxrBackgroundTaskStatus.FAILED ||
+          status == LxrBackgroundTaskStatus.PARTIALLY_COMPLETED ||
+          status == LxrBackgroundTaskStatus.VERIFICATION_REQUIRED
+      // Pre-v2.48 legacy records lack both fields: treat terminal legacy records as already reported so upgrade never spams old logs
+      val requiresReport = obj.optBoolean("requiresCompletionReport", false)
+      val reported =
+        if (!obj.has("reportedToBoss") && terminal) true
+        else obj.optBoolean("reportedToBoss", false)
       return LxrActivityRecord(
         taskId = obj.optString("taskId", UUID.randomUUID().toString().take(8)),
         command = obj.optString("command"),
@@ -146,8 +157,9 @@ data class LxrActivityRecord(
         executionMode = modeRaw,
         dependsOnTaskId = depRaw,
         dedupKey = dedupRaw,
-        pendingSteps = pendingList,
+        pendingSteps = if (reported && terminal) emptyList() else pendingList,
         reportedToBoss = reported,
+        requiresCompletionReport = requiresReport,
       )
     }
   }
@@ -324,6 +336,7 @@ object LxrBackgroundTaskManager {
   const val LONG_TASK_AUTO_COMPLETE_BN =
     "বস, তোমার দেওয়া কাজটি সম্পন্ন করেছি। প্রয়োজনীয় তথ্য সংগ্রহ ও যাচাই করে সম্পূর্ণ ফলাফল প্রস্তুত করেছি।"
   const val STATUS_BLOCKED = "Blocked"
+  const val STALE_NOTICE_AGE_MS = 10L * 60L * 1000L
 
   private const val MAX_RECORDS = 60
   private const val STATE_FILE_NAME = "lxr_activity_monitor.json"
@@ -351,19 +364,31 @@ object LxrBackgroundTaskManager {
     completionListener = listener
   }
 
-  fun drainPendingCompletionNotices(): List<LxrTaskCompletionNotification> {
+  fun drainPendingCompletionNotices(nowMs: Long = System.currentTimeMillis()): List<LxrTaskCompletionNotification> {
     val out = mutableListOf<LxrTaskCompletionNotification>()
     while (true) {
       val item = pendingCompletionNotices.poll() ?: break
-      out.add(item)
+      val ageMs = (nowMs - item.timestampMs).coerceAtLeast(0L)
+      if (ageMs <= STALE_NOTICE_AGE_MS) {
+        out.add(item)
+      }
     }
     return out
   }
 
-  fun requeueCompletionNotice(notice: LxrTaskCompletionNotification) {
+  fun requeueCompletionNotice(notice: LxrTaskCompletionNotification, nowMs: Long = System.currentTimeMillis()) {
+    val ageMs = (nowMs - notice.timestampMs).coerceAtLeast(0L)
+    if (ageMs > STALE_NOTICE_AGE_MS) return
+    val alreadyReported = _activities.value.firstOrNull { it.taskId == notice.taskId }?.reportedToBoss == true
+    if (alreadyReported) return
     if (pendingCompletionNotices.none { it.taskId == notice.taskId }) {
       pendingCompletionNotices.add(notice)
     }
+  }
+
+  fun isAlreadyReportedToBoss(ctx: Context, taskId: String): Boolean {
+    ensureLoaded(ctx)
+    return _activities.value.firstOrNull { it.taskId == taskId }?.reportedToBoss == true
   }
 
   fun pendingCompletionNoticeCount(): Int = pendingCompletionNotices.size
@@ -487,11 +512,17 @@ object LxrBackgroundTaskManager {
 
   fun resetLoadedCacheForTesting() {
     loadedContexts.clear()
+    notifiedTaskIds.clear()
   }
 
-  fun recoverInterruptedTasks(ctx: Context): Int {
+  fun recoverInterruptedTasks(ctx: Context, nowMs: Long = System.currentTimeMillis()): Int {
     ensureLoaded(ctx)
+    // Purge any stale notices already sitting in memory queue
+    val retainedNotices = drainPendingCompletionNotices(nowMs)
+    retainedNotices.forEach { requeueCompletionNotice(it, nowMs) }
+
     var recovered = 0
+    var cleaned = 0
     synchronized(lock) {
       val updated =
         _activities.value.map { rec ->
@@ -507,28 +538,49 @@ object LxrBackgroundTaskManager {
               pendingSteps = rec.pendingSteps.ifEmpty { listOf("রিস্টার্ট-পরবর্তী যাচাই ও চূড়ান্ত রিপোর্ট") },
             )
           } else {
-            if (isTerminalStatus(rec.status) && !rec.reportedToBoss && rec.retrievedInfo.isNotBlank()) {
-              requeueCompletionNotice(
-                LxrTaskCompletionNotification(
-                  taskId = rec.taskId,
-                  command = rec.command,
-                  targetApp = rec.targetApp,
-                  status = rec.status,
-                  headlineBn =
-                    if (rec.status == LxrBackgroundTaskStatus.COMPLETED)
-                      "$LONG_TASK_AUTO_COMPLETE_BN ${rec.retrievedInfo.take(180)}"
-                    else "বস, রিস্টার্টের আগে ${rec.targetApp}-এর কাজটির অবস্থা: ${rec.status.labelBn}। ${rec.retrievedInfo.take(180)}",
-                  detailBn = rec.retrievedInfo.take(500),
-                ),
-              )
+            val completedOrStartedMs = rec.completedAtMs ?: rec.startedAtMs
+            val ageMs = (nowMs - completedOrStartedMs).coerceAtLeast(0L)
+            val eligibleForRecoveryNotice =
+              rec.requiresCompletionReport &&
+                isTerminalStatus(rec.status) &&
+                !rec.reportedToBoss &&
+                rec.retrievedInfo.isNotBlank() &&
+                ageMs <= STALE_NOTICE_AGE_MS
+            if (eligibleForRecoveryNotice) {
+              if (notifiedTaskIds.add(rec.taskId)) {
+                requeueCompletionNotice(
+                  LxrTaskCompletionNotification(
+                    taskId = rec.taskId,
+                    command = rec.command,
+                    targetApp = rec.targetApp,
+                    status = rec.status,
+                    headlineBn =
+                      if (rec.status == LxrBackgroundTaskStatus.COMPLETED)
+                        "$LONG_TASK_AUTO_COMPLETE_BN ${rec.retrievedInfo.take(180)}"
+                      else "বস, রিস্টার্টের আগে ${rec.targetApp}-এর কাজটির অবস্থা: ${rec.status.labelBn}। ${rec.retrievedInfo.take(180)}",
+                    detailBn = rec.retrievedInfo.take(500),
+                    timestampMs = completedOrStartedMs,
+                  ),
+                  nowMs = nowMs,
+                )
+              }
+              rec
+            } else if (!rec.reportedToBoss && isTerminalStatus(rec.status)) {
+              // Permanently acknowledge synchronous/legacy/stale terminal tasks so they never trigger phantom speech
+              cleaned++
+              notifiedTaskIds.add(rec.taskId)
+              rec.copy(reportedToBoss = true, pendingSteps = emptyList())
+            } else {
+              rec
             }
-            rec
           }
         }
-      if (recovered > 0) {
+      if (recovered > 0 || cleaned > 0) {
         _activities.value = updated
         persistLocked(ctx)
-        appendMirrorLog(ctx, "Recovered $recovered interrupted task(s) on startup")
+        if (recovered > 0) {
+          appendMirrorLog(ctx, "Recovered $recovered interrupted task(s) on startup")
+        }
       }
     }
     return recovered
@@ -554,6 +606,7 @@ object LxrBackgroundTaskManager {
     executionMode: String = "BACKGROUND",
     dependsOnTaskId: String? = null,
     dedupKey: String? = null,
+    requiresCompletionReport: Boolean = false,
   ): LxrActivityRecord {
     val now = System.currentTimeMillis()
     val rec =
@@ -569,6 +622,7 @@ object LxrBackgroundTaskManager {
         executionMode = executionMode,
         dependsOnTaskId = dependsOnTaskId,
         dedupKey = dedupKey,
+        requiresCompletionReport = requiresCompletionReport,
       )
     upsertRecord(ctx, rec)
     appendMirrorLog(ctx, "PENDING [${rec.taskId}] ($executionMode | $targetApp): $command — $currentOperation")
@@ -645,6 +699,8 @@ object LxrBackgroundTaskManager {
         LxrBackgroundTaskStatus.FAILED -> existing.progressPercent
         else -> existing.progressPercent
       }
+    val wasAsyncTracked = asyncTrackedTaskIds.remove(taskId)
+    val shouldNotify = (notifyOnCompletion || wasAsyncTracked) && (existing.requiresCompletionReport || wasAsyncTracked || notifyOnCompletion)
     val finalized =
       existing.copy(
         status = outcome.status,
@@ -656,14 +712,15 @@ object LxrBackgroundTaskManager {
         completedAtMs = System.currentTimeMillis(),
         verificationNote = outcome.verificationNote,
         errorDetails = outcome.errorDetails,
+        reportedToBoss = if (!shouldNotify && isTerminalStatus(outcome.status)) true else existing.reportedToBoss,
+        pendingSteps = if (!shouldNotify && isTerminalStatus(outcome.status)) emptyList() else existing.pendingSteps,
       )
     upsertRecord(ctx, finalized)
     appendMirrorLog(
       ctx,
       "${finalized.status.name} [${finalized.taskId}] (${finalized.targetApp}): ${finalized.command} -> ${finalized.verificationNote}",
     )
-    val wasAsyncTracked = asyncTrackedTaskIds.remove(taskId)
-    if (notifyOnCompletion || wasAsyncTracked) {
+    if (shouldNotify) {
       val cleanOut = rawOutput.replace('\n', ' ').trim().take(240)
       val filesSuffix =
         if (finalized.generatedFiles.isNotEmpty()) " ফাইল: ${finalized.generatedFiles.joinToString(", ")}।"
@@ -769,6 +826,7 @@ object LxrBackgroundTaskManager {
     executionMode: String = "BACKGROUND",
     dependsOnTaskId: String? = null,
     dedupKey: String? = null,
+    requiresCompletionReport: Boolean = true,
     executor: (suspend () -> Pair<String, List<String>>)? = null,
   ): LxrActivityRecord {
     val appCtx = ctx.applicationContext
@@ -793,8 +851,11 @@ object LxrBackgroundTaskManager {
         executionMode = executionMode,
         dependsOnTaskId = dependsOnTaskId,
         dedupKey = dedupKey,
+        requiresCompletionReport = requiresCompletionReport,
       )
-    asyncTrackedTaskIds.add(rec.taskId)
+    if (requiresCompletionReport) {
+      asyncTrackedTaskIds.add(rec.taskId)
+    }
     if (executor != null) {
       pendingJobExecutors[rec.taskId] = executor
     }

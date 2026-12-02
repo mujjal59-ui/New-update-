@@ -293,6 +293,127 @@ class LxrV248UpdateTest {
   }
 
   @Test
+  fun step2_legacyAndSyncAndStaleTasksNeverCausePhantomMonologueLoops() {
+    val nowMs = System.currentTimeMillis()
+    // 1. Simulate pre-v2.48 legacy JSON records on Boss's phone (missing reportedToBoss & requiresCompletionReport)
+    val legacyJsonArray =
+      org.json.JSONArray()
+        .put(
+          org.json.JSONObject()
+            .put("taskId", "legacy_task_1")
+            .put("command", "get_live_location")
+            .put("targetApp", "GPS / Maps")
+            .put("currentOperation", "যাচাইকৃত সম্পন্ন")
+            .put("status", "COMPLETED")
+            .put("progressPercent", 100)
+            .put("retrievedInfo", "পুরনো লোকেশন রিপোর্ট")
+            .put("startedAtMs", nowMs - 60_000L)
+            .put("completedAtMs", nowMs - 55_000L),
+        )
+        .put(
+          org.json.JSONObject()
+            .put("taskId", "stale_async_2")
+            .put("command", "deep_research")
+            .put("targetApp", "Web Research")
+            .put("currentOperation", "যাচাইকৃত সম্পন্ন")
+            .put("status", "COMPLETED")
+            .put("progressPercent", 100)
+            .put("retrievedInfo", "অনেক আগের পুরনো রিসার্চ")
+            .put("startedAtMs", nowMs - 2L * 60L * 60L * 1000L)
+            .put("completedAtMs", nowMs - 2L * 60L * 60L * 1000L)
+            .put("reportedToBoss", false)
+            .put("requiresCompletionReport", true),
+        )
+    java.io.File(ctx.filesDir, "lxr_activity_monitor.json").writeText(legacyJsonArray.toString(), Charsets.UTF_8)
+    LxrBackgroundTaskManager.resetLoadedCacheForTesting()
+
+    // 2. Also execute a synchronous tool call via recordAndVerifyToolExecution
+    val syncOut =
+      LxrBackgroundTaskManager.recordAndVerifyToolExecution(
+        ctx = ctx,
+        toolName = "web_search",
+        args = org.json.JSONObject().put("query", "dhaka weather"),
+      ) {
+        "ঢাকা ২৯ ডিগ্রি সেলসিয়াস"
+      }
+    assertTrue(syncOut.contains("ঢাকা"))
+    assertEquals(0, LxrBackgroundTaskManager.pendingCompletionNoticeCount())
+
+    // 3. Simulate restart recovery -> NEITHER legacy task, NOR stale async task, NOR sync tool should queue!
+    LxrBackgroundTaskManager.resetLoadedCacheForTesting()
+    LxrBackgroundTaskManager.recoverInterruptedTasks(ctx, nowMs = nowMs)
+    val recoveredNotices = LxrBackgroundTaskManager.drainPendingCompletionNotices(nowMs = nowMs)
+    assertTrue("Legacy, sync, and stale tasks must NEVER queue phantom completion speech: $recoveredNotices", recoveredNotices.isEmpty())
+    assertTrue(LxrBackgroundTaskManager.isAlreadyReportedToBoss(ctx, "legacy_task_1"))
+    assertTrue(LxrBackgroundTaskManager.isAlreadyReportedToBoss(ctx, "stale_async_2"))
+
+    // 4. Delivery guard blocks interruption during Boss speech, session settle, or cooldown & coalesces multiple notices
+    assertFalse(
+      com.example.service.LxrAsyncNoticeDeliveryGuard.canDeliverNow(
+        ready = true,
+        stopped = false,
+        micMuted = false,
+        isExecutingTool = false,
+        waitingServerReply = false,
+        activeTurnStarted = false,
+        isAiSpeaking = false,
+        isBossSpeaking = true,
+        isTtsSpeaking = false,
+        nowMs = nowMs,
+        sessionStartMs = nowMs - 20_000L,
+        lastNoticeSpokenAtMs = 0L,
+      ),
+    )
+    assertFalse(
+      com.example.service.LxrAsyncNoticeDeliveryGuard.canDeliverNow(
+        ready = true,
+        stopped = false,
+        micMuted = false,
+        isExecutingTool = false,
+        waitingServerReply = false,
+        activeTurnStarted = false,
+        isAiSpeaking = false,
+        isBossSpeaking = false,
+        isTtsSpeaking = false,
+        nowMs = nowMs,
+        sessionStartMs = nowMs - 20_000L,
+        lastNoticeSpokenAtMs = nowMs - 3_000L,
+      ),
+    )
+    assertTrue(
+      com.example.service.LxrAsyncNoticeDeliveryGuard.canDeliverNow(
+        ready = true,
+        stopped = false,
+        micMuted = false,
+        isExecutingTool = false,
+        waitingServerReply = false,
+        activeTurnStarted = false,
+        isAiSpeaking = false,
+        isBossSpeaking = false,
+        isTtsSpeaking = false,
+        nowMs = nowMs,
+        sessionStartMs = nowMs - 20_000L,
+        lastNoticeSpokenAtMs = nowMs - 15_000L,
+      ),
+    )
+
+    val n1 =
+      com.example.service.LxrTaskCompletionNotification(
+        taskId = "fresh_1",
+        command = "build_android_app",
+        targetApp = "Builder",
+        status = LxrBackgroundTaskStatus.COMPLETED,
+        headlineBn = "প্রথম কাজ শেষ",
+        detailBn = "ডিটেইল ১",
+        timestampMs = nowMs - 5_000L,
+      )
+    val n2 = n1.copy(taskId = "fresh_2", targetApp = "Research", command = "deep_research", headlineBn = "দ্বিতীয় কাজ শেষ")
+    val coalesced = com.example.service.LxrAsyncNoticeDeliveryGuard.coalesceFreshNotices(listOf(n1, n2), nowMs = nowMs)
+    assertNotNull(coalesced)
+    assertTrue(coalesced!!.headlineBn.contains("2টি কাজ সম্পন্ন"))
+  }
+
+  @Test
   fun step3And3_1_ownerVerificationAssetsDualGateRejectionAndPersistedProfile() {
     // 1. All 6 bundled owner reference images must exist & decode into descriptors cleanly
     val assets = LxrOwnerVerificationEngine.listBundledOwnerReferenceAssets(ctx)

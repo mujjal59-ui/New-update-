@@ -217,6 +217,7 @@ object LxrAutonomousOrchestrator {
           targetApp = agents.joinToString(",") { it.id },
           operation = "স্বয়ংক্রিয় মাল্টি-এজেন্ট কাজ (${tier.labelBn})",
           scheduleOsJob = false,
+          requiresCompletionReport = false,
         ) {
           finalDoc.summaryBn to outputs.flatMap { it.files }
         }

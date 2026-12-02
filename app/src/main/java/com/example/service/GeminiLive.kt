@@ -384,6 +384,54 @@ object LxrProactiveCheckInPolicy {
 }
 
 /**
+ * Prevents runaway self-talking loops or interrupting Boss when background task notices arrive:
+ * enforces session settle, Boss-speech deference, 12s cooldown, and single coalesced delivery.
+ */
+object LxrAsyncNoticeDeliveryGuard {
+  const val SESSION_SETTLE_MS = 8_000L
+  const val NOTICE_COOLDOWN_MS = 12_000L
+
+  fun canDeliverNow(
+    ready: Boolean,
+    stopped: Boolean,
+    micMuted: Boolean,
+    isExecutingTool: Boolean,
+    waitingServerReply: Boolean,
+    activeTurnStarted: Boolean,
+    isAiSpeaking: Boolean,
+    isBossSpeaking: Boolean,
+    isTtsSpeaking: Boolean,
+    nowMs: Long,
+    sessionStartMs: Long,
+    lastNoticeSpokenAtMs: Long,
+  ): Boolean {
+    if (!ready || stopped || micMuted || isExecutingTool || waitingServerReply || activeTurnStarted) {
+      return false
+    }
+    if (isAiSpeaking || isBossSpeaking || isTtsSpeaking) return false
+    if (sessionStartMs > 0L && (nowMs - sessionStartMs) < SESSION_SETTLE_MS) return false
+    if (lastNoticeSpokenAtMs > 0L && (nowMs - lastNoticeSpokenAtMs) < NOTICE_COOLDOWN_MS) return false
+    return true
+  }
+
+  fun coalesceFreshNotices(
+    notices: List<LxrTaskCompletionNotification>,
+    nowMs: Long = System.currentTimeMillis(),
+    maxAgeMs: Long = LxrBackgroundTaskManager.STALE_NOTICE_AGE_MS,
+  ): LxrTaskCompletionNotification? {
+    val fresh = notices.filter { (nowMs - it.timestampMs).coerceAtLeast(0L) <= maxAgeMs }
+    if (fresh.isEmpty()) return null
+    if (fresh.size == 1) return fresh.first()
+    val first = fresh.first()
+    val summaryItems = fresh.take(2).joinToString(" এবং ") { "${it.targetApp} (${it.command})" }
+    return first.copy(
+      headlineBn = "বস, তোমার অপেক্ষমাণ ${fresh.size}টি কাজ সম্পন্ন হয়েছে: $summaryItems।",
+      detailBn = fresh.take(2).joinToString(" | ") { "${it.targetApp}: ${it.detailBn.take(140)}" },
+    )
+  }
+}
+
+/**
  * Prevents LXR--AI from ever hearing its own Phone Speaker output (looping/repeating itself),
  * regardless of whether Voice Match is ON or OFF or speaker volume RMS is high.
  */
@@ -832,6 +880,7 @@ class GeminiLive(private val ctx: Context) {
   @Volatile private var sessionStartedAtMs = 0L
   @Volatile private var lastProactiveCheckInAtMs = 0L
   @Volatile private var proactiveCountInStretch = 0
+  @Volatile private var lastAsyncNoticeSpokenAtMs = 0L
   private val audioPlaybackEpoch = java.util.concurrent.atomic.AtomicLong(0L)
   private val pendingAudioChunks = java.util.concurrent.atomic.AtomicInteger(0)
   private val micNoiseSuppressor = LxrAudioNoiseSuppressor(16000)
@@ -1447,38 +1496,45 @@ class GeminiLive(private val ctx: Context) {
   }
 
   fun onAsyncTaskCompleted(notice: LxrTaskCompletionNotification, recordLog: Boolean = true) {
-    if (recordLog) {
-      Store.remember(ctx, "[সম্পন্ন টাস্ক] ${notice.headlineBn}")
-      RiyaState.addLog("✓ ${notice.headlineBn}")
-    }
-    if (stopped || RiyaState.micMuted.value) {
-      LxrBackgroundTaskManager.requeueCompletionNotice(notice)
-      return
-    }
-    if (activeTurnHasStartedOutput || isAiSpeakingRecently() || isExecutingTool) {
-      LxrBackgroundTaskManager.requeueCompletionNotice(notice)
-      main.postDelayed(
-        {
-          if (!stopped && !RiyaState.micMuted.value) {
-            flushPendingAsyncCompletionNotices()
-          }
-        },
-        1400L,
-      )
-      return
-    }
-    if (!ready) {
-      RiyaVoiceManager.speakUrgent(ctx, notice.headlineBn)
+    val nowMs = System.currentTimeMillis()
+    val ageMs = (nowMs - notice.timestampMs).coerceAtLeast(0L)
+    if (ageMs > LxrBackgroundTaskManager.STALE_NOTICE_AGE_MS ||
+      LxrBackgroundTaskManager.isAlreadyReportedToBoss(ctx, notice.taskId)
+    ) {
       LxrBackgroundTaskManager.markReportedToBoss(ctx, notice.taskId)
       return
     }
+    if (recordLog) {
+      RiyaState.addLog("✓ ${notice.headlineBn}")
+    }
+    if (stopped || RiyaState.micMuted.value) {
+      LxrBackgroundTaskManager.requeueCompletionNotice(notice, nowMs)
+      return
+    }
+    if (
+      activeTurnHasStartedOutput ||
+        isAiSpeakingRecently() ||
+        isBossSpeakingRecently() ||
+        isExecutingTool ||
+        waitingServerReply ||
+        RiyaVoiceManager.isActivelySpeaking()
+    ) {
+      LxrBackgroundTaskManager.requeueCompletionNotice(notice, nowMs)
+      return
+    }
+    if (!ready) {
+      lastAsyncNoticeSpokenAtMs = nowMs
+      LxrBackgroundTaskManager.markReportedToBoss(ctx, notice.taskId)
+      RiyaVoiceManager.speakUrgent(ctx, notice.headlineBn)
+      return
+    }
     val prompt =
-      "[সম্পন্ন কাজের রিপোর্ট — এখনই বসকে বলো] বস যে কাজটির ফলাফলের অপেক্ষায় ছিলেন (${notice.targetApp} → ${notice.command}), সেটি এইমাত্র ${notice.status.labelBn} হয়েছে। এখনই শান্ত, মিষ্টি ও স্পষ্ট বাংলায় বসকে কাজটি সম্পন্ন হওয়ার খবর ও মূল ফলাফল জানিয়ে দাও (কখনোই 'তুমি' ছাড়া অন্য সম্বোধন করবে না): ${notice.headlineBn}\nবিস্তারিত: ${notice.detailBn.take(360)}"
+      "[সম্পন্ন কাজের রিপোর্ট — এখনই বসকে বলো] বস যে কাজটির ফলাফলের অপেক্ষায় ছিলেন (${notice.targetApp} → ${notice.command}), সেটি এইমাত্র ${notice.status.labelBn} হয়েছে। এখনই সংক্ষেপে, শান্ত ও স্পষ্ট বাংলায় বসকে কাজটি সম্পন্ন হওয়ার খবর ও মূল ফলাফল জানিয়ে দাও (সর্বদা 'তুমি' বলবে, ১-২ বাক্যে শেষ করবে): ${notice.headlineBn}\nবিস্তারিত: ${notice.detailBn.take(280)}"
+    // Mark reported BEFORE sending so reconnect/turn interruption can never trigger duplicate monologue loops
+    lastAsyncNoticeSpokenAtMs = nowMs
+    LxrBackgroundTaskManager.markReportedToBoss(ctx, notice.taskId)
     try {
-      val speakerMark = lastSpeakerWriteMs
-      val turnEpoch = audioPlaybackEpoch.get()
       suppressStaleUntilMs = 0L
-      micMuteUntilMs = System.currentTimeMillis() + 450L
       val turnPayload =
         JSONObject()
           .put(
@@ -1498,40 +1554,71 @@ class GeminiLive(private val ctx: Context) {
       val sent = ws?.send(turnPayload.toString()) == true
       if (!sent) {
         RiyaVoiceManager.speakUrgent(ctx, notice.headlineBn)
-        LxrBackgroundTaskManager.markReportedToBoss(ctx, notice.taskId)
-      } else {
-        LxrBackgroundTaskManager.markReportedToBoss(ctx, notice.taskId)
-        main.postDelayed(
-          {
-            if (!stopped &&
-              !RiyaState.micMuted.value &&
-              lastSpeakerWriteMs == speakerMark &&
-              !activeTurnHasStartedOutput &&
-              !isAiSpeakingRecently() &&
-              !RiyaVoiceManager.isActivelySpeaking() &&
-              audioPlaybackEpoch.get() == turnEpoch
-            ) {
-              RiyaVoiceManager.speakUrgent(ctx, notice.headlineBn)
-            }
-          },
-          3000L,
-        )
       }
     } catch (_: Throwable) {
       if (!RiyaState.micMuted.value) {
         RiyaVoiceManager.speakUrgent(ctx, notice.headlineBn)
-        LxrBackgroundTaskManager.markReportedToBoss(ctx, notice.taskId)
       }
     }
   }
 
   fun flushPendingAsyncCompletionNotices() {
-    if (stopped || RiyaState.micMuted.value || isExecutingTool || activeTurnHasStartedOutput || isAiSpeakingRecently()) return
-    val pending = LxrBackgroundTaskManager.drainPendingCompletionNotices()
-    if (pending.isEmpty()) return
-    // Deliver first notice immediately and requeue any extras for subsequent ticks so speech never collides
-    onAsyncTaskCompleted(pending.first(), recordLog = false)
-    pending.drop(1).forEach { LxrBackgroundTaskManager.requeueCompletionNotice(it) }
+    val nowMs = System.currentTimeMillis()
+    if (
+      !LxrAsyncNoticeDeliveryGuard.canDeliverNow(
+        ready = ready,
+        stopped = stopped,
+        micMuted = RiyaState.micMuted.value,
+        isExecutingTool = isExecutingTool,
+        waitingServerReply = waitingServerReply,
+        activeTurnStarted = activeTurnHasStartedOutput,
+        isAiSpeaking = isAiSpeakingRecently(),
+        isBossSpeaking = isBossSpeakingRecently(),
+        isTtsSpeaking = RiyaVoiceManager.isActivelySpeaking(),
+        nowMs = nowMs,
+        sessionStartMs = sessionStartedAtMs,
+        lastNoticeSpokenAtMs = lastAsyncNoticeSpokenAtMs,
+      )
+    ) {
+      return
+    }
+    val drained = LxrBackgroundTaskManager.drainPendingCompletionNotices(nowMs)
+    if (drained.isEmpty()) return
+    val unreported =
+      drained.filter { !LxrBackgroundTaskManager.isAlreadyReportedToBoss(ctx, it.taskId) }
+    if (unreported.isEmpty()) return
+    // Mark all drained tasks reported and speak at most ONE coalesced notice to prevent chained turn loops
+    unreported.forEach { LxrBackgroundTaskManager.markReportedToBoss(ctx, it.taskId) }
+    val coalesced = LxrAsyncNoticeDeliveryGuard.coalesceFreshNotices(unreported, nowMs) ?: return
+    val singlePrompt =
+      "[সম্পন্ন কাজের রিপোর্ট — এখনই বসকে বলো] ${coalesced.headlineBn}\nবিস্তারিত: ${coalesced.detailBn.take(280)}\n(সংক্ষেপে ১-২ বাক্যে স্পষ্ট বাংলায় বসকে জানাও; সর্বদা 'তুমি' বলবে।)"
+    lastAsyncNoticeSpokenAtMs = nowMs
+    try {
+      suppressStaleUntilMs = 0L
+      val turnPayload =
+        JSONObject()
+          .put(
+            "clientContent",
+            JSONObject()
+              .put(
+                "turns",
+                JSONArray()
+                  .put(
+                    JSONObject()
+                      .put("role", "user")
+                      .put("parts", JSONArray().put(JSONObject().put("text", singlePrompt)))
+                  ),
+              )
+              .put("turnComplete", true),
+          )
+      if (ws?.send(turnPayload.toString()) != true) {
+        RiyaVoiceManager.speakUrgent(ctx, coalesced.headlineBn)
+      }
+    } catch (_: Throwable) {
+      if (!RiyaState.micMuted.value) {
+        RiyaVoiceManager.speakUrgent(ctx, coalesced.headlineBn)
+      }
+    }
   }
 
   private fun isAiSpeakingRecently(): Boolean =
@@ -1638,6 +1725,7 @@ class GeminiLive(private val ctx: Context) {
     sessionStartedAtMs = System.currentTimeMillis()
     lastProactiveCheckInAtMs = 0L
     proactiveCountInStretch = 0
+    lastAsyncNoticeSpokenAtMs = 0L
     waitingServerReply = false
     suppressStaleUntilMs = 0L
     activeTurnHasStartedOutput = false
@@ -1827,6 +1915,7 @@ class GeminiLive(private val ctx: Context) {
     waitingServerReply = false
     pendingNetworkLostRunnable = null
     activeWorkStartedAtMs = 0L
+    lastAsyncNoticeSpokenAtMs = 0L
     lastFocusedUsage = -1
     btPipeStartMs = 0L
     turnGeneration.incrementAndGet()
@@ -2247,7 +2336,7 @@ class GeminiLive(private val ctx: Context) {
       - Time: $now | Current Screen: [$screenContext]
       - ৬ মাসের স্মৃতি (১৮০ দিন): পুরনো কোনো কথা/সূত্র/তারিখ নিয়ে প্রশ্ন করলে অনুমান না করে `search_memory` টুল চালাবে; আর মুছতে বললে `delete_memory_entry` চালাবে।
       ${Store.build180DayDigest(ctx, 2200)}
-      ${Store.recent(ctx, 4000)}
+      ${Store.recent(ctx, 4000).lineSequence().filterNot { it.contains("[সম্পন্ন টাস্ক]") }.joinToString("\n")}
       """
         .trimIndent()
 
@@ -2310,7 +2399,6 @@ class GeminiLive(private val ctx: Context) {
           }
           sendGreetingTurn()
         }
-        main.postDelayed({ flushPendingAsyncCompletionNotices() }, 2400L)
       }
       j.optJSONObject("serverContent")?.let { sc ->
         if (sc.optBoolean("interrupted")) {
@@ -2713,7 +2801,6 @@ class GeminiLive(private val ctx: Context) {
                 statusRestoreDelay,
               )
             }
-            main.postDelayed({ flushPendingAsyncCompletionNotices() }, 1200L)
           }
         }
       }
