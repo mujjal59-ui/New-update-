@@ -41,7 +41,7 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [33], application = Application::class)
+@Config(sdk = [36], application = Application::class)
 class LxrV245UpdateTest {
   @get:Rule val composeTestRule = createComposeRule()
 
@@ -54,7 +54,7 @@ class LxrV245UpdateTest {
   }
 
   @Test
-  fun timingProfilesAndMemory_syncedTo3200BytesAnd64MbForV245() {
+  fun timingProfilesAndMemory_syncedTo1600BytesAnd64MbForV246() {
     val models =
       listOf(
         "gemini-3.8-live",
@@ -63,10 +63,10 @@ class LxrV245UpdateTest {
       )
     models.forEach { id ->
       val prof = Store.timingProfileForModel(id)
-      assertEquals(3200, prof.micChunkBytes)
-      assertTrue(prof.toSummaryBn().contains("Mic=3200B(100ms)"))
+      assertEquals(1600, prof.micChunkBytes)
+      assertTrue(prof.toSummaryBn().contains("Mic=1600B(0.10s/50ms)"))
     }
-    assertTrue(RiyaPersona.TEXT.contains("v2.45.0"))
+    assertTrue(RiyaPersona.TEXT.contains("v2.46.0"))
     assertTrue(RiyaPersona.TEXT.contains("৬৪ MB") || RiyaPersona.TEXT.contains("64 MB"))
   }
 
@@ -174,7 +174,7 @@ class LxrV245UpdateTest {
     composeTestRule.onNodeWithTag("splash_skip_button").performClick()
     composeTestRule.mainClock.advanceTimeBy(300L)
     assertTrue(skipped)
-    composeTestRule.onNodeWithTag("mitali_transparent_launch_overlay").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("mitali_transparent_launch_overlay").assertDoesNotExist()
     composeTestRule.mainClock.autoAdvance = true
   }
 

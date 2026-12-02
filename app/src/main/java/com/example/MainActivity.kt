@@ -219,7 +219,7 @@ class MainActivity : ComponentActivity() {
         colorScheme = darkColorScheme(primary = CYBER_RED, secondary = CYBER_BLUE)
       ) {
         RiyaApp(
-          showSplash = true,
+          showSplash = splashActive,
           onSplashFinished = { splashActive = false },
         )
       }
@@ -322,9 +322,13 @@ fun RiyaApp(
   val status by RiyaState.status.collectAsState()
   val health by AccessibilityStatusMonitor.healthState.collectAsState()
 
+  var requestedBtInSession by remember { mutableStateOf(false) }
   val micLauncher =
-    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-      if (granted) startRiya(ctx)
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { results ->
+      val audioGranted =
+        results[Manifest.permission.RECORD_AUDIO] == true ||
+          hasPerm(ctx, Manifest.permission.RECORD_AUDIO)
+      if (audioGranted) startRiya(ctx)
     }
   val camPerm =
     rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
@@ -361,9 +365,23 @@ fun RiyaApp(
   }
 
   fun toggleMic() {
-    if (running) stopRiya(ctx)
-    else if (!hasPerm(ctx, Manifest.permission.RECORD_AUDIO)) {
-      micLauncher.launch(Manifest.permission.RECORD_AUDIO)
+    if (running) {
+      stopRiya(ctx)
+      return
+    }
+    val needAudio = !hasPerm(ctx, Manifest.permission.RECORD_AUDIO)
+    val needBt =
+      Build.VERSION.SDK_INT >= 31 &&
+        !hasPerm(ctx, Manifest.permission.BLUETOOTH_CONNECT) &&
+        (!requestedBtInSession || needAudio)
+    val missing =
+      buildList {
+        if (needAudio) add(Manifest.permission.RECORD_AUDIO)
+        if (needBt) add(Manifest.permission.BLUETOOTH_CONNECT)
+      }
+    if (missing.isNotEmpty()) {
+      if (needBt) requestedBtInSession = true
+      micLauncher.launch(missing.toTypedArray())
     } else {
       startRiya(ctx)
     }

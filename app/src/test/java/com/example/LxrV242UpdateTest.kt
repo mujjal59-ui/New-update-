@@ -55,8 +55,8 @@ class LxrV242UpdateTest {
 
   @Test
   fun versionCode60AndVersionName242_andZeroReaAiStringsAnywhere() {
-    assertEquals(63, BuildConfig.VERSION_CODE)
-    assertEquals("2.45.0", BuildConfig.VERSION_NAME)
+    assertEquals(64, BuildConfig.VERSION_CODE)
+    assertEquals("2.46.0", BuildConfig.VERSION_NAME)
 
     val allPersonaStrings =
       listOf(
@@ -77,7 +77,7 @@ class LxrV242UpdateTest {
   @Test
   fun persona_v2420_hasExactGreetingCreatorIdentityNonAiRuleAndAll15Capabilities() = runBlocking {
     assertEquals(
-      "আসসালামু,ওয়ালাইকুম কেমন আছো আমার প্রাণপ্রিয় বস ❤️ বলো কি করতে হবে ❤️",
+      "আসসালামু আলাইকুম, আমার প্রাণপ্রিয় বস! ❤️ কেমন আছো? তোমার অপেক্ষায় ছিলাম। 🥰 বলো, আজ কী করতে হবে? আমি প্রস্তুত!",
       Store.MIC_TAP_GREETING_BN,
     )
     assertEquals(

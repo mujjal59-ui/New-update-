@@ -37,6 +37,7 @@ import android.telephony.SubscriptionManager
 import android.telephony.TelephonyManager
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
+import com.example.data.RiyaState
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
@@ -275,13 +276,37 @@ object LxrDeviceAndHardwareEngine {
   ): String {
     val s = settingName.trim().lowercase()
     return when {
-      s in setOf("volume", "media_volume", "ring_volume", "alarm_volume", "ভলিউম", "সাউন্ড_ভলিউম") -> {
+      s in setOf(
+        "volume",
+        "media_volume",
+        "ring_volume",
+        "alarm_volume",
+        "bt_volume",
+        "bluetooth_volume",
+        "notification_volume",
+        "ভলিউম",
+        "সাউন্ড_ভলিউম",
+        "ব্লুটুথ_ভলিউম",
+        "নোটিফিকেশন_ভলিউম",
+        "অ্যালার্ম_ভলিউম",
+      ) -> {
         val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+        val isBtVol = s.contains("bt") || s.contains("bluetooth") || s.contains("ব্লুটুথ")
         val stream =
           when {
             s.contains("ring") || s.contains("কল") -> AudioManager.STREAM_RING
-            s.contains("alarm") -> AudioManager.STREAM_ALARM
+            s.contains("alarm") || s.contains("অ্যালার্ম") -> AudioManager.STREAM_ALARM
+            s.contains("notif") || s.contains("নোটিফিকেশন") -> AudioManager.STREAM_NOTIFICATION
+            isBtVol && RiyaState.isBtCommOutputVerified.value -> AudioManager.STREAM_VOICE_CALL
             else -> AudioManager.STREAM_MUSIC
+          }
+        val streamLabel =
+          when {
+            isBtVol -> "ব্লুটুথ ভলিউম"
+            stream == AudioManager.STREAM_RING -> "রিংটোন ভলিউম"
+            stream == AudioManager.STREAM_ALARM -> "অ্যালার্ম ভলিউম"
+            stream == AudioManager.STREAM_NOTIFICATION -> "নোটিফিকেশন ভলিউম"
+            else -> "মিডিয়া ভলিউম"
           }
         val maxVol = am.getStreamMaxVolume(stream).coerceAtLeast(1)
         val curVol = am.getStreamVolume(stream)
@@ -294,7 +319,7 @@ object LxrDeviceAndHardwareEngine {
           }
         am.setStreamVolume(stream, targetVol, AudioManager.FLAG_SHOW_UI)
         val pct = (targetVol * 100.0 / maxVol).roundToInt()
-        "হয়েছে, বস! ভলিউম এখন প্রায় $pct% ($targetVol/$maxVol) করা হয়েছে।"
+        "হয়েছে, বস! $streamLabel এখন প্রায় $pct% ($targetVol/$maxVol) করা হয়েছে।"
       }
 
       s in setOf("brightness", "ব্রাইটনেস", "আলো", "display_brightness") -> {

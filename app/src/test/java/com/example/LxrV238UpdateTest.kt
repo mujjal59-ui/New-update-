@@ -69,7 +69,7 @@ class LxrV238UpdateTest {
     assertEquals(expectedCreator, RiyaPersona.CREATOR_IDENTITY_BN)
     assertTrue(RiyaPersona.TEXT.contains(expectedCreator))
     assertTrue(RiyaPersona.TEXT.contains("Personal Operating System Controller"))
-    assertTrue(RiyaPersona.TEXT.contains("v2.45.0"))
+    assertTrue(RiyaPersona.TEXT.contains("v2.46.0"))
 
     // Strict Boss + Tumi enforcement: no formal honorifics or old legacy names in capabilities list
     val caps = RiyaPersona.CAPABILITIES_A_TO_Z_BN
@@ -91,9 +91,9 @@ class LxrV238UpdateTest {
   @Test
   fun micGreeting_exactThreePartSalamAndWakeGreeting() {
     val g = Store.MIC_TAP_GREETING_BN
-    assertTrue(g.contains("আসসালামু,ওয়ালাইকুম"))
-    assertTrue(g.contains("কেমন আছো আমার প্রাণপ্রিয় বস ❤️"))
-    assertTrue(g.contains("বলো কি করতে হবে ❤️"))
+    assertTrue(g.contains("আসসালামু আলাইকুম, আমার প্রাণপ্রিয় বস! ❤️"))
+    assertTrue(g.contains("তোমার অপেক্ষায় ছিলাম।"))
+    assertTrue(g.contains("বলো, আজ কী করতে হবে? আমি প্রস্তুত!"))
 
     assertEquals("বস ❤️ কেন ডেকেছো? বলো, কী করতে হবে?", Store.WAKE_CALL_GREETING_BN)
     assertTrue(LxrFloatingOverlayManager.isAiWakeGreeting(Store.WAKE_CALL_GREETING_BN))

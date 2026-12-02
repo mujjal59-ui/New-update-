@@ -64,13 +64,12 @@ import kotlin.math.sin
 import kotlinx.coroutines.delay
 
 /**
- * Step 6 & Transparent Mitali Launch Transition:
- * 1) Displays `splash_lxr_cinematic` with neon glow ring ("Loading..." only — ZERO % counter),
- *    flowing wind-blown Mitali hair/saree overlay shimmer, and an active purple "⏩ Skip" button
- *    held for at least 3,000ms (unless Skip is clicked).
- * 2) When Splash finishes, displays a smooth 1.4s transparent Mitali wind-blown cutout transition
- *    with flowing hair strands and rippling saree pallu over the live Home background without any
- *    opaque card or background rectangle.
+ * Step 6 & Clean Opening Splash Screen (v2.46.0):
+ * - Displays clean `splash_lxr_cinematic` with subtle breeze shimmer on flowing hair & saree pallu,
+ *   soft glowing lotus/cherry petals, ONE rotating dual cyber ring, clean "Loading..." text strictly
+ *   below the ring (ZERO % percentage counter), and a purple "⏩ Skip" button (min 48dp touch target)
+ *   held for at least 3,000ms unless Skip is clicked.
+ * - Exits cleanly straight into Home UI with ZERO opening-image overlay bleeding into Home UI.
  */
 @Composable
 fun LxrSplashAndLaunchOverlay(
@@ -78,24 +77,12 @@ fun LxrSplashAndLaunchOverlay(
   modifier: Modifier = Modifier,
 ) {
   var showSplash by remember { mutableStateOf(true) }
-  var showTransparentMitaliTransition by remember { mutableStateOf(false) }
 
   LaunchedEffect(Unit) {
     delay(3200L)
     if (showSplash) {
       showSplash = false
-      showTransparentMitaliTransition = true
       onSplashFinished()
-    }
-  }
-
-  val transitionAlpha = remember { Animatable(1f) }
-  val transitionSlide = remember { Animatable(0f) }
-  LaunchedEffect(showTransparentMitaliTransition) {
-    if (showTransparentMitaliTransition) {
-      transitionSlide.animateTo(1f, tween(1350, easing = FastOutSlowInEasing))
-      transitionAlpha.animateTo(0f, tween(450, easing = FastOutSlowInEasing))
-      showTransparentMitaliTransition = false
     }
   }
 
@@ -121,11 +108,18 @@ fun LxrSplashAndLaunchOverlay(
       animationSpec = infiniteRepeatable(tween(2100, easing = FastOutSlowInEasing), RepeatMode.Reverse),
       label = "wind",
     )
+  val petalDrift by
+    inf.animateFloat(
+      initialValue = 0f,
+      targetValue = 1f,
+      animationSpec = infiniteRepeatable(tween(6400, easing = LinearEasing), RepeatMode.Restart),
+      label = "splash_petals",
+    )
 
   AnimatedVisibility(
     visible = showSplash,
-    enter = fadeIn(tween(180)),
-    exit = fadeOut(tween(360)),
+    enter = fadeIn(tween(160)),
+    exit = fadeOut(tween(260)),
     modifier = modifier.fillMaxSize(),
   ) {
     BoxWithConstraints(
@@ -135,10 +129,9 @@ fun LxrSplashAndLaunchOverlay(
           .background(Color(0xFF030510))
           .testTag("lxr_splash_screen"),
     ) {
-      val sw = maxWidth
       val sh = maxHeight
 
-      // Base Splash Image
+      // Base Clean Reference Splash Image (NO baked-in circle, Loading, or Skip)
       Image(
         painter = painterResource(R.drawable.splash_lxr_cinematic),
         contentDescription = "LXR AI Splash Screen",
@@ -146,30 +139,30 @@ fun LxrSplashAndLaunchOverlay(
           Modifier
             .fillMaxSize()
             .graphicsLayer {
-              val s = 1.0f + (pulse * 0.022f)
+              val s = 1.0f + (pulse * 0.018f)
               scaleX = s
               scaleY = s
+              translationX = windWave * 2.5f
             },
         contentScale = ContentScale.Crop,
       )
 
-      // Ambient wind shimmer + glowing energy particles + flowing ring (NO numeric percentages)
+      // Ambient hair/pallu breeze shimmer + floating petals + clean cyber loading ring (NO % counter)
       Canvas(modifier = Modifier.fillMaxSize()) {
         val w = size.width
         val h = size.height
 
-        // Subtle wind breeze aura streaks across hair & saree pallu zone
-        val breezeShift = windWave * 18.dp.toPx()
+        val breezeShift = windWave * 16.dp.toPx()
         for (i in 0..4) {
-          val yPos = h * (0.28f + i * 0.11f)
+          val yPos = h * (0.30f + i * 0.11f)
           val p =
             Path().apply {
               moveTo(w * 0.04f, yPos + breezeShift * 0.3f)
               cubicTo(
                 w * 0.32f,
-                yPos - 14.dp.toPx() + breezeShift,
+                yPos - 12.dp.toPx() + breezeShift,
                 w * 0.68f,
-                yPos + 14.dp.toPx() - breezeShift,
+                yPos + 12.dp.toPx() - breezeShift,
                 w * 0.96f,
                 yPos - breezeShift * 0.4f,
               )
@@ -178,16 +171,31 @@ fun LxrSplashAndLaunchOverlay(
             path = p,
             color =
               (if (i % 2 == 0) Color(0xFF38BDF8) else Color(0xFFF472B6)).copy(
-                alpha = 0.12f + pulse * 0.10f,
+                alpha = 0.10f + pulse * 0.08f,
               ),
-            style = Stroke(width = (1.6f + i * 0.3f).dp.toPx(), cap = StrokeCap.Round),
+            style = Stroke(width = (1.4f + i * 0.25f).dp.toPx(), cap = StrokeCap.Round),
           )
         }
 
-        // Rotating dual cyber energy ring around Loading... area
+        // Subtle falling pink/purple sakura petals matching splash blossoms
+        val petalXFracs = listOf(0.14f, 0.28f, 0.42f, 0.64f, 0.78f, 0.88f)
+        petalXFracs.forEachIndexed { idx, xBase ->
+          val phase = (petalDrift + idx * 0.17f) % 1f
+          val px = w * xBase + sin(phase * 2f * PI.toFloat() + idx) * 14.dp.toPx()
+          val py = h * (0.08f + phase * 0.78f)
+          rotate(degrees = phase * 360f + idx * 35f, pivot = Offset(px, py)) {
+            drawOval(
+              color = (if (idx % 2 == 0) Color(0xFFF472B6) else Color(0xFFA855F7)).copy(alpha = 0.52f),
+              topLeft = Offset(px - 4.dp.toPx(), py - 2.dp.toPx()),
+              size = androidx.compose.ui.geometry.Size(8.dp.toPx(), 4.dp.toPx()),
+            )
+          }
+        }
+
+        // Single Clean Rotating Dual Cyber Energy Ring around Loading... area
         val ringCx = w * 0.50f
-        val ringCy = h * 0.825f
-        val ringR = minOf(w, h) * 0.068f
+        val ringCy = h * 0.815f
+        val ringR = minOf(w, h) * 0.064f
         rotate(degrees = ringRot, pivot = Offset(ringCx, ringCy)) {
           drawArc(
             brush =
@@ -221,7 +229,7 @@ fun LxrSplashAndLaunchOverlay(
         }
       }
 
-      // Clean "Loading..." text strictly below ring (NO percentage digits)
+      // Clean "Loading..." text strictly below ring (ZERO percentage digits)
       Text(
         text = "Loading...",
         color = Color.White,
@@ -249,7 +257,6 @@ fun LxrSplashAndLaunchOverlay(
             .border(1.4.dp, Color(0xFFE879F9), RoundedCornerShape(24.dp))
             .clickable {
               showSplash = false
-              showTransparentMitaliTransition = true
               onSplashFinished()
             }
             .padding(horizontal = 20.dp, vertical = 12.dp)
@@ -261,89 +268,6 @@ fun LxrSplashAndLaunchOverlay(
           Spacer(Modifier.width(6.dp))
           Text("Skip", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
         }
-      }
-    }
-  }
-
-  // Smooth Completely Transparent Mitali Wind-Blown Hair & Saree Pallu Transition Layer
-  AnimatedVisibility(
-    visible = showTransparentMitaliTransition,
-    enter = fadeIn(tween(220)),
-    exit = fadeOut(tween(420)),
-    modifier = modifier.fillMaxSize(),
-  ) {
-    BoxWithConstraints(
-      modifier =
-        Modifier
-          .fillMaxSize()
-          .alpha(transitionAlpha.value)
-          .testTag("mitali_transparent_launch_overlay"),
-    ) {
-      val sw = maxWidth
-      val sh = maxHeight
-      val charW = (sw * 0.56f).coerceIn(220.dp, 360.dp)
-      val charH = (sh * 0.64f).coerceIn(360.dp, 560.dp)
-      val swayTilt = windWave * 1.45f
-      val driftX = (1f - transitionSlide.value) * -18f + (windWave * 3.5f)
-      val scaleFactor = 0.96f + transitionSlide.value * 0.04f
-
-      // Completely background-free transparent Mitali cutout with dual wind wave clipping on hair & pallu
-      Box(
-        modifier =
-          Modifier
-            .align(Alignment.Center)
-            .offset(x = driftX.dp, y = (sh * 0.02f))
-            .size(width = charW, height = charH)
-            .graphicsLayer {
-              transformOrigin = TransformOrigin(0.5f, 1.0f)
-              rotationZ = swayTilt * 0.45f
-              scaleX = scaleFactor
-              scaleY = scaleFactor
-            },
-      ) {
-        // Primary body & upper hair
-        Image(
-          painter = painterResource(R.drawable.char_mitali_launch),
-          contentDescription = "Mitali transparent breeze animation",
-          contentScale = ContentScale.Fit,
-          modifier = Modifier.fillMaxSize(),
-        )
-        // Left flowing hair strands + lower right saree pallu wave overlay
-        Image(
-          painter = painterResource(R.drawable.char_mitali_launch),
-          contentDescription = null,
-          contentScale = ContentScale.Fit,
-          modifier =
-            Modifier
-              .fillMaxSize()
-              .graphicsLayer {
-                transformOrigin = TransformOrigin(0.45f, 0.25f)
-                rotationZ = windWave * 1.9f
-                translationX = windWave * 4.5f
-              }
-              .drawWithContent {
-                val w = size.width
-                val h = size.height
-                val hairWaveClip =
-                  Path().apply {
-                    moveTo(0f, h * 0.14f)
-                    lineTo(w * 0.34f, h * 0.14f)
-                    lineTo(w * 0.26f, h * 0.52f)
-                    lineTo(0f, h * 0.52f)
-                    close()
-                  }
-                val sareePalluClip =
-                  Path().apply {
-                    moveTo(w * 0.58f, h * 0.50f)
-                    lineTo(w, h * 0.50f)
-                    lineTo(w, h * 0.94f)
-                    lineTo(w * 0.62f, h * 0.94f)
-                    close()
-                  }
-                clipPath(hairWaveClip) { this@drawWithContent.drawContent() }
-                clipPath(sareePalluClip) { this@drawWithContent.drawContent() }
-              },
-        )
       }
     }
   }

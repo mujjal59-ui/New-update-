@@ -258,7 +258,25 @@ object RiyaRuntimeBridge {
     }
   }
 
+  const val MESSAGE_REPLY_TTL_MS = 20 * 60_000L
+
+  fun pruneExpiredPendingMessages(nowMs: Long = System.currentTimeMillis()) {
+    val expiredKeys = mutableListOf<String>()
+    _pendingMessages.update { list ->
+      list.map { item ->
+        if (item.status == IncomingReplyStatus.PENDING_PERMISSION && (nowMs - item.timestamp) > MESSAGE_REPLY_TTL_MS) {
+          expiredKeys.add(item.eventKey)
+          item.copy(status = IncomingReplyStatus.DISMISSED)
+        } else {
+          item
+        }
+      }
+    }
+    expiredKeys.forEach { replyPayloads.remove(it) }
+  }
+
   fun getPendingMessage(eventKey: String): IncomingMessageEvent? {
+    pruneExpiredPendingMessages()
     return _pendingMessages.value.firstOrNull { it.eventKey == eventKey }
   }
 

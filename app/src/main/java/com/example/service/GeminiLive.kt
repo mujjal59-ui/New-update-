@@ -454,12 +454,55 @@ object AudioEchoGuard {
     lastSpeakerWriteMs: Long,
     nowMs: Long,
     activeTurnHasStartedOutput: Boolean,
+    lastHeadAdvanceMs: Long = nowMs,
   ): Boolean {
     if (isPlaying && lastAudibleEndFrame > 0L && playbackHeadFrames < lastAudibleEndFrame) {
       val sinceWriteMs = if (lastSpeakerWriteMs > 0L) (nowMs - lastSpeakerWriteMs).coerceAtLeast(0L) else Long.MAX_VALUE
-      if (sinceWriteMs <= 12_000L) return true
+      val sinceHeadMoveMs = if (lastHeadAdvanceMs > 0L) (nowMs - lastHeadAdvanceMs).coerceAtLeast(0L) else 0L
+      if (sinceWriteMs <= 1_800L || (sinceHeadMoveMs <= 450L && sinceWriteMs <= 6_000L)) {
+        return true
+      }
     }
     return activeTurnHasStartedOutput && lastSpeakerWriteMs > 0L && (nowMs - lastSpeakerWriteMs) in 0L..900L
+  }
+}
+
+object LxrAudioRouteStateHelper {
+  fun buildRouteKey(
+    btConnected: Boolean,
+    commOutputVerified: Boolean,
+    wiredOrA2dpPresent: Boolean,
+    btInputId: Int,
+    btOutId: Int,
+    btMicFallbackToPhoneMic: Boolean,
+  ): String = "$btConnected|$commOutputVerified|$wiredOrA2dpPresent|$btInputId|$btOutId|$btMicFallbackToPhoneMic"
+
+  fun shouldRequestAudioFocus(
+    force: Boolean,
+    hasActiveFocusRequest: Boolean,
+    currentFocusedUsage: Int,
+    targetUsage: Int,
+  ): Boolean = force || !hasActiveFocusRequest || currentFocusedUsage != targetUsage
+
+  fun shouldDebounceRouteCallback(
+    nowMs: Long,
+    ignoringUntilMs: Long,
+    lastCallbackMs: Long,
+    debounceWindowMs: Long = 400L,
+  ): Boolean = nowMs < ignoringUntilMs || (nowMs - lastCallbackMs) < debounceWindowMs
+
+  fun shouldTriggerBtStalledPipeRecovery(
+    btCommVerified: Boolean,
+    alreadyRecovered: Boolean,
+    playStatePlaying: Boolean,
+    writtenDeltaFrames: Long,
+    headNow: Long,
+    headBase: Long,
+    elapsedSinceStartMs: Long,
+  ): Boolean {
+    if (!btCommVerified || alreadyRecovered) return false
+    if (!playStatePlaying) return elapsedSinceStartMs >= 900L
+    return writtenDeltaFrames > 24_000L && elapsedSinceStartMs >= 2_200L && headNow <= headBase
   }
 }
 
@@ -530,6 +573,7 @@ class GeminiLive(private val ctx: Context) {
   fun setMicMuted(muted: Boolean) {
     RiyaState.micMuted.value = muted
     if (muted) {
+      turnGeneration.incrementAndGet()
       audioPlaybackEpoch.incrementAndGet()
       waitingServerReply = false
       pendingVoiceDelayUntilMs = 0L
@@ -539,6 +583,8 @@ class GeminiLive(private val ctx: Context) {
       currentTurnEntry = null
       activeTurnProducedVoiceReply = false
       pendingAudioChunks.set(0)
+      lastObservedPlaybackHeadFrames = 0L
+      lastObservedPlaybackHeadMoveMs = 0L
       uText.setLength(0)
       pText.setLength(0)
       synchronized(recLock) {
@@ -561,6 +607,8 @@ class GeminiLive(private val ctx: Context) {
       lastSpeakerSoundingMs = 0L
       lastAudibleStopMs = 0L
       lastSpeakerOutputRms = 0.0
+      lastObservedPlaybackHeadFrames = 0L
+      lastObservedPlaybackHeadMoveMs = 0L
       pendingAudioChunks.set(0)
       uText.setLength(0)
       pText.setLength(0)
@@ -596,6 +644,7 @@ class GeminiLive(private val ctx: Context) {
     pending = false
     waitingServerReply = false
     activeTurnHasStartedOutput = false
+    turnGeneration.incrementAndGet()
     thinkingConfigCompatFallback = false
     vadConfigCompatFallback = false
     transcriptionCompatFallback = false
@@ -653,7 +702,7 @@ class GeminiLive(private val ctx: Context) {
       {"name":"search_memory","description":"গত ১৮০ দিনের (৬ মাসের) সংরক্ষিত স্মৃতি ও কথোপকথন থেকে ছোট্ট সূত্র, মানুষের নাম, তারিখ বা বিষয় খুঁজে আসল ঘটনা বের করো।","parameters":{"type":"OBJECT","properties":{"query":{"type":"STRING","description":"সূত্র, মানুষের নাম, তারিখ বা মূল শব্দ"}},"required":["query"]}},
       {"name":"delete_memory_entry","description":"বস নির্দিষ্ট কোনো বিষয়, নাম বা কথোপকথনের স্মৃতি মেমোরি থেকে মুছে ফেলতে বললে সরাসরি সেটি মুছে দাও।","parameters":{"type":"OBJECT","properties":{"query":{"type":"STRING","description":"যে বিষয় বা কথা মুছতে হবে"}},"required":["query"]}},
       {"name":"remember","description":"বসের জরুরি কথা মেমোরিতে সংরক্ষণ করো","parameters":{"type":"OBJECT","properties":{"fact":{"type":"STRING"}},"required":["fact"]}},
-      {"name":"control_device_setting","description":"শুধুমাত্র বস অনুমতি বা কমান্ড দিলে ফোনের হার্ডওয়্যার ও সেটিংস (mobile_data, hotspot, brightness, auto_rotate, dnd, location, volume, wifi, bluetooth, flashlight) নিয়ন্ত্রণ করো।","parameters":{"type":"OBJECT","properties":{"setting_name":{"type":"STRING","description":"wifi, bluetooth, mobile_data, hotspot, flashlight, auto_rotate, dnd, location, brightness, volume, ring_volume"},"enabled":{"type":"BOOLEAN"},"value_percent":{"type":"INTEGER","description":"ব্রাইটনেস বা ভলিউমের জন্য ০-১০০ শতাংশ"}},"required":["setting_name"]}},
+      {"name":"control_device_setting","description":"শুধুমাত্র বস অনুমতি বা কমান্ড দিলে ফোনের হার্ডওয়্যার ও সেটিংস (mobile_data, hotspot, brightness, auto_rotate, dnd, location, volume, ring_volume, bt_volume, alarm_volume, notification_volume, wifi, bluetooth, flashlight) নিয়ন্ত্রণ করো।","parameters":{"type":"OBJECT","properties":{"setting_name":{"type":"STRING","description":"wifi, bluetooth, mobile_data, hotspot, flashlight, auto_rotate, dnd, location, brightness, volume, ring_volume, bt_volume, alarm_volume, notification_volume"},"enabled":{"type":"BOOLEAN"},"value_percent":{"type":"INTEGER","description":"ব্রাইটনেস বা ভলিউমের জন্য ০-১০০ শতাংশ"}},"required":["setting_name"]}},
       {"name":"get_device_hardware_info","description":"বস জানতে চাইলে বা অনুমতি দিলে ফোনের সম্পূর্ণ হার্ডওয়্যার, মডেল, প্রসেসর/CPU, RAM, ইন্টারনাল স্টোরেজ, ব্যাটারি, Android OS ভার্সন, ডিসপ্লে ও সেন্সর তথ্য পড়ো।","parameters":{"type":"OBJECT","properties":{}}},
       {"name":"get_live_location","description":"বস জানতে চাইলে GPS থেকে বসের বর্তমান লাইভ ঠিকানা, স্থানাঙ্ক ও ম্যাপ লিংক বের করো। ফোনের GPS বন্ধ থাকলে allow_enable_gps=true ছাড়া অনুমতি ছাড়া অন করবে না।","parameters":{"type":"OBJECT","properties":{"allow_enable_gps":{"type":"BOOLEAN","description":"বস স্পষ্টভাবে GPS/Location চালু করার অনুমতি দিলে true, নইলে false (ডিফল্ট false)"}},"required":[]}},
       {"name":"open_navigation_directions","description":"Google Maps-এ নির্দিষ্ট গন্তব্যের দিকে যাওয়ার লাইভ নেভিগেশন ও দিকনির্দেশনা চালু করো।","parameters":{"type":"OBJECT","properties":{"destination":{"type":"STRING","description":"যে জায়গার দিকে যেতে হবে"},"travel_mode":{"type":"STRING","description":"driving, walking, bicycling বা two_wheeler"}},"required":["destination"]}},
@@ -682,11 +731,24 @@ class GeminiLive(private val ctx: Context) {
   private val devCb =
     object : AudioDeviceCallback() {
       override fun onAudioDevicesAdded(d: Array<out AudioDeviceInfo>) {
-        routeAudio()
+        if (d.any { it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || it.type == AudioDeviceInfo.TYPE_BLE_HEADSET || it.type == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP }) {
+          btMicFallbackToPhoneMic = false
+          btScoFallbackToMediaDone = false
+          btPipeStartMs = 0L
+        }
+        val nowMs = System.currentTimeMillis()
+        if (!stopped && !LxrAudioRouteStateHelper.shouldDebounceRouteCallback(nowMs, ignoringCommChangeUntilMs, lastRouteCallbackMs, 250L)) {
+          lastRouteCallbackMs = nowMs
+          audioRouteHandler?.post { if (!stopped) routeAudio(allowRestart = true) }
+        }
       }
 
       override fun onAudioDevicesRemoved(d: Array<out AudioDeviceInfo>) {
-        routeAudio()
+        val nowMs = System.currentTimeMillis()
+        if (!stopped && !LxrAudioRouteStateHelper.shouldDebounceRouteCallback(nowMs, ignoringCommChangeUntilMs, lastRouteCallbackMs, 250L)) {
+          lastRouteCallbackMs = nowMs
+          audioRouteHandler?.post { if (!stopped) routeAudio(allowRestart = true) }
+        }
       }
     }
 
@@ -721,13 +783,28 @@ class GeminiLive(private val ctx: Context) {
   private var audioRouteThread: HandlerThread? = null
   private var audioRouteHandler: Handler? = null
   @Volatile private var scoReceiverRegistered = false
+  @Volatile private var lastObservedPlaybackHeadFrames = 0L
+  @Volatile private var lastObservedPlaybackHeadMoveMs = 0L
+  @Volatile private var lastRoutedStateKey = ""
+  @Volatile private var lastFocusedUsage = -1
+  @Volatile private var lastRouteCallbackMs = 0L
+  @Volatile private var ignoringCommChangeUntilMs = 0L
+  @Volatile private var btScoFallbackToMediaDone = false
+  @Volatile private var btMicFallbackToPhoneMic = false
+  @Volatile private var phoneMicFallbackDone = false
+  @Volatile private var btPipeStartMs = 0L
+  private val turnGeneration = java.util.concurrent.atomic.AtomicLong(0L)
   private val scoAudioReceiver =
     object : BroadcastReceiver() {
       override fun onReceive(context: Context?, intent: Intent?) {
         if (stopped || intent?.action != AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED) return
         val state = intent.getIntExtra(AudioManager.EXTRA_SCO_AUDIO_STATE, -1)
         if (state == AudioManager.SCO_AUDIO_STATE_CONNECTED || state == AudioManager.SCO_AUDIO_STATE_DISCONNECTED) {
-          audioRouteHandler?.post { routeAudio(allowRestart = true) }
+          val nowMs = System.currentTimeMillis()
+          if (!LxrAudioRouteStateHelper.shouldDebounceRouteCallback(nowMs, ignoringCommChangeUntilMs, lastRouteCallbackMs, 350L)) {
+            lastRouteCallbackMs = nowMs
+            audioRouteHandler?.post { if (!stopped) routeAudio(allowRestart = true) }
+          }
         }
       }
     }
@@ -799,9 +876,12 @@ class GeminiLive(private val ctx: Context) {
       val btInput = findBluetoothInputDevice()
       val btLabel = btInput?.productName?.toString()?.takeIf { it.isNotBlank() }
       val wiredOrA2dpPresent = hasWiredOrA2dpOutputDevice()
+      val prevBt = usingBtAudio
+      val prevCommVerified = RiyaState.isBtCommOutputVerified.value
 
       val btConnected: Boolean
       var commOutputVerified = false
+      var selectedBtOut: AudioDeviceInfo? = null
       if (Build.VERSION.SDK_INT >= 31) {
         val devs = am.availableCommunicationDevices
         val btOut =
@@ -815,31 +895,46 @@ class GeminiLive(private val ctx: Context) {
                 it.type == AudioDeviceInfo.TYPE_BLE_HEADSET
             }
           } else null
+        selectedBtOut = btOut
         btConnected = btOut != null || btInput != null
-        if (btConnected && btOut != null) {
-          am.mode = AudioManager.MODE_IN_COMMUNICATION
-          val setOk = runCatching { am.setCommunicationDevice(btOut) }.getOrDefault(false)
+        val useCommMode = btConnected && btOut != null && !btScoFallbackToMediaDone
+        if (useCommMode && btOut != null) {
+          if (am.mode != AudioManager.MODE_IN_COMMUNICATION) {
+            am.mode = AudioManager.MODE_IN_COMMUNICATION
+          }
+          val curDev = runCatching { am.communicationDevice }.getOrNull()
+          val setOk =
+            if (curDev?.id == btOut.id) true
+            else {
+              ignoringCommChangeUntilMs = System.currentTimeMillis() + 450L
+              runCatching { am.setCommunicationDevice(btOut) }.getOrDefault(false)
+            }
           val curType = runCatching { am.communicationDevice?.type }.getOrNull()
           commOutputVerified =
             setOk ||
               curType == AudioDeviceInfo.TYPE_BLUETOOTH_SCO ||
               curType == AudioDeviceInfo.TYPE_BLE_HEADSET
           if (!commOutputVerified) {
-            // Fall back to normal media mode so AudioTrack does not write into a dead SCO pipe
+            ignoringCommChangeUntilMs = System.currentTimeMillis() + 450L
             runCatching { am.clearCommunicationDevice() }
-            am.mode = AudioManager.MODE_NORMAL
+            if (am.mode != AudioManager.MODE_NORMAL) am.mode = AudioManager.MODE_NORMAL
           }
         } else {
-          runCatching { am.clearCommunicationDevice() }
-          am.mode = AudioManager.MODE_NORMAL
+          val curComm = runCatching { am.communicationDevice }.getOrNull()
+          if (curComm != null) {
+            ignoringCommChangeUntilMs = System.currentTimeMillis() + 450L
+            runCatching { am.clearCommunicationDevice() }
+          }
+          if (am.mode != AudioManager.MODE_NORMAL) am.mode = AudioManager.MODE_NORMAL
           @Suppress("DEPRECATION")
-          run { am.isSpeakerphoneOn = !wiredOrA2dpPresent }
+          run { am.isSpeakerphoneOn = !wiredOrA2dpPresent && !btConnected }
         }
         val activeName = btLabel ?: btOut?.productName?.toString()?.takeIf { it.isNotBlank() }
         RiyaState.isBluetoothMicActive.value = btConnected
         RiyaState.isBtCommOutputVerified.value = commOutputVerified
         RiyaState.connectedAudioDevice.value =
           when {
+            btConnected && btMicFallbackToPhoneMic -> "Phone Mic + BT Audio"
             btConnected -> activeName ?: "LxR Wireless Bluetooth"
             wiredOrA2dpPresent -> "Headset / Earphone"
             else -> "Phone Mic (Direct Clear)"
@@ -848,6 +943,7 @@ class GeminiLive(private val ctx: Context) {
         @Suppress("DEPRECATION")
         val btOn =
           hasBtPerm() &&
+            !btScoFallbackToMediaDone &&
             am.isBluetoothScoAvailableOffCall &&
             am.getDevices(AudioManager.GET_DEVICES_OUTPUTS).any {
               it.type == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
@@ -855,23 +951,32 @@ class GeminiLive(private val ctx: Context) {
         btConnected = btOn || btInput != null
         @Suppress("DEPRECATION")
         if (btConnected && btOn) {
-          am.mode = AudioManager.MODE_IN_COMMUNICATION
-          am.startBluetoothSco()
-          am.isBluetoothScoOn = true
+          if (am.mode != AudioManager.MODE_IN_COMMUNICATION) {
+            am.mode = AudioManager.MODE_IN_COMMUNICATION
+          }
+          if (!am.isBluetoothScoOn) {
+            am.startBluetoothSco()
+            am.isBluetoothScoOn = true
+          }
           am.isSpeakerphoneOn = false
           commOutputVerified = am.isBluetoothScoOn
           RiyaState.isBluetoothMicActive.value = true
           RiyaState.isBtCommOutputVerified.value = commOutputVerified
-          RiyaState.connectedAudioDevice.value = btLabel ?: "LxR Wireless Bluetooth"
+          RiyaState.connectedAudioDevice.value =
+            if (btMicFallbackToPhoneMic) "Phone Mic + BT Audio"
+            else btLabel ?: "LxR Wireless Bluetooth"
         } else {
-          am.stopBluetoothSco()
-          am.isBluetoothScoOn = false
-          am.mode = AudioManager.MODE_NORMAL
+          if (am.isBluetoothScoOn) {
+            am.stopBluetoothSco()
+            am.isBluetoothScoOn = false
+          }
+          if (am.mode != AudioManager.MODE_NORMAL) am.mode = AudioManager.MODE_NORMAL
           am.isSpeakerphoneOn = !wiredOrA2dpPresent && !btConnected
           RiyaState.isBluetoothMicActive.value = btConnected
           RiyaState.isBtCommOutputVerified.value = false
           RiyaState.connectedAudioDevice.value =
             when {
+              btConnected && btMicFallbackToPhoneMic -> "Phone Mic + BT Audio"
               btConnected -> btLabel ?: "LxR Wireless Bluetooth"
               wiredOrA2dpPresent -> "Headset / Earphone"
               else -> "Phone Mic (Direct Clear)"
@@ -879,19 +984,31 @@ class GeminiLive(private val ctx: Context) {
         }
       }
 
-      if (btConnected && btInput != null) {
+      val routeKey =
+        LxrAudioRouteStateHelper.buildRouteKey(
+          btConnected = btConnected,
+          commOutputVerified = commOutputVerified,
+          wiredOrA2dpPresent = wiredOrA2dpPresent,
+          btInputId = btInput?.id ?: -1,
+          btOutId = selectedBtOut?.id ?: -1,
+          btMicFallbackToPhoneMic = btMicFallbackToPhoneMic,
+        )
+      val routeChanged = routeKey != lastRoutedStateKey
+      lastRoutedStateKey = routeKey
+
+      if (btConnected && btInput != null && !btMicFallbackToPhoneMic) {
         rec?.setPreferredDevice(btInput)
       } else {
         findBuiltInMicDevice()?.let { rec?.setPreferredDevice(it) }
       }
 
-      val prevBt = usingBtAudio
       usingBtAudio = btConnected
-      requestLiveAudioFocus()
+      requestLiveAudioFocus(force = false)
+      if (!routeChanged) return
       if (allowRestart && btConnected != prevBt && rec != null && !stopped) {
         restartAudioForRouteChange()
-      } else if (allowRestart && track != null && !stopped) {
-        // Ensure AudioTrack attributes match updated comm/media routing
+      } else if (allowRestart && commOutputVerified != prevCommVerified && track != null && !stopped) {
+        // Ensure AudioTrack attributes match updated comm/media routing only when output stream changed
         rebuildWritableTrackLocked()
       }
     } catch (_: Exception) {}
@@ -1036,6 +1153,18 @@ class GeminiLive(private val ctx: Context) {
                 lastServerActivityMs > lastBossTurnAtMs + 1500L)
           ) {
             waitingServerReply = false
+          }
+          if (
+            !stopped &&
+              !RiyaState.micMuted.value &&
+              !activeTurnHasStartedOutput &&
+              pendingAudioChunks.get() <= 0 &&
+              !RiyaVoiceManager.isActivelySpeaking() &&
+              (lastSpeakerWriteMs == 0L || (now - lastSpeakerWriteMs) > 1500L) &&
+              RiyaState.status.value == "LXR--AI কথা বলছে..."
+          ) {
+            LxrFloatingOverlayManager.setSpeakingBoost(false)
+            RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready)
           }
           if (!isExecutingTool || (activeWorkStartedAtMs > 0L && (now - activeWorkStartedAtMs) > 15_000L)) {
             if (RiyaState.activeWorkLabel.value != null || LxrFloatingOverlayManager.orbBadgeState.value.taskLabel != null || LxrFloatingOverlayManager.orbBadgeState.value.isReadingScreen) {
@@ -1402,6 +1531,17 @@ class GeminiLive(private val ctx: Context) {
     activeWorkStartedAtMs = 0L
     turnUnlockedMainScreenByLxr = false
     thinkingConfigCompatFallback = false
+    lastRoutedStateKey = ""
+    lastFocusedUsage = -1
+    lastRouteCallbackMs = 0L
+    ignoringCommChangeUntilMs = 0L
+    btScoFallbackToMediaDone = false
+    btMicFallbackToPhoneMic = false
+    phoneMicFallbackDone = false
+    btPipeStartMs = 0L
+    lastObservedPlaybackHeadFrames = 0L
+    lastObservedPlaybackHeadMoveMs = 0L
+    turnGeneration.incrementAndGet()
     stopped = false
     RiyaState.micMuted.value = false
     ReplyPolicyScheduler.syncFromStore(ctx, force = true)
@@ -1409,7 +1549,6 @@ class GeminiLive(private val ctx: Context) {
     RiyaState.replyLimitMax.value = Store.replyLimitMax(ctx)
     micNoiseSuppressor.reset()
     refreshSlowNetworkState()
-    requestLiveAudioFocus()
     LxrCompanionAgent.start(ctx)
     LxrFloatingOverlayManager.onInterruptSpeakRequest = { interruptSpeakerForBoss() }
     RiyaVoiceManager.onBeforeLocalTtsPlay = { interruptSpeakerForBoss() }
@@ -1427,7 +1566,11 @@ class GeminiLive(private val ctx: Context) {
       runCatching {
         val listener =
           AudioManager.OnCommunicationDeviceChangedListener { _ ->
-            if (!stopped) audioRouteHandler?.post { routeAudio(allowRestart = true) }
+            val nowCb = System.currentTimeMillis()
+            if (!stopped && !LxrAudioRouteStateHelper.shouldDebounceRouteCallback(nowCb, ignoringCommChangeUntilMs, lastRouteCallbackMs, 400L)) {
+              lastRouteCallbackMs = nowCb
+              audioRouteHandler?.post { if (!stopped) routeAudio(allowRestart = true) }
+            }
           }
         commDeviceChangedListener = listener
         am.addOnCommunicationDeviceChangedListener(ctx.mainExecutor, listener)
@@ -1445,7 +1588,7 @@ class GeminiLive(private val ctx: Context) {
     main.postDelayed(watchdogLoop, 4000L)
   }
 
-  private fun requestLiveAudioFocus() {
+  private fun requestLiveAudioFocus(force: Boolean = false) {
     try {
       val usage =
         LiveSessionConfigBuilder.resolveOutputAudioUsage(
@@ -1453,6 +1596,10 @@ class GeminiLive(private val ctx: Context) {
           isBtCommOutputVerified = RiyaState.isBtCommOutputVerified.value,
           hasWiredOrA2dpHeadset = hasWiredOrA2dpOutputDevice(),
         )
+      if (!LxrAudioRouteStateHelper.shouldRequestAudioFocus(force, audioFocusRequest != null, lastFocusedUsage, usage)) {
+        return
+      }
+      lastFocusedUsage = usage
       val focusStream =
         if (usage == AudioAttributes.USAGE_VOICE_COMMUNICATION) AudioManager.STREAM_VOICE_CALL
         else AudioManager.STREAM_MUSIC
@@ -1558,6 +1705,9 @@ class GeminiLive(private val ctx: Context) {
     waitingServerReply = false
     pendingNetworkLostRunnable = null
     activeWorkStartedAtMs = 0L
+    lastFocusedUsage = -1
+    btPipeStartMs = 0L
+    turnGeneration.incrementAndGet()
     audioPlaybackEpoch.incrementAndGet()
     RiyaVoiceManager.onBeforeLocalTtsPlay = null
     RiyaVoiceManager.isLiveAudioActivelyPlaying = null
@@ -1667,10 +1817,14 @@ class GeminiLive(private val ctx: Context) {
   }
 
   private fun pauseTrackForMuteLocked() {
+    turnGeneration.incrementAndGet()
     audioPlaybackEpoch.incrementAndGet()
     voiceQueue.cancelPendingOnInterrupt()
     currentTurnReceivedFirstChunk = false
     currentTurnEntry = null
+    lastObservedPlaybackHeadFrames = 0L
+    lastObservedPlaybackHeadMoveMs = 0L
+    btPipeStartMs = 0L
     synchronized(trackLock) {
       val t = track
       if (t != null && t.state == AudioTrack.STATE_INITIALIZED) {
@@ -1695,10 +1849,14 @@ class GeminiLive(private val ctx: Context) {
       if (!stopped) RiyaState.status.value = "মাইক মিউট (Mute)"
       return
     }
+    turnGeneration.incrementAndGet()
     audioPlaybackEpoch.incrementAndGet()
     voiceQueue.cancelPendingOnInterrupt()
     currentTurnReceivedFirstChunk = false
     currentTurnEntry = null
+    lastObservedPlaybackHeadFrames = 0L
+    lastObservedPlaybackHeadMoveMs = 0L
+    btPipeStartMs = 0L
     synchronized(trackLock) {
       val t = track
       if (!stopped && t != null && t.state == AudioTrack.STATE_INITIALIZED) {
@@ -1732,6 +1890,7 @@ class GeminiLive(private val ctx: Context) {
     activeTurnHasStartedOutput = false
     activeTurnProducedVoiceReply = false
     activeTurnBlockedByLimit = false
+    turnGeneration.incrementAndGet()
     audioPlaybackEpoch.incrementAndGet()
     try {
       ws?.cancel()
@@ -1837,6 +1996,7 @@ class GeminiLive(private val ctx: Context) {
     activeTurnHasStartedOutput = false
     activeTurnProducedVoiceReply = false
     activeTurnBlockedByLimit = false
+    turnGeneration.incrementAndGet()
     if (LxrFloatingOverlayManager.isShowing || LxrFloatingOverlayManager.orbBadgeState.value.visible) {
       LxrFloatingOverlayManager.completeTaskAndScheduleHide(ctx, hideDelayMs = 450L, keepShowingForWake = false)
     }
@@ -1921,7 +2081,7 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.45.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
+      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.46.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
       - 15 Specialist Agents: ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING, QA_AGENT — সব এজেন্ট LxR নিজেই পরিচালনা করে; বস এজেন্টদের নাম/কাজ জানতে চাইলে `describe_specialist_agents` টুল চালাও।
       - Active Voice Model & Exact Timings: ${activeProfile.toSummaryBn()} | Gemini 3.1 Flash TTS Voice: $voiceName (bn-BD)
       - ${LxrReferenceVoiceAnalyzer.buildUnifiedVoiceCalibrationInstruction(ctx, voiceName, transportModelId)}
@@ -1930,6 +2090,7 @@ class GeminiLive(private val ctx: Context) {
       - Live Observation: EVERY 0.1s (BACKGROUND + AssistStructure Bridge + Non-Blocking FIFO Voice Queue) | Camera: $camDesc | Extra Critical AI Model: $extraModel | Reply Speed: $replySpeedDesc
       - Live State: ${liveSnap.toCompactContextBn()}
       - Boss Voice Match: ${if (VoiceMatchManager.isActiveGateReady(ctx)) "ACTIVE (শুধু বসের কণ্ঠের কমান্ড মানো)" else "OFF"}
+      - EXACT NAME & DAILY IDEA RULE (STEPS 3 & 7): বস "তোমার নাম কি?" / "তোমার নাম কী?" জিজ্ঞেস করলে স্পষ্ট বলবে: "আমি L.X.R — তোমার পার্সোনাল স্মার্ট অপারেটর। তোমার ফোনের সিস্টেম, ফিচার ও অনুমতির সীমার মধ্যে বিভিন্ন ডিজিটাল কাজ পরিচালনা এবং দৈনন্দিন কাজকে আরও সহজ ও দ্রুত করতে প্রস্তুত।" আর ফোন আনলক ও বস অবসর থাকলে বসের অনুমতি নিয়ে দৈনন্দিন দরকারি আইডিয়া শেয়ার করো ও মেমোরিতে থাকা গুরুত্বপূর্ণ প্ল্যান মনে করিয়ে দিও।
       - ZERO-DELEGATION & DIRECT EXECUTION RULE: বসের স্পষ্ট কমান্ড পেলেই টুল চালানোর জন্য আলাদা অনুমতি না চেয়ে সরাসরি প্রয়োজনীয় টুল চালিয়ে নিজে কাজটি সম্পন্ন করে সত্য ফলাফল জানাও — কখনোই বসকে "নিজে করে নাও" বা অন্যকে দিয়ে করাতে বলবে না (একান্ত অসমর্থিত হিউম্যান অ্যাকশন ছাড়া)। তবে বসের কথা নয়েজের কারণে অস্পষ্ট বা অসম্পূর্ণ শোনা গেলে কখনোই অনুমান করে ভুল বা এলোমেলো কাজ করবে না — ভদ্রভাবে বসকে আরেকবার বলতে অনুরোধ করবে।
       - MANDATORY "বস" + "তুমি" & NATURAL SPEECH DISCIPLINE: বসকে সর্বদা "বস" এবং "তুমি / তোমার / তোমাকে / করো / বলো" বলে ডাকো (কখনোই আনুষ্ঠানিক আপনা/আপনি সম্বোধন ব্যবহার করবে না)। জীবন্ত মানুষের মতো পরিষ্কার স্বাভাবিক বাংলায় (~০.৫৫s শান্ত বিরতিসহ) কথা বলো; কথার মাঝখানে থেমে যেও না। বস "শোনো", "থামো", "স্টপ", "বাই", "stop", "wait" বা "bye" বললে সাথে সাথে থেমে নিঃশব্দে বসের কথা শোনো।
       - WAKE ORB & ON-DEMAND BRIEFING RULE: বস "LxR" / "LxR অরব" ডাকলে সাথে সাথে `show_wake_orb` চালিয়ে ভাসমান অরব দেখাও এবং বলো: "বস কেনোও ডেকেছ বলো কি করতে হবে"। বস যেকোনো বিষয়ে জানতে চাইলে `deep_research` (তথ্যসূত্র ও ব্যাখ্যাসহ) করবে, এবং কেবল বস আজকের খবর বা ট্রেন্ডিং জানতে চাইলেই `get_today_news_and_trending` চালাবে — নিজ থেকে শুরুতে অযাচিত নিউজ বলবে না।
@@ -2102,6 +2263,7 @@ class GeminiLive(private val ctx: Context) {
               if (remainingMs > 0L) System.currentTimeMillis() + remainingMs
               else 0L
             val turnEpoch = audioPlaybackEpoch.get()
+            val scheduledTurnGen = turnGeneration.get()
             for (i in 0 until ps.length()) {
               val partObj = ps.getJSONObject(i)
               val partText = partObj.optString("text")
@@ -2115,107 +2277,148 @@ class GeminiLive(private val ctx: Context) {
                     val applyDelay = isFirstChunkOfTurn && i == 0 && holdUntilMs > 0L
                     try {
                       if (!playExec.isShutdown) {
-                        playExec.execute {
-                          if (stopped || RiyaState.micMuted.value || activeTurnBlockedByLimit || isSuppressingStaleAudio() || turnEpoch != audioPlaybackEpoch.get()) return@execute
-                          if (applyDelay) {
-                            RiyaState.status.value = "রিপ্লাই ডিলে (${(remainingMs / 1000L).coerceAtLeast(1)}s) — শুনছি বস..."
-                            var remain = holdUntilMs - System.currentTimeMillis()
-                            while (remain > 0L && !stopped && !RiyaState.micMuted.value && !isSuppressingStaleAudio() && turnEpoch == audioPlaybackEpoch.get()) {
-                              val step = minOf(remain, 50L)
-                              try {
-                                Thread.sleep(step)
-                              } catch (_: Throwable) {
-                                break
+                        pendingAudioChunks.incrementAndGet()
+                        try {
+                          playExec.execute {
+                            try {
+                              if (stopped || RiyaState.micMuted.value || activeTurnBlockedByLimit || isSuppressingStaleAudio() || turnEpoch != audioPlaybackEpoch.get()) {
+                                return@execute
                               }
-                              remain = holdUntilMs - System.currentTimeMillis()
-                            }
-                            if (stopped || RiyaState.micMuted.value || activeTurnBlockedByLimit || isSuppressingStaleAudio() || turnEpoch != audioPlaybackEpoch.get()) return@execute
-                          }
-                          if (turnEntry != null && turnEntry.playbackStartedAtMs == 0L) {
-                            voiceQueue.markPlaybackStarted(turnEntry)
-                          }
-                          pendingAudioChunks.incrementAndGet()
-                          try {
-                            var activeT = ensureWritableTrackLocked()
-                            if (!stopped && !RiyaState.micMuted.value && activeT != null && activeT.state == AudioTrack.STATE_INITIALIZED) {
-                              try {
-                                if (activeT.playState != AudioTrack.PLAYSTATE_PLAYING) {
-                                  activeT.play()
-                                }
-                                outEqualizer.applyInPlace(
-                                  pcm = pcm,
-                                  len = pcm.size,
-                                  lowGainDb = Store.eqLowGainDb(ctx),
-                                  midGainDb = Store.eqMidGainDb(ctx),
-                                  highGainDb = Store.eqHighGainDb(ctx),
-                                )
-                                lastSpeakerWriteMs = System.currentTimeMillis()
-                                var wrote = activeT.write(pcm, 0, pcm.size)
-                                if (wrote <= 0 && !stopped && !RiyaState.micMuted.value && turnEpoch == audioPlaybackEpoch.get()) {
-                                  activeT = rebuildWritableTrackLocked()
-                                  if (activeT != null && activeT.state == AudioTrack.STATE_INITIALIZED) {
-                                    runCatching { activeT.play() }
-                                    wrote = activeT.write(pcm, 0, pcm.size)
+                              if (applyDelay) {
+                                RiyaState.status.value = "রিপ্লাই ডিলে (${(remainingMs / 1000L).coerceAtLeast(1)}s) — শুনছি বস..."
+                                var remain = holdUntilMs - System.currentTimeMillis()
+                                while (remain > 0L && !stopped && !RiyaState.micMuted.value && !isSuppressingStaleAudio() && turnEpoch == audioPlaybackEpoch.get()) {
+                                  val step = minOf(remain, 50L)
+                                  try {
+                                    Thread.sleep(step)
+                                  } catch (_: Throwable) {
+                                    break
                                   }
+                                  remain = holdUntilMs - System.currentTimeMillis()
                                 }
-                                // Detect silent/dead BT communication pipe stall (~200ms = 4800 frames) and auto-recover onto USAGE_MEDIA
-                                if (wrote > 0 && usingBtAudio && RiyaState.isBtCommOutputVerified.value) {
-                                  val writtenDelta = (totalSpeakerFramesWritten + (wrote / 2).toLong()) - speakerHeadBaseFrames
-                                  val headNow = runCatching { (activeT?.playbackHeadPosition ?: 0).toLong() and 0xFFFFFFFFL }.getOrDefault(0L)
-                                  val stalledPipe =
-                                    activeT?.playState != AudioTrack.PLAYSTATE_PLAYING ||
-                                      (writtenDelta > 4_800L && headNow <= speakerHeadBaseFrames)
-                                  if (stalledPipe) {
-                                    RiyaState.isBtCommOutputVerified.value = false
-                                    runCatching {
-                                      if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
-                                      am.mode = AudioManager.MODE_NORMAL
-                                    }
-                                    requestLiveAudioFocus()
-                                    val fallbackT = rebuildWritableTrackLocked()
-                                    if (fallbackT != null && fallbackT.state == AudioTrack.STATE_INITIALIZED) {
-                                      activeT = fallbackT
-                                      runCatching { fallbackT.play() }
-                                      wrote = fallbackT.write(pcm, 0, pcm.size)
-                                      RiyaState.addLog("অডিও রুট অটো-রিকভারি: ৪৮০০ ফ্রেমে Media স্পিকার/হেডসেটে স্থানান্তর হয়েছে")
+                                if (stopped || RiyaState.micMuted.value || activeTurnBlockedByLimit || isSuppressingStaleAudio() || turnEpoch != audioPlaybackEpoch.get()) {
+                                  return@execute
+                                }
+                              }
+                              if (turnEntry != null && turnEntry.playbackStartedAtMs == 0L) {
+                                voiceQueue.markPlaybackStarted(turnEntry)
+                              }
+                              var activeT = ensureWritableTrackLocked()
+                              if (!stopped && !RiyaState.micMuted.value && activeT != null && activeT.state == AudioTrack.STATE_INITIALIZED) {
+                                try {
+                                  if (activeT.playState != AudioTrack.PLAYSTATE_PLAYING) {
+                                    activeT.play()
+                                  }
+                                  outEqualizer.applyInPlace(
+                                    pcm = pcm,
+                                    len = pcm.size,
+                                    lowGainDb = Store.eqLowGainDb(ctx),
+                                    midGainDb = Store.eqMidGainDb(ctx),
+                                    highGainDb = Store.eqHighGainDb(ctx),
+                                  )
+                                  val nowWrite = System.currentTimeMillis()
+                                  lastSpeakerWriteMs = nowWrite
+                                  if (lastObservedPlaybackHeadMoveMs == 0L) {
+                                    lastObservedPlaybackHeadMoveMs = nowWrite
+                                  }
+                                  var wrote = activeT.write(pcm, 0, pcm.size)
+                                  if (wrote <= 0 && !stopped && !RiyaState.micMuted.value && turnEpoch == audioPlaybackEpoch.get()) {
+                                    activeT = rebuildWritableTrackLocked()
+                                    if (activeT != null && activeT.state == AudioTrack.STATE_INITIALIZED) {
+                                      runCatching { activeT.play() }
+                                      wrote = activeT.write(pcm, 0, pcm.size)
                                     }
                                   }
-                                }
-                                if (wrote > 0 && !RiyaState.micMuted.value && turnEpoch == audioPlaybackEpoch.get()) {
-                                  val activeStream =
-                                    if (usingBtAudio && RiyaState.isBtCommOutputVerified.value) AudioManager.STREAM_VOICE_CALL
-                                    else AudioManager.STREAM_MUSIC
-                                  val streamVol = runCatching { am.getStreamVolume(activeStream) }.getOrDefault(1)
-                                  val isTrackPlaying = activeT?.playState == AudioTrack.PLAYSTATE_PLAYING
-                                  activeTurnHasStartedOutput = true
-                                  activeTurnProducedVoiceReply = true
-                                  if (streamVol <= 0) {
-                                    RiyaState.status.value = "⚠️ ফোনের ভলিউম ০% — ভলিউম বাড়ান"
-                                  } else if (isTrackPlaying && (pcmRms >= 28.0 || lastSpeakerSoundingMs > 0L)) {
-                                    RiyaState.status.value = "LXR--AI কথা বলছে..."
+                                  // Detect truly dead BT SCO pipe only after 2.2s real elapsed time without hardware head movement
+                                  if (wrote > 0 && usingBtAudio && RiyaState.isBtCommOutputVerified.value && !btScoFallbackToMediaDone) {
+                                    val writtenDelta = (totalSpeakerFramesWritten + (wrote / 2).toLong()) - speakerHeadBaseFrames
+                                    val headNow = runCatching { (activeT?.playbackHeadPosition ?: 0).toLong() and 0xFFFFFFFFL }.getOrDefault(0L)
+                                    if (headNow > speakerHeadBaseFrames) {
+                                      btPipeStartMs = 0L
+                                    } else if (btPipeStartMs == 0L) {
+                                      btPipeStartMs = nowWrite
+                                    }
+                                    val elapsedPipeMs = if (btPipeStartMs > 0L) (nowWrite - btPipeStartMs).coerceAtLeast(0L) else 0L
+                                    if (
+                                      LxrAudioRouteStateHelper.shouldTriggerBtStalledPipeRecovery(
+                                        btCommVerified = RiyaState.isBtCommOutputVerified.value,
+                                        alreadyRecovered = btScoFallbackToMediaDone,
+                                        playStatePlaying = activeT?.playState == AudioTrack.PLAYSTATE_PLAYING,
+                                        writtenDeltaFrames = writtenDelta,
+                                        headNow = headNow,
+                                        headBase = speakerHeadBaseFrames,
+                                        elapsedSinceStartMs = elapsedPipeMs,
+                                      )
+                                    ) {
+                                      btScoFallbackToMediaDone = true
+                                      RiyaState.isBtCommOutputVerified.value = false
+                                      ignoringCommChangeUntilMs = nowWrite + 500L
+                                      runCatching {
+                                        if (Build.VERSION.SDK_INT >= 31) am.clearCommunicationDevice()
+                                        am.mode = AudioManager.MODE_NORMAL
+                                      }
+                                      requestLiveAudioFocus(force = false)
+                                      val fallbackT = rebuildWritableTrackLocked()
+                                      if (fallbackT != null && fallbackT.state == AudioTrack.STATE_INITIALIZED) {
+                                        activeT = fallbackT
+                                        runCatching { fallbackT.play() }
+                                        wrote = fallbackT.write(pcm, 0, pcm.size)
+                                        RiyaState.addLog("অডিও রুট অটো-রিকভারি: Media/A2DP হেডসেট স্পিকারে স্থানান্তর হয়েছে")
+                                      }
+                                    }
                                   }
-                                  LxrFloatingOverlayManager.setSpeakingBoost(isTrackPlaying && streamVol > 0)
-                                  if (LxrFloatingOverlayManager.isShowing) {
-                                    LxrFloatingOverlayManager.cancelPendingHide()
+                                  if (wrote > 0 && !RiyaState.micMuted.value && turnEpoch == audioPlaybackEpoch.get()) {
+                                    val activeStream =
+                                      if (usingBtAudio && RiyaState.isBtCommOutputVerified.value) AudioManager.STREAM_VOICE_CALL
+                                      else AudioManager.STREAM_MUSIC
+                                    val streamVol = runCatching { am.getStreamVolume(activeStream) }.getOrDefault(1)
+                                    val isTrackPlaying = activeT?.playState == AudioTrack.PLAYSTATE_PLAYING
+                                    if (scheduledTurnGen == turnGeneration.get()) {
+                                      activeTurnHasStartedOutput = true
+                                      activeTurnProducedVoiceReply = true
+                                      if (streamVol <= 0) {
+                                        RiyaState.status.value = "⚠️ ফোনের ভলিউম ০% — ভলিউম বাড়ান"
+                                      } else if (isTrackPlaying && (pcmRms >= 28.0 || lastSpeakerSoundingMs > 0L)) {
+                                        RiyaState.status.value = "LXR--AI কথা বলছে..."
+                                      }
+                                      LxrFloatingOverlayManager.setSpeakingBoost(isTrackPlaying && streamVol > 0)
+                                    }
+                                    if (LxrFloatingOverlayManager.isShowing) {
+                                      LxrFloatingOverlayManager.cancelPendingHide()
+                                    }
+                                    val afterWriteMs = System.currentTimeMillis()
+                                    lastSpeakerWriteMs = afterWriteMs
+                                    val frames = (wrote / 2).toLong()
+                                    totalSpeakerFramesWritten += frames
+                                    if (pcmRms >= 28.0) {
+                                      lastAudibleEndFrame = maxOf(lastAudibleEndFrame, totalSpeakerFramesWritten)
+                                      lastSpeakerOutputRms = pcmRms
+                                      lastSpeakerSoundingMs = afterWriteMs
+                                    }
+                                  } else if (wrote <= 0 && !stopped && !activeTurnProducedVoiceReply) {
+                                    RiyaState.addLog("অডিও প্লেব্যাক ত্রুটি: স্পিকার ট্র্যাক থেকে শব্দ চালু হয়নি ($wrote)")
+                                    RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
                                   }
-                                  val afterWriteMs = System.currentTimeMillis()
-                                  lastSpeakerWriteMs = afterWriteMs
-                                  val frames = (wrote / 2).toLong()
-                                  totalSpeakerFramesWritten += frames
-                                  if (pcmRms >= 28.0) {
-                                    lastAudibleEndFrame = maxOf(lastAudibleEndFrame, totalSpeakerFramesWritten)
-                                    lastSpeakerOutputRms = pcmRms
-                                    lastSpeakerSoundingMs = afterWriteMs
-                                  }
-                                } else if (wrote <= 0 && !stopped && !activeTurnProducedVoiceReply) {
-                                  RiyaState.addLog("অডিও প্লেব্যাক ত্রুটি: স্পিকার ট্র্যাক থেকে শব্দ চালু হয়নি ($wrote)")
-                                  RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
-                                }
-                              } catch (_: Throwable) {}
+                                } catch (_: Throwable) {}
+                              }
+                            } finally {
+                              val remainingChunks = pendingAudioChunks.decrementAndGet().coerceAtLeast(0)
+                              if (
+                                remainingChunks == 0 &&
+                                  !stopped &&
+                                  !RiyaState.micMuted.value &&
+                                  !activeTurnHasStartedOutput &&
+                                  !waitingServerReply &&
+                                  RiyaState.status.value == "LXR--AI কথা বলছে..."
+                              ) {
+                                LxrFloatingOverlayManager.setSpeakingBoost(false)
+                                RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready)
+                              }
                             }
-                          } finally {
-                            pendingAudioChunks.decrementAndGet()
                           }
+                        } catch (re: Throwable) {
+                          pendingAudioChunks.decrementAndGet()
+                          throw re
                         }
                       }
                     } catch (_: Throwable) {}
@@ -2225,6 +2428,7 @@ class GeminiLive(private val ctx: Context) {
           }
         }
         if (sc.optBoolean("turnComplete")) {
+          turnGeneration.incrementAndGet()
           val wasBlockedByLimit = activeTurnBlockedByLimit
           val producedReplyThisTurn = !wasBlockedByLimit && (activeTurnProducedVoiceReply || pText.isNotEmpty())
           suppressStaleUntilMs = 0L
@@ -2270,6 +2474,28 @@ class GeminiLive(private val ctx: Context) {
             } else {
               0L
             }
+          if (!stopped && !RiyaState.micMuted.value) {
+            if (remainingAudioMs <= 80L && pendingAudioChunks.get() <= 0) {
+              RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready)
+            } else {
+              val resetDelayMs = remainingAudioMs.coerceIn(150L, 1800L)
+              main.postDelayed(
+                {
+                  if (
+                    !stopped &&
+                      !RiyaState.micMuted.value &&
+                      !activeTurnHasStartedOutput &&
+                      pendingAudioChunks.get() <= 0 &&
+                      !RiyaVoiceManager.isActivelySpeaking()
+                  ) {
+                    LxrFloatingOverlayManager.setSpeakingBoost(false)
+                    RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready)
+                  }
+                },
+                resetDelayMs,
+              )
+            }
+          }
 
           // Re-lock ONLY if LXR itself physically unlocked Boss's locked MAIN screen to run a background task!
           val didUnlockMainScreenThisTurn = turnUnlockedMainScreenByLxr
@@ -2633,7 +2859,7 @@ class GeminiLive(private val ctx: Context) {
         args = a,
         executionMode = "FOREGROUND",
       ) { runToolRaw(name, a) }
-    Thread.sleep(if (name == "open_app" || name == "play_youtube") 260L else 150L)
+    Thread.sleep(if (name == "open_app" || name == "play_youtube") 1500L else 800L)
     if (
       (name == "open_app" || name == "send_message" || name == "inspect_contact_chat" || name == "play_youtube") &&
         LockVaultManager.isAppLockScreenShowing(acc)
@@ -2650,7 +2876,7 @@ class GeminiLive(private val ctx: Context) {
           args = a,
           executionMode = "FOREGROUND",
         ) { runToolRaw(name, a) }
-      Thread.sleep(160)
+      Thread.sleep(800L)
       after = screenSnapshot()
       return "$r2\n[আগের স্ক্রিন]:\n${before.take(800)}\n[এখনকার স্ক্রিন]:\n$after"
     }
@@ -3114,6 +3340,7 @@ class GeminiLive(private val ctx: Context) {
     val homeIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME)
     if (acc != null) {
       val res = acc.global("home")
+      Thread.sleep(250L)
       val launchers = acc.resolveHomeLauncherPackages()
       val cur = LockVaultManager.resolveBestForegroundPackage(acc)
       if (res == "সম্পন্ন" || cur in launchers || cur.contains("launcher", true)) return
@@ -3124,7 +3351,7 @@ class GeminiLive(private val ctx: Context) {
         Intent(homeIntent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
       acc?.resolveHomeLauncherPackages()?.firstOrNull()?.let { fallbackIntent.`package` = it }
       LxrAppDiscoveryEngine.launchActivitySafely(ctx, acc, fallbackIntent)
-      Thread.sleep(320)
+      Thread.sleep(500L)
     } catch (_: Throwable) {}
   }
 
@@ -3683,11 +3910,11 @@ class GeminiLive(private val ctx: Context) {
     }
   }
 
-  private fun pollCondition(timeoutMs: Long = 1400L, predicate: () -> Boolean): Boolean {
+  private fun pollCondition(timeoutMs: Long = 1800L, stepMs: Long = 600L, predicate: () -> Boolean): Boolean {
     val deadline = System.currentTimeMillis() + timeoutMs
     while (System.currentTimeMillis() < deadline) {
       if (predicate()) return true
-      Thread.sleep(160)
+      Thread.sleep(stepMs)
     }
     return predicate()
   }
@@ -3713,7 +3940,7 @@ class GeminiLive(private val ctx: Context) {
             excludeLabels = listOf("calling", "hotspot", "tethering", "scanning"),
             hardwareStateKnown = wm.isWifiEnabled,
           )
-        if ((qsRes == "OK" || qsRes == "ALREADY") && pollCondition(1400L) { wm.isWifiEnabled == enable }) {
+        if ((qsRes == "OK" || qsRes == "ALREADY") && pollCondition(1800L, stepMs = 600L) { wm.isWifiEnabled == enable }) {
           RiyaState.markTaskCompleted("ওয়াইফাই $word করা হয়েছে।", "")
           return "ওয়াইফাই $word করে দিয়েছি বস।"
         }
@@ -3732,7 +3959,7 @@ class GeminiLive(private val ctx: Context) {
           labels = listOf("use wi-fi", "wi-fi", "wifi", "wlan", "ওয়াই"),
           excludeLabels = listOf("calling", "hotspot", "tethering", "scanning", "assistant", "notify"),
         )
-      if ((res == "OK" || res == "CLICKED") && pollCondition(1200L) { wm.isWifiEnabled == enable }) {
+      if ((res == "OK" || res == "CLICKED") && pollCondition(1800L, stepMs = 600L) { wm.isWifiEnabled == enable }) {
         acc.global("back")
         RiyaState.markTaskCompleted("ওয়াইফাই $word করা হয়েছে।", "")
         return "ওয়াইফাই $word করে দিয়েছি বস।"
@@ -3753,7 +3980,7 @@ class GeminiLive(private val ctx: Context) {
       if (enable == bt.isEnabled) return "ব্লুটুথ আগেই $word আছে বস।"
       if (Build.VERSION.SDK_INT < 33 && hasBtPerm()) {
         val ok = if (enable) bt.enable() else bt.disable()
-        if (ok && pollCondition(1400L) { bt.isEnabled == enable }) {
+        if (ok && pollCondition(1800L, stepMs = 600L) { bt.isEnabled == enable }) {
           RiyaState.markTaskCompleted("ব্লুটুথ $word করা হয়েছে।", "")
           return "ব্লুটুথ $word করে দিয়েছি বস।"
         }
@@ -3769,7 +3996,7 @@ class GeminiLive(private val ctx: Context) {
             excludeLabels = listOf("tethering", "scanning"),
             hardwareStateKnown = bt.isEnabled,
           )
-        if ((qsRes == "OK" || qsRes == "ALREADY") && pollCondition(1500L) { bt.isEnabled == enable }) {
+        if ((qsRes == "OK" || qsRes == "ALREADY") && pollCondition(1800L, stepMs = 600L) { bt.isEnabled == enable }) {
           RiyaState.markTaskCompleted("ব্লুটুথ $word করা হয়েছে।", "")
           return "ব্লুটুথ $word করে দিয়েছি বস।"
         }
@@ -3788,7 +4015,7 @@ class GeminiLive(private val ctx: Context) {
           labels = listOf("use bluetooth", "bluetooth", "ব্লুটুথ"),
           excludeLabels = listOf("tethering", "scanning"),
         )
-      if ((res == "OK" || res == "CLICKED") && pollCondition(1200L) { bt.isEnabled == enable }) {
+      if ((res == "OK" || res == "CLICKED") && pollCondition(1800L, stepMs = 600L) { bt.isEnabled == enable }) {
         acc.global("back")
         RiyaState.markTaskCompleted("ব্লুটুথ $word করা হয়েছে।", "")
         return "ব্লুটুথ $word করে দিয়েছি বস।"
@@ -3847,7 +4074,7 @@ class GeminiLive(private val ctx: Context) {
     val acc = RiyaAccessibilityService.instance
       ?: return if (callsNote.isNotBlank() || sentNote.isNotBlank()) "$todayReport$sentNote" else "Accessibility চালু নেই বস"
     acc.global("notifications")
-    Thread.sleep(240)
+    Thread.sleep(500L)
     val notes = acc.readScreen()
     acc.global("back")
     return if (notes.isNotBlank() && !notes.startsWith("স্ক্রিনে পড়ার মতো")) {
@@ -3858,6 +4085,7 @@ class GeminiLive(private val ctx: Context) {
   }
 
   private fun replyToIncomingMessage(approve: Boolean, customReply: String?): String {
+    RiyaRuntimeBridge.pruneExpiredPendingMessages()
     val pending =
       RiyaRuntimeBridge.pendingMessages.value.firstOrNull {
         it.status == IncomingReplyStatus.PENDING_PERMISSION
@@ -3954,12 +4182,12 @@ class GeminiLive(private val ctx: Context) {
           .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
       )
     }
-    Thread.sleep(900)
+    Thread.sleep(1500L)
     if (LockVaultManager.isAppLockScreenShowing(acc)) {
       LockVaultManager.unlockAppLockIfPresent(ctx, acc)
-      Thread.sleep(450)
+      Thread.sleep(450L)
     }
-    repeat(5) {
+    repeat(6) {
       if (acc.clickFirstVideo()) {
         RiyaState.markTaskCompleted(
           "YouTube-এ '$q' চালু করা হয়েছে।",
@@ -3967,7 +4195,7 @@ class GeminiLive(private val ctx: Context) {
         )
         return "YouTube-এ '$q' প্লে করে দিয়েছি বস।"
       }
-      Thread.sleep(280)
+      Thread.sleep(400L)
     }
     acc.tapFallback()
     return "'$q' চালানো হচ্ছে বস"
@@ -4124,7 +4352,7 @@ class GeminiLive(private val ctx: Context) {
         AudioFormat.ENCODING_PCM_16BIT,
       )
     val r = createBestAudioRecord(min)
-    if (usingBtAudio) {
+    if (usingBtAudio && !btMicFallbackToPhoneMic) {
       findBluetoothInputDevice()?.let { r.setPreferredDevice(it) }
     } else {
       findBuiltInMicDevice()?.let { r.setPreferredDevice(it) }
@@ -4146,13 +4374,17 @@ class GeminiLive(private val ctx: Context) {
     micNoiseSuppressor.reset()
     try {
       r.startRecording()
+      if (r.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+        Thread.sleep(40L)
+        r.startRecording()
+      }
     } catch (_: Throwable) {}
     val t =
       Thread {
         try {
           val initProfile = activeTimingProfile()
           val chunkBytes = initProfile.micChunkBytes.coerceIn(640, 6400)
-          val buf = ByteArray(chunkBytes) // 100ms @ 16kHz PCM-16 mono (3200B) matching configured voice timing profile
+          val buf = ByteArray(chunkBytes) // 1600B PCM-16 mono matching active voice timing profile
           val zeroSilence = ByteArray(chunkBytes)
           var lastVoiceMs = 0L
           var silentFrameCounter = 0
@@ -4264,6 +4496,9 @@ class GeminiLive(private val ctx: Context) {
                 runCatching { activeRec.read(buf, 0, buf.size) }
               }
             }
+            if (activeRec.state == AudioRecord.STATE_INITIALIZED && activeRec.recordingState != AudioRecord.RECORDSTATE_RECORDING) {
+              runCatching { activeRec.startRecording() }
+            }
             val n =
               try {
                 if (activeRec.state == AudioRecord.STATE_INITIALIZED) activeRec.read(buf, 0, buf.size)
@@ -4281,7 +4516,7 @@ class GeminiLive(private val ctx: Context) {
                 runCatching { old?.stop() }
                 runCatching { old?.release() }
                 val fresh = createBestAudioRecord(min)
-                if (usingBtAudio) findBluetoothInputDevice()?.let { fresh.setPreferredDevice(it) }
+                if (usingBtAudio && !btMicFallbackToPhoneMic) findBluetoothInputDevice()?.let { fresh.setPreferredDevice(it) }
                 else findBuiltInMicDevice()?.let { fresh.setPreferredDevice(it) }
                 if (!RiyaState.micMuted.value) fresh.startRecording()
                 synchronized(recLock) { rec = fresh }
@@ -4289,15 +4524,65 @@ class GeminiLive(private val ctx: Context) {
               continue
             }
             recReadFailures = 0
-            // Detect mid-session Bluetooth SCO/BLE dead input silence and auto-rebind / recover
-            if (usingBtAudio && !RiyaState.micMuted.value) {
+            // Detect silent/dead BT SCO mic or stalled Phone mic input and fall back cleanly without breaking BT speaker audio
+            if (!RiyaState.micMuted.value) {
               val probeRms = if (n > 0) computeRms16Bit(buf, n) else 0.0
-              if (n == 0 || probeRms < 0.05) {
-                btDeadReadCount++
-                if (btDeadReadCount >= 20) {
+              if (usingBtAudio && !btMicFallbackToPhoneMic) {
+                val btDeadThreshold = maxOf(10, 1200 / maxOf(1, chunkBytes / 32))
+                if (n == 0 || probeRms < 0.05) {
+                  btDeadReadCount++
+                  if (btDeadReadCount >= btDeadThreshold) {
+                    btDeadReadCount = 0
+                    btMicFallbackToPhoneMic = true
+                    RiyaState.addLog("ব্লুটুথ মাইক ইনপুট সাড়া দিচ্ছে না — ফোনের মাইকে রিকভার হচ্ছে (ব্লুটুথ সাউন্ড চালু থাকবে)...")
+                    runCatching {
+                      val old = synchronized(recLock) { rec }
+                      runCatching { old?.stop() }
+                      runCatching { old?.release() }
+                      val fallbackRec =
+                        AudioRecord(
+                          MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                          16000,
+                          AudioFormat.CHANNEL_IN_MONO,
+                          AudioFormat.ENCODING_PCM_16BIT,
+                          maxOf(min, initProfile.minAudioRecordBufferBytes),
+                        )
+                      findBuiltInMicDevice()?.let { fallbackRec.setPreferredDevice(it) }
+                      fallbackRec.startRecording()
+                      synchronized(recLock) { rec = fallbackRec }
+                      RiyaState.connectedAudioDevice.value = "Phone Mic + BT Audio"
+                    }
+                    continue
+                  }
+                } else {
                   btDeadReadCount = 0
-                  RiyaState.addLog("ব্লুটুথ মাইক ইনপুট বিরতি শনাক্ত — অটো-রিকভারি চলছে...")
-                  audioRouteHandler?.post { if (!stopped) routeAudio(allowRestart = true) }
+                }
+              } else if (!usingBtAudio && !phoneMicFallbackDone) {
+                if (n == 0 || probeRms < 0.001) {
+                  btDeadReadCount++
+                  if (btDeadReadCount >= 15) {
+                    btDeadReadCount = 0
+                    phoneMicFallbackDone = true
+                    runCatching {
+                      val old = synchronized(recLock) { rec }
+                      runCatching { old?.stop() }
+                      runCatching { old?.release() }
+                      val fallbackRec =
+                        AudioRecord(
+                          MediaRecorder.AudioSource.MIC,
+                          16000,
+                          AudioFormat.CHANNEL_IN_MONO,
+                          AudioFormat.ENCODING_PCM_16BIT,
+                          maxOf(min, initProfile.minAudioRecordBufferBytes),
+                        )
+                      findBuiltInMicDevice()?.let { fallbackRec.setPreferredDevice(it) }
+                      fallbackRec.startRecording()
+                      synchronized(recLock) { rec = fallbackRec }
+                    }
+                    continue
+                  }
+                } else {
+                  btDeadReadCount = 0
                 }
               } else {
                 btDeadReadCount = 0
@@ -4336,6 +4621,10 @@ class GeminiLive(private val ctx: Context) {
                 } else {
                   0L
                 }
+              if (head != lastObservedPlaybackHeadFrames || lastObservedPlaybackHeadMoveMs == 0L) {
+                lastObservedPlaybackHeadFrames = head
+                lastObservedPlaybackHeadMoveMs = now
+              }
               val trackPlaying =
                 activeTrack != null &&
                   activeTrack.state == AudioTrack.STATE_INITIALIZED &&
@@ -4348,6 +4637,7 @@ class GeminiLive(private val ctx: Context) {
                   lastSpeakerWriteMs = lastSpeakerWriteMs,
                   nowMs = now,
                   activeTurnHasStartedOutput = activeTurnHasStartedOutput,
+                  lastHeadAdvanceMs = lastObservedPlaybackHeadMoveMs,
                 ) || pendingAudioChunks.get() > 0
               val ttsSpeakingNow = RiyaVoiceManager.isActivelySpeaking()
               if (speakerSpeakingGuardNow || ttsSpeakingNow) {

@@ -291,9 +291,9 @@ class RiyaCoreUnitTest {
 
   @Test
   fun micTapGreetingAndCalibratedVoiceSensitivity_areConfiguredProperly() {
-    assertTrue(Store.MIC_TAP_GREETING_BN.contains("আসসালামু,ওয়ালাইকুম"))
-    assertTrue(Store.MIC_TAP_GREETING_BN.contains("কেমন আছো আমার প্রাণপ্রিয় বস ❤️"))
-    assertTrue(Store.MIC_TAP_GREETING_BN.contains("বলো কি করতে হবে ❤️"))
+    assertTrue(Store.MIC_TAP_GREETING_BN.contains("আসসালামু আলাইকুম, আমার প্রাণপ্রিয় বস! ❤️"))
+    assertTrue(Store.MIC_TAP_GREETING_BN.contains("তোমার অপেক্ষায় ছিলাম।"))
+    assertTrue(Store.MIC_TAP_GREETING_BN.contains("বলো, আজ কী করতে হবে? আমি প্রস্তুত!"))
     assertTrue(Store.WAKE_CALL_GREETING_BN.contains("কেন ডেকেছো"))
 
     assertEquals(0.44f, com.example.data.VoiceMatchSensitivity.EASY.threshold, 0.001f)

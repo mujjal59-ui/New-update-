@@ -167,7 +167,7 @@ data class LiveModelTimingProfile(
   val wsPingIntervalSec: Long = 30L,
   val setupTimeoutMs: Long = 12_000L,
   val reconnectDelayMs: Long = 3_000L,
-  val micChunkBytes: Int = 3200,
+  val micChunkBytes: Int = 1600,
   val minAudioRecordBufferBytes: Int = 6400,
   val audioTrackBufferMultiplier: Int = 4,
   val screenWatchIntervalMs: Long = 3_500L,
@@ -208,7 +208,7 @@ data class LiveModelTimingProfile(
     }
 
   fun toSummaryBn(): String =
-    "Model=$displayName ($modelId) | Mic=${micChunkBytes}B(100ms)/RecBuf>=${minAudioRecordBufferBytes}B(0.2s) | Track=24kHz(min*${audioTrackBufferMultiplier}) | Ping=${wsPingIntervalSec}s | Setup=${setupTimeoutMs / 1000L}s | Reconnect=${reconnectDelayMs / 1000L}s | ScreenWatch=${screenWatchIntervalMs}ms/ScanGap=${screenScanMinGapMs}ms | Silence=${silenceInstantMs}/${silenceFastMs}/${silenceNormalMs}ms | Flush=${flushInstantMs}/${flushFastMs}/${flushNormalMs}ms | TailHold=${phoneTailHoldMs}ms | BossGap=${bossSpeakingGapMs}ms"
+    "Model=$displayName ($modelId) | Mic=${micChunkBytes}B(0.10s/50ms)/RecBuf>=${minAudioRecordBufferBytes}B(0.2s) | Track=24kHz(min*${audioTrackBufferMultiplier}) | Ping=${wsPingIntervalSec}s | Setup=${setupTimeoutMs / 1000L}s | Reconnect=${reconnectDelayMs / 1000L}s | ScreenWatch=${screenWatchIntervalMs}ms/ScanGap=${screenScanMinGapMs}ms | Silence=${silenceInstantMs}/${silenceFastMs}/${silenceNormalMs}ms | Flush=${flushInstantMs}/${flushFastMs}/${flushNormalMs}ms | TailHold=${phoneTailHoldMs}ms | BossGap=${bossSpeakingGapMs}ms"
 }
 
 object RiyaState {
@@ -274,7 +274,7 @@ object Store {
   const val MIN_VOICE_SPEED = 0.75f
   const val MAX_VOICE_SPEED = 1.35f
   const val MIC_TAP_GREETING_BN =
-    "আসসালামু,ওয়ালাইকুম কেমন আছো আমার প্রাণপ্রিয় বস ❤️ বলো কি করতে হবে ❤️"
+    "আসসালামু আলাইকুম, আমার প্রাণপ্রিয় বস! ❤️ কেমন আছো? তোমার অপেক্ষায় ছিলাম। 🥰 বলো, আজ কী করতে হবে? আমি প্রস্তুত!"
   const val WAKE_CALL_GREETING_BN = "বস ❤️ কেন ডেকেছো? বলো, কী করতে হবে?"
 
   val VOICE_OPTIONS =

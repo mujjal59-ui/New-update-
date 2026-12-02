@@ -57,8 +57,8 @@ class LxrV243UpdateTest {
 
   @Test
   fun appMetadataAndVersion_preserveApplicationIdAndUpgradeTo243() {
-    assertEquals(63, BuildConfig.VERSION_CODE)
-    assertEquals("2.45.0", BuildConfig.VERSION_NAME)
+    assertEquals(64, BuildConfig.VERSION_CODE)
+    assertEquals("2.46.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertEquals("com.aistudio.riyaai.krmxvp", ctx.packageName)
   }
@@ -100,7 +100,7 @@ class LxrV243UpdateTest {
       RiyaPersona.CREATOR_IDENTITY_BN,
     )
     assertEquals(
-      "আসসালামু,ওয়ালাইকুম কেমন আছো আমার প্রাণপ্রিয় বস ❤️ বলো কি করতে হবে ❤️",
+      "আসসালামু আলাইকুম, আমার প্রাণপ্রিয় বস! ❤️ কেমন আছো? তোমার অপেক্ষায় ছিলাম। 🥰 বলো, আজ কী করতে হবে? আমি প্রস্তুত!",
       Store.MIC_TAP_GREETING_BN,
     )
 
@@ -268,7 +268,7 @@ class LxrV243UpdateTest {
       )
     val profiles = modelIds.map { Store.timingProfileForModel(it) }
     profiles.forEach { p ->
-      assertEquals(3200, p.micChunkBytes)
+      assertEquals(1600, p.micChunkBytes)
       assertEquals(6400, p.minAudioRecordBufferBytes)
       assertEquals(4, p.audioTrackBufferMultiplier)
       assertEquals(30L, p.wsPingIntervalSec)
@@ -317,6 +317,6 @@ class LxrV243UpdateTest {
     composeTestRule.setContent {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
-    composeTestRule.onNodeWithText("Version\n2.45.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.46.0").assertIsDisplayed()
   }
 }
