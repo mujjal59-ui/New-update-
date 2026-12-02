@@ -40,6 +40,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -1228,6 +1229,78 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             )
           }
         }
+        // Step 26: 3-Band Frequency Spectrum Bar (Low / Mid / High) + Voice Energy & Speech Rhythm
+        Row(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .testTag("voice_spectrum_metrics_row")
+              .height(8.dp)
+              .clip(RoundedCornerShape(4.dp))
+              .background(Color(0xFF141E3A)),
+        ) {
+          Box(
+            Modifier
+              .weight(refVoiceAnalysis.lowBandEnergy.coerceAtLeast(0.05f))
+              .fillMaxHeight()
+              .background(CYBER_BLUE),
+          )
+          Box(
+            Modifier
+              .weight(refVoiceAnalysis.midBandEnergy.coerceAtLeast(0.05f))
+              .fillMaxHeight()
+              .background(CYBER_CYAN),
+          )
+          Box(
+            Modifier
+              .weight(refVoiceAnalysis.highBandEnergy.coerceAtLeast(0.05f))
+              .fillMaxHeight()
+              .background(CYBER_PURPLE),
+          )
+        }
+        Row(
+          modifier = Modifier.fillMaxWidth().testTag("voice_energy_rhythm_row"),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+          Column(
+            modifier =
+              Modifier
+                .weight(1f)
+                .background(Color(0xFF0E1833), RoundedCornerShape(10.dp))
+                .border(1.dp, CYBER_CYAN.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+          ) {
+            Text("Voice Energy", color = Color(0xFF9FB2DC), fontSize = 10.sp)
+            Text(
+              "${refVoiceAnalysis.voiceEnergyPercent}%",
+              color = CYBER_CYAN,
+              fontWeight = FontWeight.Bold,
+              fontSize = 13.sp,
+            )
+          }
+          Column(
+            modifier =
+              Modifier
+                .weight(1.4f)
+                .background(Color(0xFF0E1833), RoundedCornerShape(10.dp))
+                .border(1.dp, CYBER_PURPLE.copy(alpha = 0.30f), RoundedCornerShape(10.dp))
+                .padding(horizontal = 10.dp, vertical = 6.dp),
+          ) {
+            Text("Speech Rhythm (${refVoiceAnalysis.speechRhythmScore}%)", color = Color(0xFF9FB2DC), fontSize = 10.sp)
+            Text(
+              refVoiceAnalysis.speechRhythmLabelBn,
+              color = Color.White,
+              fontWeight = FontWeight.SemiBold,
+              fontSize = 11.sp,
+              maxLines = 1,
+            )
+          }
+        }
+        Text(
+          "ক্যালিব্রেশন: ৩ লাইভ মডেল + ৭ ভয়েস সিঙ্কড • Pitch Curve + Amplitude + Low/Mid/High Spectrum",
+          color = Color(0xFF8FA3CE),
+          fontSize = 10.sp,
+        )
         FlowRow(
           horizontalArrangement = Arrangement.spacedBy(6.dp),
           verticalArrangement = Arrangement.spacedBy(6.dp),

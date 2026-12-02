@@ -237,6 +237,14 @@ object LxrAppDiscoveryEngine {
       "জেডআর্কিভার" to listOf("zarchiver"),
       "1.1.1.1" to listOf("1.1.1.1", "cloudflare", "one.one.one.one"),
       "ওয়ান ওয়ান" to listOf("1.1.1.1", "cloudflare"),
+      "assistant" to listOf("assistant", "google assistant", "google.android.apps.googleassistant", "ai assistant"),
+      "অ্যাসিস্ট্যান্ট" to listOf("assistant", "google assistant", "ai assistant"),
+      "files by google" to listOf("files by google", "nbu.files", "files"),
+      "ফাইলস বাই গুগল" to listOf("files by google", "nbu.files", "files"),
+      "android system key verifier" to listOf("android system key verifier", "keyverifier", "contactkeys"),
+      "phone services" to listOf("phone services", "android.phone", "telecom"),
+      "ফোন সার্ভিসেস" to listOf("phone services", "android.phone"),
+      "apps" to listOf("app center", "palmstore", "google play", "vending"),
     )
 
   fun normalizeUnicode(raw: String): String =

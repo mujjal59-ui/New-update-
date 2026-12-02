@@ -12,6 +12,7 @@ import java.util.Date
 import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.ConcurrentLinkedQueue
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +33,16 @@ enum class LxrBackgroundTaskStatus(val labelBn: String) {
   PARTIALLY_COMPLETED("আংশিক সম্পন্ন"),
   VERIFICATION_REQUIRED("যাচাই প্রয়োজন"),
 }
+
+data class LxrTaskCompletionNotification(
+  val taskId: String,
+  val command: String,
+  val targetApp: String,
+  val status: LxrBackgroundTaskStatus,
+  val headlineBn: String,
+  val detailBn: String,
+  val timestampMs: Long = System.currentTimeMillis(),
+)
 
 data class LxrActivityRecord(
   val taskId: String,
@@ -301,8 +312,63 @@ object LxrBackgroundTaskManager {
   private val lock = Any()
   private val loadedContexts = ConcurrentHashMap.newKeySet<String>()
   private val pendingJobExecutors = ConcurrentHashMap<String, suspend () -> Pair<String, List<String>>>()
+  private val asyncTrackedTaskIds = ConcurrentHashMap.newKeySet<String>()
+  private val notifiedTaskIds = ConcurrentHashMap.newKeySet<String>()
+  private val pendingCompletionNotices = ConcurrentLinkedQueue<LxrTaskCompletionNotification>()
+  @Volatile private var completionListener: ((LxrTaskCompletionNotification) -> Unit)? = null
   private val _activities = MutableStateFlow<List<LxrActivityRecord>>(emptyList())
   val activities: StateFlow<List<LxrActivityRecord>> = _activities.asStateFlow()
+
+  fun setCompletionListener(listener: ((LxrTaskCompletionNotification) -> Unit)?) {
+    completionListener = listener
+  }
+
+  fun drainPendingCompletionNotices(): List<LxrTaskCompletionNotification> {
+    val out = mutableListOf<LxrTaskCompletionNotification>()
+    while (true) {
+      val item = pendingCompletionNotices.poll() ?: break
+      out.add(item)
+    }
+    return out
+  }
+
+  fun requeueCompletionNotice(notice: LxrTaskCompletionNotification) {
+    if (pendingCompletionNotices.none { it.taskId == notice.taskId }) {
+      pendingCompletionNotices.add(notice)
+    }
+  }
+
+  fun pendingCompletionNoticeCount(): Int = pendingCompletionNotices.size
+
+  fun emitExternalCompletionNotice(
+    ctx: Context,
+    taskId: String,
+    command: String,
+    targetApp: String,
+    status: LxrBackgroundTaskStatus,
+    headlineBn: String,
+    detailBn: String,
+  ): Boolean {
+    if (!notifiedTaskIds.add(taskId)) return false
+    val notice =
+      LxrTaskCompletionNotification(
+        taskId = taskId,
+        command = command,
+        targetApp = targetApp,
+        status = status,
+        headlineBn = headlineBn,
+        detailBn = detailBn,
+      )
+    appendMirrorLog(ctx, "NOTIFY [$taskId] ($targetApp): $headlineBn")
+    val listener = completionListener
+    if (listener != null) {
+      runCatching { listener.invoke(notice) }
+        .onFailure { requeueCompletionNotice(notice) }
+    } else {
+      requeueCompletionNotice(notice)
+    }
+    return true
+  }
 
   private fun stateFile(ctx: Context): File = File(ctx.applicationContext.filesDir, STATE_FILE_NAME)
 
@@ -400,6 +466,10 @@ object LxrBackgroundTaskManager {
     synchronized(lock) {
       _activities.value = emptyList()
       pendingJobExecutors.clear()
+      asyncTrackedTaskIds.clear()
+      notifiedTaskIds.clear()
+      pendingCompletionNotices.clear()
+      completionListener = null
       runCatching { stateFile(ctx).delete() }
     }
   }
@@ -471,6 +541,7 @@ object LxrBackgroundTaskManager {
     actionsCompleted: List<String> = emptyList(),
     candidateFiles: List<String> = emptyList(),
     expectGeneratedFile: Boolean = false,
+    notifyOnCompletion: Boolean = false,
   ): LxrActivityRecord {
     ensureLoaded(ctx)
     val existing =
@@ -519,6 +590,31 @@ object LxrBackgroundTaskManager {
       ctx,
       "${finalized.status.name} [${finalized.taskId}] (${finalized.targetApp}): ${finalized.command} -> ${finalized.verificationNote}",
     )
+    val wasAsyncTracked = asyncTrackedTaskIds.remove(taskId)
+    if (notifyOnCompletion || wasAsyncTracked) {
+      val cleanOut = rawOutput.replace('\n', ' ').trim().take(240)
+      val filesSuffix =
+        if (finalized.generatedFiles.isNotEmpty()) " ফাইল: ${finalized.generatedFiles.joinToString(", ")}।"
+        else ""
+      val headlineBn =
+        when (finalized.status) {
+          LxrBackgroundTaskStatus.FAILED ->
+            "বস, ${finalized.targetApp}-এর কাজটি (${finalized.command}) ব্যর্থ হয়েছে: ${finalized.errorDetails ?: cleanOut}"
+          LxrBackgroundTaskStatus.PARTIALLY_COMPLETED ->
+            "বস, ${finalized.targetApp}-এর কাজটি (${finalized.command}) আংশিক সম্পন্ন হয়েছে। $cleanOut$filesSuffix"
+          else ->
+            "বস, ${finalized.targetApp}-এর কাজটি (${finalized.command}) সম্পন্ন হয়েছে। $cleanOut$filesSuffix"
+        }
+      emitExternalCompletionNotice(
+        ctx = ctx,
+        taskId = finalized.taskId,
+        command = finalized.command,
+        targetApp = finalized.targetApp,
+        status = finalized.status,
+        headlineBn = headlineBn.trim(),
+        detailBn = rawOutput.take(500),
+      )
+    }
     return finalized
   }
 
@@ -626,6 +722,7 @@ object LxrBackgroundTaskManager {
         dependsOnTaskId = dependsOnTaskId,
         dedupKey = dedupKey,
       )
+    asyncTrackedTaskIds.add(rec.taskId)
     if (executor != null) {
       pendingJobExecutors[rec.taskId] = executor
     }

@@ -29,10 +29,14 @@ data class ReferenceVoiceAnalysis(
   val amplitudeBins: List<Float>,
   val pitchContourNorm: List<Float>,
   val decodedFromDeviceMedia: Boolean,
+  val voiceEnergyPercent: Int = 78,
+  val speechRhythmScore: Int = 86,
+  val speechRhythmLabelBn: String = "সাবলীল প্রাণবন্ত ছন্দ (Natural Warm Cadence)",
 ) {
   fun summaryBn(): String =
     "রেফারেন্স ($sourceName • ${String.format("%.1f", durationSec)}s): Avg F0=${avgPitchHz.toInt()} Hz " +
       "(${minPitchHz.toInt()}–${maxPitchHz.toInt()} Hz) | " +
+      "Energy ${voiceEnergyPercent}% • Rhythm ${speechRhythmScore}% | " +
       "Low ${(lowBandEnergy * 100).toInt()}% • Mid ${(midBandEnergy * 100).toInt()}% • High ${(highBandEnergy * 100).toInt()}%"
 }
 
@@ -77,6 +81,9 @@ object LxrReferenceVoiceAnalyzer {
       amplitudeBins = PREMEASURED_AMPLITUDE_BINS,
       pitchContourNorm = PREMEASURED_PITCH_NORM,
       decodedFromDeviceMedia = false,
+      voiceEnergyPercent = 76,
+      speechRhythmScore = 88,
+      speechRhythmLabelBn = "সাবলীল প্রাণবন্ত ছন্দ (Natural Warm Cadence)",
     )
 
   fun analyzeReferenceVoice(ctx: Context): ReferenceVoiceAnalysis {
@@ -255,6 +262,25 @@ object LxrReferenceVoiceAnalyzer {
     val minF0 = pitches.minOrNull() ?: 99.4f
     val maxF0 = pitches.maxOrNull() ?: 363.6f
 
+    val activeMeanAmp =
+      ampBins.filter { it >= 0.16f }.let { if (it.isEmpty()) 0.45f else it.average().toFloat() }
+    val energyPercent = (activeMeanAmp * 112f).toInt().coerceIn(25, 99)
+    val deltaAvg =
+      if (ampBins.size >= 2) {
+        ampBins.zipWithNext { a, b -> kotlin.math.abs(a - b) }.average().toFloat()
+      } else {
+        0.12f
+      }
+    val silRatio = (silentBins.toFloat() / binCount.toFloat()).coerceIn(0f, 1f)
+    val pauseQuality = (1f - kotlin.math.abs(silRatio - 0.12f) * 2.1f).coerceIn(0.2f, 1f)
+    val rhythmScore = ((deltaAvg * 240f) + (pauseQuality * 46f)).toInt().coerceIn(55, 98)
+    val rhythmLabel =
+      when {
+        rhythmScore >= 82 -> "সাবলীল প্রাণবন্ত ছন্দ (Natural Warm Cadence)"
+        rhythmScore >= 68 -> "সুষম শান্ত ছন্দ (Steady Clear Flow)"
+        else -> "ধীর ও কোমল ছন্দ (Calm Soft Narration)"
+      }
+
     return ReferenceVoiceAnalysis(
       sourceName = "best_voice_over_lxr.mp3",
       durationSec = durationSec,
@@ -262,13 +288,16 @@ object LxrReferenceVoiceAnalyzer {
       avgPitchHz = avgF0,
       minPitchHz = minF0,
       maxPitchHz = maxF0,
-      silenceRatio = (silentBins.toFloat() / binCount.toFloat()).coerceIn(0f, 1f),
+      silenceRatio = silRatio,
       lowBandEnergy = (lowE / totalE).toFloat().coerceIn(0.05f, 0.85f),
       midBandEnergy = (midE / totalE).toFloat().coerceIn(0.10f, 0.85f),
       highBandEnergy = (highE / totalE).toFloat().coerceIn(0.05f, 0.85f),
       amplitudeBins = ampBins,
       pitchContourNorm = pitchBins,
       decodedFromDeviceMedia = decodedFromDeviceMedia,
+      voiceEnergyPercent = energyPercent,
+      speechRhythmScore = rhythmScore,
+      speechRhythmLabelBn = rhythmLabel,
     )
   }
 

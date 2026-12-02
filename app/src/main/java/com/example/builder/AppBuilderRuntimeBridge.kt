@@ -3,6 +3,8 @@ package com.example.builder
 import android.content.Context
 import android.util.Log
 import com.example.service.Keep
+import com.example.service.LxrBackgroundTaskManager
+import com.example.service.LxrBackgroundTaskStatus
 import com.example.service.RiyaAccessibilityService
 import com.example.service.RiyaRuntimeBridge
 import com.example.service.RiyaVoiceManager
@@ -430,10 +432,21 @@ object AppBuilderRuntimeBridge {
 
     if (narrateByVoice) {
       val kb = (verified.sizeBytes / 1024).coerceAtLeast(1)
-      safeSpeak(
-        ctx,
-        "অভিনন্দন বস! ${updated.name} অ্যাপটির APK সফলভাবে তৈরি ও যাচাই হয়ে গেছে, সাইজ $kb কিলোবাইট। ফাইলটি রাখা হয়েছে ডাউনলোড ফোল্ডারের LXR-AppBuilder/${updated.slug} এবং $savedDownload-এ। আপনি চাইলে এখনই ইনস্টল করতে পারেন।",
+      val doneMsg =
+        "অভিনন্দন বস! ${updated.name} অ্যাপটির APK সফলভাবে তৈরি ও যাচাই হয়ে গেছে, সাইজ $kb কিলোবাইট। ফাইলটি রাখা হয়েছে ডাউনলোড ফোল্ডারের LXR-AppBuilder/${updated.slug} এবং $savedDownload-এ। তুমি চাইলে এখনই ইনস্টল করতে পারো।"
+      val liveActive = com.example.data.RiyaState.live?.isReady() == true
+      LxrBackgroundTaskManager.emitExternalCompletionNotice(
+        ctx = ctx,
+        taskId = "appbuild_${updated.id}_${System.currentTimeMillis()}",
+        command = "build_android_app",
+        targetApp = updated.name,
+        status = LxrBackgroundTaskStatus.COMPLETED,
+        headlineBn = doneMsg,
+        detailBn = "APK: ${verified.apkFileName} ($kb KB), Path: $savedDownload",
       )
+      if (!liveActive) {
+        safeSpeak(ctx, doneMsg)
+      }
     }
   }
 
@@ -492,7 +505,20 @@ object AppBuilderRuntimeBridge {
       delay(1200L)
       dispatchAndMonitorTermuxLoop(ctx, repo, updated, narrateByVoice, attempt + 1)
     } else if (narrateByVoice) {
-      safeSpeak(ctx, "বস, Termux বিল্ডে ত্রুটি হয়েছে: ${diagnosis.rootCauseBn}। ${diagnosis.suggestedFixBn}")
+      val failMsg = "বস, Termux বিল্ডে ত্রুটি হয়েছে: ${diagnosis.rootCauseBn}। ${diagnosis.suggestedFixBn}"
+      val liveActive = com.example.data.RiyaState.live?.isReady() == true
+      LxrBackgroundTaskManager.emitExternalCompletionNotice(
+        ctx = ctx,
+        taskId = "appbuild_fail_${updated.id}_${System.currentTimeMillis()}",
+        command = "build_android_app",
+        targetApp = updated.name,
+        status = LxrBackgroundTaskStatus.FAILED,
+        headlineBn = failMsg,
+        detailBn = failMsg,
+      )
+      if (!liveActive) {
+        safeSpeak(ctx, failMsg)
+      }
     }
   }
 

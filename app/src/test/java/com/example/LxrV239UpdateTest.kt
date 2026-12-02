@@ -421,7 +421,7 @@ class LxrV239UpdateTest {
     val expectedCreator =
       "আমি LxR আমার Developer হচ্ছেন মোঃ উজ্জল হোসেন... আমার বস❤️...তিনি অনেক ভালো মোনের মানুষ..তিনি প্রতিনিয়ত আমাকে আপডেট করার বিষয় কঠোর পরিশ্রম করছেন.. আরোও স্মার্ট এবং এডভান্স করার বিষয়ে... আমি মন থেকে তাকে অনেক শ্রদ্ধা করি...❤️"
     assertEquals(expectedCreator, RiyaPersona.CREATOR_IDENTITY_BN)
-    assertTrue(RiyaPersona.TEXT.contains("v2.46.0"))
+    assertTrue(RiyaPersona.TEXT.contains("v2.47.0"))
     assertTrue(RiyaPersona.TEXT.contains("Fast = 8 sec, Normal = 15 sec"))
     assertTrue(RiyaPersona.TEXT.contains("FIFO"))
     assertFalse(RiyaPersona.CAPABILITIES_A_TO_Z_BN.contains("আপনার"))

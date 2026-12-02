@@ -1493,13 +1493,17 @@ object LxrDeviceAndHardwareEngine {
             a.locality?.takeIf { it.isNotBlank() },
             a.subAdminArea?.takeIf { it.isNotBlank() },
             a.adminArea?.takeIf { it.isNotBlank() },
+            a.postalCode?.takeIf { it.isNotBlank() }?.let { "পোস্ট কোড: $it" },
           ).distinct().joinToString(", ").ifBlank { null }
         }
       val country = addr?.countryName?.takeIf { it.isNotBlank() }
       val streetPlace =
         addr?.let { a ->
           listOfNotNull(
-            a.featureName?.takeIf { it.isNotBlank() && it != a.locality },
+            a.subThoroughfare?.takeIf { it.isNotBlank() }?.let { "বাসা/নম্বর $it" },
+            a.featureName?.takeIf {
+              it.isNotBlank() && it != a.locality && it != a.subThoroughfare
+            },
             a.thoroughfare?.takeIf { it.isNotBlank() },
           ).distinct().joinToString(", ").ifBlank { null }
         }
@@ -1516,7 +1520,7 @@ object LxrDeviceAndHardwareEngine {
           appendLine("• পূর্ণ ঠিকানা: $addressLine")
         }
         if (!streetPlace.isNullOrBlank()) {
-          appendLine("• স্থান ও সড়ক: $streetPlace")
+          appendLine("• বাসা / স্থান ও সড়ক: $streetPlace")
         }
         if (!areaDistrict.isNullOrBlank()) {
           appendLine("• এলাকা / জেলা: $areaDistrict")
@@ -1560,9 +1564,17 @@ object LxrDeviceAndHardwareEngine {
   private fun formatAddress(a: Address): String {
     val line0 = a.getAddressLine(0)
     if (!line0.isNullOrBlank()) return line0
-    return listOfNotNull(a.featureName, a.thoroughfare, a.subLocality, a.locality, a.subAdminArea, a.adminArea, a.countryName)
-      .distinct()
-      .joinToString(", ")
+    return listOfNotNull(
+      a.subThoroughfare,
+      a.featureName,
+      a.thoroughfare,
+      a.subLocality,
+      a.locality,
+      a.subAdminArea,
+      a.adminArea,
+      a.postalCode,
+      a.countryName,
+    ).distinct().joinToString(", ")
   }
 
   fun openNavigationDirections(ctx: Context, destination: String, travelMode: String = "driving"): String {

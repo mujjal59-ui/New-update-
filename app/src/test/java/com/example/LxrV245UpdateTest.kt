@@ -66,7 +66,7 @@ class LxrV245UpdateTest {
       assertEquals(1600, prof.micChunkBytes)
       assertTrue(prof.toSummaryBn().contains("Mic=1600B(0.10s/50ms)"))
     }
-    assertTrue(RiyaPersona.TEXT.contains("v2.46.0"))
+    assertTrue(RiyaPersona.TEXT.contains("v2.47.0"))
     assertTrue(RiyaPersona.TEXT.contains("৬৪ MB") || RiyaPersona.TEXT.contains("64 MB"))
   }
 

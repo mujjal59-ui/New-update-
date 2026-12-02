@@ -151,6 +151,42 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+object LxrDisplayRefreshHelper {
+  data class DisplayModeInfo(
+    val modeId: Int,
+    val physicalWidth: Int,
+    val physicalHeight: Int,
+    val refreshRate: Float,
+  )
+
+  fun selectTargetDisplayMode(
+    modes: List<DisplayModeInfo>,
+    currentMode: DisplayModeInfo?,
+    highRefreshActive: Boolean,
+  ): DisplayModeInfo? {
+    if (modes.isEmpty()) return null
+    val sameResModes =
+      if (currentMode != null && currentMode.physicalWidth > 0 && currentMode.physicalHeight > 0) {
+        modes
+          .filter {
+            it.physicalWidth == currentMode.physicalWidth &&
+              it.physicalHeight == currentMode.physicalHeight
+          }
+          .ifEmpty { modes }
+      } else {
+        modes
+      }
+    return if (highRefreshActive) {
+      sameResModes.maxWithOrNull(
+        compareBy<DisplayModeInfo> { if (it.refreshRate >= 90f) 1 else 0 }
+          .thenBy { it.refreshRate }
+      )
+    } else {
+      sameResModes.minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
+    }
+  }
+}
+
 class MainActivity : ComponentActivity() {
   override fun onUserLeaveHint() {
     super.onUserLeaveHint()
@@ -200,8 +236,9 @@ class MainActivity : ComponentActivity() {
       val running by RiyaState.running.collectAsState()
       val camOn by RiyaState.visionCameraActive.collectAsState()
       var splashActive by remember { mutableStateOf(true) }
-      LaunchedEffect(splashActive, running, camOn) {
-        requestDynamicRefreshRateMode(highRefreshActive = splashActive || running || camOn)
+      var activeSubUi by remember { mutableStateOf(false) }
+      LaunchedEffect(splashActive, running, camOn, activeSubUi) {
+        requestDynamicRefreshRateMode(highRefreshActive = splashActive || running || camOn || activeSubUi)
       }
       DisposableEffect(lifecycleOwner) {
         val observer = LifecycleEventObserver { _, event ->
@@ -221,6 +258,7 @@ class MainActivity : ComponentActivity() {
         RiyaApp(
           showSplash = splashActive,
           onSplashFinished = { splashActive = false },
+          onActiveUiChanged = { activeSubUi = it },
         )
       }
     }
@@ -232,16 +270,32 @@ class MainActivity : ComponentActivity() {
       val display =
         if (Build.VERSION.SDK_INT >= 30) this.display ?: dm?.getDisplay(Display.DEFAULT_DISPLAY)
         else dm?.getDisplay(Display.DEFAULT_DISPLAY)
-      val modes = display?.supportedModes.orEmpty()
-      val targetMode =
-        if (highRefreshActive) {
-          modes.maxWithOrNull(
-            compareBy<Display.Mode> { if (it.refreshRate >= 90f) 1 else 0 }
-              .thenBy { it.refreshRate }
+      val rawModes = display?.supportedModes.orEmpty()
+      val currentRaw = display?.mode
+      val mappedModes =
+        rawModes.map {
+          LxrDisplayRefreshHelper.DisplayModeInfo(
+            modeId = it.modeId,
+            physicalWidth = it.physicalWidth,
+            physicalHeight = it.physicalHeight,
+            refreshRate = it.refreshRate,
           )
-        } else {
-          modes.minByOrNull { kotlin.math.abs(it.refreshRate - 60f) }
         }
+      val currentMapped =
+        currentRaw?.let {
+          LxrDisplayRefreshHelper.DisplayModeInfo(
+            modeId = it.modeId,
+            physicalWidth = it.physicalWidth,
+            physicalHeight = it.physicalHeight,
+            refreshRate = it.refreshRate,
+          )
+        }
+      val targetMode =
+        LxrDisplayRefreshHelper.selectTargetDisplayMode(
+          modes = mappedModes,
+          currentMode = currentMapped,
+          highRefreshActive = highRefreshActive,
+        )
       val lp = window.attributes
       var changed = false
       if (targetMode != null && lp.preferredDisplayModeId != targetMode.modeId) {
@@ -300,6 +354,7 @@ private fun launchPkg(c: Context, vararg pkgs: String) {
 fun RiyaApp(
   showSplash: Boolean = false,
   onSplashFinished: () -> Unit = {},
+  onActiveUiChanged: (Boolean) -> Unit = {},
 ) {
   val ctx = LocalContext.current
   val prefs = remember { RiyaPreferences(ctx) }
@@ -309,6 +364,10 @@ fun RiyaApp(
   var menu by remember { mutableStateOf(false) }
   var chat by remember { mutableStateOf(false) }
   val camOn by RiyaState.visionCameraActive.collectAsState()
+
+  LaunchedEffect(page, menu, chat) {
+    onActiveUiChanged(page != "home" || menu || chat)
+  }
 
   LaunchedEffect(Unit) {
     RiyaState.homeThemeIndex.value = Store.design(ctx)
