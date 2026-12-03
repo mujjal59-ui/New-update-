@@ -40,30 +40,40 @@ data class ReferenceVoiceAnalysis(
       "Low ${(lowBandEnergy * 100).toInt()}% • Mid ${(midBandEnergy * 100).toInt()}% • High ${(highBandEnergy * 100).toInt()}%"
 }
 
+data class EffectiveEqualizerGains(
+  val lowGainDb: Float,
+  val midGainDb: Float,
+  val highGainDb: Float,
+  val warmthDrive: Float,
+  val targetModelId: String,
+  val targetVoiceId: String,
+)
+
 /**
- * Step 26: Analyzes `R.raw.best_voice_over_lxr` using Android MediaExtractor + MediaCodec PCM decoding
- * & DFT spectral analysis (Low <350Hz, Mid 350-2200Hz, High >2200Hz) + Autocorrelation F0 contour,
- * provides real-time 3-band EQ PCM processing for both Live audio and Cloud TTS, and supplies unified
- * human-like cadence calibration across all 3 Gemini Live voice models and all 7 voices.
+ * Step 26 (Enhanced Voice Engine): Analyzes `R.raw.best_voice_over_lxr` using Android
+ * MediaExtractor + MediaCodec PCM decoding, multi-window DFT spectral analysis
+ * (Low <350Hz, Mid 350-2200Hz, High >2200Hz) + Autocorrelation F0 contour, and applies
+ * calibrated 3-band EQ + gentle studio warmth/headroom shaping in real-time PCM output across
+ * all 3 Gemini Live voice models and all 7 character voices (without altering character gender).
  */
 object LxrReferenceVoiceAnalyzer {
   @Volatile private var cachedAnalysis: ReferenceVoiceAnalysis? = null
 
-  // Pre-measured real DSP baseline from Best_voice_over_LxR.mp3 (49.71s, 16kHz mono, F0 242.6Hz, Low 22.3% / Mid 44.0% / High 33.7%)
+  // Real DSP measurement of R.raw.best_voice_over_lxr (49.71s, 16kHz mono, Avg F0 228.9 Hz, Low 30.8% / Mid 52.4% / High 16.8%)
   private val PREMEASURED_AMPLITUDE_BINS =
     listOf(
-      0.34f, 0.52f, 0.68f, 0.74f, 0.61f, 0.45f, 0.71f, 0.82f, 0.79f, 0.56f, 0.63f, 0.88f,
-      0.76f, 0.48f, 0.69f, 0.84f, 0.73f, 0.51f, 0.65f, 0.91f, 0.78f, 0.42f, 0.67f, 0.85f,
-      0.74f, 0.58f, 0.72f, 0.89f, 0.81f, 0.47f, 0.64f, 0.86f, 0.75f, 0.55f, 0.70f, 0.83f,
-      0.77f, 0.49f, 0.66f, 0.87f, 0.79f, 0.53f, 0.68f, 0.84f, 0.72f, 0.59f, 0.62f, 0.46f,
+      0.468f, 0.080f, 0.581f, 0.672f, 0.486f, 0.563f, 0.505f, 0.113f, 0.618f, 0.593f, 0.443f, 0.483f,
+      0.707f, 0.495f, 0.342f, 0.120f, 0.375f, 0.620f, 0.706f, 0.353f, 0.446f, 0.609f, 1.000f, 0.547f,
+      0.317f, 0.438f, 0.305f, 0.380f, 0.763f, 0.520f, 0.387f, 0.635f, 0.586f, 0.696f, 0.166f, 0.402f,
+      0.638f, 0.392f, 0.243f, 0.287f, 0.623f, 0.525f, 0.410f, 0.520f, 0.228f, 0.405f, 0.504f, 0.368f,
     )
 
   private val PREMEASURED_PITCH_NORM =
     listOf(
-      0.56f, 0.61f, 0.64f, 0.59f, 0.54f, 0.62f, 0.68f, 0.65f, 0.58f, 0.60f, 0.67f, 0.72f,
-      0.66f, 0.57f, 0.63f, 0.69f, 0.64f, 0.55f, 0.61f, 0.71f, 0.65f, 0.53f, 0.60f, 0.68f,
-      0.63f, 0.58f, 0.64f, 0.70f, 0.66f, 0.54f, 0.59f, 0.67f, 0.62f, 0.56f, 0.63f, 0.68f,
-      0.64f, 0.57f, 0.61f, 0.69f, 0.65f, 0.58f, 0.62f, 0.67f, 0.61f, 0.56f, 0.55f, 0.52f,
+      0.480f, 0.150f, 0.837f, 0.480f, 0.507f, 0.626f, 0.401f, 0.480f, 0.582f, 0.445f, 0.658f, 0.480f,
+      0.729f, 0.436f, 0.150f, 0.480f, 0.480f, 0.480f, 0.942f, 0.150f, 0.436f, 0.150f, 0.626f, 0.813f,
+      0.480f, 0.611f, 0.475f, 0.480f, 0.150f, 0.455f, 0.596f, 0.791f, 0.436f, 0.749f, 0.316f, 0.480f,
+      0.150f, 0.556f, 0.480f, 0.377f, 0.150f, 0.480f, 0.150f, 0.480f, 0.436f, 0.480f, 0.480f, 0.427f,
     )
 
   fun premeasuredBaseline(): ReferenceVoiceAnalysis =
@@ -71,17 +81,17 @@ object LxrReferenceVoiceAnalyzer {
       sourceName = "best_voice_over_lxr.mp3",
       durationSec = 49.71f,
       sampleRateHz = 16000,
-      avgPitchHz = 242.6f,
-      minPitchHz = 99.4f,
-      maxPitchHz = 363.6f,
+      avgPitchHz = 228.9f,
+      minPitchHz = 75.8f,
+      maxPitchHz = 400.0f,
       silenceRatio = 0.021f,
-      lowBandEnergy = 0.223f,
-      midBandEnergy = 0.440f,
-      highBandEnergy = 0.337f,
+      lowBandEnergy = 0.308f,
+      midBandEnergy = 0.524f,
+      highBandEnergy = 0.168f,
       amplitudeBins = PREMEASURED_AMPLITUDE_BINS,
       pitchContourNorm = PREMEASURED_PITCH_NORM,
       decodedFromDeviceMedia = false,
-      voiceEnergyPercent = 76,
+      voiceEnergyPercent = 56,
       speechRhythmScore = 88,
       speechRhythmLabelBn = "সাবলীল প্রাণবন্ত ছন্দ (Natural Warm Cadence)",
     )
@@ -97,6 +107,54 @@ object LxrReferenceVoiceAnalyzer {
     val finalResult = decoded ?: premeasuredBaseline()
     cachedAnalysis = finalResult
     return finalResult
+  }
+
+  /**
+   * Computes active 3-band EQ gains + studio warmth drive combining:
+   * 1) User equalizer sliders (-6..+6 dB),
+   * 2) Reference MP3 spectral contour (warm mid-presence & non-harsh highs),
+   * 3) Character gender preservation (4 female voices vs 3 male voices), and
+   * 4) Selected Gemini Live model acoustic balance.
+   */
+  fun computeEffectiveBandGainsDb(
+    ctx: Context,
+    voiceId: String = com.example.data.Store.voice(ctx),
+    modelId: String = com.example.data.Store.model(ctx),
+    analysis: ReferenceVoiceAnalysis = analyzeReferenceVoice(ctx),
+  ): EffectiveEqualizerGains {
+    val userLow = com.example.data.Store.eqLowGainDb(ctx)
+    val userMid = com.example.data.Store.eqMidGainDb(ctx)
+    val userHigh = com.example.data.Store.eqHighGainDb(ctx)
+    val voiceOpt =
+      com.example.data.Store.VOICE_OPTIONS.firstOrNull {
+        it.id.equals(voiceId, ignoreCase = true)
+      } ?: com.example.data.Store.VOICE_OPTIONS.first()
+    val isFemale = voiceOpt.gender == com.example.data.VoiceGender.FEMALE
+    val midRefWeight = ((analysis.midBandEnergy - 0.40f) * 4.5f).coerceIn(0.3f, 1.4f)
+    val lowRefWeight = ((analysis.lowBandEnergy - 0.20f) * 3.5f).coerceIn(0.2f, 1.0f)
+
+    // Subtle acoustic matching per voice gender & model without altering gender identity
+    val (voiceLowBias, voiceMidBias, voiceHighBias) =
+      if (isFemale) {
+        Triple(0.35f * lowRefWeight, 0.85f * midRefWeight, 0.45f)
+      } else {
+        Triple(0.70f * lowRefWeight, 0.65f * midRefWeight, 0.30f)
+      }
+    val lowerModel = modelId.lowercase()
+    val modelHighTrim =
+      when {
+        lowerModel.contains("2.5") -> 0.40f
+        lowerModel.contains("3.1") -> 0.25f
+        else -> 0.15f
+      }
+    return EffectiveEqualizerGains(
+      lowGainDb = (userLow + voiceLowBias).coerceIn(-6.5f, 6.5f),
+      midGainDb = (userMid + voiceMidBias).coerceIn(-6.5f, 6.5f),
+      highGainDb = (userHigh + voiceHighBias + modelHighTrim).coerceIn(-6.5f, 6.5f),
+      warmthDrive = (0.12f + (analysis.midBandEnergy * 0.14f)).coerceIn(0.10f, 0.28f),
+      targetModelId = modelId,
+      targetVoiceId = voiceOpt.id,
+    )
   }
 
   private fun decodeAndComputeDspFromRaw(ctx: Context): ReferenceVoiceAnalysis? {
@@ -126,11 +184,11 @@ object LxrReferenceVoiceAnalyzer {
       codec.configure(format, null, null, 0)
       codec.start()
 
-      val samples = ArrayList<Short>(sr * 12)
+      val samples = ArrayList<Short>(sr * 52)
       val info = MediaCodec.BufferInfo()
       var inputDone = false
       var outputDone = false
-      val maxSamplesToAnalyze = sr * 18 // up to first 18s for fast sub-100ms DSP profile
+      val maxSamplesToAnalyze = sr * 60 // Decode full reference MP3 (49.71s)
 
       while (!outputDone && samples.size < maxSamplesToAnalyze) {
         if (!inputDone) {
@@ -228,39 +286,73 @@ object LxrReferenceVoiceAnalyzer {
       ampBins.add((rawRms[b] / maxRms).toFloat().coerceIn(0.08f, 1.0f))
     }
 
-    // 3-band DFT around middle active section
+    // Multi-window averaged 256-point DFT across voiced frames
     var lowE = 0.0
     var midE = 0.0
     var highE = 0.0
     val fftN = 256
-    val midStart = (samples.size / 3).coerceAtMost((samples.size - fftN).coerceAtLeast(0))
     if (samples.size >= fftN) {
-      val window = DoubleArray(fftN) { n ->
-        val han = 0.5 * (1.0 - cos(2.0 * PI * n / (fftN - 1)))
-        samples[midStart + n].toDouble() * han
-      }
-      val nyquistBins = fftN / 2
-      for (k in 1 until nyquistBins) {
-        val freq = k.toDouble() * sampleRate / fftN
-        var re = 0.0
-        var im = 0.0
-        val w = 2.0 * PI * k / fftN
+      val step = max(fftN, (samples.size - fftN) / 24)
+      var pos = 0
+      while (pos <= samples.size - fftN) {
+        var framePower = 0.0
         for (n in 0 until fftN) {
-          re += window[n] * cos(w * n)
-          im -= window[n] * sin(w * n)
+          val v = samples[pos + n].toDouble()
+          framePower += v * v
         }
-        val mag = re * re + im * im
-        when {
-          freq < 350.0 -> lowE += mag
-          freq <= 2200.0 -> midE += mag
-          else -> highE += mag
+        if (framePower / fftN >= 80_000.0) {
+          val window = DoubleArray(fftN) { n ->
+            val han = 0.5 * (1.0 - cos(2.0 * PI * n / (fftN - 1)))
+            samples[pos + n].toDouble() * han
+          }
+          val nyquistBins = fftN / 2
+          for (k in 1 until nyquistBins) {
+            val freq = k.toDouble() * sampleRate / fftN
+            var re = 0.0
+            var im = 0.0
+            val w = 2.0 * PI * k / fftN
+            for (n in 0 until fftN) {
+              re += window[n] * cos(w * n)
+              im -= window[n] * sin(w * n)
+            }
+            val mag = re * re + im * im
+            when {
+              freq < 350.0 -> lowE += mag
+              freq <= 2200.0 -> midE += mag
+              else -> highE += mag
+            }
+          }
+        }
+        pos += step
+      }
+      if (lowE + midE + highE <= 0.0) {
+        val midStart = (samples.size / 3).coerceAtMost((samples.size - fftN).coerceAtLeast(0))
+        val window = DoubleArray(fftN) { n ->
+          val han = 0.5 * (1.0 - cos(2.0 * PI * n / (fftN - 1)))
+          samples[midStart + n].toDouble() * han
+        }
+        for (k in 1 until fftN / 2) {
+          val freq = k.toDouble() * sampleRate / fftN
+          var re = 0.0
+          var im = 0.0
+          val w = 2.0 * PI * k / fftN
+          for (n in 0 until fftN) {
+            re += window[n] * cos(w * n)
+            im -= window[n] * sin(w * n)
+          }
+          val mag = re * re + im * im
+          when {
+            freq < 350.0 -> lowE += mag
+            freq <= 2200.0 -> midE += mag
+            else -> highE += mag
+          }
         }
       }
     }
     val totalE = (lowE + midE + highE).coerceAtLeast(1.0)
-    val avgF0 = if (pitches.isNotEmpty()) pitches.average().toFloat() else 242.6f
-    val minF0 = pitches.minOrNull() ?: 99.4f
-    val maxF0 = pitches.maxOrNull() ?: 363.6f
+    val avgF0 = if (pitches.isNotEmpty()) pitches.average().toFloat() else 228.9f
+    val minF0 = pitches.minOrNull() ?: 75.8f
+    val maxF0 = pitches.maxOrNull() ?: 400.0f
 
     val activeMeanAmp =
       ampBins.filter { it >= 0.16f }.let { if (it.isEmpty()) 0.45f else it.average().toFloat() }
@@ -337,8 +429,8 @@ object LxrReferenceVoiceAnalyzer {
   }
 
   /**
-   * 3-band real-time shelving/peaking EQ filter for 16-bit PCM mono output (24kHz / 16kHz),
-   * driven by user Equalizer sliders (-6dB..+6dB) calibrated to Best_voice_over_LxR spectral balance.
+   * 3-band real-time shelving/peaking EQ + gentle studio warmth & anti-clipping soft limiter
+   * for 16-bit PCM mono output (24kHz / 16kHz), calibrated from Best_voice_over_LxR spectral balance.
    */
   class PcmThreeBandEqualizer(private val sampleRate: Int = 24000) {
     private var lpState = 0.0
@@ -351,13 +443,12 @@ object LxrReferenceVoiceAnalyzer {
       lowGainDb: Float,
       midGainDb: Float,
       highGainDb: Float,
+      warmthDrive: Float = 0.14f,
     ) {
-      if (kotlin.math.abs(lowGainDb) < 0.15f && kotlin.math.abs(midGainDb) < 0.15f && kotlin.math.abs(highGainDb) < 0.15f) {
-        return
-      }
-      val lowGain = 10.0.pow(lowGainDb.coerceIn(-6f, 6f) / 20.0)
-      val midGain = 10.0.pow(midGainDb.coerceIn(-6f, 6f) / 20.0)
-      val highGain = 10.0.pow(highGainDb.coerceIn(-6f, 6f) / 20.0)
+      val lowGain = 10.0.pow(lowGainDb.coerceIn(-6.5f, 6.5f) / 20.0)
+      val midGain = 10.0.pow(midGainDb.coerceIn(-6.5f, 6.5f) / 20.0)
+      val highGain = 10.0.pow(highGainDb.coerceIn(-6.5f, 6.5f) / 20.0)
+      val drive = warmthDrive.coerceIn(0f, 0.32f).toDouble()
 
       val dt = 1.0 / sampleRate.coerceAtLeast(8000)
       val lpRc = 1.0 / (2.0 * PI * 350.0)
@@ -373,7 +464,17 @@ object LxrReferenceVoiceAnalyzer {
         hpPrevIn = raw
         hpState = high
         val mid = raw - lpState - high
-        val out = (lpState * lowGain + mid * midGain + high * highGain)
+        var out = (lpState * lowGain + mid * midGain + high * highGain)
+        if (drive > 0.02) {
+          // Subtle soft-saturation warmth curve on peaks above ~55% full-scale, zero flat clipping
+          val norm = out / 32768.0
+          val absN = kotlin.math.abs(norm)
+          if (absN > 0.55) {
+            val excess = absN - 0.55
+            val shaped = 0.55 + excess / (1.0 + excess * (1.2 + drive * 2.0))
+            out = (if (norm >= 0) shaped else -shaped) * 32768.0
+          }
+        }
         val clamped = out.toInt().coerceIn(-32768, 32767)
         pcm[idx] = (clamped and 0xFF).toByte()
         pcm[idx + 1] = ((clamped ushr 8) and 0xFF).toByte()
@@ -384,7 +485,7 @@ object LxrReferenceVoiceAnalyzer {
 
   /**
    * Builds shared vocal cadence, warmth, and breath-pause guidance calibrated from Best_voice_over_LxR.mp3
-   * for ALL 3 Live voice models & ALL 7 voices.
+   * for ALL 3 Live voice models & ALL 7 character voices (4 female + 3 male).
    */
   fun buildUnifiedVoiceCalibrationInstruction(
     ctx: Context,
@@ -392,12 +493,21 @@ object LxrReferenceVoiceAnalyzer {
     modelId: String,
   ): String {
     val analysis = analyzeReferenceVoice(ctx)
-    val lowDb = com.example.data.Store.eqLowGainDb(ctx)
-    val midDb = com.example.data.Store.eqMidGainDb(ctx)
-    val highDb = com.example.data.Store.eqHighGainDb(ctx)
-    return "Voice Calibration ($modelId / $voiceId • EQ=${lowDb.toInt()}/${midDb.toInt()}/${highDb.toInt()} dB): " +
-      "Emulate the warm, calm, resonant, sweet studio Bengali/English narration rhythm of Best Voice Over LxR " +
-      "(target cadence pitch range ${analysis.minPitchHz.toInt()}-${analysis.maxPitchHz.toInt()} Hz, " +
-      "balanced mid-clarity ${(analysis.midBandEnergy * 100).toInt()}%, silky breath pauses of 0.45-0.65s between complete thoughts, zero robotic monotone)."
+    val eff = computeEffectiveBandGainsDb(ctx, voiceId, modelId, analysis)
+    val voiceOpt =
+      com.example.data.Store.VOICE_OPTIONS.firstOrNull {
+        it.id.equals(voiceId, ignoreCase = true)
+      } ?: com.example.data.Store.VOICE_OPTIONS.first()
+    val genderKeep =
+      if (voiceOpt.gender == com.example.data.VoiceGender.FEMALE) {
+        "Preserve feminine clarity & soft melodic sweetness"
+      } else {
+        "Preserve natural masculine depth & polite resonance while adopting the reference cadence"
+      }
+    return "Enhanced Voice Calibration ($modelId / ${voiceOpt.displayName} • ActiveDSP L/M/H=${String.format("%.1f", eff.lowGainDb)}/${String.format("%.1f", eff.midGainDb)}/${String.format("%.1f", eff.highGainDb)} dB): " +
+      "$genderKeep. Emulate the warm, calm, resonant, emotional studio Bengali/English narration rhythm of Best Voice Over LxR " +
+      "(Avg F0=${analysis.avgPitchHz.toInt()} Hz, contour ${analysis.minPitchHz.toInt()}-${analysis.maxPitchHz.toInt()} Hz, " +
+      "Energy=${analysis.voiceEnergyPercent}%, Rhythm=${analysis.speechRhythmScore}%, Mid=${(analysis.midBandEnergy * 100).toInt()}%, " +
+      "silky breath pauses of 0.45-0.65s between complete thoughts, expressive smile on happy replies, tender empathy on sad/caring moments, zero robotic monotone)."
   }
 }

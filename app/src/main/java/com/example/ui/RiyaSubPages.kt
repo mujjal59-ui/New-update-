@@ -1228,6 +1228,27 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round),
             )
           }
+          // Active EQ-shaped spectral response curve over Low / Mid / High bands
+          val eqOffsets = listOf(eqLowDb, eqMidDb, eqHighDb)
+          val eqCurvePath = Path()
+          for (i in 0 until n) {
+            val frac = i.toFloat() / (n - 1).coerceAtLeast(1).toFloat()
+            val bandGainDb =
+              when {
+                frac < 0.35f -> eqOffsets[0]
+                frac < 0.72f -> eqOffsets[1]
+                else -> eqOffsets[2]
+              }
+            val eqNorm = (0.5f + bandGainDb / 14f).coerceIn(0.12f, 0.92f)
+            val ex = (i + 0.5f) * stepX
+            val ey = h - (eqNorm * (h * 0.80f)) - 4.dp.toPx()
+            if (i == 0) eqCurvePath.moveTo(ex, ey) else eqCurvePath.lineTo(ex, ey)
+          }
+          drawPath(
+            path = eqCurvePath,
+            color = Color(0xFFFFD166).copy(alpha = 0.80f),
+            style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round),
+          )
         }
         // Step 26: 3-Band Frequency Spectrum Bar (Low / Mid / High) + Voice Energy & Speech Rhythm
         Row(
@@ -1297,7 +1318,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           }
         }
         Text(
-          "ক্যালিব্রেশন: ৩ লাইভ মডেল + ৭ ভয়েস সিঙ্কড • Pitch Curve + Amplitude + Low/Mid/High Spectrum",
+          "ক্যালিব্রেশন: ৩ লাইভ মডেল + ৭ ভয়েস Active DSP • Pitch Curve + Amplitude + Low/Mid/High Spectrum",
           color = Color(0xFF8FA3CE),
           fontSize = 10.sp,
         )

@@ -48,105 +48,6 @@ object SwitchRowMatcher {
   }
 }
 
-data class ScreenActionVerificationResult(
-  val readableBefore: Boolean,
-  val readableAfter: Boolean,
-  val screenChanged: Boolean,
-  val targetConfirmed: Boolean,
-  val verified: Boolean,
-  val summaryBn: String,
-)
-
-object ScreenUnderstandingVerifier {
-  private val UNREADABLE_MARKERS =
-    listOf(
-      "(দৃশ্যমান টেক্সট কম বা খালি)",
-      "সার্ভিস বন্ধ",
-      "স্ক্রিন পাওয়া যায়নি",
-      "স্ক্রিন পাওয়া যায়নি",
-    )
-
-  fun isScreenReadable(screenReport: String): Boolean {
-    val clean = screenReport.trim()
-    if (clean.isEmpty()) return false
-    if (UNREADABLE_MARKERS.any { clean.contains(it) }) return false
-    val contentLines =
-      clean.lines()
-        .map { it.trim() }
-        .filter { line ->
-          line.isNotEmpty() &&
-            !line.startsWith("[লক সতর্কতা:") &&
-            !line.startsWith("অ্যাপ:")
-        }
-    val totalContentChars = contentLines.sumOf { it.length }
-    return contentLines.isNotEmpty() && totalContentChars >= 2
-  }
-
-  private fun normalizeScreenBody(report: String): String =
-    report.lines()
-      .map { it.trim() }
-      .filter { it.isNotEmpty() && !it.startsWith("[লক সতর্কতা:") }
-      .joinToString("\n")
-      .replace(Regex("\\s+"), " ")
-      .trim()
-
-  fun verifyScreenStateTransition(
-    beforeReport: String,
-    afterReport: String,
-    targetKeyword: String = "",
-    expectedActionType: String = "ui_action",
-  ): ScreenActionVerificationResult {
-    val readableBefore = isScreenReadable(beforeReport)
-    val readableAfter = isScreenReadable(afterReport)
-    if (!readableBefore) {
-      return ScreenActionVerificationResult(
-        readableBefore = false,
-        readableAfter = readableAfter,
-        screenChanged = false,
-        targetConfirmed = false,
-        verified = false,
-        summaryBn = "স্ক্রিনের তথ্য অস্পষ্ট বা পড়া যাচ্ছে না — আন্দাজে কোনো বাটনে ট্যাপ না করে সত্য অবস্থা জানানো হলো।",
-      )
-    }
-    if (!readableAfter) {
-      return ScreenActionVerificationResult(
-        readableBefore = true,
-        readableAfter = false,
-        screenChanged = false,
-        targetConfirmed = false,
-        verified = false,
-        summaryBn = "অ্যাকশনের পর স্ক্রিন পড়া যাচ্ছে না — পরিবর্তন নিশ্চিত করা সম্ভব হয়নি।",
-      )
-    }
-    val normBefore = normalizeScreenBody(beforeReport)
-    val normAfter = normalizeScreenBody(afterReport)
-    val screenChanged = normBefore != normAfter
-    val cleanTarget = targetKeyword.trim().lowercase()
-    val targetConfirmed =
-      if (cleanTarget.isBlank()) screenChanged
-      else normAfter.lowercase().contains(cleanTarget) || screenChanged
-
-    if (!screenChanged) {
-      return ScreenActionVerificationResult(
-        readableBefore = true,
-        readableAfter = true,
-        screenChanged = false,
-        targetConfirmed = false,
-        verified = false,
-        summaryBn = "সতর্কতা: স্ক্রিনের অবস্থা পরিবর্তন হয়েছে বলে নিশ্চিত হওয়া যায়নি (Unchanged UI) — ভুল করে সম্পন্ন বলছি না।",
-      )
-    }
-    return ScreenActionVerificationResult(
-      readableBefore = true,
-      readableAfter = true,
-      screenChanged = true,
-      targetConfirmed = targetConfirmed,
-      verified = true,
-      summaryBn = "স্ক্রিন পরিবর্তন যাচাইকৃত হয়েছে ($expectedActionType)।",
-    )
-  }
-}
-
 class RiyaAccessibilityService : AccessibilityService() {
   companion object {
     private const val TAG = "RiyaAccessibilitySvc"
@@ -629,11 +530,6 @@ class RiyaAccessibilityService : AccessibilityService() {
     return "$header\n" + lines.joinToString("\n").take(4200)
   }
 
-  fun readScreenWithHonestyCheck(): Pair<Boolean, String> {
-    val report = readScreen()
-    return ScreenUnderstandingVerifier.isScreenReadable(report) to report
-  }
-
   // চ্যাট বা লেখার বক্সে মেসেজ লেখা ও সেন্ড (WhatsApp, imo, Messenger, Gemini, ChatGPT)
   fun sendMessageInCurrentChat(msg: String): String {
     readEntireScreenTree()
@@ -899,8 +795,15 @@ class RiyaAccessibilityService : AccessibilityService() {
       val ok = clickNode(node) || (r.width() > 0 && r.height() > 0 && tapAt(r.exactCenterX(), r.exactCenterY()))
       if (ok) {
         Thread.sleep(240)
-        readEntireScreenTree()
-        return "'$t' ক্লিক করা হয়েছে"
+        val postSnap = readEntireScreenTree()
+        val transitionOk =
+          ScreenUnderstandingVerifier.verifyTransition(
+            beforeSummary = root.packageName?.toString().orEmpty(),
+            afterSummary = postSnap.summaryLines.take(4).joinToString(","),
+            afterPkg = postSnap.packageName,
+          )
+        return if (transitionOk) "'$t' ক্লিক করা হয়েছে এবং স্ক্রিন পরিবর্তিত হয়েছে ✓"
+        else "'$t' ক্লিক করা হয়েছে"
       }
     }
 
@@ -2045,15 +1948,41 @@ class RiyaAccessibilityService : AccessibilityService() {
         }
 
         val finalSnapshot = readEntireScreenTree()
+        val finalCheck =
+          verifyScreenBeforeAndAfterAction(
+            beforeSnapshot = preSnapshot,
+            afterSnapshot = finalSnapshot,
+            expectedPackage = targetPackage.ifBlank { null },
+          )
         val elapsed = (System.currentTimeMillis() - startMs).coerceAtLeast(280L)
-        val summary = "$stepsLog মোট ${finalSnapshot.totalNodes}টি নোড রিড সম্পন্ন (${elapsed}ms)।"
-        onCompleted(actionSucceeded, summary, elapsed)
+        val summary = "$stepsLog ${finalCheck.summaryLine} মোট ${finalSnapshot.totalNodes}টি নোড রিড সম্পন্ন (${elapsed}ms)।"
+        onCompleted(actionSucceeded && finalCheck.screenVerified, summary, elapsed)
       } catch (e: Exception) {
         val elapsed = System.currentTimeMillis() - startMs
         Log.e(TAG, "Fast task execution failed safely", e)
         onCompleted(false, "টাস্ক চালানোর সময় নিরাপদ রিকভারি: ${e.localizedMessage}", elapsed)
       }
     }
+  }
+
+  fun verifyScreenBeforeAndAfterAction(
+    beforeSnapshot: ScreenSnapshot,
+    afterSnapshot: ScreenSnapshot,
+    expectedPackage: String? = null,
+  ): ScreenUnderstandingVerifier.ScreenVerificationResult {
+    val changed =
+      ScreenUnderstandingVerifier.verifyTransition(
+        beforeSummary = beforeSnapshot.summaryLines.take(6).joinToString(","),
+        afterSummary = afterSnapshot.summaryLines.take(6).joinToString(","),
+        afterPkg = afterSnapshot.packageName,
+        expectedTargetPkg = expectedPackage,
+      )
+    return ScreenUnderstandingVerifier.verifyScreen(
+      packageName = afterSnapshot.packageName,
+      rawText = afterSnapshot.summaryLines.joinToString("\n"),
+      nodeCount = afterSnapshot.totalNodes,
+      screenChangedAfterAction = changed,
+    )
   }
 
   private suspend fun performUniversalInfinixSearch(query: String, stepDelayMs: Long): Boolean {

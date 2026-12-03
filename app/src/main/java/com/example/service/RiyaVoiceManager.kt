@@ -318,12 +318,14 @@ object RiyaVoiceManager {
     if (RiyaState.micMuted.value && !allowWhenMicMuted) return false
     val ctx = appCtx
     if (ctx != null) {
+      val effEq = LxrReferenceVoiceAnalyzer.computeEffectiveBandGainsDb(ctx)
       LxrReferenceVoiceAnalyzer.PcmThreeBandEqualizer(sampleRate).applyInPlace(
         pcm = pcm,
         len = pcm.size,
-        lowGainDb = Store.eqLowGainDb(ctx),
-        midGainDb = Store.eqMidGainDb(ctx),
-        highGainDb = Store.eqHighGainDb(ctx),
+        lowGainDb = effEq.lowGainDb,
+        midGainDb = effEq.midGainDb,
+        highGainDb = effEq.highGainDb,
+        warmthDrive = effEq.warmthDrive,
       )
     }
     val audioManager = ctx?.getSystemService(Context.AUDIO_SERVICE) as? AudioManager

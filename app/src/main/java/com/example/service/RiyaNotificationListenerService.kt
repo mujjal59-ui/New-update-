@@ -512,10 +512,6 @@ class RiyaNotificationListenerService : NotificationListenerService() {
       val payload = RiyaRuntimeBridge.getReplyPayload(eventKey)
       val replyText = (customReplyText ?: event.suggestedReply).trim()
       if (replyText.isEmpty()) return false
-      if (RiyaRuntimeBridge.isDuplicateOutgoingToRecipient(event.appLabel, event.senderName, replyText)) {
-        RiyaState.addLog("ডাবল মেসেজ প্রতিরোধ: ${event.appLabel}-এ ${event.senderName}-কে এই উত্তর একটু আগেই পাঠানো হয়েছে।")
-        return false
-      }
 
       RiyaRuntimeBridge.updateIncomingMessageStatus(eventKey, IncomingReplyStatus.SENDING)
 

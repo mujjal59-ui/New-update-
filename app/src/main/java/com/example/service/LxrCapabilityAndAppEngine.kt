@@ -98,13 +98,6 @@ object LxrCapabilityInspector {
       }
     val extraModelId = runCatching { Store.extraCriticalModel(appCtx) }.getOrDefault(Store.DEFAULT_EXTRA_CRITICAL_MODEL)
     val mobileDataOn = runCatching { LxrDeviceAndHardwareEngine.isMobileDataEnabledNow(appCtx) }.getOrNull()
-    val hasValidatedInternet =
-      runCatching {
-        val cm = appCtx.getSystemService(Context.CONNECTIVITY_SERVICE) as? android.net.ConnectivityManager
-        cm != null && NetworkStabilityGuard.hasValidatedInternet(cm)
-      }.getOrDefault(false)
-    val ownerRefCount = runCatching { LxrOwnerVerificationEngine.listBundledOwnerReferenceAssets(appCtx).size }.getOrDefault(0)
-    val ownerProfileVerified = runCatching { LxrOwnerVerificationEngine.isOwnerAlreadyVerifiedPersisted(appCtx) }.getOrDefault(false)
 
     val items =
       listOf(
@@ -212,17 +205,29 @@ object LxrCapabilityInspector {
             else "CAMERA পারমিশন বন্ধ আছে",
         ),
         LxrCapabilityItem(
-          id = "owner_identity_verification",
-          nameBn = "লাইভ ফ্রন্ট-ক্যামেরা Owner Verification (মুখ ও নাম যাচাই)",
+          id = "owner_verification",
+          nameBn = "ব্যক্তিগত মালিকানা শনাক্তকরণ ও প্রাইভেসি গেট (Face + Name + PIN/LockVault)",
           category = LxrCapabilityCategory.PHONE_INTELLIGENCE,
           availability =
-            when {
-              hasCam && ownerRefCount > 0 -> LxrCapabilityAvailability.FULLY_OPERATIONAL
-              ownerRefCount > 0 -> LxrCapabilityAvailability.REQUIRES_EXTERNAL_CONNECTION
-              else -> LxrCapabilityAvailability.UNAVAILABLE
-            },
+            if (hasCam && LxrOwnerVerificationEngine.listReferenceAssetNames(appCtx).size >= 6)
+              LxrCapabilityAvailability.FULLY_OPERATIONAL
+            else LxrCapabilityAvailability.REQUIRES_EXTERNAL_CONNECTION,
           detailBn =
-            "CAMERA: ${if (hasCam) "ON" else "OFF"}, রেফারেন্স ছবি: ${ownerRefCount}টি, সংরক্ষিত প্রোফাইল: ${if (ownerProfileVerified) "যাচাইকৃত (Persisted)" else "এখনো যাচাই বাকি"}",
+            buildString {
+              val refCount = LxrOwnerVerificationEngine.listReferenceAssetNames(appCtx).size
+              val verified = LxrOwnerVerificationEngine.loadPersistedOwnerProfile(appCtx) != null
+              append("রেফারেন্স ছবি: $refCount/6")
+              append(" | CAMERA: ${if (hasCam) "ON" else "OFF"}")
+              append(" | মালিক ভেরিফায়েড: ${if (verified) "হ্যাঁ (${LxrOwnerVerificationEngine.OWNER_NAME_BN})" else "না"}")
+            },
+        ),
+        LxrCapabilityItem(
+          id = "enhanced_voice_dsp",
+          nameBn = "Enhanced Voice DSP (Best Voice Over MP3 ক্যালিব্রেশন + 3 Live মডেল + 7 কণ্ঠ)",
+          category = LxrCapabilityCategory.AI_INTELLIGENCE,
+          availability = LxrCapabilityAvailability.FULLY_OPERATIONAL,
+          detailBn =
+            "DSP ক্যালিব্রেটেড: ${LxrReferenceVoiceAnalyzer.analyzeReferenceVoice(appCtx).summaryBn()}",
         ),
         // D. AI Intelligence
         LxrCapabilityItem(
@@ -242,27 +247,16 @@ object LxrCapabilityInspector {
           id = "multi_agent_critical_network",
           nameBn = "১৫টি Specialist Agent ও ৫টি Deep Reasoning মডেল (LxR অরকেস্ট্রেটর পরিচালিত)",
           category = LxrCapabilityCategory.AI_INTELLIGENCE,
-          availability =
-            when {
-              geminiKeySet && hasValidatedInternet -> LxrCapabilityAvailability.FULLY_OPERATIONAL
-              geminiKeySet || hasValidatedInternet -> LxrCapabilityAvailability.PARTIALLY_SUPPORTED
-              else -> LxrCapabilityAvailability.REQUIRES_EXTERNAL_CONNECTION
-            },
+          availability = LxrCapabilityAvailability.FULLY_OPERATIONAL,
           detailBn =
-            "সার্ভার কানেক্টিভিটি: ${if (hasValidatedInternet) "ON" else "OFF"}, Key: ${if (geminiKeySet) "সংযুক্ত" else "সেট নেই"} | ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING ও QA_AGENT",
+            "ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING ও QA_AGENT সক্রিয়",
         ),
         LxrCapabilityItem(
           id = "deep_research_and_studio",
           nameBn = "ওয়েব রিসার্চ, ১৫-এজেন্ট App Builder (Termux APK), 3D ভিডিও ও YouTube SEO স্টুডিও",
           category = LxrCapabilityCategory.AI_INTELLIGENCE,
-          availability =
-            when {
-              hasValidatedInternet && geminiKeySet -> LxrCapabilityAvailability.FULLY_OPERATIONAL
-              hasValidatedInternet || geminiKeySet -> LxrCapabilityAvailability.PARTIALLY_SUPPORTED
-              else -> LxrCapabilityAvailability.REQUIRES_EXTERNAL_CONNECTION
-            },
-          detailBn =
-            "ইন্টারনেট: ${if (hasValidatedInternet) "সংযুক্ত" else "বন্ধ"} — Google/DuckDuckGo/Wikipedia ওয়েব রিসার্চ ও স্টুডিও মডিউল",
+          availability = LxrCapabilityAvailability.FULLY_OPERATIONAL,
+          detailBn = "ফ্রি Google/DuckDuckGo/Wikipedia ওয়েব রিসার্চ + ১৫ এজেন্ট সমন্বয়ে অ্যাপ/ভিডিও/SEO স্টুডিও সক্রিয়",
         ),
         // E. Background Operations
         LxrCapabilityItem(

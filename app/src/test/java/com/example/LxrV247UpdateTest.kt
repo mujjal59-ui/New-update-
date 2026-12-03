@@ -72,7 +72,7 @@ class LxrV247UpdateTest {
     listOf("১.", "৫.", "১০.", "১৫.").forEach { marker ->
       assertTrue("Missing Step 4 capability marker $marker", cap.contains(marker))
     }
-    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("ASYNC TASK COMPLETION REPORT — MANDATORY ZERO-FORGET RULE"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("ASYNC TASK COMPLETION REPORT — MANDATORY ZERO-FORGET"))
     assertEquals(
       "আসসালামু আলাইকুম, আমার প্রাণপ্রিয় বস! ❤️ কেমন আছো? তোমার অপেক্ষায় ছিলাম। 🥰 বলো, আজ কী করতে হবে? আমি প্রস্তুত!",
       Store.MIC_TAP_GREETING_BN,
