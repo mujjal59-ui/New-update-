@@ -23,6 +23,7 @@ import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.data.RiyaState
 import com.example.data.Store
+import java.util.concurrent.Executors
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -140,15 +141,22 @@ object LxrNetworkHealthMonitor {
 }
 
 class RiyaService : Service() {
-  private var live: GeminiLive? = null
+  @Volatile private var live: GeminiLive? = null
+  private val liveLock = Any()
+  @Volatile private var serviceDestroyed = false
   private var wl: PowerManager.WakeLock? = null
   private var wifiLock: WifiManager.WifiLock? = null
+  private val serviceExec =
+    Executors.newSingleThreadExecutor { r ->
+      Thread(r, "LxrServiceBg").apply { isDaemon = true }
+    }
   private val serviceScope =
     CoroutineScope(
       SupervisorJob() +
-        Dispatchers.Main.immediate +
+        Dispatchers.IO +
         CoroutineExceptionHandler { _, _ -> }
     )
+  @Volatile private var watchdogStarted = false
 
   override fun onBind(i: Intent?): IBinder? = null
 
@@ -247,24 +255,16 @@ class RiyaService : Service() {
   }
 
   override fun onStartCommand(i: Intent?, flags: Int, id: Int): Int {
+    val appCtx = applicationContext
     if (i?.action == "STOP") {
-      Store.setUserStoppedService(applicationContext, true)
+      serviceDestroyed = true
+      Store.setUserStoppedService(appCtx, true)
       RiyaState.setVisionCameraActive(false)
       LxrCameraVisionEngine.stopAll()
       stopSelf()
       return START_NOT_STICKY
     }
-    if (i?.action == ACTION_SYNC_CAMERA) {
-      promoteForegroundSafely(buildLiveNotification())
-      LxrCameraVisionEngine.ensureBackgroundCaptureIfActive(applicationContext)
-      return START_STICKY
-    }
-    Store.setUserStoppedService(applicationContext, false)
-    pausedForVoiceMatch = false
-    ReplyPolicyScheduler.syncFromStore(applicationContext, force = true)
-    RiyaState.replyDelaySeconds.value = Store.replyDelaySeconds(applicationContext)
-    RiyaState.replyLimitMax.value = Store.replyLimitMax(applicationContext)
-
+    serviceDestroyed = false
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
       getSystemService(NotificationManager::class.java)
         .createNotificationChannel(
@@ -272,62 +272,89 @@ class RiyaService : Service() {
         )
     }
     promoteForegroundSafely(buildLiveNotification())
-    LxrCameraVisionEngine.ensureBackgroundCaptureIfActive(applicationContext)
+    if (i?.action == ACTION_SYNC_CAMERA) {
+      if (!serviceExec.isShutdown) {
+        serviceExec.execute {
+          runCatching { LxrCameraVisionEngine.ensureBackgroundCaptureIfActive(appCtx) }
+        }
+      }
+      return START_STICKY
+    }
 
-    LxrNetworkHealthMonitor.startMonitoring(applicationContext)
-    LxrCompanionAgent.start(applicationContext)
-    LxrBackgroundTaskManager.recoverInterruptedTasks(applicationContext)
-    AccessibilityStatusMonitor.startListening(this)
-    try {
-      Keep.ensureAccessibility(this)
-      AccessibilityKeepAliveService.sync(this)
-    } catch (_: Exception) {}
-
-    serviceScope.launch {
-      while (true) {
-        delay(12_000L)
-        try {
-          Keep.ensureAccessibility(this@RiyaService)
-          AccessibilityStatusMonitor.refreshNow(this@RiyaService, speakIfTurnedOff = true)
-          if (wl?.isHeld != true) wl?.acquire()
-          if (wifiLock?.isHeld != true) wifiLock?.acquire()
-        } catch (_: Exception) {}
+    if (!watchdogStarted) {
+      watchdogStarted = true
+      serviceScope.launch {
+        while (!serviceDestroyed) {
+          delay(12_000L)
+          if (serviceDestroyed) break
+          try {
+            Keep.ensureAccessibility(appCtx)
+            AccessibilityStatusMonitor.refreshNow(appCtx, speakIfTurnedOff = true)
+            if (wl?.isHeld != true) wl?.acquire()
+            if (wifiLock?.isHeld != true) wifiLock?.acquire()
+          } catch (_: Exception) {}
+        }
       }
     }
 
-    if (wl == null) {
-      try {
-        wl =
-          (getSystemService(POWER_SERVICE) as PowerManager)
-            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lxr_ai:live")
-            .apply {
-              setReferenceCounted(false)
-              acquire()
-            }
-      } catch (_: Exception) {}
-    }
+    if (!serviceExec.isShutdown) {
+      serviceExec.execute {
+        if (serviceDestroyed) return@execute
+        try {
+          Store.setUserStoppedService(appCtx, false)
+          pausedForVoiceMatch = false
+          ReplyPolicyScheduler.syncFromStore(appCtx, force = true)
+          RiyaState.replyDelaySeconds.value = Store.replyDelaySeconds(appCtx)
+          RiyaState.replyLimitMax.value = Store.replyLimitMax(appCtx)
 
-    if (wifiLock == null) {
-      try {
-        val wm = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
-        val mode =
-          if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-          else @Suppress("DEPRECATION") WifiManager.WIFI_MODE_FULL_HIGH_PERF
-        wifiLock =
-          wm.createWifiLock(mode, "lxr_ai:wifi_keep_alive").apply {
-            setReferenceCounted(false)
-            acquire()
+          LxrCameraVisionEngine.ensureBackgroundCaptureIfActive(appCtx)
+          LxrNetworkHealthMonitor.startMonitoring(appCtx)
+          LxrCompanionAgent.start(appCtx)
+          LxrBackgroundTaskManager.recoverInterruptedTasks(appCtx)
+          AccessibilityStatusMonitor.startListening(appCtx)
+          try {
+            Keep.ensureAccessibility(appCtx)
+            AccessibilityKeepAliveService.sync(appCtx)
+          } catch (_: Exception) {}
+
+          if (wl == null) {
+            try {
+              wl =
+                (getSystemService(POWER_SERVICE) as PowerManager)
+                  .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lxr_ai:live")
+                  .apply {
+                    setReferenceCounted(false)
+                    acquire()
+                  }
+            } catch (_: Exception) {}
           }
-      } catch (_: Exception) {}
-    }
 
-    if (live == null) {
-      live =
-        GeminiLive(applicationContext).also {
-          RiyaState.live = it
-          it.start()
-        }
-      RiyaState.running.value = true
+          if (wifiLock == null) {
+            try {
+              val wm = appCtx.getSystemService(Context.WIFI_SERVICE) as WifiManager
+              val mode =
+                if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                else @Suppress("DEPRECATION") WifiManager.WIFI_MODE_FULL_HIGH_PERF
+              wifiLock =
+                wm.createWifiLock(mode, "lxr_ai:wifi_keep_alive").apply {
+                  setReferenceCounted(false)
+                  acquire()
+                }
+            } catch (_: Exception) {}
+          }
+
+          synchronized(liveLock) {
+            if (!serviceDestroyed && live == null) {
+              live =
+                GeminiLive(appCtx).also {
+                  RiyaState.live = it
+                  RiyaState.running.value = true
+                  it.start()
+                }
+            }
+          }
+        } catch (_: Throwable) {}
+      }
     }
     return START_STICKY
   }
@@ -367,10 +394,14 @@ class RiyaService : Service() {
   }
 
   override fun onDestroy() {
+    serviceDestroyed = true
     val shouldStayAlive = !Store.userStoppedService(applicationContext) && !pausedForVoiceMatch
     LxrNetworkHealthMonitor.stopMonitoring(applicationContext)
     try {
       serviceScope.cancel()
+    } catch (_: Throwable) {}
+    try {
+      serviceExec.shutdownNow()
     } catch (_: Throwable) {}
     try {
       wl?.release()
@@ -380,10 +411,12 @@ class RiyaService : Service() {
       wifiLock?.release()
     } catch (_: Throwable) {}
     wifiLock = null
-    try {
-      live?.stop()
-    } catch (_: Throwable) {}
-    live = null
+    synchronized(liveLock) {
+      try {
+        live?.stop()
+      } catch (_: Throwable) {}
+      live = null
+    }
     RiyaState.live = null
     RiyaState.running.value = false
     RiyaState.setVisionCameraActive(false)

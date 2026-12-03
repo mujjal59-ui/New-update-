@@ -222,8 +222,11 @@ class MainActivity : ComponentActivity() {
     configureAppCheck(this, intent)
 
     RiyaNotificationHelper.ensureChannels(this)
-    RiyaVoiceManager.initialize(this)
-    AccessibilityStatusMonitor.startListening(this)
+    val appCtx = applicationContext
+    kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+      runCatching { RiyaVoiceManager.initialize(appCtx) }
+      runCatching { AccessibilityStatusMonitor.startListening(appCtx) }
+    }
 
     enableEdgeToEdge(
       statusBarStyle = SystemBarStyle.dark(android.graphics.Color.TRANSPARENT),

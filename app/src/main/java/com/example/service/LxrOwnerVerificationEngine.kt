@@ -24,6 +24,7 @@ data class OwnerFaceSignature(
   val gridLumaNorm: FloatArray,
   val centerContrast: Float,
   val aspectRatio: Float,
+  val edgeGradNorm: FloatArray = FloatArray(0),
 )
 
 data class PersistedOwnerProfile(
@@ -164,15 +165,23 @@ object LxrOwnerVerificationEngine {
   }
 
   /**
-   * Computes a normalized 16x16 center-weighted luma descriptor without keeping raw camera bitmaps.
+   * Computes a normalized 16x16 center-weighted luma + local edge-gradient descriptor
+   * without keeping raw camera bitmaps. Supports front-camera mirror & tighter face framing.
    */
-  fun extractCompactFaceSignature(bmp: Bitmap, tag: String = "live_frame"): OwnerFaceSignature {
+  fun extractCompactFaceSignature(
+    bmp: Bitmap,
+    tag: String = "live_frame",
+    cropScale: Float = 0.62f,
+    yOffsetFactor: Float = 0.33f,
+    mirrorX: Boolean = false,
+  ): OwnerFaceSignature {
     val w = bmp.width.coerceAtLeast(1)
     val h = bmp.height.coerceAtLeast(1)
-    val cropW = (w * 0.62f).toInt().coerceAtLeast(16).coerceAtMost(w)
-    val cropH = (h * 0.62f).toInt().coerceAtLeast(16).coerceAtMost(h)
+    val safeScale = cropScale.coerceIn(0.35f, 0.90f)
+    val cropW = (w * safeScale).toInt().coerceAtLeast(16).coerceAtMost(w)
+    val cropH = (h * safeScale).toInt().coerceAtLeast(16).coerceAtMost(h)
     val startX = ((w - cropW) / 2).coerceAtLeast(0)
-    val startY = ((h - cropH) / 3).coerceAtLeast(0)
+    val startY = ((h - cropH) * yOffsetFactor).toInt().coerceIn(0, (h - cropH).coerceAtLeast(0))
 
     val gridSize = 16
     val raw = FloatArray(gridSize * gridSize)
@@ -180,7 +189,8 @@ object LxrOwnerVerificationEngine {
     for (gy in 0 until gridSize) {
       val py = (startY + ((gy + 0.5f) * cropH / gridSize).toInt()).coerceIn(0, h - 1)
       for (gx in 0 until gridSize) {
-        val px = (startX + ((gx + 0.5f) * cropW / gridSize).toInt()).coerceIn(0, w - 1)
+        val effGx = if (mirrorX) (gridSize - 1 - gx) else gx
+        val px = (startX + ((effGx + 0.5f) * cropW / gridSize).toInt()).coerceIn(0, w - 1)
         val c = bmp.getPixel(px, py)
         val r = (c ushr 16) and 0xFF
         val g = (c ushr 8) and 0xFF
@@ -190,6 +200,29 @@ object LxrOwnerVerificationEngine {
         sum += luma
       }
     }
+
+    // Compute 2D local gradient features before Z-normalization of raw luma
+    val grad = FloatArray(gridSize * gridSize * 2)
+    var gradSqSum = 0.0
+    for (gy in 0 until gridSize) {
+      for (gx in 0 until gridSize) {
+        val left = raw[gy * gridSize + (gx - 1).coerceAtLeast(0)]
+        val right = raw[gy * gridSize + (gx + 1).coerceAtMost(gridSize - 1)]
+        val up = raw[(gy - 1).coerceAtLeast(0) * gridSize + gx]
+        val down = raw[(gy + 1).coerceAtMost(gridSize - 1) * gridSize + gx]
+        val dx = right - left
+        val dy = down - up
+        val baseIdx = (gy * gridSize + gx) * 2
+        grad[baseIdx] = dx
+        grad[baseIdx + 1] = dy
+        gradSqSum += dx * dx + dy * dy
+      }
+    }
+    val gradNorm = sqrt(gradSqSum).toFloat().coerceAtLeast(1e-4f)
+    for (i in grad.indices) {
+      grad[i] = grad[i] / gradNorm
+    }
+
     val mean = (sum / raw.size).toFloat()
     var sqSum = 0.0
     for (i in raw.indices) {
@@ -206,6 +239,7 @@ object LxrOwnerVerificationEngine {
       gridLumaNorm = raw,
       centerContrast = (norm / gridSize).coerceIn(0f, 1f),
       aspectRatio = w.toFloat() / h.toFloat(),
+      edgeGradNorm = grad,
     )
   }
 
@@ -216,8 +250,15 @@ object LxrOwnerVerificationEngine {
     for (i in 0 until len) {
       dot += a.gridLumaNorm[i] * b.gridLumaNorm[i]
     }
-    // Map cosine [-1..1] -> [0..1]
-    return ((dot + 1f) * 0.5f).coerceIn(0f, 1f)
+    val lumaSim = ((dot + 1f) * 0.5f).coerceIn(0f, 1f)
+    val gradLen = minOf(a.edgeGradNorm.size, b.edgeGradNorm.size)
+    if (gradLen == 0) return lumaSim
+    var gDot = 0f
+    for (i in 0 until gradLen) {
+      gDot += a.edgeGradNorm[i] * b.edgeGradNorm[i]
+    }
+    val gradSim = ((gDot + 1f) * 0.5f).coerceIn(0f, 1f)
+    return (lumaSim * 0.58f + gradSim * 0.42f).coerceIn(0f, 1f)
   }
 
   fun matchBitmapAgainstReferences(
@@ -225,14 +266,23 @@ object LxrOwnerVerificationEngine {
     references: List<OwnerFaceSignature>,
   ): Pair<Float, String?> {
     if (references.isEmpty()) return 0f to null
-    val liveSig = extractCompactFaceSignature(bmp, "live_frame")
+    // Evaluate normal + horizontally mirrored front-camera views across medium and tight face crops
+    val candidates =
+      listOf(
+        extractCompactFaceSignature(bmp, "live_frame_norm", cropScale = 0.62f, mirrorX = false),
+        extractCompactFaceSignature(bmp, "live_frame_mirror", cropScale = 0.62f, mirrorX = true),
+        extractCompactFaceSignature(bmp, "live_frame_tight", cropScale = 0.48f, mirrorX = false),
+        extractCompactFaceSignature(bmp, "live_frame_tight_mirror", cropScale = 0.48f, mirrorX = true),
+      )
     var bestScore = 0f
     var bestRef: String? = null
-    for (ref in references) {
-      val sim = computeSignatureSimilarity(liveSig, ref)
-      if (sim > bestScore) {
-        bestScore = sim
-        bestRef = ref.referenceName
+    for (liveSig in candidates) {
+      for (ref in references) {
+        val sim = computeSignatureSimilarity(liveSig, ref)
+        if (sim > bestScore) {
+          bestScore = sim
+          bestRef = ref.referenceName
+        }
       }
     }
     return bestScore to bestRef
@@ -251,7 +301,7 @@ object LxrOwnerVerificationEngine {
     val md = MessageDigest.getInstance("SHA-256")
     md.update(OWNER_NAME_EN.toByteArray(Charsets.UTF_8))
     md.update((matchedRef ?: "owner_ref").toByteArray(Charsets.UTF_8))
-    references.take(6).forEach { sig ->
+    references.take(7).forEach { sig ->
       md.update(sig.referenceName.toByteArray(Charsets.UTF_8))
     }
     return md.digest().joinToString("") { "%02x".format(it) }.take(32)
@@ -334,6 +384,9 @@ object LxrOwnerVerificationEngine {
     secondaryPin: String? = null,
     testFrameBytes: ByteArray? = null,
     requireFaceCheckNow: Boolean = true,
+    clockMs: () -> Long = { System.currentTimeMillis() },
+    sleepMsFn: (Long) -> Unit = { Thread.sleep(it) },
+    frameProvider: ((Context) -> VisionFrameSnapshot?)? = null,
   ): OwnerVerificationOutcome {
     val references = loadAuthorizedOwnerSignatures(ctx)
     if (references.isEmpty()) {
@@ -355,7 +408,7 @@ object LxrOwnerVerificationEngine {
 
     var frameBytes: ByteArray? = testFrameBytes
     if (frameBytes == null && requireFaceCheckNow) {
-      if (!LxrCameraVisionEngine.hasCameraPermission(ctx)) {
+      if (frameProvider == null && !LxrCameraVisionEngine.hasCameraPermission(ctx)) {
         return OwnerVerificationOutcome(
           status = OwnerVerificationStatus.TECHNICAL_UNAVAILABLE,
           faceScore = 0f,
@@ -374,31 +427,56 @@ object LxrOwnerVerificationEngine {
         RiyaState.useFrontCamera.value = true
         RiyaState.setVisionCameraActive(true)
         LxrCameraVisionEngine.clearSnapshot()
-        if (!Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
+        if (frameProvider == null && !Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
           RiyaService.syncCameraState(ctx)
         }
-        val deadline = System.currentTimeMillis() + CAMERA_SCAN_WINDOW_MS
+        val deadline = clockMs() + CAMERA_SCAN_WINDOW_MS
         var bestSnap: VisionFrameSnapshot? = null
-        while (System.currentTimeMillis() < deadline) {
+        var bestMatchedSnap: VisionFrameSnapshot? = null
+        var bestWeightedScore = -1f
+        while (clockMs() < deadline) {
+          val remaining = (deadline - clockMs()).coerceAtLeast(1L)
           val snap =
-            LxrCameraVisionEngine.captureOrAwaitFreshFrame(
-              ctx = ctx,
-              requestedFrontLens = true,
-              timeoutMs = 1500L,
-            )
-          if (snap != null && snap.jpegBytes != null && snap.jpegBytes.isNotEmpty() && snap.averageLuma >= LxrCameraVisionGuard.MIN_READABLE_LUMA) {
+            frameProvider?.invoke(ctx)
+              ?: LxrCameraVisionEngine.captureOrAwaitFreshFrame(
+                ctx = ctx,
+                requestedFrontLens = true,
+                timeoutMs = remaining.coerceAtMost(1200L),
+              )
+          if (snap != null &&
+            snap.jpegBytes != null &&
+            snap.jpegBytes.isNotEmpty() &&
+            snap.averageLuma >= LxrCameraVisionGuard.MIN_READABLE_LUMA
+          ) {
             bestSnap = snap
-            if (snap.faceDetected) break
+            val candidateBmp =
+              runCatching { BitmapFactory.decodeByteArray(snap.jpegBytes, 0, snap.jpegBytes.size) }.getOrNull()
+            if (candidateBmp != null) {
+              val (candidateScore, _) =
+                try {
+                  matchBitmapAgainstReferences(candidateBmp, references)
+                } finally {
+                  candidateBmp.recycle()
+                }
+              val weightedScore = candidateScore + if (snap.faceDetected) 0.05f else 0f
+              if (weightedScore > bestWeightedScore) {
+                bestWeightedScore = weightedScore
+                bestMatchedSnap = snap
+              }
+            }
           }
-          Thread.sleep(220L)
+          val nowAfter = clockMs()
+          if (nowAfter < deadline) {
+            sleepMsFn(minOf(240L, deadline - nowAfter))
+          }
         }
-        frameBytes = bestSnap?.jpegBytes
+        frameBytes = (bestMatchedSnap ?: bestSnap)?.jpegBytes
       } finally {
         if (!wasCamActive) {
           RiyaState.setVisionCameraActive(false)
           RiyaState.useFrontCamera.value = prevFront
           LxrCameraVisionEngine.clearSnapshot()
-          if (!Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
+          if (frameProvider == null && !Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
             RiyaService.syncCameraState(ctx)
           }
         }

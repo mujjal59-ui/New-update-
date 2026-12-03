@@ -206,6 +206,216 @@ object LockVaultManager {
     }
   }
 
+  private data class InspectedWindowsSnapshot(
+    val activeRootPkg: String,
+    val bestRegularAppPkg: String,
+    val hasVisibleRegularAppOrLauncher: Boolean,
+    val hasExplicitKeyguardPkgVisible: Boolean,
+    val hasKeyguardSystemUiWindow: Boolean,
+    val hasFullScreenClockOnlyKeyguardLayer: Boolean,
+    val hasBouncerUi: Boolean,
+    val hasAppLockUi: Boolean,
+    val appLockPkg: String,
+  )
+
+  private fun inspectWindowsOnce(
+    ctx: Context?,
+    acc: RiyaAccessibilityService?,
+    lockType: ScreenLockType,
+    keyguardLocked: Boolean,
+    deviceLocked: Boolean,
+  ): InspectedWindowsSnapshot {
+    if (acc == null) {
+      return InspectedWindowsSnapshot(
+        activeRootPkg = "",
+        bestRegularAppPkg = "",
+        hasVisibleRegularAppOrLauncher = false,
+        hasExplicitKeyguardPkgVisible = false,
+        hasKeyguardSystemUiWindow = false,
+        hasFullScreenClockOnlyKeyguardLayer = false,
+        hasBouncerUi = false,
+        hasAppLockUi = false,
+        appLockPkg = "",
+      )
+    }
+    val primaryRoot = runCatching { acc.rootInActiveWindow }.getOrNull()
+    val activeRootPkg = primaryRoot?.packageName?.toString()?.trim().orEmpty()
+    val activeLower = activeRootPkg.lowercase()
+    val wins = runCatching { acc.windows.orEmpty() }.getOrDefault(emptyList())
+    val dm = runCatching { acc.resources.displayMetrics }.getOrNull()
+    val screenH = (dm?.heightPixels ?: 1200).coerceAtLeast(1200)
+    val screenW = (dm?.widthPixels ?: 720).coerceAtLeast(720)
+    val trustLockOverlay = shouldTrustSystemUiLockOverlay(keyguardLocked, deviceLocked)
+
+    var hasVisibleRegularApp = false
+    var maxRegularAppLayer = Int.MIN_VALUE
+    var bestRegularAppPkg = ""
+    var bestRegularAppActive = false
+    var bestRegularAppLayer = Int.MIN_VALUE
+
+    var hasExplicitKeyguardPkgVisible =
+      activeLower.contains("keyguard") || activeLower.contains("lockscreen")
+    var hasKeyguardSystemUiWindow = false
+    var maxKeyguardSystemUiLayer = Int.MIN_VALUE
+    var hasFullScreenClockOnlyCandidate = false
+    var hasBouncerUi = false
+    var hasAppLockUi = false
+    var appLockPkg = ""
+
+    val keyguardSystemRoots = ArrayList<AccessibilityNodeInfo>(2)
+
+    for (w in wins) {
+      val root = runCatching { w.root }.getOrNull() ?: continue
+      val pkgRaw = root.packageName?.toString()?.trim().orEmpty()
+      val pkgLower = pkgRaw.lowercase()
+      val visible = runCatching { root.isVisibleToUser }.getOrDefault(true)
+
+      if (w.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_APPLICATION &&
+        isRegularAppPackage(pkgRaw)
+      ) {
+        if (visible) {
+          hasVisibleRegularApp = true
+          if (w.layer > maxRegularAppLayer) maxRegularAppLayer = w.layer
+        }
+        val activeOrFocused = w.isActive || w.isFocused
+        if (bestRegularAppPkg.isEmpty() ||
+          (activeOrFocused && !bestRegularAppActive) ||
+          (activeOrFocused == bestRegularAppActive && w.layer > bestRegularAppLayer)
+        ) {
+          bestRegularAppPkg = pkgRaw
+          bestRegularAppActive = activeOrFocused
+          bestRegularAppLayer = w.layer
+        }
+      }
+
+      if (pkgLower in appLockPackages) {
+        hasAppLockUi = true
+        if (appLockPkg.isEmpty()) appLockPkg = pkgRaw
+      }
+
+      if (pkgLower.contains("keyguard") || pkgLower.contains("lockscreen")) {
+        if (visible) {
+          hasExplicitKeyguardPkgVisible = true
+          if (lockType != ScreenLockType.NONE) keyguardSystemRoots.add(root)
+        }
+        continue
+      }
+
+      if (pkgLower == "com.android.systemui" &&
+        visible &&
+        w.type != android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD
+      ) {
+        val r = Rect()
+        runCatching { w.getBoundsInScreen(r) }
+        val tallWindow = r.height() >= (screenH * 0.45f).toInt()
+        val fullWindow = r.height() >= (screenH * 0.70f).toInt() && r.width() >= (screenW * 0.70f).toInt()
+        if (trustLockOverlay && (tallWindow || r.height() == 0)) {
+          keyguardSystemRoots.add(root)
+          val txt = collectCompactScreenText(listOf(root), visibleOnly = true).lowercase()
+          val isQuickSettingsOrShade =
+            txt.contains("quick settings") ||
+              txt.contains("clear all") ||
+              txt.contains("notification shade") ||
+              txt.contains("again to unlock") ||
+              (txt.contains("brightness") && txt.contains("wi-fi"))
+          if (!isQuickSettingsOrShade) {
+            if (isKeyguardTextDump(txt)) {
+              hasKeyguardSystemUiWindow = true
+              if (fullWindow) hasFullScreenClockOnlyCandidate = true
+            } else if (fullWindow && keyguardLocked) {
+              hasFullScreenClockOnlyCandidate = true
+              if (w.layer > maxKeyguardSystemUiLayer) maxKeyguardSystemUiLayer = w.layer
+            }
+          }
+        }
+      }
+    }
+
+    if (!hasVisibleRegularApp && primaryRoot != null && isRegularAppPackage(activeRootPkg)) {
+      if (runCatching { primaryRoot.isVisibleToUser }.getOrDefault(false)) {
+        hasVisibleRegularApp = true
+      }
+    }
+    if (bestRegularAppPkg.isEmpty() && isRegularAppPackage(activeRootPkg)) {
+      bestRegularAppPkg = activeRootPkg
+    }
+
+    val hasFullScreenClockOnlyKeyguardLayer =
+      hasExplicitKeyguardPkgVisible ||
+        (hasFullScreenClockOnlyCandidate &&
+          (!hasVisibleRegularApp || maxRegularAppLayer == Int.MIN_VALUE) &&
+          (maxRegularAppLayer == Int.MIN_VALUE || maxKeyguardSystemUiLayer == Int.MIN_VALUE || maxKeyguardSystemUiLayer >= maxRegularAppLayer))
+
+    if (trustLockOverlay && lockType != ScreenLockType.NONE && keyguardSystemRoots.isNotEmpty()) {
+      hasBouncerUi = inspectRootsForBouncer(acc, keyguardSystemRoots, lockType)
+    }
+
+    if (!hasAppLockUi && primaryRoot != null && activeLower.isNotBlank() &&
+      activeLower != "com.android.systemui" &&
+      activeLower !in nonAppLockPackages &&
+      !isLauncherPackage(ctx ?: acc, activeLower) &&
+      !activeLower.contains("browser")
+    ) {
+      val dump = collectCompactScreenText(listOf(primaryRoot))
+      if (matchesAppLockHint(dump)) {
+        hasAppLockUi = true
+        appLockPkg = activeRootPkg
+      }
+    }
+
+    return InspectedWindowsSnapshot(
+      activeRootPkg = activeRootPkg,
+      bestRegularAppPkg = bestRegularAppPkg,
+      hasVisibleRegularAppOrLauncher = hasVisibleRegularApp,
+      hasExplicitKeyguardPkgVisible = hasExplicitKeyguardPkgVisible,
+      hasKeyguardSystemUiWindow = hasKeyguardSystemUiWindow,
+      hasFullScreenClockOnlyKeyguardLayer = hasFullScreenClockOnlyKeyguardLayer,
+      hasBouncerUi = hasBouncerUi,
+      hasAppLockUi = hasAppLockUi,
+      appLockPkg = appLockPkg,
+    )
+  }
+
+  private fun inspectRootsForBouncer(
+    acc: RiyaAccessibilityService,
+    lockRoots: List<AccessibilityNodeInfo>,
+    lockType: ScreenLockType,
+  ): Boolean {
+    val allNodes = mutableListOf<AccessibilityNodeInfo>()
+    fun collect(n: AccessibilityNodeInfo?, depth: Int) {
+      if (n == null || depth > 28 || allNodes.size > 240) return
+      allNodes.add(n)
+      for (i in 0 until n.childCount) collect(n.getChild(i), depth + 1)
+    }
+    lockRoots.forEach { collect(it, 0) }
+    if (lockType == ScreenLockType.PIN) {
+      if (allNodes.any { n ->
+          val id = n.viewIdResourceName?.lowercase().orEmpty()
+          (n.isEditable && (id.contains("pin") || id.contains("password") || id.contains("keyguard"))) ||
+            id.contains("pinentry") ||
+            id.contains("keyguard_pin")
+        }
+      ) {
+        return true
+      }
+    }
+    if (lockType == ScreenLockType.PATTERN) {
+      val dm = acc.resources.displayMetrics
+      val hasPatternNode =
+        allNodes.any { n ->
+          val cls = n.className?.toString()?.lowercase().orEmpty()
+          val id = n.viewIdResourceName?.lowercase().orEmpty()
+          val r = Rect()
+          n.getBoundsInScreen(r)
+          r.width() > dm.widthPixels * 0.35f &&
+            (cls.contains("pattern") || id.contains("lockpattern") || id.contains("pattern"))
+        }
+      if (hasPatternNode) return true
+    }
+    val dump = collectCompactScreenText(lockRoots)
+    return isBouncerInputUiVisible(dump, lockType)
+  }
+
   /**
    * True when any interactive regular app or Home Launcher window is visibly active to the user.
    * Prevents transient SystemUI overlays during app exit or Home navigation from false lock detection.
@@ -400,45 +610,103 @@ object LockVaultManager {
   }
 
   /**
+   * Unified single-pass lock/unlock truth table across Screen OFF, Keyguard (Swipe / PIN / Pattern),
+   * App Lock, Home transition, and Unlocked + Notification Shade.
+   */
+  private fun evaluatePhoneLockReport(
+    ctx: Context,
+    acc: RiyaAccessibilityService?,
+    lockType: ScreenLockType,
+  ): LivePhoneStateReport {
+    val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
+    val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
+    val interactive = pm?.isInteractive ?: true
+    val keyguardLocked = km?.isKeyguardLocked == true
+    val deviceLocked = if (Build.VERSION.SDK_INT >= 22) (km?.isDeviceLocked == true) else keyguardLocked
+    val inspected = inspectWindowsOnce(ctx, acc, lockType, keyguardLocked, deviceLocked)
+
+    val keyguardOnTop =
+      inspected.hasExplicitKeyguardPkgVisible ||
+        inspected.hasKeyguardSystemUiWindow ||
+        inspected.hasFullScreenClockOnlyKeyguardLayer ||
+        inspected.hasBouncerUi
+
+    val resolvedPkg =
+      when {
+        keyguardOnTop && (keyguardLocked || deviceLocked || inspected.hasExplicitKeyguardPkgVisible) ->
+          "com.android.systemui"
+        inspected.bestRegularAppPkg.isNotEmpty() -> inspected.bestRegularAppPkg
+        else -> inspected.activeRootPkg
+      }
+
+    if (!interactive) {
+      return LivePhoneStateReport(
+        phase = LivePhoneLockPhase.SCREEN_OFF,
+        isLocked = true,
+        activePackage = resolvedPkg.ifBlank { "screen_off" },
+        summaryBn = "স্ক্রিনের অবস্থা: বন্ধ ও লক করা (Screen OFF & Locked)",
+      )
+    }
+
+    val osExplicitlyUnlocked = km != null && !keyguardLocked && !deviceLocked
+    val mainLocked =
+      when {
+        inspected.hasExplicitKeyguardPkgVisible -> true
+        osExplicitlyUnlocked -> false
+        !keyguardLocked && !deviceLocked && (isInHomeOrAppExitTransition() || inspected.hasVisibleRegularAppOrLauncher) ->
+          false
+        inspected.hasBouncerUi || inspected.hasFullScreenClockOnlyKeyguardLayer || inspected.hasKeyguardSystemUiWindow ->
+          true
+        (keyguardLocked || deviceLocked) && !inspected.hasVisibleRegularAppOrLauncher ->
+          true
+        else ->
+          evaluateMainScreenLocked(
+            screenInteractive = true,
+            keyguardLocked = keyguardLocked,
+            deviceLocked = deviceLocked,
+            activeWindowPkg = resolvedPkg,
+            lockScreenVisibleInUi = keyguardOnTop,
+          )
+      }
+
+    if (mainLocked) {
+      return LivePhoneStateReport(
+        phase = LivePhoneLockPhase.KEYGUARD_LOCKED,
+        isLocked = true,
+        activePackage = resolvedPkg.ifBlank { "com.android.systemui" },
+        summaryBn = "স্ক্রিনের অবস্থা: মেইন স্ক্রিন লক অবস্থায় আছে (Phone Lock Screen — কাজ করার আগে আনলক করতে হবে)",
+      )
+    }
+
+    if (inspected.hasAppLockUi) {
+      val appPkg = inspected.appLockPkg.ifBlank { resolvedPkg }.ifBlank { "applock" }
+      return LivePhoneStateReport(
+        phase = LivePhoneLockPhase.APP_LOCKED,
+        isLocked = true,
+        activePackage = appPkg,
+        summaryBn = "স্ক্রিনের অবস্থা: অ্যাপ লক পর্দা লক অবস্থায় আছে ($appPkg — কাজ করার আগে অ্যাপ লক খুলতে হবে)",
+      )
+    }
+
+    return LivePhoneStateReport(
+      phase = LivePhoneLockPhase.UNLOCKED,
+      isLocked = false,
+      activePackage = resolvedPkg.ifBlank { "unknown" },
+      summaryBn = "স্ক্রিনের অবস্থা: স্বাভাবিক ও প্রস্তুত (অ্যাপ: ${resolvedPkg.ifBlank { "Home/Unknown" }})",
+    )
+  }
+
+  /**
    * Returns true ONLY when the phone main display/keyguard was genuinely locked at the OS level
    * BEFORE a task began (never triggered by an unlocked app's EditText or notification shade).
    */
   fun isMainScreenGenuinelyLockedBeforeTask(ctx: Context, acc: RiyaAccessibilityService?): Boolean {
-    val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
-    if (pm != null && !pm.isInteractive) return true
-    val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-    val keyguardLocked = km?.isKeyguardLocked == true
-    val deviceLocked = if (Build.VERSION.SDK_INT >= 22) (km?.isDeviceLocked == true) else keyguardLocked
-    if (!keyguardLocked && !deviceLocked && isInHomeOrAppExitTransition()) {
-      return false
+    return try {
+      val phase = evaluatePhoneLockReport(ctx, acc, Store.phoneLockType(ctx)).phase
+      phase == LivePhoneLockPhase.SCREEN_OFF || phase == LivePhoneLockPhase.KEYGUARD_LOCKED
+    } catch (_: Throwable) {
+      false
     }
-    val regularWindowVisible = hasVisibleRegularAppOrLauncherWindow(acc)
-    if (km != null && !keyguardLocked && !deviceLocked) {
-      if (regularWindowVisible) return false
-      val activeRootPkg = acc?.rootInActiveWindow?.packageName?.toString()?.lowercase()?.trim().orEmpty()
-      if (!activeRootPkg.contains("keyguard") && !activeRootPkg.contains("lockscreen")) {
-        return false
-      }
-    }
-    val activePkg = resolveBestForegroundPackage(acc)
-    if ((isRegularAppPackage(activePkg) || regularWindowVisible) &&
-      !hasBouncerUiShowing(acc, Store.phoneLockType(ctx)) &&
-      !isSystemKeyguardUiShowing(acc) &&
-      !hasFullScreenVisibleKeyguardLayer(acc)
-    ) {
-      return false
-    }
-    if (keyguardLocked && (hasFullScreenVisibleKeyguardLayer(acc) || isSystemKeyguardUiShowing(acc))) {
-      return true
-    }
-    val lockUi = isSystemKeyguardUiShowing(acc)
-    return evaluateMainScreenLocked(
-      screenInteractive = true,
-      keyguardLocked = keyguardLocked,
-      deviceLocked = deviceLocked,
-      activeWindowPkg = activePkg,
-      lockScreenVisibleInUi = lockUi,
-    )
   }
 
   fun describeLivePhoneState(
@@ -447,65 +715,7 @@ object LockVaultManager {
     lockType: ScreenLockType = Store.phoneLockType(ctx),
   ): LivePhoneStateReport {
     return try {
-      val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-      val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
-      val interactive = pm?.isInteractive ?: true
-      val activePkg = resolveBestForegroundPackage(acc)
-      val lowerPkg = activePkg.lowercase()
-      if (!interactive) {
-        return LivePhoneStateReport(
-          phase = LivePhoneLockPhase.SCREEN_OFF,
-          isLocked = true,
-          activePackage = activePkg.ifBlank { "screen_off" },
-          summaryBn = "স্ক্রিনের অবস্থা: বন্ধ ও লক করা (Screen OFF & Locked)",
-        )
-      }
-      val keyguardLocked = km?.isKeyguardLocked == true
-      val deviceLocked = if (Build.VERSION.SDK_INT >= 22) (km?.isDeviceLocked == true) else keyguardLocked
-      val trustLock = km == null || shouldTrustSystemUiLockOverlay(keyguardLocked, deviceLocked)
-      val keyguardLayerOnTop = trustLock && (hasFullScreenVisibleKeyguardLayer(acc) || isSystemKeyguardUiShowing(acc))
-      val bouncerVisible = trustLock && hasBouncerUiShowing(acc, lockType)
-      val mainLocked =
-        if (!keyguardLocked && !deviceLocked && (isInHomeOrAppExitTransition() || hasVisibleRegularAppOrLauncherWindow(acc))) {
-          false
-        } else if (km != null && !keyguardLocked && !deviceLocked) {
-          lowerPkg.contains("keyguard") || lowerPkg.contains("lockscreen")
-        } else {
-          keyguardLayerOnTop ||
-            bouncerVisible ||
-            lowerPkg.contains("keyguard") ||
-            lowerPkg.contains("lockscreen") ||
-            lowerPkg == "com.android.systemui" ||
-            evaluateMainScreenLocked(
-              screenInteractive = true,
-              keyguardLocked = keyguardLocked,
-              deviceLocked = deviceLocked,
-              activeWindowPkg = lowerPkg,
-              lockScreenVisibleInUi = keyguardLayerOnTop || bouncerVisible,
-            )
-        }
-      if (mainLocked) {
-        return LivePhoneStateReport(
-          phase = LivePhoneLockPhase.KEYGUARD_LOCKED,
-          isLocked = true,
-          activePackage = activePkg.ifBlank { "com.android.systemui" },
-          summaryBn = "স্ক্রিনের অবস্থা: মেইন স্ক্রিন লক অবস্থায় আছে (Phone Lock Screen — কাজ করার আগে আনলক করতে হবে)",
-        )
-      }
-      if (acc != null && isAppLockScreenShowing(acc)) {
-        return LivePhoneStateReport(
-          phase = LivePhoneLockPhase.APP_LOCKED,
-          isLocked = true,
-          activePackage = activePkg.ifBlank { "applock" },
-          summaryBn = "স্ক্রিনের অবস্থা: অ্যাপ লক পর্দা লক অবস্থায় আছে ($activePkg — কাজ করার আগে অ্যাপ লক খুলতে হবে)",
-        )
-      }
-      LivePhoneStateReport(
-        phase = LivePhoneLockPhase.UNLOCKED,
-        isLocked = false,
-        activePackage = activePkg.ifBlank { "unknown" },
-        summaryBn = "স্ক্রিনের অবস্থা: স্বাভাবিক ও প্রস্তুত (অ্যাপ: ${activePkg.ifBlank { "Home/Unknown" }})",
-      )
+      evaluatePhoneLockReport(ctx, acc, lockType)
     } catch (_: Throwable) {
       LivePhoneStateReport(
         phase = LivePhoneLockPhase.UNLOCKED,
@@ -522,35 +732,8 @@ object LockVaultManager {
     lockType: ScreenLockType = Store.phoneLockType(ctx),
   ): Boolean {
     return try {
-      val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-      val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager
-      val interactive = pm?.isInteractive ?: true
-      if (!interactive) return false
-      val keyguardLocked = km?.isKeyguardLocked == true
-      val deviceLocked = if (Build.VERSION.SDK_INT >= 22) (km?.isDeviceLocked == true) else keyguardLocked
-      if (km != null && !keyguardLocked && !deviceLocked) {
-        val activeRootPkg = acc?.rootInActiveWindow?.packageName?.toString()?.lowercase()?.trim().orEmpty()
-        if (!activeRootPkg.contains("keyguard") && !activeRootPkg.contains("lockscreen")) {
-          return true
-        }
-      }
-      val keyguardUi =
-        hasFullScreenVisibleKeyguardLayer(acc) ||
-          isSystemKeyguardUiShowing(acc) ||
-          hasBouncerUiShowing(acc, lockType)
-      if (keyguardUi) return false
-      val activePkg = resolveBestForegroundPackage(acc).lowercase()
-      if (!evaluateMainScreenLocked(
-          screenInteractive = interactive,
-          keyguardLocked = keyguardLocked,
-          deviceLocked = deviceLocked,
-          activeWindowPkg = activePkg,
-          lockScreenVisibleInUi = keyguardUi,
-        )
-      ) {
-        return true
-      }
-      isRegularAppPackage(activePkg) && !deviceLocked && !keyguardUi
+      val phase = evaluatePhoneLockReport(ctx, acc, lockType).phase
+      phase != LivePhoneLockPhase.SCREEN_OFF && phase != LivePhoneLockPhase.KEYGUARD_LOCKED
     } catch (_: Throwable) {
       false
     }
@@ -658,12 +841,8 @@ object LockVaultManager {
   @Suppress("DEPRECATION")
   fun wakeScreenIfNeeded(ctx: Context, acc: RiyaAccessibilityService? = RiyaAccessibilityService.instance) {
     try {
-      if (isInHomeOrAppExitTransition()) return
       val pm = ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
       if (pm.isInteractive) return
-      val km = ctx.getSystemService(Context.KEYGUARD_SERVICE) as? KeyguardManager
-      if (km != null && !km.isKeyguardLocked && !km.isDeviceLocked) return
-      if (pm.isInteractive && hasVisibleRegularAppOrLauncherWindow(acc)) return
 
       // 1. Physical Double-Tap gesture on closed/AOD screen to trigger OEM Double-Tap-to-Wake screen light
       if (acc != null) {

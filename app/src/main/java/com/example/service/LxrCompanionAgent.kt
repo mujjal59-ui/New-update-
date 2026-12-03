@@ -598,8 +598,19 @@ object LxrCompanionAgent {
   @Volatile private var cachedBtOn: Boolean = false
   @Volatile private var cachedLocationOn: Boolean = false
   @Volatile private var cachedSoundLabel: String = "NORMAL"
+  @Volatile private var accDirty: Boolean = true
+  @Volatile private var lastAccessibilityPollMs: Long = 0L
+  @Volatile private var lastInteractiveState: Boolean = true
+  @Volatile private var lastKeyguardState: Boolean = false
+  @Volatile private var cachedLockReport =
+    LivePhoneStateReport(LivePhoneLockPhase.UNLOCKED, false, "", "স্ক্রিনের অবস্থা: স্বাভাবিক ও প্রস্তুত")
+  @Volatile private var cachedOpenChatName: String? = null
 
   private val bdZone: TimeZone = TimeZone.getTimeZone("Asia/Dhaka")
+
+  fun onAccessibilitySnapshotUpdated() {
+    accDirty = true
+  }
 
   fun bangladeshNowSnapshot(nowMs: Long = System.currentTimeMillis()): Triple<String, String, String> {
     val d = Date(nowMs)
@@ -645,7 +656,10 @@ object LxrCompanionAgent {
     tickerFuture = null
   }
 
-  fun sampleNow(context: Context): LiveObservationSnapshot = sampleOnce(context.applicationContext)
+  fun sampleNow(context: Context): LiveObservationSnapshot {
+    accDirty = true
+    return sampleOnce(context.applicationContext)
+  }
 
   private fun registerTorchWatcher(ctx: Context) {
     try {
@@ -666,15 +680,34 @@ object LxrCompanionAgent {
     val now = System.currentTimeMillis()
     val acc = RiyaAccessibilityService.instance
     val accOk = Keep.accessibilityOn(ctx)
-    val report = LockVaultManager.describeLivePhoneState(ctx, acc)
+    val pm = runCatching { ctx.getSystemService(Context.POWER_SERVICE) as? android.os.PowerManager }.getOrNull()
+    val km = runCatching { ctx.getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager }.getOrNull()
+    val interactive = pm?.isInteractive ?: true
+    val keyguardLocked = km?.isKeyguardLocked == true
+    if (interactive != lastInteractiveState || keyguardLocked != lastKeyguardState) {
+      lastInteractiveState = interactive
+      lastKeyguardState = keyguardLocked
+      accDirty = true
+    }
+
+    if (accDirty || lastAccessibilityPollMs == 0L || (now - lastAccessibilityPollMs) >= 800L) {
+      accDirty = false
+      lastAccessibilityPollMs = now
+      val freshReport = LockVaultManager.describeLivePhoneState(ctx, acc)
+      cachedLockReport = freshReport
+      val freshPkg = freshReport.activePackage.ifBlank { RiyaAccessibilityService.currentApp }
+      val isMessaging = ChatScreenGeometryParser.isMessagingPackage(freshPkg)
+      cachedOpenChatName =
+        if (!freshReport.isLocked && acc != null && isMessaging) {
+          runCatching { MessageAgent.extractOpenChatName(acc) }.getOrNull()
+        } else {
+          null
+        }
+    }
+
+    val report = cachedLockReport
     val pkg = report.activePackage.ifBlank { RiyaAccessibilityService.currentApp }
-    val isMessaging = ChatScreenGeometryParser.isMessagingPackage(pkg)
-    val openChat =
-      if (!report.isLocked && acc != null && isMessaging) {
-        runCatching { MessageAgent.extractOpenChatName(acc) }.getOrNull()
-      } else {
-        null
-      }
+    val openChat = cachedOpenChatName
 
     // Poll heavier hardware services every 1000ms while preserving 100ms (0.1s) UI/lock/chat awareness
     if (now - lastHardwarePollMs >= 1000L || lastHardwarePollMs == 0L) {
@@ -737,13 +770,25 @@ object LxrCompanionAgent {
       )
     _snapshot.value = snap
 
-    val prevTail = RiyaAccessibilityService.currentScreenSummary.substringAfter("| স্ক্রিন দৃশ্য:", "").trim()
+    val bridgeTail =
+      RiyaRuntimeBridge.latestScreenSnapshot.value
+        ?.takeIf { it.packageName == pkg && it.summaryLines.isNotEmpty() }
+        ?.summaryLines
+        ?.take(18)
+        ?.joinToString(", ")
+        ?.take(380)
+    val prevTail =
+      RiyaAccessibilityService.currentScreenSummary
+        .substringAfter("| স্ক্রিন দৃশ্য:", "")
+        .trim()
+        .takeIf { it.isNotEmpty() && RiyaAccessibilityService.currentApp == pkg }
+    val effectiveTail = bridgeTail ?: prevTail
     val chatPart = if (!openChat.isNullOrBlank()) " | খোলা চ্যাট: $openChat" else ""
     RiyaAccessibilityService.currentScreenSummary =
       if (report.isLocked) {
         "[লক সতর্কতা: ${report.summaryBn}] | বর্তমান অ্যাপ: $pkg"
-      } else if (prevTail.isNotEmpty() && RiyaAccessibilityService.currentApp == pkg) {
-        "বর্তমান অ্যাপ: $pkg$chatPart | স্ক্রিন দৃশ্য: $prevTail"
+      } else if (!effectiveTail.isNullOrEmpty()) {
+        "বর্তমান অ্যাপ: $pkg$chatPart | স্ক্রিন দৃশ্য: $effectiveTail"
       } else {
         "বর্তমান অ্যাপ: $pkg$chatPart"
       }

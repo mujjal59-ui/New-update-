@@ -130,28 +130,28 @@ object LxrReferenceVoiceAnalyzer {
         it.id.equals(voiceId, ignoreCase = true)
       } ?: com.example.data.Store.VOICE_OPTIONS.first()
     val isFemale = voiceOpt.gender == com.example.data.VoiceGender.FEMALE
-    val midRefWeight = ((analysis.midBandEnergy - 0.40f) * 4.5f).coerceIn(0.3f, 1.4f)
-    val lowRefWeight = ((analysis.lowBandEnergy - 0.20f) * 3.5f).coerceIn(0.2f, 1.0f)
+    val midRefWeight = ((analysis.midBandEnergy - 0.36f) * 4.5f).coerceIn(0.55f, 1.50f)
+    val lowRefWeight = ((analysis.lowBandEnergy - 0.18f) * 3.8f).coerceIn(0.35f, 1.10f)
 
-    // Subtle acoustic matching per voice gender & model without altering gender identity
+    // Calibrated audible studio EQ matching per voice gender & model without altering gender identity
     val (voiceLowBias, voiceMidBias, voiceHighBias) =
       if (isFemale) {
-        Triple(0.35f * lowRefWeight, 0.85f * midRefWeight, 0.45f)
+        Triple(1.10f * lowRefWeight, 2.60f * midRefWeight, 1.65f)
       } else {
-        Triple(0.70f * lowRefWeight, 0.65f * midRefWeight, 0.30f)
+        Triple(1.95f * lowRefWeight, 2.15f * midRefWeight, 1.25f)
       }
     val lowerModel = modelId.lowercase()
     val modelHighTrim =
       when {
-        lowerModel.contains("2.5") -> 0.40f
-        lowerModel.contains("3.1") -> 0.25f
-        else -> 0.15f
+        lowerModel.contains("2.5") -> 0.60f
+        lowerModel.contains("3.1") -> 0.45f
+        else -> 0.30f
       }
     return EffectiveEqualizerGains(
       lowGainDb = (userLow + voiceLowBias).coerceIn(-6.5f, 6.5f),
       midGainDb = (userMid + voiceMidBias).coerceIn(-6.5f, 6.5f),
       highGainDb = (userHigh + voiceHighBias + modelHighTrim).coerceIn(-6.5f, 6.5f),
-      warmthDrive = (0.12f + (analysis.midBandEnergy * 0.14f)).coerceIn(0.10f, 0.28f),
+      warmthDrive = (0.14f + (analysis.midBandEnergy * 0.15f)).coerceIn(0.10f, 0.28f),
       targetModelId = modelId,
       targetVoiceId = voiceOpt.id,
     )
@@ -429,13 +429,105 @@ object LxrReferenceVoiceAnalyzer {
   }
 
   /**
-   * 3-band real-time shelving/peaking EQ + gentle studio warmth & anti-clipping soft limiter
-   * for 16-bit PCM mono output (24kHz / 16kHz), calibrated from Best_voice_over_LxR spectral balance.
+   * Phase-coherent cascaded Biquad 3-band EQ (80Hz sub-rumble HPF + 240Hz Low Shelf +
+   * 1450Hz Vocal Presence Peak + 3200Hz Air High Shelf + studio warmth soft headroom limiter)
+   * for 16-bit PCM mono output (24kHz / 16kHz), zero crossover cancellation.
    */
   class PcmThreeBandEqualizer(private val sampleRate: Int = 24000) {
-    private var lpState = 0.0
-    private var hpPrevIn = 0.0
-    private var hpState = 0.0
+    private class Biquad {
+      var b0 = 1.0
+      var b1 = 0.0
+      var b2 = 0.0
+      var a1 = 0.0
+      var a2 = 0.0
+      private var z1 = 0.0
+      private var z2 = 0.0
+
+      fun setHighPass(sr: Double, fc: Double, q: Double = 0.70710678) {
+        val w0 = 2.0 * PI * (fc / sr).coerceIn(0.001, 0.45)
+        val cw = cos(w0)
+        val sw = sin(w0)
+        val alpha = sw / (2.0 * q)
+        val a0 = 1.0 + alpha
+        b0 = ((1.0 + cw) * 0.5) / a0
+        b1 = -(1.0 + cw) / a0
+        b2 = ((1.0 + cw) * 0.5) / a0
+        a1 = (-2.0 * cw) / a0
+        a2 = (1.0 - alpha) / a0
+      }
+
+      fun setLowShelf(sr: Double, fc: Double, slope: Double, gainDb: Double) {
+        if (kotlin.math.abs(gainDb) < 0.05) {
+          b0 = 1.0; b1 = 0.0; b2 = 0.0; a1 = 0.0; a2 = 0.0
+          return
+        }
+        val a = 10.0.pow(gainDb / 40.0)
+        val w0 = 2.0 * PI * (fc / sr).coerceIn(0.001, 0.45)
+        val cw = cos(w0)
+        val sw = sin(w0)
+        val alpha = sw * 0.5 * sqrt((a + 1.0 / a) * (1.0 / slope - 1.0) + 2.0)
+        val twoSqrtAAlpha = 2.0 * sqrt(a) * alpha
+        val a0 = (a + 1.0) + (a - 1.0) * cw + twoSqrtAAlpha
+        b0 = (a * ((a + 1.0) - (a - 1.0) * cw + twoSqrtAAlpha)) / a0
+        b1 = (2.0 * a * ((a - 1.0) - (a + 1.0) * cw)) / a0
+        b2 = (a * ((a + 1.0) - (a - 1.0) * cw - twoSqrtAAlpha)) / a0
+        a1 = (-2.0 * ((a - 1.0) + (a + 1.0) * cw)) / a0
+        a2 = ((a + 1.0) + (a - 1.0) * cw - twoSqrtAAlpha) / a0
+      }
+
+      fun setPeaking(sr: Double, fc: Double, q: Double, gainDb: Double) {
+        if (kotlin.math.abs(gainDb) < 0.05) {
+          b0 = 1.0; b1 = 0.0; b2 = 0.0; a1 = 0.0; a2 = 0.0
+          return
+        }
+        val a = 10.0.pow(gainDb / 40.0)
+        val w0 = 2.0 * PI * (fc / sr).coerceIn(0.001, 0.45)
+        val cw = cos(w0)
+        val sw = sin(w0)
+        val alpha = sw / (2.0 * q)
+        val a0 = 1.0 + alpha / a
+        b0 = (1.0 + alpha * a) / a0
+        b1 = (-2.0 * cw) / a0
+        b2 = (1.0 - alpha * a) / a0
+        a1 = (-2.0 * cw) / a0
+        a2 = (1.0 - alpha / a) / a0
+      }
+
+      fun setHighShelf(sr: Double, fc: Double, slope: Double, gainDb: Double) {
+        if (kotlin.math.abs(gainDb) < 0.05) {
+          b0 = 1.0; b1 = 0.0; b2 = 0.0; a1 = 0.0; a2 = 0.0
+          return
+        }
+        val a = 10.0.pow(gainDb / 40.0)
+        val w0 = 2.0 * PI * (fc / sr).coerceIn(0.001, 0.45)
+        val cw = cos(w0)
+        val sw = sin(w0)
+        val alpha = sw * 0.5 * sqrt((a + 1.0 / a) * (1.0 / slope - 1.0) + 2.0)
+        val twoSqrtAAlpha = 2.0 * sqrt(a) * alpha
+        val a0 = (a + 1.0) - (a - 1.0) * cw + twoSqrtAAlpha
+        b0 = (a * ((a + 1.0) + (a - 1.0) * cw + twoSqrtAAlpha)) / a0
+        b1 = (-2.0 * a * ((a - 1.0) + (a + 1.0) * cw)) / a0
+        b2 = (a * ((a + 1.0) + (a - 1.0) * cw - twoSqrtAAlpha)) / a0
+        a1 = (2.0 * ((a - 1.0) - (a + 1.0) * cw)) / a0
+        a2 = ((a + 1.0) - (a - 1.0) * cw - twoSqrtAAlpha) / a0
+      }
+
+      inline fun process(x: Double): Double {
+        val y = b0 * x + z1
+        z1 = b1 * x - a1 * y + z2
+        z2 = b2 * x - a2 * y
+        return y
+      }
+    }
+
+    private val rumbleHpf = Biquad()
+    private val lowShelf = Biquad()
+    private val midPeak = Biquad()
+    private val highShelf = Biquad()
+    private var lastSr = 0
+    private var lastLow = Float.NaN
+    private var lastMid = Float.NaN
+    private var lastHigh = Float.NaN
 
     fun applyInPlace(
       pcm: ByteArray,
@@ -445,28 +537,41 @@ object LxrReferenceVoiceAnalyzer {
       highGainDb: Float,
       warmthDrive: Float = 0.14f,
     ) {
-      val lowGain = 10.0.pow(lowGainDb.coerceIn(-6.5f, 6.5f) / 20.0)
-      val midGain = 10.0.pow(midGainDb.coerceIn(-6.5f, 6.5f) / 20.0)
-      val highGain = 10.0.pow(highGainDb.coerceIn(-6.5f, 6.5f) / 20.0)
+      val srInt = sampleRate.coerceAtLeast(8000)
+      val cLow = lowGainDb.coerceIn(-6.5f, 6.5f)
+      val cMid = midGainDb.coerceIn(-6.5f, 6.5f)
+      val cHigh = highGainDb.coerceIn(-6.5f, 6.5f)
       val drive = warmthDrive.coerceIn(0f, 0.32f).toDouble()
 
-      val dt = 1.0 / sampleRate.coerceAtLeast(8000)
-      val lpRc = 1.0 / (2.0 * PI * 350.0)
-      val lpAlpha = dt / (lpRc + dt)
-      val hpRc = 1.0 / (2.0 * PI * 2200.0)
-      val hpAlpha = hpRc / (hpRc + dt)
+      if (srInt != lastSr || cLow != lastLow || cMid != lastMid || cHigh != lastHigh) {
+        val sr = srInt.toDouble()
+        rumbleHpf.setHighPass(sr, 75.0)
+        lowShelf.setLowShelf(sr, 240.0, 0.85, cLow.toDouble())
+        midPeak.setPeaking(sr, 1450.0, 0.78, cMid.toDouble())
+        highShelf.setHighShelf(sr, 3200.0, 0.85, cHigh.toDouble())
+        lastSr = srInt
+        lastLow = cLow
+        lastMid = cMid
+        lastHigh = cHigh
+      }
+
+      val isFlatBypass =
+        kotlin.math.abs(cLow) < 0.05f && kotlin.math.abs(cMid) < 0.05f && kotlin.math.abs(cHigh) < 0.05f
 
       var idx = 0
       while (idx + 1 < len) {
         val raw = ((pcm[idx + 1].toInt() shl 8) or (pcm[idx].toInt() and 0xFF)).toShort().toDouble()
-        lpState += lpAlpha * (raw - lpState)
-        val high = hpAlpha * (hpState + raw - hpPrevIn)
-        hpPrevIn = raw
-        hpState = high
-        val mid = raw - lpState - high
-        var out = (lpState * lowGain + mid * midGain + high * highGain)
+        var out =
+          if (isFlatBypass) {
+            raw
+          } else {
+            var s = rumbleHpf.process(raw)
+            s = lowShelf.process(s)
+            s = midPeak.process(s)
+            highShelf.process(s)
+          }
         if (drive > 0.02) {
-          // Subtle soft-saturation warmth curve on peaks above ~55% full-scale, zero flat clipping
+          // Subtle soft-saturation studio warmth curve on peaks above ~55% full-scale, zero flat clipping
           val norm = out / 32768.0
           val absN = kotlin.math.abs(norm)
           if (absN > 0.55) {

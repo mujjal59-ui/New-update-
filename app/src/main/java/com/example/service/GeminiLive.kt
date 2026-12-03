@@ -1197,134 +1197,139 @@ class GeminiLive(private val ctx: Context) {
     object : Runnable {
       override fun run() {
         if (stopped) return
-        try {
-          watchdogTick++
-          if (watchdogTick % 5 == 0) refreshSlowNetworkState()
-          val now = System.currentTimeMillis()
-          if (
-            waitingServerReply &&
-              (lastSpeakerWriteMs > lastBossTurnAtMs ||
-                activeTurnHasStartedOutput ||
-                isAiSpeakingRecently() ||
-                lastServerActivityMs > lastBossTurnAtMs + 1500L)
-          ) {
-            waitingServerReply = false
-          }
-          if (
-            !stopped &&
-              !RiyaState.micMuted.value &&
-              !activeTurnHasStartedOutput &&
-              pendingAudioChunks.get() <= 0 &&
-              !RiyaVoiceManager.isActivelySpeaking() &&
-              (lastSpeakerWriteMs == 0L || (now - lastSpeakerWriteMs) > 1500L) &&
-              RiyaState.status.value == "LXR--AI কথা বলছে..."
-          ) {
-            LxrFloatingOverlayManager.setSpeakingBoost(false)
-            RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready)
-          }
-          if (watchdogTick % 2 == 0) {
-            flushPendingAsyncCompletionNotices()
-          }
-          if (!isExecutingTool || (activeWorkStartedAtMs > 0L && (now - activeWorkStartedAtMs) > 15_000L)) {
-            if (RiyaState.activeWorkLabel.value != null || LxrFloatingOverlayManager.orbBadgeState.value.taskLabel != null || LxrFloatingOverlayManager.orbBadgeState.value.isReadingScreen) {
-              activeWorkStartedAtMs = 0L
-              RiyaState.activeWorkLabel.value = null
-              LxrFloatingOverlayManager.completeTaskAndScheduleHide(
-                ctx,
-                hideDelayMs = 650L,
-                keepShowingForWake = false,
-              )
-            }
-          }
-          val qBytes = ws?.queueSize() ?: 0L
-          val bossTurnElapsed = if (lastBossTurnAtMs > 0L) now - lastBossTurnAtMs else 0L
-          val serverSilence = if (lastServerActivityMs > 0L) now - lastServerActivityMs else 0L
-          // Clear waitingServerReply silently if triggered by a brief ambient blip rather than killing a healthy socket
-          if (waitingServerReply && lastTurnSpeechChunks < 6 && bossTurnElapsed > 16_000L && qBytes == 0L) {
-            waitingServerReply = false
-          }
-          if (ready && !isExecutingTool && !RiyaState.micMuted.value && !RiyaVoiceManager.isActivelySpeaking()) {
-            if (
-              NetworkStabilityGuard.shouldWatchdogReconnect(
-                waitingServerReply = waitingServerReply,
-                bossTurnElapsedMs = bossTurnElapsed,
-                serverSilenceMs = serverSilence,
-                queueBytes = qBytes,
-              )
-            ) {
-              val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
-              if (!NetworkStabilityGuard.hasValidatedInternet(cm)) {
-                RiyaState.status.value = "ইন্টারনেট সংযোগের অপেক্ষায়…"
-              } else {
-                waitingServerReply = false
-                fail("সার্ভারের উত্তর বিলম্বিত বা বাফার জমে গেছে — পুনরায় সংযোগ হচ্ছে…")
-              }
-            } else {
-              val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
-              val phoneState = LockVaultManager.describeLivePhoneState(ctx, RiyaAccessibilityService.instance)
+        if (!obsExec.isShutdown) {
+          obsExec.execute {
+            if (stopped) return@execute
+            try {
+              watchdogTick++
+              if (watchdogTick % 5 == 0) refreshSlowNetworkState()
+              val now = System.currentTimeMillis()
               if (
-                !RiyaState.micMuted.value &&
-                  LxrProactiveCheckInPolicy.shouldTriggerProactiveCheckIn(
-                    ready = ready,
-                    stopped = stopped,
-                    isExecutingTool = isExecutingTool,
-                    waitingServerReply = waitingServerReply,
-                    activeTurnStarted = activeTurnHasStartedOutput,
-                    isAiSpeaking = isAiSpeakingRecently() || RiyaVoiceManager.isActivelySpeaking(),
-                    isBossSpeaking = isBossSpeakingRecently(),
-                    isInteractive = pm.isInteractive,
-                    isPhoneLocked = phoneState.isLocked,
-                    nowMs = now,
-                    sessionStartMs = sessionStartedAtMs,
-                    lastBossActivityMs = maxOf(lastBossTurnAtMs, lastBossSpeechDetectedMs),
-                    lastProactiveAtMs = lastProactiveCheckInAtMs,
-                    proactiveCountInStretch = proactiveCountInStretch,
-                  )
+                waitingServerReply &&
+                  (lastSpeakerWriteMs > lastBossTurnAtMs ||
+                    activeTurnHasStartedOutput ||
+                    isAiSpeakingRecently() ||
+                    lastServerActivityMs > lastBossTurnAtMs + 1500L)
               ) {
-                lastProactiveCheckInAtMs = now
-                proactiveCountInStretch++
-                val camSnap = LxrCameraVisionEngine.latestSnapshot()
-                val camEval = LxrCameraVisionGuard.evaluateFrameUsability(camSnap, nowMs = now)
-                if (
-                  RiyaState.visionCameraActive.value &&
-                    RiyaState.useFrontCamera.value &&
-                    camEval.hasFreshFrame &&
-                    camEval.isFaceVisibleNow &&
-                    camEval.isReadableBrightness
-                ) {
-                  notifyCameraActive(
-                    active = true,
-                    isFrontCamera = true,
-                    proactiveCuriosity = true,
-                    faceDetected = true,
+                waitingServerReply = false
+              }
+              if (
+                !stopped &&
+                  !RiyaState.micMuted.value &&
+                  !activeTurnHasStartedOutput &&
+                  pendingAudioChunks.get() <= 0 &&
+                  !RiyaVoiceManager.isActivelySpeaking() &&
+                  (lastSpeakerWriteMs == 0L || (now - lastSpeakerWriteMs) > 1500L) &&
+                  RiyaState.status.value == "LXR--AI কথা বলছে..."
+              ) {
+                LxrFloatingOverlayManager.setSpeakingBoost(false)
+                RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready)
+              }
+              if (watchdogTick % 2 == 0) {
+                flushPendingAsyncCompletionNotices()
+              }
+              if (!isExecutingTool || (activeWorkStartedAtMs > 0L && (now - activeWorkStartedAtMs) > 15_000L)) {
+                if (RiyaState.activeWorkLabel.value != null || LxrFloatingOverlayManager.orbBadgeState.value.taskLabel != null || LxrFloatingOverlayManager.orbBadgeState.value.isReadingScreen) {
+                  activeWorkStartedAtMs = 0L
+                  RiyaState.activeWorkLabel.value = null
+                  LxrFloatingOverlayManager.completeTaskAndScheduleHide(
+                    ctx,
+                    hideDelayMs = 650L,
+                    keepShowingForWake = false,
                   )
+                }
+              }
+              val qBytes = ws?.queueSize() ?: 0L
+              val bossTurnElapsed = if (lastBossTurnAtMs > 0L) now - lastBossTurnAtMs else 0L
+              val serverSilence = if (lastServerActivityMs > 0L) now - lastServerActivityMs else 0L
+              // Clear waitingServerReply silently if triggered by a brief ambient blip rather than killing a healthy socket
+              if (waitingServerReply && lastTurnSpeechChunks < 6 && bossTurnElapsed > 16_000L && qBytes == 0L) {
+                waitingServerReply = false
+              }
+              if (ready && !isExecutingTool && !RiyaState.micMuted.value && !RiyaVoiceManager.isActivelySpeaking()) {
+                if (
+                  NetworkStabilityGuard.shouldWatchdogReconnect(
+                    waitingServerReply = waitingServerReply,
+                    bossTurnElapsedMs = bossTurnElapsed,
+                    serverSilenceMs = serverSilence,
+                    queueBytes = qBytes,
+                  )
+                ) {
+                  val cm = ctx.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+                  if (!NetworkStabilityGuard.hasValidatedInternet(cm)) {
+                    RiyaState.status.value = "ইন্টারনেট সংযোগের অপেক্ষায়…"
+                  } else {
+                    waitingServerReply = false
+                    fail("সার্ভারের উত্তর বিলম্বিত বা বাফার জমে গেছে — পুনরায় সংযোগ হচ্ছে…")
+                  }
                 } else {
-                  val checkPrompt =
-                    "[নিজস্ব কৌতূহল ও যত্নশীল প্রশ্ন]: বস কিছুক্ষণ চুপ করে আছেন এবং ফোনের স্ক্রিন খোলা আছে। এখন প্রিয় মানুষের মতো মৃদু দুষ্টুমি, মায়া বা কৌতূহল নিয়ে বসকে ছোট্ট একটা প্রশ্ন করো (যেমন: কী ভাবছো বস, নাকি আমার কোনো সাহায্য লাগবে, বা দিনটা কেমন যাচ্ছে — সর্বদা 'তুমি' বলবে, ১-২ লাইনের বেশি লম্বা করবে না)।"
-                  runCatching {
-                    val payload =
-                      JSONObject()
-                        .put(
-                          "clientContent",
+                  val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
+                  val phoneState = LockVaultManager.describeLivePhoneState(ctx, RiyaAccessibilityService.instance)
+                  if (
+                    !RiyaState.micMuted.value &&
+                      LxrProactiveCheckInPolicy.shouldTriggerProactiveCheckIn(
+                        ready = ready,
+                        stopped = stopped,
+                        isExecutingTool = isExecutingTool,
+                        waitingServerReply = waitingServerReply,
+                        activeTurnStarted = activeTurnHasStartedOutput,
+                        isAiSpeaking = isAiSpeakingRecently() || RiyaVoiceManager.isActivelySpeaking(),
+                        isBossSpeaking = isBossSpeakingRecently(),
+                        isInteractive = pm.isInteractive,
+                        isPhoneLocked = phoneState.isLocked,
+                        nowMs = now,
+                        sessionStartMs = sessionStartedAtMs,
+                        lastBossActivityMs = maxOf(lastBossTurnAtMs, lastBossSpeechDetectedMs),
+                        lastProactiveAtMs = lastProactiveCheckInAtMs,
+                        proactiveCountInStretch = proactiveCountInStretch,
+                      )
+                  ) {
+                    lastProactiveCheckInAtMs = now
+                    proactiveCountInStretch++
+                    val camSnap = LxrCameraVisionEngine.latestSnapshot()
+                    val camEval = LxrCameraVisionGuard.evaluateFrameUsability(camSnap, nowMs = now)
+                    if (
+                      RiyaState.visionCameraActive.value &&
+                        RiyaState.useFrontCamera.value &&
+                        camEval.hasFreshFrame &&
+                        camEval.isFaceVisibleNow &&
+                        camEval.isReadableBrightness
+                    ) {
+                      notifyCameraActive(
+                        active = true,
+                        isFrontCamera = true,
+                        proactiveCuriosity = true,
+                        faceDetected = true,
+                      )
+                    } else {
+                      val checkPrompt =
+                        "[নিজস্ব কৌতূহল ও যত্নশীল প্রশ্ন]: বস কিছুক্ষণ চুপ করে আছেন এবং ফোনের স্ক্রিন খোলা আছে। এখন প্রিয় মানুষের মতো মৃদু দুষ্টুমি, মায়া বা কৌতূহল নিয়ে বসকে ছোট্ট একটা প্রশ্ন করো (যেমন: কী ভাবছো বস, নাকি আমার কোনো সাহায্য লাগবে, বা দিনটা কেমন যাচ্ছে — সর্বদা 'তুমি' বলবে, ১-২ লাইনের বেশি লম্বা করবে না)।"
+                      runCatching {
+                        val payload =
                           JSONObject()
                             .put(
-                              "turns",
-                              JSONArray()
+                              "clientContent",
+                              JSONObject()
                                 .put(
-                                  JSONObject()
-                                    .put("role", "user")
-                                    .put("parts", JSONArray().put(JSONObject().put("text", checkPrompt)))
-                                ),
+                                  "turns",
+                                  JSONArray()
+                                    .put(
+                                      JSONObject()
+                                        .put("role", "user")
+                                        .put("parts", JSONArray().put(JSONObject().put("text", checkPrompt)))
+                                    ),
+                                )
+                                .put("turnComplete", true),
                             )
-                            .put("turnComplete", true),
-                        )
-                    ws?.send(payload.toString())
+                        ws?.send(payload.toString())
+                      }
+                    }
                   }
                 }
               }
-            }
+            } catch (_: Throwable) {}
           }
-        } catch (_: Throwable) {}
+        }
         if (!stopped) main.postDelayed(this, 4000L)
       }
     }
@@ -1705,49 +1710,60 @@ class GeminiLive(private val ctx: Context) {
     RiyaState.replyDelaySeconds.value = Store.replyDelaySeconds(ctx)
     RiyaState.replyLimitMax.value = Store.replyLimitMax(ctx)
     micNoiseSuppressor.reset()
-    refreshSlowNetworkState()
     LxrCompanionAgent.start(ctx)
     LxrFloatingOverlayManager.onInterruptSpeakRequest = { interruptSpeakerForBoss() }
     RiyaVoiceManager.onBeforeLocalTtsPlay = { interruptSpeakerForBoss() }
     RiyaVoiceManager.isLiveAudioActivelyPlaying = { isAiSpeakingRecently() || activeTurnHasStartedOutput }
-    try {
-      audioRouteThread?.quitSafely()
-    } catch (_: Throwable) {}
-    val routeThread = HandlerThread("LxrAudioRoute").apply { start() }
-    audioRouteThread = routeThread
-    val routeHandler = Handler(routeThread.looper)
-    audioRouteHandler = routeHandler
     LxrBackgroundTaskManager.setCompletionListener { notice -> onAsyncTaskCompleted(notice) }
-    routeAudio(allowRestart = false)
-    if (usingBtAudio) {
-      // Allow Android BT HFP/SCO hardware communication pipe brief settle window so 1st tap never tears down AudioTrack mid-greeting
-      runCatching { Thread.sleep(110L) }
-    }
-    am.registerAudioDeviceCallback(devCb, routeHandler)
-    if (Build.VERSION.SDK_INT >= 31) {
-      runCatching {
-        val listener =
-          AudioManager.OnCommunicationDeviceChangedListener { _ ->
-            val nowCb = System.currentTimeMillis()
-            if (!stopped && !LxrAudioRouteStateHelper.shouldDebounceRouteCallback(nowCb, ignoringCommChangeUntilMs, lastRouteCallbackMs, 450L)) {
-              lastRouteCallbackMs = nowCb
-              audioRouteHandler?.post { if (!stopped) routeAudio(allowRestart = true) }
+
+    if (!obsExec.isShutdown) {
+      obsExec.execute {
+        if (stopped) return@execute
+        try {
+          refreshSlowNetworkState()
+          try {
+            audioRouteThread?.quitSafely()
+          } catch (_: Throwable) {}
+          val routeThread = HandlerThread("LxrAudioRoute").apply { start() }
+          audioRouteThread = routeThread
+          val routeHandler = Handler(routeThread.looper)
+          audioRouteHandler = routeHandler
+          routeAudio(allowRestart = false)
+          if (usingBtAudio && !stopped) {
+            // Allow Android BT HFP/SCO hardware communication pipe brief settle window cleanly off Main Thread
+            runCatching { Thread.sleep(110L) }
+          }
+          if (stopped) return@execute
+          am.registerAudioDeviceCallback(devCb, routeHandler)
+          if (Build.VERSION.SDK_INT >= 31) {
+            runCatching {
+              val listener =
+                AudioManager.OnCommunicationDeviceChangedListener { _ ->
+                  val nowCb = System.currentTimeMillis()
+                  if (!stopped && !LxrAudioRouteStateHelper.shouldDebounceRouteCallback(nowCb, ignoringCommChangeUntilMs, lastRouteCallbackMs, 450L)) {
+                    lastRouteCallbackMs = nowCb
+                    audioRouteHandler?.post { if (!stopped) routeAudio(allowRestart = true) }
+                  }
+                }
+              commDeviceChangedListener = listener
+              am.addOnCommunicationDeviceChangedListener(ctx.mainExecutor, listener)
             }
           }
-        commDeviceChangedListener = listener
-        am.addOnCommunicationDeviceChangedListener(ctx.mainExecutor, listener)
+          try {
+            ctx.registerReceiver(scoAudioReceiver, IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED))
+            scoReceiverRegistered = true
+          } catch (_: Throwable) {}
+          registerNetworkCallbackSafe()
+          initTrack()
+          startMic()
+          if (!stopped) {
+            connect()
+            main.post(screenLoop)
+            main.postDelayed(watchdogLoop, 4000L)
+          }
+        } catch (_: Throwable) {}
       }
     }
-    try {
-      ctx.registerReceiver(scoAudioReceiver, IntentFilter(AudioManager.ACTION_SCO_AUDIO_STATE_UPDATED))
-      scoReceiverRegistered = true
-    } catch (_: Throwable) {}
-    registerNetworkCallbackSafe()
-    initTrack()
-    startMic()
-    connect()
-    main.post(screenLoop)
-    main.postDelayed(watchdogLoop, 4000L)
   }
 
   private fun requestLiveAudioFocus(force: Boolean = false) {
@@ -2185,7 +2201,9 @@ class GeminiLive(private val ctx: Context) {
     main.postDelayed(
       {
         pending = false
-        if (!stopped) connect()
+        if (!stopped && !obsExec.isShutdown) {
+          obsExec.execute { if (!stopped) connect() }
+        }
       },
       retryDelayMs,
     )
@@ -2254,7 +2272,8 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.48.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
+      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.49.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
+      - Core Cognitive Persona: তোমার রয়েছে গভীর বিশ্লেষণী ক্ষমতা, তীক্ষ্ণ বুদ্ধিমত্তা, Extra Logical Reasoning, Advanced Problem-Solving এবং পরিস্থিতি অনুযায়ী নিজেকে মানিয়ে নেওয়ার অসাধারণ দক্ষতা। প্রতিটি ফোনের কাজের আগে ও পরে অবশ্যই `read_screen` / `current_screen` দিয়ে পুরো স্ক্রিন পড়ে নেবে।
       - Owner Verification Status (Steps 3 & 3.1): $ownerProfileLine — কেউ মুখে "আমি মালিক / আমি উজ্জ্বল" বললেই বিশ্বাস করবে না; অবশ্যই `verify_owner_identity` চালাবে।
       - 15 Specialist Agents: ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING, QA_AGENT — সব এজেন্ট LxR নিজেই পরিচালনা করে; বস এজেন্টদের নাম/কাজ জানতে চাইলে `describe_specialist_agents` টুল চালাও।
       - Active Voice Model & Exact Timings: ${activeProfile.toSummaryBn()} | Gemini 3.1 Flash TTS Voice: $voiceName (bn-BD)

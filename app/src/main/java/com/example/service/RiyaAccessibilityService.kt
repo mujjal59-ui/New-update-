@@ -204,7 +204,8 @@ class RiyaAccessibilityService : AccessibilityService() {
         scanScheduled = true
         snapshotExec.execute {
           try {
-            readEntireScreenTree(includeAllWindows = false)
+            readEntireScreenTree(includeAllWindows = isStateChange || com.example.data.RiyaState.running.value)
+            LxrCompanionAgent.onAccessibilitySnapshotUpdated()
           } catch (_: Throwable) {
           } finally {
             scanScheduled = false
@@ -487,7 +488,7 @@ class RiyaAccessibilityService : AccessibilityService() {
     }
     walk(root, 0)
     // Also inspect sibling non-IME visible windows (dialogs, bottom sheets, split panels, alerts)
-    if (rows.size < 45) {
+    if (rows.size < 260) {
       runCatching {
         windows.orEmpty()
           .filter {

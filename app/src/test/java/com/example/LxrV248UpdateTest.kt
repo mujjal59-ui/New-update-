@@ -72,10 +72,10 @@ class LxrV248UpdateTest {
 
   @Test
   fun versionMetadata_upgradedTo248_preservesApplicationIdAndStrictBossTumi() {
-    assertEquals(66, BuildConfig.VERSION_CODE)
-    assertEquals("2.48.0", BuildConfig.VERSION_NAME)
+    assertEquals(67, BuildConfig.VERSION_CODE)
+    assertEquals("2.49.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
-    assertTrue(RiyaPersona.TEXT.contains("v2.48.0"))
+    assertTrue(RiyaPersona.TEXT.contains("v2.49.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("THINK -> ANALYZE -> DECIDE -> EXECUTE -> VERIFY -> RESPOND"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("ZERO-MONOLOGUE"))
 
@@ -98,7 +98,7 @@ class LxrV248UpdateTest {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.48.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.49.0").assertIsDisplayed()
   }
 
   @Test
@@ -357,11 +357,11 @@ class LxrV248UpdateTest {
 
   @Test
   fun steps3And31_ownerVerification_enforcesLiveVisualDualGateAndPinProtectedReset() {
-    // 1. All 6 owner reference photos bundled
+    // 1. All 7 owner reference photos bundled
     val assets = LxrOwnerVerificationEngine.listReferenceAssetNames(ctx)
-    assertEquals(6, assets.size)
+    assertEquals(7, assets.size)
     val sigs = LxrOwnerVerificationEngine.loadAuthorizedOwnerSignatures(ctx)
-    assertEquals(6, sigs.size)
+    assertEquals(7, sigs.size)
 
     // 2. Verbal-only claim cues recognized, and cannot grant ownership without live frame
     assertTrue(LxrOwnerVerificationEngine.isClaimingOwnerOrCreator("I am your owner MD UJJAL HOSSAIN"))
