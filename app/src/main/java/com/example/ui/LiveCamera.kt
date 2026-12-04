@@ -115,6 +115,7 @@ fun LiveCamera(modifier: Modifier = Modifier) {
                       com.example.service.LxrCameraVisionGuard.evaluateFrameUsability(snap, nowMs = now)
                     if (!notifiedOn &&
                       usable.hasFreshFrame &&
+                      !com.example.service.LxrCameraVisionEngine.isContinuousVerificationScanActive() &&
                       (snap.faceDetected || sentFrameCount >= 2)
                     ) {
                       notifiedOn = true

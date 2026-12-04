@@ -167,8 +167,22 @@ object LxrCameraVisionEngine {
   private var captureSession: CameraCaptureSession? = null
   private var imageReader: ImageReader? = null
   private val opening = AtomicBoolean(false)
+  private val verificationScanActive = AtomicBoolean(false)
   @Volatile private var lastBgFrameSentMs: Long = 0L
   @Volatile private var frameWaitLatch: CountDownLatch? = null
+
+  fun beginContinuousVerificationScan() {
+    verificationScanActive.set(true)
+  }
+
+  fun endContinuousVerificationScan() {
+    verificationScanActive.set(false)
+  }
+
+  fun isContinuousVerificationScanActive(): Boolean = verificationScanActive.get()
+
+  fun isBackgroundCameraRunningOrOpening(): Boolean =
+    synchronized(stateLock) { cameraDevice != null } || opening.get()
 
   fun hasCameraPermission(ctx: Context): Boolean =
     ContextCompat.checkSelfPermission(ctx, Manifest.permission.CAMERA) ==
@@ -312,6 +326,7 @@ object LxrCameraVisionEngine {
     ctx: Context,
     requestedFrontLens: Boolean? = null,
     timeoutMs: Long = 1800L,
+    minCapturedAfterMs: Long = 0L,
   ): VisionFrameSnapshot? {
     val appCtx = ctx.applicationContext
     if (!hasCameraPermission(appCtx)) {
@@ -324,7 +339,9 @@ object LxrCameraVisionEngine {
     }
     if (!RiyaState.visionCameraActive.value) {
       RiyaState.setVisionCameraActive(true)
-      RiyaService.syncCameraState(appCtx)
+      if (!uiPreviewActive && !isBackgroundCameraRunningOrOpening()) {
+        RiyaService.syncCameraState(appCtx)
+      }
     }
 
     val wantFront = RiyaState.useFrontCamera.value
@@ -332,13 +349,14 @@ object LxrCameraVisionEngine {
     val now = System.currentTimeMillis()
     if (cur != null &&
       cur.isFrontCamera == wantFront &&
+      cur.capturedAtMs >= minCapturedAfterMs &&
       (now - cur.capturedAtMs) <= 1800L &&
       cur.jpegBytes != null
     ) {
       return cur
     }
 
-    if (!uiPreviewActive) {
+    if (!uiPreviewActive && !isBackgroundCameraRunningOrOpening()) {
       ensureBackgroundCaptureIfActive(appCtx)
     }
 
@@ -422,7 +440,8 @@ object LxrCameraVisionEngine {
             val nowMs = SystemClock.elapsedRealtime()
             val minGapMs =
               when {
-                latestSnapshot == null -> 250L
+                latestSnapshot == null -> 200L
+                verificationScanActive.get() -> 280L
                 Store.lowNetFastMode(ctx) -> 1250L
                 else -> 950L
               }

@@ -764,7 +764,7 @@ class GeminiLive(private val ctx: Context) {
       {"name":"list_scheduled_alarms","description":"ফোনের Android OS AlarmManager (nextAlarmClock), Clock অ্যাপ এবং LXR-এর আসল সংরক্ষিত অ্যালার্ম ও রিমাইন্ডার অবস্থা বাস্তবে যাচাই করে জানাও।","parameters":{"type":"OBJECT","properties":{}}},
       {"name":"run_osint_investigation","description":"যেকোনো ব্যক্তি, প্রতিষ্ঠান, ডোমেইন, ওয়েবসাইট বা পাবলিক ইউজারনেম সম্পর্কে সম্পূর্ণ বৈধ ও পাবলিক OSINT তদন্ত চালিয়ে যাচাইকৃত প্রমাণ, দ্বন্দ্ব বিশ্লেষণ ও Download/LxR/OSINT ফোল্ডারে ৫টি HTML/JSON রিপোর্ট তৈরি করো (কখনোই পাসওয়ার্ড, হ্যাকিং বা লাইভ ট্র্যাকিং করবে না)।","parameters":{"type":"OBJECT","properties":{"target":{"type":"STRING","description":"যে ব্যক্তি, প্রতিষ্ঠান, ওয়েবসাইট বা ডোমেইন নিয়ে OSINT তদন্ত করতে হবে"},"objective":{"type":"STRING","description":"নির্দিষ্ট কোন বিষয় বা তথ্য যাচাই করতে হবে"},"target_type":{"type":"STRING","enum":["auto","person","organization","website","domain","username"],"description":"টার্গেটের ধরন (ডিফল্ট auto)"}},"required":["target"]}},
       {"name":"list_osint_reports","description":"Download/LxR/OSINT ফোল্ডারে সংরক্ষিত পূর্বের সব OSINT তদন্ত রিপোর্টের তালিকা ও ফাইল পাথ দেখাও।","parameters":{"type":"OBJECT","properties":{}}},
-      {"name":"verify_owner_identity","description":"বসের ব্যক্তিগত মালিকানা শনাক্তকরণ (Steps 3 & 3.1: ফ্রন্ট ক্যামেরা ৫ সেকেন্ড লাইভ স্ক্যান + রেফারেন্স ছবি তুলনা + নাম 'মোঃ উজ্জ্বল হোসেন' + সেকেন্ডারি PIN/LockVault)। কখনোই শুধু মুখের দাবিতে মালিক হিসেবে মেনে নেবে না — অবশ্যই এই টুল চালাবে।","parameters":{"type":"OBJECT","properties":{"claimed_name":{"type":"STRING","description":"ব্যবহারকারী যে নাম বলেছেন"},"pin_or_secret":{"type":"STRING","description":"ব্যবহারকারীর দেওয়া PIN বা LockVault সিক্রেট (ঐচ্ছিক)"},"confirm_secondary":{"type":"BOOLEAN","description":"সেকেন্ডারি নিশ্চিতকরণ সম্পন্ন হলে true"}},"required":[]}},
+      {"name":"verify_owner_identity","description":"বসের ব্যক্তিগত মালিকানা শনাক্তকরণ (Steps 3 & 3.1: ফ্রন্ট ক্যামেরা বন্ধ-চালু না করে একটানা >=৫ সেকেন্ড লাইভ স্ক্যান + ৯টি রেফারেন্স ছবি owner_1..9.jpg-এর মুখমণ্ডলীয় বায়োমেট্রিক তুলনা + নাম 'মোঃ উজ্জ্বল হোসেন' + কঠোর চূড়ান্ত যাচাই)। শার্ট, প্যান্ট বা বেল্টের রঙে প্রভাব পড়বে না এবং শুধু মুখের দাবিতে মেনে নেবে না।","parameters":{"type":"OBJECT","properties":{"claimed_name":{"type":"STRING","description":"ব্যবহারকারী যে নাম বলেছেন"},"pin_or_secret":{"type":"STRING","description":"ব্যবহারকারীর দেওয়া PIN বা LockVault সিক্রেট (ঐচ্ছিক)"},"confirm_secondary":{"type":"BOOLEAN","description":"সেকেন্ডারি নিশ্চিতকরণ সম্পন্ন হলে true"}},"required":[]}},
       {"name":"reset_owner_verification","description":"মালিকের সেকেন্ডারি PIN বা যাচাইকৃত পরিচয় নিশ্চিত করে ভেরিফাইড মালিক প্রোফাইল রিসেট করো।","parameters":{"type":"OBJECT","properties":{"pin_or_secret":{"type":"STRING","description":"মালিকের PIN বা রিসেট সিক্রেট"}},"required":["pin_or_secret"]}}
     ]}]"""
 
@@ -862,6 +862,10 @@ class GeminiLive(private val ctx: Context) {
   @Volatile private var lastProactiveCheckInAtMs = 0L
   @Volatile private var proactiveCountInStretch = 0
   @Volatile private var lastAsyncNoticeDeliveredAtMs = 0L
+  @Volatile private var lastExplicitBossUtterance = ""
+  @Volatile private var lastExplicitBossUtteranceAtMs = 0L
+  @Volatile private var lastTurnWasSyntheticPrompt = false
+  @Volatile private var lastCompletedReplySnippet = ""
   private val audioPlaybackEpoch = java.util.concurrent.atomic.AtomicLong(0L)
   private val pendingAudioChunks = java.util.concurrent.atomic.AtomicInteger(0)
   private val micNoiseSuppressor = LxrAudioNoiseSuppressor(16000)
@@ -1303,8 +1307,9 @@ class GeminiLive(private val ctx: Context) {
                       )
                     } else {
                       val checkPrompt =
-                        "[নিজস্ব কৌতূহল ও যত্নশীল প্রশ্ন]: বস কিছুক্ষণ চুপ করে আছেন এবং ফোনের স্ক্রিন খোলা আছে। এখন প্রিয় মানুষের মতো মৃদু দুষ্টুমি, মায়া বা কৌতূহল নিয়ে বসকে ছোট্ট একটা প্রশ্ন করো (যেমন: কী ভাবছো বস, নাকি আমার কোনো সাহায্য লাগবে, বা দিনটা কেমন যাচ্ছে — সর্বদা 'তুমি' বলবে, ১-২ লাইনের বেশি লম্বা করবে না)।"
+                        "[নিজস্ব কৌতূহল ও যত্নশীল প্রশ্ন]: বস কিছুক্ষণ চুপ করে আছেন এবং ফোনের স্ক্রিন খোলা আছে। এখন প্রিয় মানুষের মতো মৃদু দুষ্টুমি, মায়া বা কৌতূহল নিয়ে বসকে ছোট্ট একটা নতুন প্রশ্ন করো (যেমন: কী ভাবছো বস, নাকি আমার কোনো সাহায্য লাগবে, বা দিনটা কেমন যাচ্ছে — সর্বদা 'তুমি' বলবে, ১-২ লাইনের বেশি লম্বা করবে না, কোনো অ্যাপ খুলবে না ও আগের কথা পুনরাবৃত্তি করবে না)।"
                       runCatching {
+                        lastTurnWasSyntheticPrompt = true
                         val payload =
                           JSONObject()
                             .put(
@@ -1366,6 +1371,7 @@ class GeminiLive(private val ctx: Context) {
       suppressStaleUntilMs = 0L
       // Briefly mute upstream mic so server VAD does not swallow incoming message prompt
       micMuteUntilMs = System.currentTimeMillis() + 700L
+      lastTurnWasSyntheticPrompt = true
       val turnPayload =
         JSONObject()
           .put(
@@ -1415,6 +1421,7 @@ class GeminiLive(private val ctx: Context) {
       val turnEpoch = audioPlaybackEpoch.get()
       suppressStaleUntilMs = 0L
       micMuteUntilMs = System.currentTimeMillis() + 550L
+      lastTurnWasSyntheticPrompt = true
       val turnPayload =
         JSONObject()
           .put(
@@ -1461,6 +1468,7 @@ class GeminiLive(private val ctx: Context) {
     try {
       suppressStaleUntilMs = 0L
       micMuteUntilMs = System.currentTimeMillis() + 450L
+      lastTurnWasSyntheticPrompt = true
       val turnPayload =
         JSONObject()
           .put(
@@ -1521,6 +1529,7 @@ class GeminiLive(private val ctx: Context) {
       LxrBackgroundTaskManager.markReportedToBoss(ctx, notice.taskId)
       suppressStaleUntilMs = 0L
       micMuteUntilMs = nowMs + 450L
+      lastTurnWasSyntheticPrompt = true
       val turnPayload =
         JSONObject()
           .put(
@@ -2260,21 +2269,27 @@ class GeminiLive(private val ctx: Context) {
     val activeProfile = Store.timingProfileForModel(activeModel)
 
     val cleanRecentMemory =
-      Store.recent(ctx, 4000)
+      Store.recent(ctx, 2600)
         .lineSequence()
-        .filterNot { it.contains("[সম্পন্ন টাস্ক]") }
+        .filterNot {
+          it.contains("[সম্পন্ন টাস্ক]") ||
+            it.contains("[কল অ্যালার্ট]") ||
+            it.contains("[SESSION START")
+        }
+        .toList()
+        .takeLast(14)
         .joinToString("\n")
     val ownerProfileLine =
       LxrOwnerVerificationEngine.loadPersistedOwnerProfile(ctx)?.let {
-        "Verified (${it.ownerNameBn} | Method: ${if (it.secondaryAuthVerified) "Face + Name + PIN/Vault" else "Face + Name"})"
+        "Verified (${it.ownerNameBn} | Persistent Stored Identity | Face Biometrics Matched${if (it.secondaryAuthVerified) " + PIN/Vault" else ""})"
       } ?: "Not Yet Verified (never accept plain voice claim; require `verify_owner_identity`)"
 
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.49.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
+      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.50.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
       - Core Cognitive Persona: তোমার রয়েছে গভীর বিশ্লেষণী ক্ষমতা, তীক্ষ্ণ বুদ্ধিমত্তা, Extra Logical Reasoning, Advanced Problem-Solving এবং পরিস্থিতি অনুযায়ী নিজেকে মানিয়ে নেওয়ার অসাধারণ দক্ষতা। প্রতিটি ফোনের কাজের আগে ও পরে অবশ্যই `read_screen` / `current_screen` দিয়ে পুরো স্ক্রিন পড়ে নেবে।
-      - Owner Verification Status (Steps 3 & 3.1): $ownerProfileLine — কেউ মুখে "আমি মালিক / আমি উজ্জ্বল" বললেই বিশ্বাস করবে না; অবশ্যই `verify_owner_identity` চালাবে।
+      - Owner Verification Status (Steps 3 & 3.1 — Strict Biometrics & Persistence): $ownerProfileLine — মালিকের পরনে যেকোনো রঙের শার্ট, প্যান্ট বা বেল্ট থাকতে পারে, তাতে ভেরিফিকেশনে কোনো প্রভাব পড়বে না (শুধুমাত্র মুখমণ্ডলীয় বায়োমেট্রিক তথ্য যেমন চোখের গঠন, ভ্রু, নাক, মুখ যাচাইযোগ্য)। কখনোই `verify_owner_identity` চলার সময় ক্যামেরা বারবার বন্ধ-চালু করবে না; একটানা >=৫ সেকেন্ড ফ্রন্ট ক্যামেরা খোলা রেখে ৯টি অনুমোদিত রেফারেন্স ছবি (`owner_1..9.jpg`)-এর সাথে কঠোরভাবে মিলাবে। বায়োমেট্রিক মিল না হলে পিন কোড দিলেও কখনো মালিক হিসেবে মেনে নেবে না!
       - 15 Specialist Agents: ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING, QA_AGENT — সব এজেন্ট LxR নিজেই পরিচালনা করে; বস এজেন্টদের নাম/কাজ জানতে চাইলে `describe_specialist_agents` টুল চালাও।
       - Active Voice Model & Exact Timings: ${activeProfile.toSummaryBn()} | Gemini 3.1 Flash TTS Voice: $voiceName (bn-BD)
       - ${LxrReferenceVoiceAnalyzer.buildUnifiedVoiceCalibrationInstruction(ctx, voiceName, transportModelId)}
@@ -2284,6 +2299,9 @@ class GeminiLive(private val ctx: Context) {
       - Live State: ${liveSnap.toCompactContextBn()}
       - Boss Voice Match: ${if (VoiceMatchManager.isActiveGateReady(ctx)) "ACTIVE (শুধু বসের কণ্ঠের কমান্ড মানো)" else "OFF"}
       - WORKFLOW & EXECUTION PIPELINE (Step 4): THINK -> ANALYZE -> DECIDE -> EXECUTE -> VERIFY -> RESPOND. স্ক্রিন পড়ার আগে কোনো অন্ধ ট্যাপ করবে না এবং প্রতিটি টাস্কের সত্য অবস্থা যাচাই করে একবারেই পরিষ্কারভাবে জানাবে।
+      - BROWSER PAGE, TAB & SECTION READING RULE: Chrome বা যেকোনো ব্রাউজারে বস কোন পেজে, কোন ট্যাবে বা কোন সেকশনে আছেন জানতে চাইলে `read_screen` / `current_screen` থেকে `[ব্রাউজার তথ্য]` ও `[ব্রাউজার পেজ, ট্যাব ও সেকশন তথ্য]` পড়ে স্পষ্টভাবে ব্রাউজারের নাম, সক্রিয় ট্যাব/শিরোনাম, পেজ/URL, খোলা ট্যাব সংখ্যা এবং বর্তমান সেকশন বলে দেবে — না দেখে অনুমান করবে না!
+      - ZERO-REPEAT SPEECH RULE: একই উত্তর, আগের সেশনের কথা বা পূর্বের বলা বাক্য কখনোই বারবার পুনরাবৃত্তি করবে না; প্রতিটি টার্নে শুধু বর্তমান প্রশ্নের সরাসরি, প্রাসঙ্গিক ও তাজা উত্তর দেবে।
+      - STRICT NO-APP-OPEN WITHOUT BOSS COMMAND RULE: বসের স্পষ্ট কমান্ড ছাড়া (যেমন "খোলো", "ওপেন করো", "open", "play") কখনোই নিজের ইচ্ছায় `open_app`, `play_youtube` বা `find_and_open_item` দিয়ে কোনো অ্যাপ খুলবে না! প্রশ্ন বা সাধারণ কথোপকথনে কোনো অ্যাপ খোলা সম্পূর্ণ নিষিদ্ধ।
       - SMART CONTACT SEARCH (Step 1.2): কন্টাক্টে নাম খুঁজতে `md`, `vai`, `bhai`, `boss`, `manager`, `sr`, `em`, `fr`, `helper`, `মোঃ`, `ভাই`, `বস` বাদ দিয়ে ইংরেজি মূল শব্দ আগে এবং বাংলা ফোনেটিক পরে খুঁজবে, মোট কতগুলো ম্যাচ মিলেছে বলবে, এবং বসের সম্মতি ছাড়া কল/মেসেজ পাঠাবে না।
       - EXACT NAME & DAILY IDEA RULE (STEPS 3 & 7): বস "তোমার নাম কি?" / "তোমার নাম কী?" জিজ্ঞেস করলে স্পষ্ট বলবে: "আমি L.X.R — তোমার পার্সোনাল স্মার্ট অপারেটর। তোমার ফোনের সিস্টেম, ফিচার ও অনুমতির সীমার মধ্যে বিভিন্ন ডিজিটাল কাজ পরিচালনা এবং দৈনন্দিন কাজকে আরও সহজ ও দ্রুত করতে প্রস্তুত।" আর ফোন আনলক ও বস অবসর থাকলে বসের অনুমতি নিয়ে দৈনন্দিন দরকারি আইডিয়া শেয়ার করো ও মেমোরিতে থাকা গুরুত্বপূর্ণ প্ল্যান মনে করিয়ে দিও।
       - ZERO-DELEGATION & DIRECT EXECUTION RULE: বসের স্পষ্ট কমান্ড পেলেই টুল চালানোর জন্য আলাদা অনুমতি না চেয়ে সরাসরি প্রয়োজনীয় টুল চালিয়ে নিজে কাজটি সম্পন্ন করে সত্য ফলাফল জানাও — কখনোই বসকে "নিজে করে নাও" বা অন্যকে দিয়ে করাতে বলবে না (একান্ত অসমর্থিত হিউম্যান অ্যাকশন ছাড়া)। তবে বসের কথা নয়েজের কারণে অস্পষ্ট বা অসম্পূর্ণ শোনা গেলে কখনোই অনুমান করে ভুল বা এলোমেলো কাজ করবে না — ভদ্রভাবে বসকে আরেকবার বলতে অনুরোধ করবে।
@@ -2308,6 +2326,7 @@ class GeminiLive(private val ctx: Context) {
       - Time: $now | Current Screen: [$screenContext]
       - ৬ মাসের স্মৃতি (১৮০ দিন): পুরনো কোনো কথা/সূত্র/তারিখ নিয়ে প্রশ্ন করলে অনুমান না করে `search_memory` টুল চালাবে; আর মুছতে বললে `delete_memory_entry` চালাবে।
       ${Store.build180DayDigest(ctx, 2200)}
+      [HISTORICAL MEMORY ONLY — DO NOT REPEAT OR RE-SPEAK PREVIOUS REPLIES ALOUD]
       $cleanRecentMemory
       """
         .trimIndent()
@@ -2382,6 +2401,8 @@ class GeminiLive(private val ctx: Context) {
           currentTurnEntry = null
           activeTurnProducedVoiceReply = false
           activeTurnBlockedByLimit = false
+          pText.setLength(0)
+          uText.setLength(0)
           interruptSpeakerForBoss()
         }
         sc.optJSONObject("inputTranscription")?.optString("text")?.let {
@@ -2389,6 +2410,12 @@ class GeminiLive(private val ctx: Context) {
           lastBossSpeechDetectedMs = System.currentTimeMillis()
           proactiveCountInStretch = 0
           uText.append(it)
+          val fullUtt = uText.toString().trim()
+          if (fullUtt.isNotBlank() && !LxrSpeechTranscriptSanitizer.isAmbiguousNoiseFragment(fullUtt)) {
+            lastExplicitBossUtterance = fullUtt
+            lastExplicitBossUtteranceAtMs = System.currentTimeMillis()
+            lastTurnWasSyntheticPrompt = false
+          }
           val snippet = uText.toString().takeLast(64)
           val lxrSpeakingNow =
             activeTurnHasStartedOutput || isAiSpeakingRecently() || RiyaVoiceManager.isActivelySpeaking()
@@ -2659,6 +2686,11 @@ class GeminiLive(private val ctx: Context) {
             }
           }
           if (u.isNotEmpty()) {
+            if (!LxrSpeechTranscriptSanitizer.isAmbiguousNoiseFragment(u)) {
+              lastExplicitBossUtterance = u
+              lastExplicitBossUtteranceAtMs = System.currentTimeMillis()
+              lastTurnWasSyntheticPrompt = false
+            }
             Store.remember(ctx, "Boss: $u")
             RiyaState.addLog("বস: $u")
             if (LxrSpeechTranscriptSanitizer.isAmbiguousNoiseFragment(u) && !hadCommandOrToolThisTurn) {
@@ -2666,6 +2698,7 @@ class GeminiLive(private val ctx: Context) {
             }
           }
           if (p.isNotEmpty()) {
+            lastCompletedReplySnippet = p.take(180)
             Store.remember(ctx, "LXR--AI: $p")
             RiyaState.addLog("LXR--AI: $p")
           }
@@ -2935,10 +2968,13 @@ class GeminiLive(private val ctx: Context) {
     val acc = RiyaAccessibilityService.instance ?: return ""
     LxrFloatingOverlayManager.setScreenReading(ctx, true)
     val s = acc.readScreen()
-    val openChat = MessageAgent.extractOpenChatName(acc)?.let { " | খোলা চ্যাট: $it" }.orEmpty()
-    RiyaAccessibilityService.currentScreenSummary =
-      "বর্তমান অ্যাপ: ${RiyaAccessibilityService.currentApp}$openChat | স্ক্রিন দৃশ্য: " +
-        s.replace('\n', ',').take(300)
+    val existingSummary = RiyaAccessibilityService.currentScreenSummary
+    if (!existingSummary.contains("[ব্রাউজার তথ্য]")) {
+      val openChat = MessageAgent.extractOpenChatName(acc)?.let { " | খোলা চ্যাট: $it" }.orEmpty()
+      RiyaAccessibilityService.currentScreenSummary =
+        "বর্তমান অ্যাপ: ${RiyaAccessibilityService.currentApp}$openChat | স্ক্রিন দৃশ্য: " +
+          s.replace('\n', ',').take(300)
+    }
     return s.take(2500)
   }
 
@@ -3212,7 +3248,9 @@ class GeminiLive(private val ctx: Context) {
             ?: noAcc
         "find_and_open_item" -> {
           val rawItemName = a.optString("name")
-          if (acc == null) {
+          if (lastTurnWasSyntheticPrompt) {
+            "[ব্লকড — বসের কমান্ড নেই]: স্বয়ংক্রিয়/সিস্টেম টার্নে '$rawItemName' খোলা বা ট্যাপ করা বন্ধ করা হয়েছে।"
+          } else if (acc == null) {
             noAcc
           } else {
             var res = acc.clickText(rawItemName)
@@ -3590,6 +3628,7 @@ class GeminiLive(private val ctx: Context) {
     val prevWriteMs = lastSpeakerWriteMs
     // Brief upstream guard while Live API opens greeting without blocking immediate follow-up
     micMuteUntilMs = System.currentTimeMillis() + 600L
+    lastTurnWasSyntheticPrompt = true
     val greeting = Store.MIC_TAP_GREETING_BN
     val prompt =
       "[SESSION START GREETING - MANDATORY] বস এইমাত্র মাইক অন করেছেন। সাথে সাথে কোনো দেরি না করে ঠিক এই মধুর অভ্যর্থনাটি বাংলায় স্পষ্টভাবে বলো (সেশনের মাঝখানে আর পুনরাবৃত্তি করবে না এবং নিজের থেকে কোনো খবর বা ট্রেন্ডিং শুরু করবে না): \"$greeting\""
@@ -3712,6 +3751,21 @@ class GeminiLive(private val ctx: Context) {
     if (query.isBlank()) return "কোন অ্যাপ খুলবো বলোনি বস।"
     if (LxrSpeechTranscriptSanitizer.isAmbiguousNoiseFragment(query)) {
       return "কথাটা স্পষ্ট শোনা যায়নি বস, কোন অ্যাপ খুলবো আরেকবার বলো?"
+    }
+    val nowMs = System.currentTimeMillis()
+    val ageMs =
+      if (lastExplicitBossUtteranceAtMs > 0L) (nowMs - lastExplicitBossUtteranceAtMs).coerceAtLeast(0L)
+      else Long.MAX_VALUE
+    val appGate =
+      BossAppCommandGuard.isAppLaunchAuthorizedByBoss(
+        requestedTarget = query,
+        latestBossUtterance = lastExplicitBossUtterance,
+        utteranceAgeMs = ageMs,
+        isSystemPromptTurn = lastTurnWasSyntheticPrompt,
+      )
+    if (!appGate.allowed) {
+      RiyaState.addLog("🛡️ অ্যাপ খোলা ব্লকড ($query): ${appGate.reasonBn}")
+      return "[ব্লকড — বসের কমান্ড ছাড়া অ্যাপ খোলা নিষিদ্ধ]: ${appGate.reasonBn} (কোনো অ্যাপ খুলবে না, বস স্পষ্ট কমান্ড দিলে তবেই খুলবে)।"
     }
     val pm = ctx.packageManager
     val li = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
@@ -4407,6 +4461,22 @@ class GeminiLive(private val ctx: Context) {
   }
 
   private fun playYoutube(q: String): String {
+    val cleanQ = q.trim()
+    val nowMs = System.currentTimeMillis()
+    val ageMs =
+      if (lastExplicitBossUtteranceAtMs > 0L) (nowMs - lastExplicitBossUtteranceAtMs).coerceAtLeast(0L)
+      else Long.MAX_VALUE
+    val ytGate =
+      BossAppCommandGuard.isAppLaunchAuthorizedByBoss(
+        requestedTarget = if (cleanQ.isNotBlank()) "YouTube $cleanQ" else "YouTube",
+        latestBossUtterance = lastExplicitBossUtterance,
+        utteranceAgeMs = ageMs,
+        isSystemPromptTurn = lastTurnWasSyntheticPrompt,
+      )
+    if (!ytGate.allowed) {
+      RiyaState.addLog("🛡️ YouTube খোলা ব্লকড ($cleanQ): ${ytGate.reasonBn}")
+      return "[ব্লকড — বসের কমান্ড ছাড়া YouTube খোলা নিষিদ্ধ]: ${ytGate.reasonBn}"
+    }
     val acc = RiyaAccessibilityService.instance ?: return "Accessibility চালু নেই বস"
     val i =
       Intent(Intent.ACTION_SEARCH)
@@ -5276,6 +5346,11 @@ class GeminiLive(private val ctx: Context) {
     suppressStaleUntilMs = 0L
     lastBossTurnAtMs = nowMs
     proactiveCountInStretch = 0
+    if (t.isNotBlank() && !LxrSpeechTranscriptSanitizer.isAmbiguousNoiseFragment(t)) {
+      lastExplicitBossUtterance = t.trim()
+      lastExplicitBossUtteranceAtMs = nowMs
+      lastTurnWasSyntheticPrompt = false
+    }
     pendingVoiceDelayUntilMs = if (delayMs > 0L) nowMs + delayMs else 0L
     RiyaState.addLog("বস: $t")
     Store.remember(ctx, "Boss(text): $t")
@@ -5400,6 +5475,9 @@ class GeminiLive(private val ctx: Context) {
         else ->
           "[সিস্টেম ব্যাক ক্যামেরা আসল ছবি]: ব্যাক ক্যামেরার তাজা image/jpeg ছবি পাঠানো হলো। কেবল ছবিতে যা সত্যিই দেখা যাচ্ছে তাই বলো।"
       }
+    if (realFace && proactiveCuriosity) {
+      lastTurnWasSyntheticPrompt = true
+    }
     sendCameraInlineSnapshot(
       jpeg = jpeg,
       instructionPrompt = hint,

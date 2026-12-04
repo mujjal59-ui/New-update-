@@ -18,6 +18,230 @@ data class FormFieldDescriptor(
   val bounds: Rect,
 )
 
+data class BrowserScreenContext(
+  val isBrowserScreen: Boolean,
+  val browserName: String,
+  val currentUrl: String,
+  val activeTabTitle: String,
+  val openTabsLabel: String,
+  val currentSection: String,
+  val visibleSections: List<String>,
+) {
+  fun toSummarySegmentBn(): String {
+    if (!isBrowserScreen) return ""
+    val parts = mutableListOf<String>()
+    parts.add("ব্রাউজার: $browserName")
+    if (openTabsLabel.isNotBlank()) parts.add("ট্যাব সংখ্যা: $openTabsLabel")
+    if (activeTabTitle.isNotBlank()) parts.add("সক্রিয় ট্যাব: $activeTabTitle")
+    if (currentUrl.isNotBlank()) parts.add("পেজ/URL: $currentUrl")
+    if (currentSection.isNotBlank()) parts.add("বর্তমান সেকশন: $currentSection")
+    return "[ব্রাউজার তথ্য] " + parts.joinToString(" | ")
+  }
+
+  fun toMultilineHeaderBn(): String {
+    if (!isBrowserScreen) return ""
+    return buildString {
+      append("[ব্রাউজার পেজ, ট্যাব ও সেকশন তথ্য]:\n")
+      append("- ব্রাউজার: ").append(browserName).append('\n')
+      if (openTabsLabel.isNotBlank()) append("- খোলা ট্যাব: ").append(openTabsLabel).append('\n')
+      if (activeTabTitle.isNotBlank()) append("- বর্তমান ট্যাব/শিরোনাম: ").append(activeTabTitle).append('\n')
+      if (currentUrl.isNotBlank()) append("- পেজ/URL: ").append(currentUrl).append('\n')
+      if (currentSection.isNotBlank()) append("- বর্তমান সেকশন: ").append(currentSection).append('\n')
+      if (visibleSections.isNotEmpty()) {
+        append("- দৃশ্যমান অংশসমূহ: ").append(visibleSections.joinToString(" • ").take(260)).append('\n')
+      }
+    }.trimEnd()
+  }
+}
+
+object LxrBrowserScreenParser {
+  private val BROWSER_NAMES =
+    mapOf(
+      "com.android.chrome" to "Google Chrome",
+      "com.chrome.beta" to "Chrome Beta",
+      "com.chrome.dev" to "Chrome Dev",
+      "com.chrome.canary" to "Chrome Canary",
+      "com.brave.browser" to "Brave Browser",
+      "com.microsoft.emmx" to "Microsoft Edge",
+      "org.mozilla.firefox" to "Firefox",
+      "org.mozilla.fenix" to "Firefox",
+      "org.mozilla.focus" to "Firefox Focus",
+      "com.sec.android.app.sbrowser" to "Samsung Internet",
+      "com.opera.browser" to "Opera",
+      "com.opera.mini.native" to "Opera Mini",
+      "com.duckduckgo.mobile.android" to "DuckDuckGo",
+      "com.kiwibrowser.browser" to "Kiwi Browser",
+      "com.vivaldi.browser" to "Vivaldi",
+      "mark.via.gp" to "Via Browser",
+      "com.transsion.phoenix" to "Phoenix Browser",
+    )
+
+  private val URL_BAR_ID_HINTS =
+    listOf("url_bar", "omnibox", "location_bar", "mozac_browser_toolbar_url_view", "address_bar", "url_field", "url_text")
+
+  private val TAB_COUNT_ID_HINTS =
+    listOf("tab_switcher", "tabs_button", "tab_count", "counter_text", "tabs_counter")
+
+  private val URL_LIKE_REGEX =
+    Regex("^(https?://)?([a-zA-Z0-9-]+\\.)+[a-zA-Z]{2,}(/[^\\s]*)?$", RegexOption.IGNORE_CASE)
+
+  fun browserLabelForPackage(pkg: String): String {
+    val clean = pkg.trim().lowercase()
+    BROWSER_NAMES[clean]?.let { return it }
+    return when {
+      clean.contains("chrome") -> "Google Chrome"
+      clean.contains("brave") -> "Brave Browser"
+      clean.contains("firefox") || clean.contains("fenix") -> "Firefox"
+      clean.contains("emmx") || clean.contains("edge") -> "Microsoft Edge"
+      clean.contains("sbrowser") -> "Samsung Internet"
+      clean.contains("opera") -> "Opera"
+      clean.contains("duckduckgo") -> "DuckDuckGo"
+      clean.contains("browser") -> "Web Browser"
+      else -> "WebView"
+    }
+  }
+
+  fun isBrowserOrWebViewScreen(pkg: String, nodes: List<ScreenNodeInfo>): Boolean {
+    val cleanPkg = pkg.trim().lowercase()
+    if (cleanPkg in BROWSER_NAMES || cleanPkg.contains("chrome") || cleanPkg.contains("browser")) {
+      return true
+    }
+    val hasUrlBar =
+      nodes.any { node ->
+        val vid = node.viewId.lowercase()
+        URL_BAR_ID_HINTS.any { hint -> vid.contains(hint) }
+      }
+    val hasWebView =
+      nodes.any { node -> node.className.contains("WebView", ignoreCase = true) }
+    return hasUrlBar || (hasWebView && nodes.size >= 4)
+  }
+
+  fun extractBrowserContext(
+    pkg: String,
+    nodes: List<ScreenNodeInfo>,
+    screenHeight: Int = 2400,
+  ): BrowserScreenContext {
+    if (!isBrowserOrWebViewScreen(pkg, nodes)) {
+      return BrowserScreenContext(false, "", "", "", "", "", emptyList())
+    }
+    val h = screenHeight.coerceAtLeast(1000)
+    val toolbarLimitY = (h * 0.19f).toInt()
+    val footerStartY = (h * 0.90f).toInt()
+
+    var currentUrl = ""
+    var openTabsLabel = ""
+    var activeTabTitle = ""
+
+    for (node in nodes) {
+      val vid = node.viewId.lowercase()
+      val cls = node.className.lowercase()
+      val t = node.text.trim()
+      val d = node.contentDescription.trim()
+      val readable = t.ifBlank { d }
+
+      if (currentUrl.isBlank()) {
+        val matchesUrlId = URL_BAR_ID_HINTS.any { vid.contains(it) }
+        val looksLikeUrl = readable.isNotBlank() && !readable.contains(' ') && URL_LIKE_REGEX.containsMatchIn(readable)
+        if (matchesUrlId && t.isNotBlank()) {
+          currentUrl = t
+        } else if (looksLikeUrl && node.bounds.top in 0..toolbarLimitY) {
+          currentUrl = readable
+        }
+      }
+
+      if (openTabsLabel.isBlank()) {
+        val matchesTabId = TAB_COUNT_ID_HINTS.any { vid.contains(it) }
+        val matchesTabDesc =
+          d.contains("open tab", ignoreCase = true) ||
+            d.contains("tabs", ignoreCase = true) ||
+            d.contains("ট্যাব", ignoreCase = true)
+        val tabLabel = d.ifBlank { t }
+        if ((matchesTabId || matchesTabDesc) && tabLabel.isNotBlank() && tabLabel.length <= 42) {
+          openTabsLabel = tabLabel
+        }
+      }
+
+      if (activeTabTitle.isBlank()) {
+        val isSelectedTabNode =
+          node.isSelected &&
+            (vid.contains("tab") || cls.contains("tab")) &&
+            readable.isNotBlank() &&
+            readable.length in 2..90
+        val isWebViewRootLabel =
+          cls.contains("webview") &&
+            readable.isNotBlank() &&
+            readable != currentUrl
+        val isPageTitleNode =
+          (vid.contains("page_title") || vid.contains("tab_title") || vid.contains("toolbar_title")) &&
+            readable.isNotBlank()
+        if (isSelectedTabNode || isWebViewRootLabel || isPageTitleNode) {
+          activeTabTitle = readable.take(90)
+        }
+      }
+    }
+
+    val ignoreExact =
+      setOf(
+        currentUrl.lowercase(),
+        openTabsLabel.lowercase(),
+        "more options",
+        "menu",
+        "home",
+        "back",
+        "forward",
+        "refresh",
+        "reload",
+        "share",
+        "close",
+        "search or type url",
+        "search or type web address",
+      )
+
+    val contentCandidates =
+      nodes
+        .asSequence()
+        .filter { node ->
+          val txt = node.text.ifBlank { node.contentDescription }.trim()
+          val vid = node.viewId.lowercase()
+          txt.length in 2..100 &&
+            txt.lowercase() !in ignoreExact &&
+            !URL_BAR_ID_HINTS.any { vid.contains(it) } &&
+            !TAB_COUNT_ID_HINTS.any { vid.contains(it) } &&
+            node.bounds.top >= toolbarLimitY &&
+            node.bounds.top <= footerStartY
+        }
+        .sortedWith(compareBy<ScreenNodeInfo>({ !it.isSelected }, { it.bounds.top }, { it.bounds.left }))
+        .map { it.text.ifBlank { it.contentDescription }.trim() }
+        .distinct()
+        .take(6)
+        .toList()
+
+    val selectedContentTab =
+      nodes.firstOrNull { node ->
+        val txt = node.text.ifBlank { node.contentDescription }.trim()
+        node.isSelected &&
+          txt.length in 2..70 &&
+          txt.lowercase() !in ignoreExact &&
+          node.bounds.top in toolbarLimitY..footerStartY
+      }?.let { it.text.ifBlank { it.contentDescription }.trim() }
+
+    val currentSection = selectedContentTab ?: contentCandidates.firstOrNull().orEmpty()
+    if (activeTabTitle.isBlank()) {
+      activeTabTitle = currentSection.ifBlank { currentUrl.substringBefore('/') }
+    }
+
+    return BrowserScreenContext(
+      isBrowserScreen = true,
+      browserName = browserLabelForPackage(pkg),
+      currentUrl = currentUrl.take(140),
+      activeTabTitle = activeTabTitle.take(90),
+      openTabsLabel = openTabsLabel.take(40),
+      currentSection = currentSection.take(90),
+      visibleSections = contentCandidates,
+    )
+  }
+}
+
 /**
  * Handles:
  * 1) Exhaustive Launcher & Home/Drawer app discovery (swipe + search bar fallback before claiming app absent)

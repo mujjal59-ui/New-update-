@@ -13,6 +13,7 @@ data class ScreenNodeInfo(
   val isEditable: Boolean,
   val isScrollable: Boolean,
   val bounds: Rect,
+  val isSelected: Boolean = false,
 )
 
 data class ScreenSnapshot(

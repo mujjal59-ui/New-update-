@@ -212,6 +212,124 @@ object LxrSpeechTranscriptSanitizer {
   }
 }
 
+data class BossAppCommandDecision(
+  val allowed: Boolean,
+  val reasonBn: String,
+)
+
+/**
+ * Enforces Boss's strict rule: NEVER open or launch any app unless Boss explicitly commanded it
+ * in the current live turn (rejects proactive/ambient/noise/capability-question hallucinated calls).
+ */
+object BossAppCommandGuard {
+  private val NEGATION_CUES =
+    listOf(
+      "খুলবে না",
+      "খুলো না",
+      "খুলিস না",
+      "ওপেন করো না",
+      "ওপেন করবে না",
+      "বন্ধ করো",
+      "কেন খুল",
+      "খোলার দরকার নেই",
+      "don't open",
+      "do not open",
+      "stop opening",
+      "close it",
+    )
+
+  private val CAPABILITY_QUESTION_CUES =
+    listOf(
+      "কী কী করতে পারো",
+      "কি কি করতে পারো",
+      "কোন কোন অ্যাপ",
+      "কোন অ্যাপ পরিচালনা",
+      "what can you do",
+      "which apps",
+      "what apps",
+      "capabilities",
+    )
+
+  private val ACTION_LAUNCH_CUES =
+    listOf(
+      "খোল",
+      "খুল",
+      "খুলে",
+      "ওপেন",
+      "চালু",
+      "চালা",
+      "যাও",
+      "দেখা",
+      "দেখি",
+      "বাজা",
+      "প্লে",
+      "open",
+      "launch",
+      "start",
+      "go to",
+      "show",
+      "play",
+      "run",
+      "watch",
+      "listen",
+      "search on",
+    )
+
+  fun isAppLaunchAuthorizedByBoss(
+    requestedTarget: String,
+    latestBossUtterance: String?,
+    utteranceAgeMs: Long,
+    isSystemPromptTurn: Boolean,
+    maxCommandAgeMs: Long = 45_000L,
+  ): BossAppCommandDecision {
+    val cleanTarget = requestedTarget.trim()
+    if (cleanTarget.isBlank()) {
+      return BossAppCommandDecision(false, "কোন অ্যাপ খুলবে তার নাম স্পষ্ট নয়।")
+    }
+    if (isSystemPromptTurn) {
+      return BossAppCommandDecision(false, "সিস্টেম/স্বয়ংক্রিয় প্রম্পট থেকে বসের নির্দেশ ছাড়া অ্যাপ ওপেন করা সম্পূর্ণ নিষিদ্ধ।")
+    }
+    val rawUtterance = latestBossUtterance?.trim().orEmpty()
+    if (rawUtterance.isBlank() || utteranceAgeMs > maxCommandAgeMs) {
+      return BossAppCommandDecision(false, "বসের সাম্প্রতিক কোনো কমান্ড পাওয়া যায়নি, তাই স্বয়ংক্রিয়ভাবে '$cleanTarget' খোলা হলো না।")
+    }
+    if (LxrSpeechTranscriptSanitizer.isAmbiguousNoiseFragment(rawUtterance)) {
+      return BossAppCommandDecision(false, "অস্পষ্ট নয়েজ বা অসম্পূর্ণ শব্দের ওপর ভিত্তি করে অ্যাপ খোলা বন্ধ করা হয়েছে।")
+    }
+    val lowU = rawUtterance.lowercase()
+    if (NEGATION_CUES.any { lowU.contains(it) }) {
+      return BossAppCommandDecision(false, "বস অ্যাপটি খুলতে বারণ বা বন্ধ করতে বলেছেন — তাই খোলা হয়নি।")
+    }
+    val hasActionVerb = ACTION_LAUNCH_CUES.any { lowU.contains(it) }
+    if (CAPABILITY_QUESTION_CUES.any { lowU.contains(it) } && !hasActionVerb) {
+      return BossAppCommandDecision(false, "বস সক্ষমতা বা অ্যাপের তালিকা সম্পর্কে জানতে চেয়েছেন, কোনো অ্যাপ খুলতে বলেননি।")
+    }
+    val hasQuestionCue =
+      lowU.contains("?") ||
+        lowU.contains("কোন ") ||
+        lowU.contains("কী ") ||
+        lowU.contains("কিভাবে") ||
+        lowU.contains("কেন") ||
+        lowU.contains("কি এটা") ||
+        lowU.contains("what is ") ||
+        lowU.contains("which ")
+    if (hasQuestionCue && !hasActionVerb) {
+      return BossAppCommandDecision(false, "বস প্রশ্ন করেছেন, কোনো অ্যাপ খোলার নির্দেশ দেননি — তাই '$cleanTarget' খোলা হলো না।")
+    }
+    val targetLow = cleanTarget.lowercase()
+    val targetTokens =
+      LxrAppDiscoveryEngine.expandSearchTerms(cleanTarget)
+        .filter { it.length >= 2 }
+    val mentionsTarget =
+      lowU.contains(targetLow) || targetTokens.any { lowU.contains(it) }
+    return if (hasActionVerb || mentionsTarget) {
+      BossAppCommandDecision(true, "বসের স্পষ্ট কমান্ড যাচাই হয়েছে।")
+    } else {
+      BossAppCommandDecision(false, "বসের কথায় '$cleanTarget' খোলার স্পষ্ট নির্দেশ মেলেনি।")
+    }
+  }
+}
+
 object ContactFirstWordMatcher {
   val HONORIFIC_TOKENS =
     setOf(
@@ -770,27 +888,30 @@ object LxrCompanionAgent {
       )
     _snapshot.value = snap
 
+    val liveSnap = RiyaRuntimeBridge.latestScreenSnapshot.value
+    val isFreshMatch =
+      liveSnap.packageName == pkg && (now - liveSnap.timestamp) in 0L..15_000L
     val bridgeTail =
-      RiyaRuntimeBridge.latestScreenSnapshot.value
-        ?.takeIf { it.packageName == pkg && it.summaryLines.isNotEmpty() }
-        ?.summaryLines
-        ?.take(18)
-        ?.joinToString(", ")
-        ?.take(380)
-    val prevTail =
-      RiyaAccessibilityService.currentScreenSummary
-        .substringAfter("| স্ক্রিন দৃশ্য:", "")
-        .trim()
-        .takeIf { it.isNotEmpty() && RiyaAccessibilityService.currentApp == pkg }
-    val effectiveTail = bridgeTail ?: prevTail
+      if (isFreshMatch && liveSnap.summaryLines.isNotEmpty()) {
+        liveSnap.summaryLines.take(18).joinToString(", ").take(380)
+      } else {
+        null
+      }
+    val browserSeg =
+      if (isFreshMatch) {
+        val bCtx = LxrBrowserScreenParser.extractBrowserContext(pkg, liveSnap.nodes)
+        if (bCtx.isBrowserScreen) " | ${bCtx.toSummarySegmentBn()}" else ""
+      } else {
+        ""
+      }
     val chatPart = if (!openChat.isNullOrBlank()) " | খোলা চ্যাট: $openChat" else ""
     RiyaAccessibilityService.currentScreenSummary =
       if (report.isLocked) {
         "[লক সতর্কতা: ${report.summaryBn}] | বর্তমান অ্যাপ: $pkg"
-      } else if (!effectiveTail.isNullOrEmpty()) {
-        "বর্তমান অ্যাপ: $pkg$chatPart | স্ক্রিন দৃশ্য: $effectiveTail"
+      } else if (!bridgeTail.isNullOrEmpty()) {
+        "বর্তমান অ্যাপ: $pkg$browserSeg$chatPart | স্ক্রিন দৃশ্য: $bridgeTail"
       } else {
-        "বর্তমান অ্যাপ: $pkg$chatPart"
+        "বর্তমান অ্যাপ: $pkg$browserSeg$chatPart"
       }
     return snap
   }

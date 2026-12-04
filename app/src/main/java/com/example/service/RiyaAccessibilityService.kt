@@ -327,6 +327,7 @@ class RiyaAccessibilityService : AccessibilityService() {
             isEditable = node.isEditable,
             isScrollable = node.isScrollable,
             bounds = rect,
+            isSelected = node.isSelected,
           )
         nodes.add(info)
 
@@ -352,12 +353,15 @@ class RiyaAccessibilityService : AccessibilityService() {
       currentApp = resolvedPkg
     }
     val liveReport = LockVaultManager.describeLivePhoneState(this, this)
+    val dmH = runCatching { resources.displayMetrics.heightPixels }.getOrDefault(2400).coerceAtLeast(1000)
+    val browserCtx = LxrBrowserScreenParser.extractBrowserContext(resolvedPkg, nodes, dmH)
+    val browserSegment = if (browserCtx.isBrowserScreen) " | ${browserCtx.toSummarySegmentBn()}" else ""
     val sceneText =
       if (summaryLines.isNotEmpty()) summaryLines.take(18).joinToString(", ").take(380)
       else LxrAssistScreenBridge.latestAssistScreenText.take(260).ifBlank { "(দৃশ্যমান টেক্সট কম বা খালি)" }
     val lockPrefix = if (liveReport.isLocked) "[লক সতর্কতা: ${liveReport.summaryBn}] | " else ""
     currentScreenSummary =
-      "${lockPrefix}বর্তমান অ্যাপ: $resolvedPkg | স্ক্রিন দৃশ্য: $sceneText"
+      "${lockPrefix}বর্তমান অ্যাপ: $resolvedPkg$browserSegment | স্ক্রিন দৃশ্য: $sceneText"
 
     val snapshot =
       ScreenSnapshot(
@@ -506,11 +510,16 @@ class RiyaAccessibilityService : AccessibilityService() {
         .sortedWith(compareBy<Triple<Int, Int, String>>({ it.first / 20 }, { it.second }))
         .map { it.third }
         .distinct()
+    val browserCtx = LxrBrowserScreenParser.extractBrowserContext(pkg, snapshot.nodes, screenH)
     val header =
       buildString {
         append(lockHeader)
         append("অ্যাপ: ")
         append(pkg)
+        if (browserCtx.isBrowserScreen) {
+          append('\n')
+          append(browserCtx.toMultilineHeaderBn())
+        }
         if (!openChatName.isNullOrBlank()) {
           append("\n[বর্তমান খোলা চ্যাট / যাকে মেসেজ করা হচ্ছে]: ")
           append(openChatName)
