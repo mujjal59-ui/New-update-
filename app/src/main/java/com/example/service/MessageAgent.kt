@@ -746,14 +746,40 @@ object MessageAgent {
     val hint = if (Build.VERSION.SDK_INT >= 26) n.hintText?.toString()?.trim().orEmpty() else ""
     if (raw.isEmpty() || (hint.isNotEmpty() && raw.equals(hint, ignoreCase = true))) return ""
     val lower = raw.lowercase()
-    if (lower in setOf("message", "type a message", "aa", "মেসেজ লিখুন", "মেসেজ", "ask meta ai or search")) {
+    if (lower in setOf(
+        "message",
+        "type a message",
+        "aa",
+        "মেসেজ লিখুন",
+        "মেসেজ",
+        "ask meta ai or search",
+        "ask gemini",
+        "ask chatgpt",
+        "message chatgpt",
+        "ask anything",
+        "enter a prompt here",
+        "type something",
+        "প্রশ্ন লিখুন",
+      )
+    ) {
       return ""
     }
     return raw
   }
 
-  private fun bottomEditable(acc: RiyaAccessibilityService, h: Int): AccessibilityNodeInfo? =
-    all(acc).filter { isInput(it) && bounds(it).top > h * 0.45 }.maxByOrNull { bounds(it).top }
+  private fun bottomEditable(acc: RiyaAccessibilityService, h: Int): AccessibilityNodeInfo? {
+    val editables = all(acc).filter { isInput(it) }
+    val primary = editables.filter { bounds(it).top > h * 0.42 }.maxByOrNull { bounds(it).top }
+    if (primary != null) return primary
+    // Multiline composers (e.g. Gemini/ChatGPT with open keyboard) may start around 25-42% height
+    return editables
+      .filter { n ->
+        val vid = (n.viewIdResourceName ?: "").lowercase()
+        val isUrlOrTopSearch = vid.contains("url_bar") || vid.contains("omnibox") || vid.contains("search_box")
+        bounds(n).top > h * 0.18 && !isUrlOrTopSearch
+      }
+      .maxByOrNull { bounds(it).top }
+  }
 
   private fun writeMessage(
     ctx: Context,
@@ -826,64 +852,13 @@ object MessageAgent {
     return effectiveInputText(bottomEditable(acc, h)).isNotEmpty()
   }
 
-  private fun findSend(acc: RiyaAccessibilityService, box: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-    val bb = bounds(box)
-    val bad =
-      listOf(
-        "attach",
-        "emoji",
-        "sticker",
-        "camera",
-        "mic",
-        "voice",
-        "plus",
-        "add",
-        "gif",
-        "gallery",
-        "photo",
-        "image",
-        "smiley",
-        "emoticon",
-        "reaction",
-        "heart",
-        "kiss",
-        "rose",
-        "like",
-        "thumb",
-        "ইমোজি",
-        "ক্যামেরা",
-        "মাইক",
-        "ছবি",
-        "সংযুক্ত",
-        "ফাইল",
-        "স্টিকার",
-      )
-    val rows = mutableListOf<Pair<AccessibilityNodeInfo, Rect>>()
-    val verticalTol = (bb.height().coerceAtLeast(60) * 0.80f).toInt()
-    val minAllowedTop = bb.top - 24 // Strictly below floating reaction emoji bar in imo
-    for (n in all(acc)) {
-      val row = clickableAncestor(n) ?: continue
-      if (row === box) continue
-      val r = bounds(row)
-      if (r.width() <= 0 || r.height() <= 0) continue
-      if (r.top < minAllowedTop) continue
-      if (kotlin.math.abs(r.centerY() - bb.centerY()) > verticalTol) continue
-      if (r.left < bb.right - 20) continue
-      val l =
-        (label(row) + " " + label(n) + " " + (row.viewIdResourceName ?: "") + " " + (n.viewIdResourceName ?: ""))
-          .lowercase()
-      if (bad.any { l.contains(it) }) continue
-      rows.add(row to r)
-    }
-    val words = listOf("send", "submit", "সেন্ড", "পাঠান", "btn_send", "send_btn", "im_send")
-    rows
-      .firstOrNull { (row, _) ->
-        val txt = (label(row) + " " + (row.viewIdResourceName ?: "")).lowercase()
-        words.any { txt.contains(it) }
-      }
-      ?.let { return it.first }
-    return rows.maxByOrNull { it.second.right }?.first
-  }
+  private fun findSend(acc: RiyaAccessibilityService, box: AccessibilityNodeInfo): AccessibilityNodeInfo? =
+    UniversalSendButtonFinder.findBestSendAccessibilityNode(
+      root = acc.rootInActiveWindow,
+      inputBox = box,
+      screenHeight = screenH(acc),
+      imeTop = acc.detectImeTopPx(),
+    )
 
   private fun sendTyped(
     acc: RiyaAccessibilityService,
@@ -952,6 +927,14 @@ object MessageAgent {
             t.contains(probe) && top > h * 0.14 && top < boxTop
           }
         if (postCount > preSendBubbleCount) return true
+      }
+      if (app.isAi) {
+        val hasGeneratingIndicator =
+          all(acc).any { n ->
+            val l = (label(n) + " " + (n.viewIdResourceName ?: "")).lowercase()
+            l.contains("stop generating") || l.contains("stop streaming") || l.contains("stop response")
+          }
+        if (hasGeneratingIndicator) return true
       }
       return false
     }
@@ -1046,7 +1029,11 @@ object MessageAgent {
         "সফলভাবে পাঠানো সম্পন্ন হয়েছে (${elapsed}ms)",
       )
     }
-    return "${app.label}${if (app.isAi) "" else " / $recipientLabel"}: $res — পাঠানো লেখা: \"$cleanMsg\" (${elapsed}ms)"
+    return if (app.isAi && res.contains("পাঠানো হয়েছে")) {
+      "${app.label}-তে লিখে সেন্ড / ↑ অ্যারো বাটনে ক্লিক করে পাঠিয়ে দিয়েছি — প্রম্পট: \"$cleanMsg\" (${elapsed}ms)"
+    } else {
+      "${app.label}${if (app.isAi) "" else " / $recipientLabel"}: $res — পাঠানো লেখা: \"$cleanMsg\" (${elapsed}ms)"
+    }
   }
 
   fun inspectContactChat(

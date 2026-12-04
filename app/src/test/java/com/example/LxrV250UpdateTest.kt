@@ -64,11 +64,11 @@ class LxrV250UpdateTest {
 
   @Test
   fun version250_all12AnalyticalPillars_coreWorkflow_andForbiddenWordChecks() {
-    assertEquals(68, BuildConfig.VERSION_CODE)
-    assertEquals("2.50.0", BuildConfig.VERSION_NAME)
+    assertEquals(69, BuildConfig.VERSION_CODE)
+    assertEquals("2.51.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
-    assertTrue(RiyaPersona.TEXT.contains("v2.50.0"))
-    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.50.0"))
+    assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.51.0"))
 
     // Verify 12 core pillars + main goal + workflow + identity from user spec
     val requiredPillars =
@@ -110,7 +110,7 @@ class LxrV250UpdateTest {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.50.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.51.0").assertIsDisplayed()
   }
 
   @Test

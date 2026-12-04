@@ -425,6 +425,14 @@ class RiyaAccessibilityService : AccessibilityService() {
     val editablePairs = collectEditableNodes(root)
     val editableCandidates = editablePairs.mapIndexed { idx, node -> toCandidate(idx, node) }
     val nodeRoleByHash = IdentityHashMapCompat(editablePairs, editableCandidates)
+    val smartSendNode =
+      editablePairs
+        .maxByOrNull { node ->
+          val r = Rect()
+          node.getBoundsInScreen(r)
+          r.bottom
+        }
+        ?.let { activeBox -> findSendNode(root, activeBox) }
 
     val rows = mutableListOf<Triple<Int, Int, String>>()
     fun walk(n: AccessibilityNodeInfo?, depth: Int) {
@@ -461,6 +469,7 @@ class RiyaAccessibilityService : AccessibilityService() {
             }
           }
         } else ""
+      val isSmartSend = smartSendNode != null && n == smartSendNode
       val tag =
         when {
           n.isEditable ->
@@ -470,6 +479,7 @@ class RiyaAccessibilityService : AccessibilityService() {
               else -> " [লেখার বক্স]"
             }
           n.isCheckable -> if (isNodeCheckedOrOn(n)) " [সুইচ: চালু]" else " [সুইচ: বন্ধ]"
+          isSmartSend -> " [সেন্ড / ↑ অ্যারো বাটন]"
           bubbleDirectionTag.isNotEmpty() -> bubbleDirectionTag
           n.isClickable -> " [বাটন]"
           else -> ""
@@ -485,6 +495,7 @@ class RiyaAccessibilityService : AccessibilityService() {
           n.isEditable ->
             if (!hint.isNullOrEmpty()) "(খালি লেখার বক্স, হিন্ট: ${hint.take(40)})"
             else "(খালি লেখার বক্স)"
+          isSmartSend -> "↑ সেন্ড / সাবমিট অ্যারো বাটন"
           else -> null
         }
       if (label != null) rows.add(Triple(r.top, r.left, label + tag))
@@ -619,69 +630,28 @@ class RiyaAccessibilityService : AccessibilityService() {
     for (i in 0 until n.childCount) collectClickable(n.getChild(i), out)
   }
 
-  // সেন্ড বাটন: ইমোজি/রিঅ্যাকশন/ক্যামেরা/মাইক বাদ দিয়ে সঠিক সেন্ড বাটন নির্বাচন
+  fun detectImeTopPx(): Int? {
+    val screenH = runCatching { resources.displayMetrics.heightPixels }.getOrDefault(2400).coerceAtLeast(1200)
+    val imeWin =
+      runCatching {
+        windows?.firstOrNull { win ->
+          win.type == android.view.accessibility.AccessibilityWindowInfo.TYPE_INPUT_METHOD
+        }
+      }.getOrNull() ?: return null
+    val r = Rect()
+    imeWin.getBoundsInScreen(r)
+    return if (r.height() >= (screenH * 0.16f).toInt()) r.top else null
+  }
+
+  // সেন্ড ও অ্যারো (↑) বাটন: ইমোজি/রিঅ্যাকশন/ক্যামেরা/মাইক বাদ দিয়ে ইনলাইন ও নিচের কম্পোজার টুলবার থেকে সঠিক সেন্ড বাটন নির্বাচন
   private fun findSendNode(root: AccessibilityNodeInfo?, box: AccessibilityNodeInfo): AccessibilityNodeInfo? {
-    val all = mutableListOf<AccessibilityNodeInfo>()
-    collectClickable(root, all)
-    val bad =
-      listOf(
-        "emoji",
-        "smiley",
-        "sticker",
-        "gif",
-        "reaction",
-        "heart",
-        "attach",
-        "camera",
-        "gallery",
-        "photo",
-        "mic",
-        "voice",
-        "plus",
-        "add",
-        "ইমোজি",
-        "ক্যামেরা",
-        "মাইক",
-        "ছবি",
-      )
-    val words = listOf("send", "submit", "সেন্ড", "পাঠান", "btn_send", "send_btn")
-    val bb = Rect()
-    box.getBoundsInScreen(bb)
-    val midY = bb.centerY()
-
-    fun nodeLabel(n: AccessibilityNodeInfo): String =
-      ((n.text?.toString() ?: "") +
-          " " +
-          (n.contentDescription?.toString() ?: "") +
-          " " +
-          (n.viewIdResourceName ?: ""))
-        .lowercase()
-
-    all.firstOrNull { n ->
-      val s = nodeLabel(n)
-      val r = Rect()
-      n.getBoundsInScreen(r)
-      !bad.any { s.contains(it) } &&
-        words.any { s.contains(it) } &&
-        r.top >= bb.top - 40
-    }?.let { return it }
-
-    return all
-      .filter { n ->
-        val s = nodeLabel(n)
-        val r = Rect()
-        n.getBoundsInScreen(r)
-        !bad.any { s.contains(it) } &&
-          r.width() > 0 &&
-          r.top >= bb.top - 24 &&
-          r.left >= bb.right - 20 &&
-          kotlin.math.abs(r.centerY() - midY) < (bb.height().coerceAtLeast(60) * 0.85f)
-      }
-      .maxByOrNull { n ->
-        val r = Rect()
-        n.getBoundsInScreen(r)
-        r.right
-      }
+    val screenH = runCatching { resources.displayMetrics.heightPixels }.getOrDefault(2400).coerceAtLeast(1280)
+    return UniversalSendButtonFinder.findBestSendAccessibilityNode(
+      root = root,
+      inputBox = box,
+      screenHeight = screenH,
+      imeTop = detectImeTopPx(),
+    )
   }
 
   private fun collectEditableNodes(n: AccessibilityNodeInfo?, out: MutableList<AccessibilityNodeInfo> = mutableListOf()): List<AccessibilityNodeInfo> {
@@ -815,6 +785,35 @@ class RiyaAccessibilityService : AccessibilityService() {
         return if (transitionOk) "'$t' ক্লিক করা হয়েছে এবং স্ক্রিন পরিবর্তিত হয়েছে ✓"
         else "'$t' ক্লিক করা হয়েছে"
       }
+    }
+
+    // ১.৫ যদি বস "send / সেন্ড / সাবমিট / arrow / তীর" বাটনে ক্লিক করতে বলে থাকেন (বিশেষত Gemini/ChatGPT-এর ↑ বাটন)
+    if (UniversalSendButtonFinder.isSendOrArrowIntent(query)) {
+      val activeBox =
+        root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)?.takeIf { it.isEditable }
+          ?: findEditableNode(root)
+      val sendTarget =
+        if (activeBox != null) findSendNode(root, activeBox)
+        else findSubmitNode(root)
+      if (sendTarget != null) {
+        val sr = Rect()
+        sendTarget.getBoundsInScreen(sr)
+        val ok = clickNode(sendTarget) || (sr.width() > 0 && sr.height() > 0 && tapAt(sr.exactCenterX(), sr.exactCenterY()))
+        if (ok) {
+          Thread.sleep(240)
+          readEntireScreenTree()
+          return "হয়েছে, বস! সেন্ড / ↑ অ্যারো বাটনে ক্লিক করা হয়েছে ✓"
+        }
+      }
+      if (activeBox != null &&
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.R &&
+        activeBox.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
+      ) {
+        Thread.sleep(240)
+        readEntireScreenTree()
+        return "হয়েছে, বস! কীবোর্ড এন্টার/সাবমিট দিয়ে পাঠানো হয়েছে ✓"
+      }
+      return "সেন্ড বা ↑ অ্যারো বাটনটি এই মুহূর্তে সক্রিয় পাওয়া যায়নি বস (আগে লেখার বক্সে টেক্সট লিখতে হবে)"
     }
 
     // ২. না পেলে Infinix Hot 60 Pro+ (Android 16) নিয়ম: উপরে বা নিচে থাকা Search বার/আইকন দিয়ে খোঁজা

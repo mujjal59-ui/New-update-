@@ -17,8 +17,10 @@ import android.hardware.SensorManager
 import android.location.Address
 import android.location.Geocoder
 import android.location.Location
+import android.location.LocationListener
 import android.location.LocationManager
 import android.os.CancellationSignal
+import android.os.Looper
 import android.media.AudioManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
@@ -1423,68 +1425,111 @@ object LxrDeviceAndHardwareEngine {
   fun getLiveLocationReport(
     ctx: Context,
     allowAutoEnableGps: Boolean = false,
+  ): String = getLiveLocationReportWithHooks(ctx, allowAutoEnableGps = allowAutoEnableGps)
+
+  @Suppress("MissingPermission", "DEPRECATION")
+  fun getLiveLocationReportWithHooks(
+    ctx: Context,
+    allowAutoEnableGps: Boolean = false,
+    gpsToggleFn: (Boolean) -> String = { enable ->
+      controlDeviceSetting(ctx, RiyaAccessibilityService.instance, "location", enabled = enable)
+    },
+    isGpsEnabledFn: () -> Boolean = { isLocationEnabledNow(ctx) },
+    activeFixCollector: ((LocationManager, Long, Long) -> List<Location>)? = null,
+    geocodeFn: (Double, Double) -> Address? = { lat, lon -> reverseGeocodeAddressObject(ctx, lat, lon) },
+    sleepFn: (Long) -> Unit = { ms ->
+      if (!Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
+        Thread.sleep(ms)
+      }
+    },
+    phaseListener: ((String) -> Unit)? = null,
   ): String {
     if (!hasLocationPermission(ctx)) {
       return "বস, ফোনের লাইভ লোকেশন দেখতে Location (ACCESS_FINE_LOCATION) পারমিশন প্রয়োজন। Menu > Permissions থেকে Location চালু করে দাও, অথবা অনুমতি পপ-আপে Allow দাও।"
     }
     val lm = ctx.getSystemService(Context.LOCATION_SERVICE) as LocationManager
-    var locEnabled = isLocationEnabledNow(ctx)
+    var locEnabled = isGpsEnabledFn()
     var autoEnabledLocation = false
     if (!locEnabled) {
       if (!allowAutoEnableGps) {
         return "বস, ফোনের GPS / Location এখন বন্ধ আছে। তোমার অনুমতি ছাড়া নিজে থেকে GPS চালু করবো না — বলো চালু করে তোমার লাইভ লোকেশন দেখবো?"
       }
-      val enableMsg = controlDeviceSetting(ctx, RiyaAccessibilityService.instance, "location", enabled = true)
-      if (!Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
-        val locDeadline = System.currentTimeMillis() + 1200L
-        while (System.currentTimeMillis() < locDeadline) {
-          if (isLocationEnabledNow(ctx) && lm.getProviders(true).isNotEmpty()) break
-          Thread.sleep(200)
-        }
+      phaseListener?.invoke("GPS_ENABLING")
+      val enableMsg = gpsToggleFn(true)
+      val locDeadline = System.currentTimeMillis() + 3500L
+      while (System.currentTimeMillis() < locDeadline) {
+        if (isGpsEnabledFn() && (lm.getProviders(true).isNotEmpty() || activeFixCollector != null)) break
+        sleepFn(250L)
+        if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true) && activeFixCollector == null) break
       }
-      locEnabled = isLocationEnabledNow(ctx)
+      locEnabled = isGpsEnabledFn()
       if (!locEnabled) {
         return "ফোনের GPS / Location বন্ধ ছিল — চালু করার চেষ্টা করেছি ($enableMsg)।"
       }
       autoEnabledLocation = true
+      phaseListener?.invoke("GPS_ENABLED")
     }
 
     try {
-      val candidates = mutableListOf<Location>()
+      phaseListener?.invoke("FIX_SEARCH_START")
+      val fixStartMs = System.currentTimeMillis()
+      val cachedCandidates = mutableListOf<Location>()
       val enabledProviders = lm.getProviders(true)
       for (provider in enabledProviders) {
-        runCatching { lm.getLastKnownLocation(provider) }.getOrNull()?.let { candidates.add(it) }
+        runCatching { lm.getLastKnownLocation(provider) }.getOrNull()?.let { cachedCandidates.add(it) }
       }
-      var best = selectBestLocation(candidates)
-      val now = System.currentTimeMillis()
-      val needsFreshFix = best == null || (best.time > 0L && (now - best.time) > 120_000L)
+      var best = selectBestLocation(cachedCandidates)
+      val alreadyUltraFresh =
+        !autoEnabledLocation &&
+          best != null &&
+          best.time > 0L &&
+          (fixStartMs - best.time) <= 20_000L &&
+          best.hasAccuracy() &&
+          best.accuracy <= 45f
 
-      if (Build.VERSION.SDK_INT >= 30 && needsFreshFix && !Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
-        val preferredProvider =
-          listOf("fused", LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
-            .firstOrNull { it in enabledProviders }
-        if (preferredProvider != null) {
-          runCatching {
-            val latch = CountDownLatch(1)
-            val cancelSignal = CancellationSignal()
-            lm.getCurrentLocation(preferredProvider, cancelSignal, ctx.mainExecutor) { fresh ->
-              if (fresh != null) candidates.add(fresh)
-              latch.countDown()
-            }
-            if (!latch.await(2600L, TimeUnit.MILLISECONDS)) {
-              cancelSignal.cancel()
-            }
+      val shouldAcquireFreshFix =
+        activeFixCollector != null ||
+          (!alreadyUltraFresh && !Build.FINGERPRINT.equals("robolectric", ignoreCase = true))
+
+      if (shouldAcquireFreshFix) {
+        val freshFixes =
+          if (activeFixCollector != null) {
+            activeFixCollector(lm, fixStartMs, if (autoEnabledLocation) 15_000L else 12_000L)
+          } else {
+            collectActiveLiveFixes(
+              ctx = ctx,
+              lm = lm,
+              enabledProviders = enabledProviders,
+              fixStartMs = fixStartMs,
+              maxWaitMs = if (autoEnabledLocation) 15_000L else 12_000L,
+              minRefineMs = 3_500L,
+            )
           }
-          best = selectBestLocation(candidates)
+        if (freshFixes.isNotEmpty()) {
+          best = selectBestLocation(freshFixes)
+        } else if (best == null) {
+          val retryProviders = lm.getProviders(true)
+          for (provider in retryProviders) {
+            runCatching { lm.getLastKnownLocation(provider) }.getOrNull()?.let { cachedCandidates.add(it) }
+          }
+          best = selectBestLocation(cachedCandidates)
         }
       }
 
       if (best == null) {
-        val prefix = if (autoEnabledLocation) "✅ ফোনের GPS / Location স্বয়ংক্রিয়ভাবে চালু করে খোঁজা হয়েছে।\n" else ""
-        return "${prefix}GPS সংযোগ নিচ্ছে বস — খোলা জায়গা বা জানালার পাশে কয়েক সেকেন্ড ধরে থাকলে তোমার সঠিক লাইভ লোকেশন পাওয়া যাবে (Google Maps দিয়েও চেক করতে পারো)।"
+        phaseListener?.invoke("FIX_NOT_FOUND")
+        return if (autoEnabledLocation) {
+          "✅ ফোনের GPS / Location চালু করে সম্পূর্ণ লাইভ সিগন্যালের জন্য অপেক্ষা করেছি ও শেষে পুনরায় বন্ধ করেছি — তবে এই মুহূর্তে GPS সিগন্যাল লক হয়নি (খোলা আকাশ বা জানালার পাশে গিয়ে বললে আবার নির্ভুল ঠিকানা বের করে দেবো বস)।"
+        } else {
+          "GPS সংযোগ নিচ্ছে বস — খোলা জায়গা বা জানালার পাশে কয়েক সেকেন্ড ধরে থাকলে তোমার সঠিক লাইভ লোকেশন পাওয়া যাবে (Google Maps দিয়েও চেক করতে পারো)।"
+        }
       }
 
-      val addr = reverseGeocodeAddressObject(ctx, best.latitude, best.longitude)
+      // Resolve detailed reverse-geocoded address BEFORE disabling GPS
+      phaseListener?.invoke("GEOCODING_START")
+      val addr = geocodeFn(best.latitude, best.longitude)
+      phaseListener?.invoke("GEOCODING_DONE")
+
       val addressLine = addr?.let { formatAddress(it) }
       val areaDistrict =
         addr?.let { a ->
@@ -1513,7 +1558,7 @@ object LxrDeviceAndHardwareEngine {
       val accM = best.accuracy.roundToInt()
       return buildString {
         if (autoEnabledLocation) {
-          appendLine("✅ ফোনের GPS / Location বন্ধ ছিল — অস্থায়ীভাবে চালু করে লাইভ ঠিকানা বের করেছি ও কাজ শেষে পুনরায় বন্ধ করে দিয়েছি:")
+          appendLine("✅ ফোনের GPS / Location চালু করে সম্পূর্ণ লাইভ অবস্থান ও ঠিকানা সংগ্রহের পর পুনরায় বন্ধ করে দিয়েছি:")
         }
         appendLine("📍 তোমার বর্তমান লাইভ লোকেশন:")
         if (!addressLine.isNullOrBlank()) {
@@ -1534,31 +1579,123 @@ object LxrDeviceAndHardwareEngine {
       }.trim()
     } finally {
       if (autoEnabledLocation) {
-        runCatching {
-          controlDeviceSetting(ctx, RiyaAccessibilityService.instance, "location", enabled = false)
-        }
+        phaseListener?.invoke("GPS_DISABLING")
+        runCatching { gpsToggleFn(false) }
+        phaseListener?.invoke("GPS_DISABLED")
       }
     }
+  }
+
+  @Suppress("MissingPermission", "DEPRECATION")
+  private fun collectActiveLiveFixes(
+    ctx: Context,
+    lm: LocationManager,
+    enabledProviders: List<String>,
+    fixStartMs: Long,
+    maxWaitMs: Long,
+    minRefineMs: Long,
+  ): List<Location> {
+    val fixes = java.util.Collections.synchronizedList(mutableListOf<Location>())
+    val activeProviders =
+      listOf("fused", LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        .filter { p -> p in enabledProviders || runCatching { lm.isProviderEnabled(p) }.getOrDefault(false) }
+        .ifEmpty { enabledProviders }
+
+    val cancelSignals = mutableListOf<CancellationSignal>()
+    val listener =
+      object : LocationListener {
+        override fun onLocationChanged(location: Location) {
+          fixes.add(location)
+        }
+
+        @Deprecated("Deprecated in Android SDK")
+        override fun onStatusChanged(provider: String?, status: Int, extras: android.os.Bundle?) {}
+
+        override fun onProviderEnabled(provider: String) {}
+
+        override fun onProviderDisabled(provider: String) {}
+      }
+
+    try {
+      for (provider in activeProviders) {
+        runCatching {
+          lm.requestLocationUpdates(provider, 250L, 0f, listener, Looper.getMainLooper())
+        }
+        if (Build.VERSION.SDK_INT >= 30) {
+          runCatching {
+            val sig = CancellationSignal()
+            cancelSignals.add(sig)
+            lm.getCurrentLocation(provider, sig, ctx.mainExecutor) { fresh ->
+              if (fresh != null) fixes.add(fresh)
+            }
+          }
+        }
+      }
+
+      val deadline = fixStartMs + maxWaitMs
+      while (System.currentTimeMillis() < deadline) {
+        val elapsed = System.currentTimeMillis() - fixStartMs
+        val bestSoFar = synchronized(fixes) { selectBestLocation(fixes.toList()) }
+        if (bestSoFar != null) {
+          val acc = if (bestSoFar.hasAccuracy()) bestSoFar.accuracy else Float.MAX_VALUE
+          if (acc <= 35f && elapsed >= 800L) break
+          if (acc <= 180f && elapsed >= minRefineMs) break
+        }
+        Thread.sleep(250L)
+      }
+    } catch (_: InterruptedException) {
+    } finally {
+      cancelSignals.forEach { runCatching { it.cancel() } }
+      runCatching { lm.removeUpdates(listener) }
+    }
+    return synchronized(fixes) { fixes.toList() }
   }
 
   @Suppress("DEPRECATION")
   private fun reverseGeocodeAddressObject(ctx: Context, lat: Double, lon: Double): Address? {
     if (!Geocoder.isPresent()) return null
-    val geocoder = Geocoder(ctx, Locale("bn", "BD"))
-    return runCatching {
-      if (Build.VERSION.SDK_INT >= 33) {
-        var result: List<Address>? = null
-        val latch = CountDownLatch(1)
-        geocoder.getFromLocation(lat, lon, 1) { list ->
-          result = list
-          latch.countDown()
+
+    fun queryLocale(locale: Locale, timeoutMs: Long): Address? =
+      runCatching {
+        val geocoder = Geocoder(ctx, locale)
+        if (Build.VERSION.SDK_INT >= 33) {
+          var result: List<Address>? = null
+          val latch = CountDownLatch(1)
+          geocoder.getFromLocation(lat, lon, 1) { list ->
+            result = list
+            latch.countDown()
+          }
+          latch.await(timeoutMs, TimeUnit.MILLISECONDS)
+          result?.firstOrNull()
+        } else {
+          geocoder.getFromLocation(lat, lon, 1)?.firstOrNull()
         }
-        latch.await(2200L, TimeUnit.MILLISECONDS)
-        result?.firstOrNull()
-      } else {
-        geocoder.getFromLocation(lat, lon, 1)?.firstOrNull()
-      }
-    }.getOrNull()
+      }.getOrNull()
+
+    val bnAddr = queryLocale(Locale("bn", "BD"), 3000L)
+    val needsEnglishFallback =
+      bnAddr == null ||
+        (bnAddr.thoroughfare.isNullOrBlank() && bnAddr.subLocality.isNullOrBlank()) ||
+        bnAddr.getAddressLine(0).isNullOrBlank()
+    val enAddr = if (needsEnglishFallback) queryLocale(Locale.ENGLISH, 2500L) else null
+    if (bnAddr == null) return enAddr
+    if (enAddr == null) return bnAddr
+
+    return Address(bnAddr.locale).apply {
+      setAddressLine(0, bnAddr.getAddressLine(0)?.takeIf { it.isNotBlank() } ?: enAddr.getAddressLine(0))
+      subThoroughfare = bnAddr.subThoroughfare?.takeIf { it.isNotBlank() } ?: enAddr.subThoroughfare
+      featureName = bnAddr.featureName?.takeIf { it.isNotBlank() } ?: enAddr.featureName
+      thoroughfare = bnAddr.thoroughfare?.takeIf { it.isNotBlank() } ?: enAddr.thoroughfare
+      subLocality = bnAddr.subLocality?.takeIf { it.isNotBlank() } ?: enAddr.subLocality
+      locality = bnAddr.locality?.takeIf { it.isNotBlank() } ?: enAddr.locality
+      subAdminArea = bnAddr.subAdminArea?.takeIf { it.isNotBlank() } ?: enAddr.subAdminArea
+      adminArea = bnAddr.adminArea?.takeIf { it.isNotBlank() } ?: enAddr.adminArea
+      postalCode = bnAddr.postalCode?.takeIf { it.isNotBlank() } ?: enAddr.postalCode
+      countryName = bnAddr.countryName?.takeIf { it.isNotBlank() } ?: enAddr.countryName
+      countryCode = bnAddr.countryCode?.takeIf { it.isNotBlank() } ?: enAddr.countryCode
+      latitude = bnAddr.latitude
+      longitude = bnAddr.longitude
+    }
   }
 
   private fun formatAddress(a: Address): String {

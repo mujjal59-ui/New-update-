@@ -67,10 +67,10 @@ class LxrV249UpdateTest {
 
   @Test
   fun version249_analyticalPersona_andFastAccessibilityXmlConfig() {
-    assertEquals(68, BuildConfig.VERSION_CODE)
-    assertEquals("2.50.0", BuildConfig.VERSION_NAME)
+    assertEquals(69, BuildConfig.VERSION_CODE)
+    assertEquals("2.51.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
-    assertTrue(RiyaPersona.TEXT.contains("v2.50.0"))
+    assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
 
     val analyticalPhrase =
       "গভীর বিশ্লেষণী ক্ষমতা, তীক্ষ্ণ বুদ্ধিমত্তা, Extra Logical Reasoning, Advanced Problem-Solving এবং পরিস্থিতি অনুযায়ী নিজেকে মানিয়ে নেওয়ার অসাধারণ দক্ষতা"
@@ -81,7 +81,7 @@ class LxrV249UpdateTest {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.50.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.51.0").assertIsDisplayed()
   }
 
   @Test

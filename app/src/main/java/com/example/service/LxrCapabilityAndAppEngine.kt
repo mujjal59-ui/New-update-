@@ -115,13 +115,13 @@ object LxrCapabilityInspector {
         ),
         LxrCapabilityItem(
           id = "ui_automation_screen_read",
-          nameBn = "রিয়েল-টাইম স্ক্রিন রিডিং, ট্যাপ, স্ক্রল ও ফর্ম পূরণ",
+          nameBn = "রিয়েল-টাইম স্ক্রিন রিডিং, ট্যাপ, Gemini/ChatGPT ↑ সেন্ড-অ্যারো ক্লিক, স্ক্রল ও ফর্ম পূরণ",
           category = LxrCapabilityCategory.APPLICATION_CONTROL,
           availability =
             if (accOn) LxrCapabilityAvailability.FULLY_OPERATIONAL
             else LxrCapabilityAvailability.REQUIRES_EXTERNAL_CONNECTION,
           detailBn =
-            if (accOn) "Accessibility সার্ভিস চালু আছে"
+            if (accOn) "Accessibility ও সার্বজনীন Send/↑ অ্যারো বাটন শনাক্তকরণ চালু আছে"
             else "Accessibility সার্ভিস বন্ধ — সেটিংস থেকে চালু করলে কাজ করবে",
         ),
         LxrCapabilityItem(
@@ -138,7 +138,7 @@ object LxrCapabilityInspector {
         // B. Communication
         LxrCapabilityItem(
           id = "messaging_read_reply",
-          nameBn = "WhatsApp, imo, Messenger, Telegram ও SMS মেসেজ পড়া/পাঠানো",
+          nameBn = "WhatsApp, imo, Messenger, Telegram, SMS, Gemini ও ChatGPT লেখা/মেসেজ পড়া ও পাঠানো",
           category = LxrCapabilityCategory.COMMUNICATION,
           availability =
             when {
@@ -168,7 +168,7 @@ object LxrCapabilityInspector {
         // C. Phone Intelligence
         LxrCapabilityItem(
           id = "live_gps_location",
-          nameBn = "সঠিক লাইভ GPS লোকেশন ও Google Maps নেভিগেশন",
+          nameBn = "সঠিক লাইভ GPS লোকেশন (GPS অন -> পূর্ণ ঠিকানা ও ফিক্স -> শেষে অফ) ও Maps নেভিগেশন",
           category = LxrCapabilityCategory.PHONE_INTELLIGENCE,
           availability =
             when {
@@ -179,7 +179,7 @@ object LxrCapabilityInspector {
           detailBn =
             when {
               hasLoc && gpsEnabled -> "লোকেশন পারমিশন ও GPS উভয়ই চালু"
-              hasLoc -> "GPS সুইচ বন্ধ আছে — চালু করলেই আসল ঠিকানা মিলবে"
+              hasLoc -> "GPS সুইচ বন্ধ আছে — অনুমতি দিলে চালু করে পূর্ণ ঠিকানা বের করে শেষে অফ করবে"
               else -> "Location পারমিশন (ACCESS_FINE_LOCATION) প্রয়োজন"
             },
         ),

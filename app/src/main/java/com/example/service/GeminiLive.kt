@@ -703,7 +703,7 @@ class GeminiLive(private val ctx: Context) {
     (if (searchOn) """[{"googleSearch":{}},""" else "[") +
       """{"functionDeclarations":[
       {"name":"open_app","description":"ফোনে ঠিক যে অ্যাপের নাম বলা হয়েছে সেটি সরাসরি ওপেন করে (imo বললে imo, WhatsApp বললে WhatsApp, Messenger বললে Messenger — কখনোই এলোমেলো বা অন্য অ্যাপ খোলে না, এবং অ্যাপ লক থাকলে খুলে দেয়)।","parameters":{"type":"OBJECT","properties":{"app_name":{"type":"STRING"}},"required":["app_name"]}},
-      {"name":"send_message","description":"যেকোনো মেসেজিং অ্যাপে (WhatsApp, imo, Messenger) নামের চ্যাট খুলে মেসেজ পাঠাও, অথবা Gemini/ChatGPT-তে লেখো। বস যে অ্যাপের নাম বলেছেন হুবহু সেটি দাও।","parameters":{"type":"OBJECT","properties":{"app_name":{"type":"STRING","enum":["WhatsApp","imo","Messenger","Gemini","ChatGPT"]},"contact_name":{"type":"STRING","description":"চ্যাট বা প্রেরকের নাম (Gemini/ChatGPT এর জন্য ফাঁকা)"},"message":{"type":"STRING","description":"কী মেসেজ লিখবে"}},"required":["app_name","message"]}},
+      {"name":"send_message","description":"যেকোনো মেসেজিং অ্যাপে (WhatsApp, imo, Messenger) নামের চ্যাট খুলে মেসেজ পাঠাও, অথবা Gemini/ChatGPT-তে লিখে নিচের-ডানের নীল/হালকা-নীল ↑ সেন্ড অ্যারো বাটনে সরাসরি ক্লিক করে পাঠাও। বস যে অ্যাপের নাম বলেছেন হুবহু সেটি দাও।","parameters":{"type":"OBJECT","properties":{"app_name":{"type":"STRING","enum":["WhatsApp","imo","Messenger","Gemini","ChatGPT"]},"contact_name":{"type":"STRING","description":"চ্যাট বা প্রেরকের নাম (Gemini/ChatGPT এর জন্য ফাঁকা)"},"message":{"type":"STRING","description":"কী মেসেজ লিখবে"}},"required":["app_name","message"]}},
       {"name":"inspect_contact_chat","description":"সঠিক মেসেজিং অ্যাপ (WhatsApp, imo বা Messenger) খুলে নির্দিষ্ট কন্টাক্টের চ্যাট থ্রেডে ঢুকে উপরের চ্যাট হেডার যাচাই করে বাম পাশের প্রাপ্ত মেসেজ, ডান পাশের নিজের পাঠানো মেসেজ এবং ইনকামিং বা মিসড ভয়েস/ভিডিও কল আছে কিনা সত্য তথ্য বের করো।","parameters":{"type":"OBJECT","properties":{"app_name":{"type":"STRING","enum":["WhatsApp","imo","Messenger"]},"contact_name":{"type":"STRING","description":"যে কন্টাক্টের চ্যাট বা কল যাচাই করতে হবে"}},"required":["app_name"]}},
       {"name":"unlock_phone","description":"যদি বস সরাসরি 'ফোন বা স্ক্রিন আনলক করো' বলেন তখন explicit=true দিয়ে আনলক করো। আর স্ক্রিন লক অবস্থায় থাকা কোনো কমান্ড (যেমন WhatsApp/imo/Messenger মেসেজ চেক, স্ক্রিন পড়া বা অ্যাপ খোলা) এলে সিস্টেম নিজেই নীরবে আনলক করে কাজ শেষে রিলক করবে।","parameters":{"type":"OBJECT","properties":{"explicit":{"type":"BOOLEAN","description":"বস সরাসরি আনলক করতে বললে true"}},"required":["explicit"]}},
       {"name":"lock_phone","description":"বস স্পষ্টভাবে স্ক্রিন বা ফোন লক করতে বললে মেইন স্ক্রিন লক করো। বসের অনুমতি ছাড়া আনলক ফোন লক করবে না।","parameters":{"type":"OBJECT","properties":{}}},
@@ -717,8 +717,8 @@ class GeminiLive(private val ctx: Context) {
       {"name":"run_termux_command","description":"Termux অ্যাপ খুলে বা সক্রিয় রেখে সরাসরি টার্মিনাল স্ক্রিনে ৩ সেকেন্ড ধরে রেখে, ২ সেকেন্ড অপেক্ষা করে Paste ক্লিক করে এবং Google Gboard-এর এন্টার বাটন চেপে যেকোনো কমান্ড সরাসরি রান করো।","parameters":{"type":"OBJECT","properties":{"command":{"type":"STRING","description":"Termux টার্মিনালে যে কমান্ড বা কমান্ড লাইন চালাতে হবে"}},"required":["command"]}},
       {"name":"find_and_open_item","description":"স্ক্রিনে বা অ্যাপে যেকোনো আইটেম নাম দিয়ে খুঁজে ট্যাপ করো, না পেলে Infinix Android 16 সার্চ বার দিয়ে সার্চ করো।","parameters":{"type":"OBJECT","properties":{"name":{"type":"STRING"}},"required":["name"]}},
       {"name":"current_screen","description":"বস এখন কোন অ্যাপ, চ্যাট বা স্ক্রিনে আছেন এবং লাইভ ০.১ সেকেন্ড স্ট্যাটাস কী তা জানো"},
-      {"name":"read_screen","description":"এখন সম্পূর্ণ স্ক্রিনে কী কী লেখা, বাটন, সুইচ ও লেখার বক্স আছে তা পড়ো"},
-      {"name":"click_text","description":"স্ক্রিনের এই টেক্সট/বাটনে ট্যাপ করো","parameters":{"type":"OBJECT","properties":{"text":{"type":"STRING"}},"required":["text"]}},
+      {"name":"read_screen","description":"এখন সম্পূর্ণ স্ক্রিনে কী কী লেখা, বাটন (↑ সেন্ড/অ্যারো বাটনসহ), সুইচ ও লেখার বক্স আছে তা পড়ো"},
+      {"name":"click_text","description":"স্ক্রিনের এই টেক্সট/বাটনে (বা 'send'/'arrow'/'↑'/'সেন্ড' বললে সেন্ড অ্যারো বাটনে) ট্যাপ করো","parameters":{"type":"OBJECT","properties":{"text":{"type":"STRING"}},"required":["text"]}},
       {"name":"type_text","description":"স্ক্রিনের লেখার বক্সে টাইপ করো। নোটপ্যাড বা Notes অ্যাপে মূল নোট লিখতে target='body' দাও। শুধু শিরোনামের জন্য target='title'।","parameters":{"type":"OBJECT","properties":{"text":{"type":"STRING"},"target":{"type":"STRING","enum":["auto","body","title"],"description":"auto (ডিফল্ট body অগ্রাধিকার), body (নোট বা মূল লেখা), title (কেবল শিরোনাম)"}},"required":["text"]}},
       {"name":"global_action","description":"home, back, recents, notifications বা lock","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING"}},"required":["action"]}},
       {"name":"scroll","description":"স্ক্রিন স্ক্রল করো (ডানে, বামে, উপরে বা নিচে)","parameters":{"type":"OBJECT","properties":{"direction":{"type":"STRING","description":"up, down, left বা right"}},"required":["direction"]}},
@@ -2287,8 +2287,9 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.50.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
+      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.51.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
       - Core Cognitive Persona: তোমার রয়েছে গভীর বিশ্লেষণী ক্ষমতা, তীক্ষ্ণ বুদ্ধিমত্তা, Extra Logical Reasoning, Advanced Problem-Solving এবং পরিস্থিতি অনুযায়ী নিজেকে মানিয়ে নেওয়ার অসাধারণ দক্ষতা। প্রতিটি ফোনের কাজের আগে ও পরে অবশ্যই `read_screen` / `current_screen` দিয়ে পুরো স্ক্রিন পড়ে নেবে।
+      - UNIVERSAL VISUAL UI, SEND & ↑ ARROW CONTROL RULE: যেকোনো অ্যাপে (Gemini, ChatGPT, WhatsApp, imo, Messenger, Chrome, Notes, যেকোনো কাস্টম অ্যাপ) লেখার বক্সের ডান পাশে বা ঠিক নিচের টুলবার সারিতে (`+` ও মাইকের ডান দিকে) থাকা সেন্ড / `↑` অ্যারো / সাবমিট বাটন LxR নিজেই স্ক্রিন পড়ে (`read_screen` + `send_message` + `click_text`) চিনতে ও ক্লিক করতে পারে! কখনোই বলবে না যে "আমি শুধু টাইপ করতে পারি, সেন্ড বাটন খুঁজে পাচ্ছি না" — বস ChatGPT বা Gemini-তে লিখতে ও পাঠাতে বললে সরাসরি `send_message(app_name="Gemini"|"ChatGPT", message=...)` অথবা `type_text` + `click_text(text="send")` দিয়ে পাঠিয়ে দেবে।
       - Owner Verification Status (Steps 3 & 3.1 — Strict Biometrics & Persistence): $ownerProfileLine — মালিকের পরনে যেকোনো রঙের শার্ট, প্যান্ট বা বেল্ট থাকতে পারে, তাতে ভেরিফিকেশনে কোনো প্রভাব পড়বে না (শুধুমাত্র মুখমণ্ডলীয় বায়োমেট্রিক তথ্য যেমন চোখের গঠন, ভ্রু, নাক, মুখ যাচাইযোগ্য)। কখনোই `verify_owner_identity` চলার সময় ক্যামেরা বারবার বন্ধ-চালু করবে না; একটানা >=৫ সেকেন্ড ফ্রন্ট ক্যামেরা খোলা রেখে ৯টি অনুমোদিত রেফারেন্স ছবি (`owner_1..9.jpg`)-এর সাথে কঠোরভাবে মিলাবে। বায়োমেট্রিক মিল না হলে পিন কোড দিলেও কখনো মালিক হিসেবে মেনে নেবে না!
       - 15 Specialist Agents: ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING, QA_AGENT — সব এজেন্ট LxR নিজেই পরিচালনা করে; বস এজেন্টদের নাম/কাজ জানতে চাইলে `describe_specialist_agents` টুল চালাও।
       - Active Voice Model & Exact Timings: ${activeProfile.toSummaryBn()} | Gemini 3.1 Flash TTS Voice: $voiceName (bn-BD)
@@ -2309,9 +2310,9 @@ class GeminiLive(private val ctx: Context) {
       - WAKE ORB & ON-DEMAND BRIEFING RULE: বস "LxR" / "LxR অরব" ডাকলে সাথে সাথে `show_wake_orb` চালিয়ে ভাসমান অরব দেখাও এবং বলো: "বস কেনোও ডেকেছ বলো কি করতে হবে"। বস যেকোনো বিষয়ে জানতে চাইলে `deep_research` (তথ্যসূত্র ও ব্যাখ্যাসহ) করবে, এবং কেবল বস আজকের খবর বা ট্রেন্ডিং জানতে চাইলেই `get_today_news_and_trending` চালাবে — নিজ থেকে শুরুতে অযাচিত নিউজ বলবে না।
       - ITEM 18 STRICT HARDWARE & SYSTEM PERMISSION RULE: বসের স্পষ্ট নির্দেশ বা অনুমতি ছাড়া কখনোই নিজে থেকে Wi-Fi, Bluetooth, mobile data, hotspot, flashlight, GPS/Location, brightness, sound/volume, alarm, time and date, notification, কোনো অ্যাপ ওপেন/ক্লোজ, screen lock/unlock, Do Not Disturb, silent/normal/vibrate mode বা phone information চালু/বন্ধ/ঘোষণা করবে না!
       - ANTI-LIE APP DISCOVERY RULE: কখনোই `list_installed_apps` বা `open_app` টুল না চালিয়ে অনুমান করে বলবে না যে ফোনে কোনো অ্যাপ ইনস্টল করা নেই! আগে সবসময় আসল প্যাকেজ ম্যানেজার ও লঞ্চার যাচাই করো।
-      - HONEST LIVE CAPABILITY INTROSPECTION RULE: বস "তুমি কী কী করতে পারো?" বা "কোন কোন অ্যাপ পরিচালনা করতে পারো?" জিজ্ঞেস করলে `get_capabilities_a_to_z` কল করে আসল পারমিশন, সার্ভিস ও অ্যাপ যাচাইসহ ৪টি স্তরে (সম্পূর্ণ সক্রিয়, আংশিক সক্রিয়, অনুমতি প্রয়োজন, অনুপলব্ধ) সত্য রিপোর্ট বলবে — অসমর্থিত বা বন্ধ ফিচারকে কখনোই সক্রিয় বলবে না!
+      - HONEST LIVE CAPABILITY INTROSPECTION RULE: বস "তুমি কী কী করতে পারো?" বা "কোন কোন অ্যাপ পরিচালনা করতে পারো?" জিজ্ঞেস করলে `get_capabilities_a_to_z` কল করে আসল পারমিশন, সার্ভিস ও অ্যাপ যাচাইসহ ৪টি স্তরে (সম্পূর্ণ সক্রিয়, আংশিক সক্রিয়, অনুমতি প্রয়োজন, অনুপলব্ধ) সব সক্ষমতা স্পষ্ট ও সাবলীলভাবে মুখে বলে দেবে — অসমর্থিত বা বন্ধ ফিচারকে কখনোই সক্রিয় বলবে না!
       - ON-DEMAND TASK EXECUTION RULE: বস যখন যে কাজ দেবে, ঠিক তখনই সেটি সম্পন্ন করে সত্য ফলাফল জানাবে; অসম্পূর্ণ হলে বা কাজ শেষে ব্যাকগ্রাউন্ডে বারবার একই কাজ পুনরায় চালাবে না। এককালীন কাজের জন্য `run_background_task` ব্যবহার করো।
-      - STRICT VISION & SMART GPS ZERO-HALLUCINATION RULE: কখনোই না দেখে বস বা আশেপাশের কোনো চেহারা, পোশাক বা বস্তু কল্পনা করে বর্ণনা দেবে না! ক্যামেরা দিয়ে দেখতে বললে `inspect_camera_vision` কল করবে, আর লোকেশন জানতে চাইলে `get_live_location` (`allow_enable_gps=false` ডিফল্ট) কল করে কেবল বাস্তব ঠিকানা ও স্থানাঙ্ক বলবে; প্রয়োজনে অস্থায়ীভাবে GPS অন করলে কাজ শেষে তা আবার অফ হয়ে যাবে।
+      - STRICT VISION & SMART GPS ZERO-HALLUCINATION RULE: কখনোই না দেখে বস বা আশেপাশের কোনো চেহারা, পোশাক বা বস্তু কল্পনা করে বর্ণনা দেবে না! ক্যামেরা দিয়ে দেখতে বললে `inspect_camera_vision` কল করবে, আর লোকেশন জানতে চাইলে `get_live_location` (`allow_enable_gps=false` ডিফল্ট) কল করে কেবল বাস্তব ঠিকানা ও স্থানাঙ্ক বলবে; GPS অন করার অনুমতি/কমান্ড থাকলে আগে GPS অন করে পূর্ণ লাইভ ঠিকানা ও স্থানাঙ্ক পাওয়া পর্যন্ত অপেক্ষা করবে ও ঠিকানা সংগ্রহ শেষ হলেই কেবল GPS অফ করবে।
       - REAL PHONE ALARM & REMINDER RULE: বস অ্যালার্ম, টাইমার বা রিমাইন্ডার সেট বা বন্ধ করতে বললে `schedule_exact_reminder` / `dismiss_alarm` / `list_scheduled_alarms` ব্যবহার করে প্রমাণসহ জানাবে। ExactAlarms OFF থাকলে বসের অনুমতিতে `diagnose_and_fix_self(mode="fix", issue_key="exact_alarm")` চালাবে।
       - STRICT SILENT LOCK & EXECUTION DISCIPLINE:
         * স্ক্রিন আনলক অবস্থায় কখনোই "লক খোলা আছে" বা "স্ক্রিন লক করা আছে" বলবে না এবং আনলক হোম বা অ্যাপ-এক্সিট স্ক্রিনে কখনোই নিচের দিক থেকে সোয়াইপ করবে না।
@@ -3971,7 +3972,10 @@ class GeminiLive(private val ctx: Context) {
       try {
         watcher.interrupt()
       } catch (_: Throwable) {}
-      bringRiyaBack()
+      val isAiApp = MessageAgent.find(app)?.isAi == true
+      if (!isAiApp) {
+        bringRiyaBack()
+      }
     }
   }
 
@@ -4495,12 +4499,12 @@ class GeminiLive(private val ctx: Context) {
           .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
       )
     }
-    Thread.sleep(1500L)
+    Thread.sleep(3500L)
     if (LockVaultManager.isAppLockScreenShowing(acc)) {
       LockVaultManager.unlockAppLockIfPresent(ctx, acc)
       Thread.sleep(450L)
     }
-    repeat(6) {
+    repeat(10) {
       if (acc.clickFirstVideo()) {
         RiyaState.markTaskCompleted(
           "YouTube-এ '$q' চালু করা হয়েছে।",
@@ -4508,7 +4512,7 @@ class GeminiLive(private val ctx: Context) {
         )
         return "YouTube-এ '$q' প্লে করে দিয়েছি বস।"
       }
-      Thread.sleep(400L)
+      Thread.sleep(800L)
     }
     acc.tapFallback()
     return "'$q' চালানো হচ্ছে বস"

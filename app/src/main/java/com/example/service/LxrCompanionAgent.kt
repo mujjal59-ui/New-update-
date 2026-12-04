@@ -250,6 +250,22 @@ object BossAppCommandGuard {
       "capabilities",
     )
 
+  private val ABILITY_QUESTION_CUES =
+    listOf(
+      "খুলতে পারো",
+      "খুলতে পারবেন",
+      "খুলতে পারিস",
+      "ওপেন করতে পারো",
+      "ওপেন করতে পারবেন",
+      "চালু করতে পারো",
+      "চালাতে পারো",
+      "can you open",
+      "can you launch",
+      "can you use",
+      "are you able to open",
+      "do you know how to open",
+    )
+
   private val ACTION_LAUNCH_CUES =
     listOf(
       "খোল",
@@ -299,6 +315,9 @@ object BossAppCommandGuard {
     val lowU = rawUtterance.lowercase()
     if (NEGATION_CUES.any { lowU.contains(it) }) {
       return BossAppCommandDecision(false, "বস অ্যাপটি খুলতে বারণ বা বন্ধ করতে বলেছেন — তাই খোলা হয়নি।")
+    }
+    if (ABILITY_QUESTION_CUES.any { lowU.contains(it) }) {
+      return BossAppCommandDecision(false, "বস সক্ষমতা জানতে চেয়েছেন, '$cleanTarget' এখনই খুলতে বলেননি।")
     }
     val hasActionVerb = ACTION_LAUNCH_CUES.any { lowU.contains(it) }
     if (CAPABILITY_QUESTION_CUES.any { lowU.contains(it) } && !hasActionVerb) {
