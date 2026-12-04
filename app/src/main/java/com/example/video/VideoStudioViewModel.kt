@@ -145,6 +145,18 @@ class VideoStudioViewModel(application: Application) : AndroidViewModel(applicat
     updateSettings { it.copy(preferredCharacterPreset = preset) }
   }
 
+  fun selectCameraMovement22(move: CameraMovement22) {
+    updateSettings { it.copy(cameraMovement22 = move) }
+  }
+
+  fun selectCreationInputMode(mode: VideoCreationInputMode) {
+    updateSettings { it.copy(creationInputMode = mode) }
+  }
+
+  fun toggleCharacterConsistencyLocked(locked: Boolean) {
+    updateSettings { it.copy(characterConsistencyLocked = locked) }
+  }
+
   fun updatePrompt(text: String) = _uiState.update { it.copy(promptInput = text) }
 
   fun selectVideoType(type: VideoType) = _uiState.update { it.copy(selectedVideoType = type) }

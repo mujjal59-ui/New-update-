@@ -42,6 +42,8 @@ import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.InstallMobile
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
@@ -249,6 +251,95 @@ fun IdeCodeEditorTab(
         Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text(if (state.editorModified) "Save Code (অনুমতিসহ)" else "Saved ✓", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+      }
+      OutlinedButton(
+        onClick = { vm.runCodeSecurityScan() },
+        modifier = Modifier.heightIn(min = 48.dp).testTag("builder_security_scan_btn"),
+      ) {
+        Icon(Icons.Filled.Security, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(4.dp))
+        Text("Security Scan", color = Color.White, fontSize = 11.5.sp)
+      }
+    }
+  }
+
+  // Static Security & Code Quality Report
+  state.securityAudit?.let { audit ->
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .testTag("builder_security_audit_card")
+          .clip(RoundedCornerShape(16.dp))
+          .background(CYBER_CARD)
+          .border(1.dp, if (audit.score >= 80) CYBER_GREEN.copy(alpha = 0.6f) else CYBER_AMBER, RoundedCornerShape(16.dp))
+          .padding(12.dp),
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Text("🛡️ কোড নিরাপত্তা ও মান যাচাই (${audit.score}/100)", color = if (audit.score >= 80) CYBER_GREEN else CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+      Text(audit.summaryBn, color = Color(0xFFE2E8F0), fontSize = 11.5.sp)
+      audit.findings.take(4).forEach { f ->
+        Text("• [${f.severity}] ${f.filePath}: ${f.messageBn}", color = Color(0xFFFCA5A5), fontSize = 11.sp)
+      }
+    }
+  }
+
+  // GitHub Open-Source Project Search & Integration
+  Column(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .clip(RoundedCornerShape(16.dp))
+        .background(CYBER_CARD)
+        .border(1.dp, CYBER_BLUE.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+        .padding(12.dp),
+    verticalArrangement = Arrangement.spacedBy(8.dp),
+  ) {
+    Text("🐙 GitHub Open-Source Search & Integration", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+      OutlinedTextField(
+        value = state.githubSearchQuery,
+        onValueChange = { vm.updateGitHubSearchQuery(it) },
+        label = { Text("GitHub রিপো বা লাইব্রেরি খুঁজুন", fontSize = 11.sp) },
+        singleLine = true,
+        modifier = Modifier.weight(1f).testTag("builder_github_search_input"),
+        colors = OutlinedTextFieldDefaults.colors(
+          focusedBorderColor = CYBER_CYAN,
+          unfocusedBorderColor = Color(0xFF334155),
+          focusedTextColor = Color.White,
+          unfocusedTextColor = Color.White,
+        ),
+      )
+      Button(
+        onClick = { vm.searchGitHubOpenSourceProjects() },
+        enabled = !state.githubSearchLoading,
+        modifier = Modifier.heightIn(min = 48.dp).testTag("builder_github_search_btn"),
+        colors = ButtonDefaults.buttonColors(containerColor = CYBER_BLUE, contentColor = Color.White),
+      ) {
+        Icon(Icons.Filled.Search, contentDescription = "Search GitHub", modifier = Modifier.size(18.dp))
+      }
+    }
+    if (state.githubSearchStatusBn.isNotBlank()) {
+      Text(state.githubSearchStatusBn, color = Color(0xFFCBD5E1), fontSize = 11.sp)
+    }
+    state.githubSearchResults.forEach { repoItem ->
+      Row(
+        modifier = Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(10.dp))
+          .background(Color(0xFF0E1530))
+          .border(1.dp, Color(0xFF283459), RoundedCornerShape(10.dp))
+          .padding(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+          Text("${repoItem.fullName} (★${repoItem.stars})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+          Text("${repoItem.language} • ${repoItem.licenseName} — ${repoItem.description.take(70)}", color = Color(0xFF94A3B8), fontSize = 10.5.sp)
+        }
+        Spacer(Modifier.width(6.dp))
+        OutlinedButton(onClick = { vm.integrateGitHubRepoIntoProject(repoItem) }, modifier = Modifier.heightIn(min = 40.dp)) {
+          Text("যুক্ত করুন", color = CYBER_GREEN, fontSize = 10.5.sp)
+        }
       }
     }
   }

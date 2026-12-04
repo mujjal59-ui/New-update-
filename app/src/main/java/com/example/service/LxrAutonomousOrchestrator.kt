@@ -105,6 +105,14 @@ object LxrAutonomousOrchestrator {
 
     val tier = classifyComplexity(cleanPrompt)
     val agents = selectAgents(cleanPrompt, tier)
+    val (matchedApiCategory, matchedApis) = LxrPublicApiBrainRegistry.selectRelevantApis(cleanPrompt, maxResults = 3)
+    val apiBrainHint =
+      if (matchedApis.isNotEmpty()) {
+        "Brain 51-Category API Match: ${matchedApiCategory.titleEn} -> ${matchedApis.joinToString(", ") { "${it.name} [${it.authType.labelEn}]" }}"
+      } else ""
+    val enrichedScreenContext =
+      listOfNotNull(screenContext.takeIf { it.isNotBlank() }, apiBrainHint.takeIf { it.isNotBlank() })
+        .joinToString("\n")
     val taskId = "task_" + java.util.UUID.randomUUID().toString().take(8)
     val selectedCodes = agents.mapNotNull { LxrSpecialistRegistry.codeForAgentId(it.id) }
 
@@ -117,7 +125,7 @@ object LxrAutonomousOrchestrator {
         stepLabel = "ORCHESTRATOR_ROUTING",
         completedAgents = listOf(LxrAgentCode.ORCHESTRATOR.name),
         pendingAgents = agents.map { it.id },
-        partialSummary = "নির্বাচিত এজেন্ট: ${agents.joinToString(", ") { it.id }}",
+        partialSummary = "নির্বাচিত এজেন্ট: ${agents.joinToString(", ") { it.id }} | ${apiBrainHint.ifBlank { "Native Route" }}",
         status = TaskExecutionStatus.ROUTING.name,
         updatedAtMs = System.currentTimeMillis(),
       ),
@@ -131,7 +139,7 @@ object LxrAutonomousOrchestrator {
             if (mappedCode != null) LxrSpecialistRegistry.markAgentRunning(mappedCode, cleanPrompt)
             val out =
               withTimeoutOrNull(18_000L) {
-                runCatching { agent.execute(ctx, cleanPrompt, screenContext) }
+                runCatching { agent.execute(ctx, cleanPrompt, enrichedScreenContext) }
                   .getOrElse { t ->
                     AgentExecutionOutput(
                       agentId = agent.id,
@@ -159,7 +167,7 @@ object LxrAutonomousOrchestrator {
         agentId = "autonomous_orchestrator",
         agentNameBn = LxrAgentCode.ORCHESTRATOR.titleBn,
         succeeded = outputs.any { it.succeeded },
-        summaryBn = "সমন্বিত এজেন্ট (${agents.size}টি): ${agents.joinToString(", ") { it.id }}",
+        summaryBn = "সমন্বিত এজেন্ট (${agents.size}টি): ${agents.joinToString(", ") { it.id }} | API রুট: ${matchedApiCategory.titleEn}",
         latencyMs = (System.currentTimeMillis() - startMs).coerceAtLeast(1L),
       ),
     )
@@ -167,6 +175,7 @@ object LxrAutonomousOrchestrator {
     val combinedRaw =
       buildString {
         appendLine("🧭 অরকেস্ট্রেশন স্তর: ${tier.labelBn} (${agents.size}টি এজেন্ট)")
+        if (apiBrainHint.isNotBlank()) appendLine("🌐 $apiBrainHint")
         outputs.forEach { out ->
           appendLine()
           appendLine("【${out.agentNameBn}】 (${if (out.succeeded) "সফল" else "সতর্কতা"} • ${out.latencyMs}ms)")

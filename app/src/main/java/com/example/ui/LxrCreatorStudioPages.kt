@@ -592,6 +592,7 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
   val accentSecondary = CYBER_PURPLE
 
   var topic by remember { mutableStateOf("") }
+  var videoUrl by remember { mutableStateOf("") }
   var audienceGoal by remember { mutableStateOf("সাধারণ দর্শক ও সার্চ ট্রাফিক") }
   var languageLabel by remember { mutableStateOf("বাংলা ও ইংরেজি (Bilingual)") }
   var loading by remember { mutableStateOf(false) }
@@ -605,9 +606,38 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
     Toast.makeText(ctx, "$label কপি হয়েছে ✓", Toast.LENGTH_SHORT).show()
   }
 
+  fun runUrlAnalysisOnly() {
+    val cleanUrl = videoUrl.trim()
+    if (cleanUrl.isBlank()) {
+      exportMessage = "আগে YouTube ভিডিও লিংক বা ID দিন বস।"
+      return
+    }
+    loading = true
+    exportMessage = "YouTube URL বিশ্লেষণ চলছে…"
+    scope.launch {
+      val meta = withContext(Dispatchers.IO) { LxrResearchEngine.analyzeYoutubeUrlMetadata(cleanUrl) }
+      if (meta.title.isNotBlank() && topic.isBlank()) topic = meta.title
+      val pkg =
+        withContext(Dispatchers.IO) {
+          LxrResearchEngine.generateYoutubeSeoPackage(
+            context = ctx,
+            topic = topic.ifBlank { meta.title.ifBlank { "YouTube Video SEO" } },
+            languageLabel = languageLabel,
+            audienceGoal = audienceGoal.ifBlank { "সাধারণ দর্শক" },
+            sourceVideoUrl = cleanUrl,
+          )
+        }
+      seoResult = pkg
+      loading = false
+      exportMessage =
+        if (meta.status == "PASS") "URL বিশ্লেষণ ও SEO প্যাক তৈরি ✓ (ID: ${meta.videoId})"
+        else "URL স্ট্যাটাস: ${meta.status} (${meta.errorMessageBn.ifBlank { "অবস্থা যাচাইকৃত" }})"
+    }
+  }
+
   fun runSeoGeneration() {
     val cleanTopic = topic.trim().ifBlank { "AI Bangla Tutorial" }
-    if (topic.isBlank()) topic = cleanTopic
+    if (topic.isBlank() && videoUrl.isBlank()) topic = cleanTopic
     loading = true
     exportMessage = ""
     scope.launch {
@@ -615,19 +645,21 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
         withContext(Dispatchers.IO) {
           LxrResearchEngine.generateYoutubeSeoPackage(
             context = ctx,
-            topic = cleanTopic,
+            topic = topic.trim().ifBlank { cleanTopic },
             languageLabel = languageLabel,
             audienceGoal = audienceGoal.ifBlank { "সাধারণ দর্শক" },
+            sourceVideoUrl = videoUrl.trim(),
           )
         }
+      if (topic.isBlank()) topic = result.topic
       seoResult = result
       loading = false
-      exportMessage = "তৈরি সম্পন্ন ✓ (${result.providerLabel} • ${result.checkedAtDhaka})"
+      exportMessage = "তৈরি সম্পন্ন ✓ (Score: ${result.seoQualityScore}/100 • ${result.providerLabel} • ${result.checkedAtDhaka})"
       runCatching {
         val topTitle = result.titles.firstOrNull().orEmpty().take(55)
         RiyaVoiceManager.initialize(ctx)
         RiyaVoiceManager.speak(
-          "বস, YouTube SEO প্যাক তৈরি সম্পন্ন হয়েছে। সেরা টাইটেল: $topTitle। কোনো বদল করতে চাইলে বলো।",
+          "বস, YouTube SEO প্যাক তৈরি সম্পন্ন হয়েছে। স্কোর ১০০ তে ${result.seoQualityScore}। সেরা টাইটেল: $topTitle।",
           interrupt = false,
           forceSpeak = false,
         )
@@ -785,6 +817,29 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
         colors = fieldColors,
       )
 
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        OutlinedTextField(
+          value = videoUrl,
+          onValueChange = { videoUrl = it },
+          modifier = Modifier.weight(1f).testTag("seo_url_input"),
+          label = { Text("YouTube URL / Video ID (ঐচ্ছিক)") },
+          singleLine = true,
+          colors = fieldColors,
+        )
+        OutlinedButton(
+          onClick = { runUrlAnalysisOnly() },
+          enabled = !loading && videoUrl.isNotBlank(),
+          modifier = Modifier.heightIn(min = 52.dp).testTag("seo_analyze_url_btn"),
+          colors = ButtonDefaults.outlinedButtonColors(contentColor = CYBER_CYAN),
+        ) {
+          Text("URL বিশ্লেষণ", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+        }
+      }
+
       OutlinedTextField(
         value = audienceGoal,
         onValueChange = { audienceGoal = it },
@@ -833,6 +888,60 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
 
       val pkg = seoResult
       if (pkg != null) {
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .testTag("seo_quality_score_card")
+              .clip(RoundedCornerShape(16.dp))
+              .background(Color(0xFF0E1D38))
+              .border(1.2.dp, CYBER_GREEN.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+              .padding(12.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+            Text(
+              "SEO Quality Score: ${pkg.seoQualityScore}/100",
+              color = if (pkg.seoQualityScore >= 80) CYBER_GREEN else CYBER_AMBER,
+              fontWeight = FontWeight.ExtraBold,
+              fontSize = 14.sp,
+            )
+            if (pkg.extractedVideoId.isNotBlank()) {
+              Text("Video ID: ${pkg.extractedVideoId}", color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            }
+          }
+          LinearProgressIndicator(
+            progress = { (pkg.seoQualityScore / 100f).coerceIn(0f, 1f) },
+            modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
+            color = if (pkg.seoQualityScore >= 80) CYBER_GREEN else CYBER_AMBER,
+            trackColor = Color(0xFF1F2D4A),
+          )
+          if (pkg.improvementSuggestions.isNotEmpty()) {
+            Text(
+              "উন্নতির পরামর্শ:\n" + pkg.improvementSuggestions.joinToString("\n") { "• $it" },
+              color = Color(0xFFCBD5E1),
+              fontSize = 11.5.sp,
+              lineHeight = 16.sp,
+            )
+          }
+        }
+
+        if (pkg.searchIntentBn.isNotBlank() || pkg.competitorInsights.isNotEmpty()) {
+          SeoResultCard(
+            title = "Search Intent ও Competitor বিশ্লেষণ",
+            icon = Icons.Filled.Search,
+            accent = CYBER_BLUE,
+            body = buildString {
+              if (pkg.searchIntentBn.isNotBlank()) appendLine(pkg.searchIntentBn)
+              if (pkg.competitorInsights.isNotEmpty()) {
+                appendLine()
+                pkg.competitorInsights.forEach { appendLine("• $it") }
+              }
+            }.trim(),
+            onCopy = { copyBlock("Intent & Insights", "${pkg.searchIntentBn}\n${pkg.competitorInsights.joinToString("\n")}") },
+          )
+        }
+
         SeoResultCard(
           title = "SEO শিরোনামসমূহ (${pkg.titles.size}টি)",
           icon = Icons.Filled.AutoGraph,
@@ -842,12 +951,30 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
         )
 
         SeoResultCard(
-          title = "থাম্বনেইল হুক ও প্রথম ৩০ সেকেন্ডের স্ক্রিপ্ট",
+          title = "থাম্বনেইল হুক, ডিজাইন প্রম্পট ও প্রথম ৩০সে. স্ক্রিপ্ট",
           icon = Icons.Filled.SmartDisplay,
           accent = CYBER_CYAN,
-          body = "থাম্বনেইল টেক্সট: ${pkg.thumbnailTextIdea}\n\nভিডিও হুক:\n${pkg.scriptHookBn}",
-          onCopy = { copyBlock("Hook & Thumbnail", "${pkg.thumbnailTextIdea}\n${pkg.scriptHookBn}") },
+          body = buildString {
+            appendLine("থাম্বনেইল টেক্সট: ${pkg.thumbnailTextIdea}")
+            if (pkg.thumbnailPrompt.isNotBlank()) {
+              appendLine()
+              appendLine("ডিজাইন প্রম্পট:\n${pkg.thumbnailPrompt}")
+            }
+            appendLine()
+            appendLine("ভিডিও হুক:\n${pkg.scriptHookBn}")
+          }.trim(),
+          onCopy = { copyBlock("Hook & Thumbnail", "${pkg.thumbnailTextIdea}\n${pkg.thumbnailPrompt}\n${pkg.scriptHookBn}") },
         )
+
+        if (pkg.chaptersTimeline.isNotEmpty()) {
+          SeoResultCard(
+            title = "চ্যাপ্টার ও টাইমস্ট্যাম্প (${pkg.chaptersTimeline.size}টি)",
+            icon = Icons.Filled.Layers,
+            accent = CYBER_AMBER,
+            body = pkg.chaptersTimeline.joinToString("\n"),
+            onCopy = { copyBlock("Chapters", pkg.chaptersTimeline.joinToString("\n")) },
+          )
+        }
 
         SeoResultCard(
           title = "সার্চ কিওয়ার্ড ও হ্যাশট্যাগ",

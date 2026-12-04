@@ -97,6 +97,42 @@ enum class CameraShotType(val labelBn: String, val zoomFactor: Float) {
   ORBIT_360("Orbit 360° (ঘূর্ণায়মান)", 1.08f),
 }
 
+enum class CameraMovement22(
+  val index: Int,
+  val labelBn: String,
+  val labelEn: String,
+  val ffmpegExpr: String,
+) {
+  STATIC_LOCKED(1, "Static Locked (স্থির)", "Static Locked", "zoom=1.0"),
+  PAN_LEFT(2, "Pan Left (বামে প্যান)", "Pan Left", "x='x-1.2'"),
+  PAN_RIGHT(3, "Pan Right (ডানে প্যান)", "Pan Right", "x='x+1.2'"),
+  TILT_UP(4, "Tilt Up (উপরে টিল্ট)", "Tilt Up", "y='y-1.0'"),
+  TILT_DOWN(5, "Tilt Down (নিচে টিল্ট)", "Tilt Down", "y='y+1.0'"),
+  ZOOM_IN(6, "Zoom In (ক্লোজ জুম)", "Zoom In", "z='min(zoom+0.0025,1.35)'"),
+  ZOOM_OUT(7, "Zoom Out (ওয়াইড জুম)", "Zoom Out", "z='max(1.30-0.002*on,1.0)'"),
+  DOLLY_IN(8, "Dolly In (সিনেমাটিক পুশ)", "Dolly In", "z='min(zoom+0.003,1.40)'"),
+  DOLLY_OUT(9, "Dolly Out (পুল ব্যাক)", "Dolly Out", "z='max(1.35-0.0025*on,1.0)'"),
+  TRUCK_LEFT(10, "Truck Left (বামে ট্রাক)", "Truck Left", "x='iw/2-(iw/zoom/2)-on*1.5'"),
+  TRUCK_RIGHT(11, "Truck Right (ডানে ট্রাক)", "Truck Right", "x='iw/2-(iw/zoom/2)+on*1.5'"),
+  PEDESTAL_UP(12, "Pedestal Up (উপরে রাইজ)", "Pedestal Up", "y='ih/2-(ih/zoom/2)-on*1.2'"),
+  PEDESTAL_DOWN(13, "Pedestal Down (নিচে)", "Pedestal Down", "y='ih/2-(ih/zoom/2)+on*1.2'"),
+  CRANE_SHOT(14, "Crane Shot (ক্রেন সুইপ)", "Crane Shot", "z='1.18';y='y-0.8'"),
+  DRONE_AERIAL(15, "Drone Aerial (ড্রোন ভিউ)", "Drone Aerial", "z='1.15+0.08*sin(on/25)'"),
+  ORBIT_360(16, "Orbit 360° (ঘূর্ণন)", "Orbit 360", "x='iw/2+40*sin(on/18)'"),
+  TRACKING_FOLLOW(17, "Tracking Follow (অনুসরণ)", "Tracking Follow", "x='x+sin(on/15)*2'"),
+  HANDHELD_ORGANIC(18, "Handheld Organic (বাস্তব)", "Handheld Organic", "x='x+3*sin(on*0.7)'"),
+  RACK_FOCUS_SHIFT(19, "Rack Focus (ফোকাস শিফট)", "Rack Focus", "z='1.08+0.06*sin(on/12)'"),
+  DUTCH_TILT(20, "Dutch Angle (কাত শট)", "Dutch Angle", "rotate=3*PI/180"),
+  WHIP_PAN(21, "Whip Pan (দ্রুত প্যান)", "Whip Pan", "x='x+4.5*cos(on/8)'"),
+  VERTIGO_DOLLY_ZOOM(22, "Vertigo Dolly Zoom", "Vertigo Dolly Zoom", "z='1.05+0.25*sin(on/20)'"),
+}
+
+enum class VideoCreationInputMode(val labelBn: String, val shortEn: String) {
+  TEXT_TO_VIDEO("Text to Video", "T2V"),
+  IMAGE_TO_VIDEO("Image to Video (Still-to-Film)", "I2V"),
+  VIDEO_TO_VIDEO("Video to Video (Remix)", "V2V"),
+}
+
 enum class EnvironmentSetting(val labelBn: String) {
   AUTO("গল্প অনুযায়ী অটো পরিবেশ"),
   CLASSROOM("স্কুল ও কলেজ ক্লাসরুম"),
@@ -370,6 +406,8 @@ data class VideoScenePlan(
   val weatherMood: TimeWeatherMood = TimeWeatherMood.DAYLIGHT,
   val episodeNumber: Int = 1,
   val extrasCount: Int = 2,
+  val cameraMovement22: CameraMovement22 = CameraMovement22.DOLLY_IN,
+  val characterConsistencyToken: String = "LXR_CAST_LOCK_V1",
 ) {
   val effectiveDurationSec: Float
     get() = (trimEndSec - trimStartSec).coerceAtLeast(1.5f)
@@ -476,6 +514,12 @@ data class ProductionSettings(
   val paidProviderConsentGranted: Boolean = false,
   val pexelsApiKey: String = "",
   val pixabayApiKey: String = "",
+  val cameraMovement22: CameraMovement22 = CameraMovement22.DOLLY_IN,
+  val creationInputMode: VideoCreationInputMode = VideoCreationInputMode.TEXT_TO_VIDEO,
+  val stillToFilmSkillEnabled: Boolean = true,
+  val shotDirectorSkillEnabled: Boolean = true,
+  val characterConsistencyLocked: Boolean = true,
+  val characterConsistencyToken: String = "LXR_CONSISTENT_FACE_SEED_2026",
 )
 
 data class StudioProgressState(

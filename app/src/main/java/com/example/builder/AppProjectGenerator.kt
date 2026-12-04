@@ -455,6 +455,27 @@ object AutoErrorFixer {
       }
     }
 
+    // Rule 2b: Unresolved Jetpack Compose or Permission missing
+    if (lower.contains("compose") && (lower.contains("unresolved") || lower.contains("does not exist"))) {
+      val buildFile = updatedFiles["app/build.gradle.kts"].orEmpty()
+      if (buildFile.isNotBlank() && !buildFile.contains("compose.material3") && !repeated) {
+        val patched = buildFile.replace(
+          "dependencies {",
+          "dependencies {\n  implementation(platform(\"androidx.compose:compose-bom:2024.12.01\"))\n  implementation(\"androidx.compose.material3:material3\")",
+        )
+        updatedFiles["app/build.gradle.kts"] = patched
+        return BuildErrorDiagnosis(
+          rawLogSnippet = realSnippet,
+          rootCauseBn = "Jetpack Compose BOM বা Material 3 ডিপেন্ডেন্সি মিসিং আছে।",
+          suggestedFixBn = "app/build.gradle.kts-এ Compose BOM ও Material 3 যোগ করা হয়েছে।",
+          affectedFile = "app/build.gradle.kts",
+          autoFixApplied = true,
+          attemptCount = attemptCount,
+          isRepeatedSameError = false,
+        ) to updatedFiles
+      }
+    }
+
     // Rule 3: XML parsing error -> regenerate valid clean XML resources
     if (lower.contains("xml") && (lower.contains("parse") || lower.contains("not well-formed") || lower.contains("strings.xml") || lower.contains("activity_main.xml"))) {
       val cleanTemplate = AppProjectTemplates.generateFullProjectFiles(project)
@@ -519,5 +540,79 @@ object AutoErrorFixer {
       attemptCount = attemptCount,
       isRepeatedSameError = repeated,
     ) to updatedFiles
+  }
+}
+
+data class AppSecurityFinding(
+  val severity: String, // "HIGH", "MEDIUM", "LOW"
+  val filePath: String,
+  val messageBn: String,
+)
+
+data class AppSecurityAuditReport(
+  val score: Int, // 0..100
+  val scannedFilesCount: Int,
+  val findings: List<AppSecurityFinding>,
+  val playStoreBundleReady: Boolean,
+  val summaryBn: String,
+)
+
+/**
+ * Static Security & Code Quality Analyzer for Apps Create projects.
+ */
+object LxrAppCodeSecurityAnalyzer {
+
+  private val secretRegex = Regex("""(github_pat_[A-Za-z0-9_]+|ghp_[A-Za-z0-9]+|AIza[0-9A-Za-z\-_]{20,}|sk-[A-Za-z0-9]{16,})""")
+
+  fun auditProject(project: AppBuilderProject): AppSecurityAuditReport {
+    val findings = mutableListOf<AppSecurityFinding>()
+    var deduction = 0
+
+    val buildGradle = project.files["app/build.gradle.kts"].orEmpty()
+    val manifest = project.files["app/src/main/AndroidManifest.xml"].orEmpty()
+    val playBundleReady = buildGradle.contains("applicationId") && buildGradle.contains("namespace") && manifest.contains("<application")
+
+    if (!playBundleReady) {
+      findings += AppSecurityFinding("HIGH", "app/build.gradle.kts", "Play Store AAB/APK-এর জন্য namespace/applicationId বা AndroidManifest সম্পূর্ণ নয়।")
+      deduction += 25
+    }
+
+    project.files.forEach { (path, content) ->
+      if (secretRegex.containsMatchIn(content)) {
+        findings += AppSecurityFinding("HIGH", path, "হার্ডকোডেড API Key/Token পাওয়া গেছে — BuildConfig বা Secrets ব্যবহার করুন।")
+        deduction += 30
+      }
+      if (content.contains("MODE_WORLD_READABLE") || content.contains("MODE_WORLD_WRITEABLE")) {
+        findings += AppSecurityFinding("HIGH", path, "অসুরক্ষিত MODE_WORLD_READABLE/WRITEABLE ফাইল মোড শনাক্ত হয়েছে।")
+        deduction += 20
+      }
+      if (content.contains("usesCleartextTraffic=\"true\"")) {
+        findings += AppSecurityFinding("MEDIUM", path, "Cleartext HTTP ট্র্যাফিক অনুমোদিত আছে — HTTPS ব্যবহার করুন।")
+        deduction += 10
+      }
+      if (path.endsWith(".kt") || path.endsWith(".java")) {
+        val opens = content.count { it == '{' }
+        val closes = content.count { it == '}' }
+        if (opens != closes) {
+          findings += AppSecurityFinding("HIGH", path, "সিনট্যাক্স ত্রুটি: '{' ($opens) এবং '}' ($closes) সংখ্যা মিলছে না।")
+          deduction += 20
+        }
+      }
+    }
+
+    val score = (100 - deduction).coerceIn(0, 100)
+    val summary = if (findings.isEmpty()) {
+      "নিরাপত্তা ও কোড কোয়ালিটি স্কোর: $score/100 ✓ (${project.files.size} ফাইল যাচাইকৃত, কোনো ঝুঁকি নেই • Play Store AAB প্রস্তুত: $playBundleReady)"
+    } else {
+      "নিরাপত্তা স্কোর: $score/100 — ${findings.size}টি সতর্কতা পাওয়া গেছে (${findings.count { it.severity == "HIGH" }} High)।"
+    }
+
+    return AppSecurityAuditReport(
+      score = score,
+      scannedFilesCount = project.files.size,
+      findings = findings,
+      playStoreBundleReady = playBundleReady,
+      summaryBn = summary,
+    )
   }
 }

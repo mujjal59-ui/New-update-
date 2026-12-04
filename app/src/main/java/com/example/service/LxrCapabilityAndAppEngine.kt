@@ -253,10 +253,24 @@ object LxrCapabilityInspector {
         ),
         LxrCapabilityItem(
           id = "deep_research_and_studio",
-          nameBn = "ওয়েব রিসার্চ, ১৫-এজেন্ট App Builder (Termux APK), 3D ভিডিও ও YouTube SEO স্টুডিও",
+          nameBn = "ওয়েব রিসার্চ, ১৫-এজেন্ট App Builder (Termux APK + GitHub + Security Scan), 3D ভিডিও (২২ ক্যামেরা মুভমেন্ট) ও YouTube URL SEO",
           category = LxrCapabilityCategory.AI_INTELLIGENCE,
           availability = LxrCapabilityAvailability.FULLY_OPERATIONAL,
-          detailBn = "ফ্রি Google/DuckDuckGo/Wikipedia ওয়েব রিসার্চ + ১৫ এজেন্ট সমন্বয়ে অ্যাপ/ভিডিও/SEO স্টুডিও সক্রিয়",
+          detailBn = "ফ্রি Google/DuckDuckGo/Wikipedia ওয়েব রিসার্চ + ১৫ এজেন্ট সমন্বয়ে অ্যাপ/ভিডিও/URL SEO স্টুডিও সক্রিয়",
+        ),
+        LxrCapabilityItem(
+          id = "public_api_brain_51",
+          nameBn = "৫১-ক্যাটাগরি Public API Brain Registry (Free API Priority) ও ৪-স্তর সিস্টেম আর্কিটেকচার",
+          category = LxrCapabilityCategory.AI_INTELLIGENCE,
+          availability = LxrCapabilityAvailability.FULLY_OPERATIONAL,
+          detailBn = LxrPublicApiBrainRegistry.buildRegistrySummaryForCapabilityReport(),
+        ),
+        LxrCapabilityItem(
+          id = "download_file_organizer",
+          nameBn = "Tier 3 Download ফোল্ডার PDF ও ফাইল অর্গানাইজার (নিরাপদ নন-ওভাররাইট মুভ ও Dry-Run)",
+          category = LxrCapabilityCategory.BACKGROUND_OPERATIONS,
+          availability = LxrCapabilityAvailability.FULLY_OPERATIONAL,
+          detailBn = "Download ফোল্ডারের PDF, Docs, APK, Images, Videos আলাদা করে; Scoped Storage সীমাবদ্ধতা থাকলে সৎভাবে BLOCKED জানায়",
         ),
         // E. Background Operations
         LxrCapabilityItem(
@@ -290,6 +304,7 @@ object LxrCapabilityInspector {
   private fun formatReportBn(items: List<LxrCapabilityItem>, installedCount: Int): String =
     buildString {
       appendLine("বস, আমি এই মুহূর্তের তোমার ফোনের আসল সিস্টেম ও পারমিশন পরীক্ষা করে আমার প্রকৃত সক্ষমতা বলছি (ফোনে $installedCount টি অ্যাপ পাওয়া গেছে):")
+      appendLine(LxrPublicApiBrainRegistry.buildRegistrySummaryForCapabilityReport())
       appendLine()
       for (tier in LxrCapabilityAvailability.entries) {
         val group = items.filter { it.availability == tier }

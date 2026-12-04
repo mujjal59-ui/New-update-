@@ -4,9 +4,11 @@ import android.app.Application
 import android.net.Uri
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.service.GitHubRepoResult
 import com.example.service.LxrDownloadStorage
 import com.example.service.LxrSecretRedactor
 import com.example.service.LxrStorageCategory
+import com.example.service.LxrUniversalApiClient
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -61,6 +63,11 @@ data class AppBuilderUiState(
   val autoFixAttempts: Int = 0,
   val statusBanner: String? = null,
   val pendingConfirmation: BuilderConfirmationRequest? = null,
+  val securityAudit: AppSecurityAuditReport? = null,
+  val githubSearchQuery: String = "",
+  val githubSearchLoading: Boolean = false,
+  val githubSearchResults: List<GitHubRepoResult> = emptyList(),
+  val githubSearchStatusBn: String = "",
 )
 
 class AppBuilderViewModel(application: Application) : AndroidViewModel(application) {
@@ -896,6 +903,102 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
 
   fun dismissBanner() {
     _uiState.update { it.copy(statusBanner = null) }
+  }
+
+  fun runCodeSecurityScan() {
+    val project = _uiState.value.activeProject ?: return
+    val report = LxrAppCodeSecurityAnalyzer.auditProject(project)
+    _uiState.update {
+      it.copy(
+        securityAudit = report,
+        statusBanner = report.summaryBn,
+      )
+    }
+  }
+
+  fun updateGitHubSearchQuery(query: String) {
+    _uiState.update { it.copy(githubSearchQuery = query) }
+  }
+
+  fun searchGitHubOpenSourceProjects(overrideQuery: String? = null) {
+    val q = (overrideQuery ?: _uiState.value.githubSearchQuery)
+      .ifBlank { _uiState.value.activeProject?.description ?: _uiState.value.appDescription }
+      .trim()
+      .ifBlank { "android jetpack compose calculator" }
+    _uiState.update {
+      it.copy(
+        githubSearchQuery = q,
+        githubSearchLoading = true,
+        githubSearchStatusBn = "GitHub ওপেন-সোর্স প্রজেক্ট খোঁজা হচ্ছে...",
+      )
+    }
+    viewModelScope.launch(Dispatchers.IO) {
+      val langHint = if (_uiState.value.language == ProgrammingLanguage.JAVA) "Java" else "Kotlin"
+      val res = LxrUniversalApiClient.searchGitHubOpenSource(query = q, languageFilter = langHint, limit = 5)
+      _uiState.update { cur ->
+        res.fold(
+          onSuccess = { repos ->
+            cur.copy(
+              githubSearchLoading = false,
+              githubSearchResults = repos,
+              githubSearchStatusBn =
+                if (repos.isEmpty()) "GitHub-এ কোনো ম্যাচিং প্রজেক্ট পাওয়া যায়নি।"
+                else "GitHub থেকে ${repos.size}টি ওপেন-সোর্স প্রজেক্ট পাওয়া গেছে ✓",
+            )
+          },
+          onFailure = { err ->
+            cur.copy(
+              githubSearchLoading = false,
+              githubSearchResults = emptyList(),
+              githubSearchStatusBn = "GitHub অনুসন্ধান ব্যর্থ (নেটওয়ার্ক/লিমিট): ${err.message}",
+            )
+          },
+        )
+      }
+    }
+  }
+
+  fun integrateGitHubRepoIntoProject(repoItem: GitHubRepoResult) {
+    val project = _uiState.value.activeProject ?: return
+    val pkgPath = project.packageName.replace('.', '/')
+    val refFilePath = "app/src/main/java/$pkgPath/OpenSourceIntegrationRef.kt"
+    val refCode = """
+      package ${project.packageName}
+
+      /**
+       * Integrated Open-Source Reference via LXR--AI GitHub Explorer
+       * Repository: ${repoItem.fullName}
+       * URL: ${repoItem.htmlUrl}
+       * Stars: ${repoItem.stars} | License: ${repoItem.licenseName}
+       * Language: ${repoItem.language}
+       * ${repoItem.gradleHint}
+       */
+      object OpenSourceIntegrationRef {
+        const val REPOSITORY = "${repoItem.fullName}"
+        const val SOURCE_URL = "${repoItem.htmlUrl}"
+        const val LICENSE = "${repoItem.licenseName}"
+      }
+    """.trimIndent() + "\n"
+
+    val updatedFiles = project.files.toMutableMap().apply {
+      put(refFilePath, refCode)
+    }
+    val updatedDeps = (project.dependenciesSummary + "${repoItem.fullName} (${repoItem.licenseName})").distinct()
+    viewModelScope.launch(Dispatchers.IO) {
+      val saved = repo.saveProject(project.copy(files = updatedFiles, dependenciesSummary = updatedDeps))
+      TermuxBuildBridge.syncProjectToSharedWorkspace(repo, saved)
+      val audit = LxrAppCodeSecurityAnalyzer.auditProject(saved)
+      _uiState.update {
+        it.copy(
+          activeProject = saved,
+          selectedFilePath = refFilePath,
+          editorText = refCode,
+          editorModified = false,
+          securityAudit = audit,
+          statusBanner = "'${repoItem.fullName}' প্রজেক্ট রেফারেন্স হিসেবে যুক্ত হয়েছে ✓",
+        )
+      }
+    }
   }
 
   private fun pickDefaultEditorFile(project: AppBuilderProject?): String {

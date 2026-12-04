@@ -211,6 +211,11 @@ object OpenMontageFrameworkBridge {
       appendLine("free_only_policy: ${!paidAllowed}")
       appendLine("paid_apis_allowed: $paidAllowed")
       appendLine("selected_video_provider: \"${project.settings.selectedVideoProviderId}\"")
+      appendLine("creation_input_mode: \"${project.settings.creationInputMode.shortEn}\"")
+      appendLine("camera_movement_22: \"${project.settings.cameraMovement22.name}\"")
+      appendLine("camera_movement_22_supported_count: ${CameraMovement22.entries.size}")
+      appendLine("character_consistency_token: \"${project.settings.characterConsistencyToken}\"")
+      appendLine("skills_enabled: [\"storywriter\", \"scene_director\", \"still_to_film\", \"shot_director\", \"character_designer\", \"voice_director\"]")
       appendLine("motion_graphics_engines: [\"remotion\", \"gsap_hyperframes\", \"manim\", \"ffmpeg\"]")
       appendLine("providers:")
       appendLine("  llm_script: [\"firebase_ai_free\", \"lxr_offline_storyboard\"]")
@@ -264,6 +269,16 @@ object OpenMontageFrameworkBridge {
       # OpenMontage Skill: Timeline Editor, Compositor & Quality Gate
       - Sync 24fps EGL-timestamped H.264 frames with voice WAV + BGM WAV + transition SFX + UTF-8 SRT subtitles.
       - Run Video Quality Gate to verify real inter-frame motion and reject frozen slideshow output.
+    """.trimIndent(),
+    "skills/still_to_film.md" to """
+      # OpenMontage Skill: Still-to-Film (Image-to-Video Animation)
+      - Convert still character/reference photos into living 24fps cinema via parallax depth planes, breathing, blinking, and lip-sync.
+      - Lock face/outfit identity using Character Consistency Token across all scenes.
+    """.trimIndent(),
+    "skills/shot_director.md" to """
+      # OpenMontage Skill: Shot Director (22 Camera Movements & Transitions)
+      - Direct ${CameraMovement22.entries.size} cinematic camera moves: ${CameraMovement22.entries.joinToString { it.labelEn }}.
+      - Pair scene pacing and emotional tone with automatic zoom/pan/tilt/orbit transforms and smooth FFmpeg transitions.
     """.trimIndent(),
   )
 

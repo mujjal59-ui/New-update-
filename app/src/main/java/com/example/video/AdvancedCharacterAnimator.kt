@@ -95,8 +95,37 @@ object AdvancedCharacterAnimator {
       else -> 0f
     }
 
+    val camZoom = when (scene.cameraMovement22) {
+      CameraMovement22.ZOOM_IN, CameraMovement22.DOLLY_IN -> 1f + framePhase * 0.16f
+      CameraMovement22.ZOOM_OUT, CameraMovement22.DOLLY_OUT -> 1.16f - framePhase * 0.14f
+      CameraMovement22.CRANE_SHOT, CameraMovement22.DRONE_AERIAL -> 1.06f + sin(framePhase * PI).toFloat() * 0.08f
+      CameraMovement22.VERTIGO_DOLLY_ZOOM -> 1.04f + abs(sin(framePhase * PI * 1.5)).toFloat() * 0.14f
+      else -> 1f
+    }
+    val camShiftX = when (scene.cameraMovement22) {
+      CameraMovement22.PAN_LEFT, CameraMovement22.TRUCK_LEFT -> -framePhase * w * 0.05f
+      CameraMovement22.PAN_RIGHT, CameraMovement22.TRUCK_RIGHT -> framePhase * w * 0.05f
+      CameraMovement22.WHIP_PAN -> sin(framePhase * PI * 2.0).toFloat() * w * 0.04f
+      CameraMovement22.HANDHELD_ORGANIC -> sin(globalTimeSec * 4.2).toFloat() * 4f * scale
+      CameraMovement22.ORBIT_360 -> sin(framePhase * 2.0 * PI).toFloat() * w * 0.04f
+      else -> 0f
+    }
+    val camShiftY = when (scene.cameraMovement22) {
+      CameraMovement22.TILT_UP, CameraMovement22.PEDESTAL_UP -> -framePhase * h * 0.045f
+      CameraMovement22.TILT_DOWN, CameraMovement22.PEDESTAL_DOWN -> framePhase * h * 0.045f
+      CameraMovement22.HANDHELD_ORGANIC -> cos(globalTimeSec * 3.7).toFloat() * 3f * scale
+      else -> 0f
+    }
+    val dutchAngleDeg = if (scene.cameraMovement22 == CameraMovement22.DUTCH_TILT) 2.5f else 0f
+
     canvas.save()
     if (slideShiftX != 0f) canvas.translate(slideShiftX, 0f)
+    if (camZoom != 1f || camShiftX != 0f || camShiftY != 0f || dutchAngleDeg != 0f) {
+      canvas.translate(cx + camShiftX, cy + camShiftY)
+      if (dutchAngleDeg != 0f) canvas.rotate(dutchAngleDeg)
+      canvas.scale(camZoom, camZoom)
+      canvas.translate(-cx, -cy)
+    }
 
     // 1. Dynamic Environment / Real Footage Video Clip / Scene Architecture / Weather
     drawBackgroundLayer(

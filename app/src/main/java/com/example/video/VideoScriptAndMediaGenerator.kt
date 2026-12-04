@@ -710,6 +710,8 @@ object VideoScriptAndMediaGenerator {
         weatherMood = settings.preferredWeatherMood,
         episodeNumber = episodeNumber,
         extrasCount = if (sceneEnv in setOf(EnvironmentSetting.SCHOOL_YARD, EnvironmentSetting.CONCERT_STAGE, EnvironmentSetting.MARKETPLACE, EnvironmentSetting.CITY_STREET)) 3 else 2,
+        cameraMovement22 = if (idx == 0) settings.cameraMovement22 else CameraMovement22.entries[(settings.cameraMovement22.ordinal + idx) % CameraMovement22.entries.size],
+        characterConsistencyToken = if (settings.characterConsistencyLocked) settings.characterConsistencyToken else "LXR_DYNAMIC_${idx}",
       )
     }
 

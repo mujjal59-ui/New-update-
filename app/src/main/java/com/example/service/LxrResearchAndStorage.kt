@@ -44,6 +44,19 @@ data class MultiEngineResearchReport(
   val checkedAtDhaka: String,
 )
 
+data class YoutubeUrlMetadataResult(
+  val rawUrl: String,
+  val videoId: String,
+  val title: String,
+  val authorName: String,
+  val thumbnailUrl: String,
+  val descriptionSnippet: String,
+  val extractedTags: List<String>,
+  val extractedChapters: List<String>,
+  val status: String, // "PASS", "PARTIAL", "FAILED"
+  val errorMessageBn: String = "",
+)
+
 data class YoutubeSeoPackage(
   val topic: String,
   val languageLabel: String,
@@ -57,14 +70,29 @@ data class YoutubeSeoPackage(
   val sources: List<ResearchSourceItem>,
   val providerLabel: String,
   val checkedAtDhaka: String,
+  val sourceVideoUrl: String = "",
+  val extractedVideoId: String = "",
+  val searchIntentBn: String = "",
+  val competitorInsights: List<String> = emptyList(),
+  val thumbnailPrompt: String = "",
+  val chaptersTimeline: List<String> = emptyList(),
+  val seoQualityScore: Int = 85,
+  val improvementSuggestions: List<String> = emptyList(),
 ) {
   fun toExportMarkdown(): String = buildString {
     appendLine("# LXR--AI YouTube Video SEO Package")
     appendLine("Topic: $topic")
+    if (sourceVideoUrl.isNotBlank()) appendLine("Analyzed Video URL: $sourceVideoUrl (ID: ${extractedVideoId.ifBlank { "N/A" }})")
     appendLine("Language: $languageLabel")
+    appendLine("SEO Quality Score: $seoQualityScore/100")
     appendLine("Verified Provider: $providerLabel")
     appendLine("Checked At (Asia/Dhaka): $checkedAtDhaka")
     appendLine()
+    if (searchIntentBn.isNotBlank()) {
+      appendLine("## Search Intent & Viewer Need")
+      appendLine(searchIntentBn)
+      appendLine()
+    }
     appendLine("## SEO Titles")
     titles.forEachIndexed { idx, t -> appendLine("${idx + 1}. $t") }
     appendLine()
@@ -76,12 +104,32 @@ data class YoutubeSeoPackage(
     appendLine()
     appendLine("## Thumbnail Hook Text")
     appendLine(thumbnailTextIdea)
+    if (thumbnailPrompt.isNotBlank()) {
+      appendLine()
+      appendLine("## Thumbnail AI Design Prompt")
+      appendLine(thumbnailPrompt)
+    }
     appendLine()
     appendLine("## First 30-Second Video Hook")
     appendLine(scriptHookBn)
+    if (chaptersTimeline.isNotEmpty()) {
+      appendLine()
+      appendLine("## Chapters & Timestamps")
+      chaptersTimeline.forEach { appendLine("- $it") }
+    }
     appendLine()
     appendLine("## Video Description")
     appendLine(description)
+    if (competitorInsights.isNotEmpty()) {
+      appendLine()
+      appendLine("## Competitor & Market Insights")
+      competitorInsights.forEach { appendLine("- $it") }
+    }
+    if (improvementSuggestions.isNotEmpty()) {
+      appendLine()
+      appendLine("## Improvement Suggestions")
+      improvementSuggestions.forEach { appendLine("- $it") }
+    }
     appendLine()
     appendLine("## Optimization Checklist")
     checklist.forEach { appendLine("- [x] $it") }
@@ -735,17 +783,185 @@ object LxrResearchEngine {
     }
   }
 
+  fun extractYoutubeVideoId(rawUrl: String): String {
+    val clean = rawUrl.trim()
+    if (clean.isBlank()) return ""
+    val patterns = listOf(
+      Regex("""(?:youtube\.com/watch\?[^#\s]*v=|youtu\.be/|youtube\.com/shorts/|youtube\.com/embed/)([A-Za-z0-9_-]{11})"""),
+      Regex("""^[A-Za-z0-9_-]{11}$"""),
+    )
+    for (p in patterns) {
+      val m = p.find(clean)
+      if (m != null) {
+        return m.groupValues.lastOrNull()?.takeIf { it.length == 11 } ?: m.value
+      }
+    }
+    return ""
+  }
+
+  fun analyzeYoutubeUrlMetadata(videoUrl: String): YoutubeUrlMetadataResult {
+    val cleanUrl = videoUrl.trim()
+    val videoId = extractYoutubeVideoId(cleanUrl)
+    if (videoId.isBlank()) {
+      return YoutubeUrlMetadataResult(
+        rawUrl = cleanUrl,
+        videoId = "",
+        title = "",
+        authorName = "",
+        thumbnailUrl = "",
+        descriptionSnippet = "",
+        extractedTags = emptyList(),
+        extractedChapters = emptyList(),
+        status = "FAILED",
+        errorMessageBn = "বৈধ YouTube ভিডিও URL বা ১১-অক্ষরের Video ID পাওয়া যায়নি।",
+      )
+    }
+
+    val canonicalWatchUrl = "https://www.youtube.com/watch?v=$videoId"
+    var oembedTitle = ""
+    var oembedAuthor = ""
+    var thumbUrl = "https://i.ytimg.com/vi/$videoId/hqdefault.jpg"
+    var errMsg = ""
+
+    runCatching {
+      val oUrl = "https://www.youtube.com/oembed?url=${Uri.encode(canonicalWatchUrl)}&format=json"
+      val req = Request.Builder().url(oUrl).header("User-Agent", "LXR-AI-SEO/2.51.0").build()
+      http.newCall(req).execute().use { resp ->
+        if (resp.isSuccessful) {
+          val j = JSONObject(resp.body?.string().orEmpty())
+          oembedTitle = j.optString("title").trim()
+          oembedAuthor = j.optString("author_name").trim()
+          val t = j.optString("thumbnail_url").trim()
+          if (t.startsWith("http")) thumbUrl = t
+        } else {
+          errMsg = "oEmbed HTTP ${resp.code}"
+        }
+      }
+    }.onFailure { errMsg = it.message.orEmpty() }
+
+    var descSnippet = ""
+    val keywordsMeta = mutableListOf<String>()
+    val chaptersMeta = mutableListOf<String>()
+
+    runCatching {
+      val watchReq =
+        Request.Builder()
+          .url(canonicalWatchUrl)
+          .header("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/124 Mobile Safari/537.36")
+          .build()
+      http.newCall(watchReq).execute().use { resp ->
+        if (!resp.isSuccessful) return@use
+        val html = resp.body?.string().orEmpty().take(180_000)
+        if (oembedTitle.isBlank()) {
+          oembedTitle = Regex("""<meta[^>]+name="title"[^>]+content="([^"]+)"""").find(html)?.groupValues?.get(1)?.trim().orEmpty()
+        }
+        descSnippet = Regex("""<meta[^>]+name="description"[^>]+content="([^"]+)"""").find(html)?.groupValues?.get(1)?.trim().orEmpty()
+        val kwRaw = Regex("""<meta[^>]+name="keywords"[^>]+content="([^"]+)"""").find(html)?.groupValues?.get(1).orEmpty()
+        if (kwRaw.isNotBlank()) {
+          kwRaw.split(",").map { it.trim() }.filter { it.isNotBlank() }.take(10).forEach { keywordsMeta.add(it) }
+        }
+        Regex("""\b\d{1,2}:\d{2}(?::\d{2})?\s+[A-Za-z\u0980-\u09FF][^\n<"]{2,45}""")
+          .findAll(html)
+          .map { it.value.trim() }
+          .distinct()
+          .take(6)
+          .forEach { chaptersMeta.add(it) }
+      }
+    }
+
+    val status =
+      when {
+        oembedTitle.isNotBlank() -> "PASS"
+        errMsg.isBlank() -> "PARTIAL"
+        else -> "FAILED"
+      }
+
+    return YoutubeUrlMetadataResult(
+      rawUrl = canonicalWatchUrl,
+      videoId = videoId,
+      title = oembedTitle,
+      authorName = oembedAuthor,
+      thumbnailUrl = thumbUrl,
+      descriptionSnippet = descSnippet,
+      extractedTags = keywordsMeta,
+      extractedChapters = chaptersMeta,
+      status = status,
+      errorMessageBn = if (status == "FAILED") "YouTube মেটাডাটা সংগ্রহ ব্যর্থ ($errMsg) — অফলাইন/সীমাবদ্ধতার কারণে ভুয়া মেট্রিক তৈরি করা হয়নি।" else "",
+    )
+  }
+
+  fun computeSeoQualityScore(pkg: YoutubeSeoPackage): Pair<Int, List<String>> {
+    var score = 0
+    val suggestions = mutableListOf<String>()
+
+    // 1. Title optimization (up to 25 pts)
+    val bestTitleLen = pkg.titles.firstOrNull()?.length ?: 0
+    if (pkg.titles.size >= 3) score += 12 else suggestions.add("কমপক্ষে ৩-৪টি আলাদা SEO শিরোনাম যুক্ত করুন।")
+    if (bestTitleLen in 30..72) score += 13 else {
+      score += 6
+      suggestions.add("প্রথম শিরোনামের দৈর্ঘ্য ৪০-৬৫ অক্ষরের মধ্যে রাখলে সার্চ ও মোবাইল ডিসপ্লেতে ভালো দেখায়।")
+    }
+
+    // 2. Keywords & Hashtags coverage (up to 25 pts)
+    if (pkg.keywords.size >= 5) score += 15 else {
+      score += 7
+      suggestions.add("লং-টেইল সার্চ কিওয়ার্ড কমপক্ষে ৬টি যোগ করুন।")
+    }
+    if (pkg.hashtags.size in 3..6) score += 10 else {
+      score += 5
+      suggestions.add("৩ থেকে ৫টি নির্দিষ্ট টপিক-ভিত্তিক হ্যাশট্যাগ ব্যবহার করুন।")
+    }
+
+    // 3. Description, chapters & hook (up to 30 pts)
+    if (pkg.description.length >= 160) score += 12 else {
+      score += 5
+      suggestions.add("ডেসক্রিপশনে কমপক্ষে ১৮০+ অক্ষর এবং প্রধান কিওয়ার্ড যুক্ত করুন।")
+    }
+    if (pkg.chaptersTimeline.size >= 3) score += 10 else suggestions.add("ভিডিওতে ৩-৪টি Timestamp/Chapter যোগ করলে Google/YouTube কী-মোমেন্ট র‍্যাংক করে।")
+    if (pkg.scriptHookBn.length >= 30) score += 8 else suggestions.add("প্রথম ৩০ সেকেন্ডের হুক আরও সুস্পষ্ট করুন।")
+
+    // 4. Research backing & thumbnail prompt (up to 20 pts)
+    if (pkg.thumbnailPrompt.isNotBlank() && pkg.thumbnailTextIdea.isNotBlank()) score += 10 else suggestions.add("থাম্বনেইল হুক টেক্সট ও ডিজাইন প্রম্পট নির্ধারণ করুন।")
+    if (pkg.sources.isNotEmpty() || pkg.extractedVideoId.isNotBlank()) score += 10 else {
+      score += 4
+      suggestions.add("লাইভ ওয়েব রিসার্চ বা YouTube URL মেটাডাটা দিয়ে কীওয়ার্ড যাচাই করুন।")
+    }
+
+    return score.coerceIn(0, 100) to suggestions
+  }
+
   fun generateYoutubeSeoPackage(
     context: Context,
     topic: String,
     languageLabel: String = "বাংলা ও ইংরেজি (Bilingual)",
     audienceGoal: String = "সাধারণ দর্শক ও সার্চ ট্রাফিক",
+    sourceVideoUrl: String = "",
   ): YoutubeSeoPackage {
-    val cleanTopic = topic.trim().ifBlank { "AI Technology Bangla Tutorial" }
+    val cleanUrl = sourceVideoUrl.trim()
+    val urlMeta = if (cleanUrl.isNotBlank()) analyzeYoutubeUrlMetadata(cleanUrl) else null
+    val cleanTopic =
+      topic.trim().ifBlank {
+        urlMeta?.title?.takeIf { it.isNotBlank() } ?: "AI Technology Bangla Tutorial"
+      }
     val checkedAt = nowDhakaStamp()
     val report = research(context, "$cleanTopic youtube trending tutorial guide tips", preferredEngine = "auto")
     val trendingBd = fetchBangladeshTrendingTopics(maxItems = 4)
-    val mergedSources = (report.sources + trendingBd).distinctBy { it.url.ifBlank { it.title } }.take(8)
+    val urlSourceItem =
+      urlMeta?.takeIf { it.videoId.isNotBlank() }?.let { meta ->
+        ResearchSourceItem(
+          engine = "YouTube Metadata (${meta.status})",
+          title = meta.title.ifBlank { "YouTube Video ${meta.videoId}" },
+          url = meta.rawUrl,
+          snippet = listOfNotNull(
+            meta.authorName.takeIf { it.isNotBlank() }?.let { "Channel: $it" },
+            meta.descriptionSnippet.take(120).takeIf { it.isNotBlank() },
+          ).joinToString(" • "),
+        )
+      }
+    val mergedSources =
+      (listOfNotNull(urlSourceItem) + report.sources + trendingBd)
+        .distinctBy { it.url.ifBlank { it.title } }
+        .take(8)
     val trendingTerms =
       trendingBd
         .map { it.title.trim() }
@@ -754,6 +970,29 @@ object LxrResearchEngine {
     val apiKey = Store.apiKey(context)
     val agentCodes = LxrCriticalNetworkEngine.selectAgentCodesForPrompt("$cleanTopic youtube seo research")
     val specialistHint = "Active Specialist Agents: ${agentCodes.joinToString(", ") { it.name }}"
+
+    val intentSummary =
+      buildString {
+        append("সার্চ ইন্টেন্ট: ব্যবহারকারীরা '$cleanTopic' বিষয়ে কার্যকর প্র্যাকটিক্যাল সমাধান, স্পষ্ট ধাপ ও আসল প্রমাণ খুঁজছেন ($audienceGoal)।")
+        if (urlMeta != null && urlMeta.videoId.isNotBlank()) {
+          append(" রেফারেন্স ভিডিও (${urlMeta.videoId}${if (urlMeta.title.isNotBlank()) ": ${urlMeta.title.take(45)}" else ""}) বিশ্লেষণ করা হয়েছে।")
+        }
+      }
+
+    val compInsights = buildList {
+      if (urlMeta != null && urlMeta.authorName.isNotBlank()) {
+        add("বিশ্লেষিত চ্যানেল: ${urlMeta.authorName} — শিরোনামে স্পষ্ট কী-ফ্রেজ ও সরাসরি ভ্যালু প্রোপোজিশন ব্যবহার করা হয়েছে।")
+      }
+      if (urlMeta != null && urlMeta.extractedTags.isNotEmpty()) {
+        add("ভিডিওতে প্রাপ্ত মূল ট্যাগ: ${urlMeta.extractedTags.take(5).joinToString(", ")}")
+      }
+      if (report.sources.isNotEmpty()) {
+        add("সার্চ প্রতিযোগিতা (${report.sources.size}টি ফলাফল): '${report.sources.first().title.take(55)}' ধরনের গাইড ও প্র্যাকটিক্যাল ডেমো বেশি র‍্যাংক করছে।")
+      } else {
+        add("নেটওয়ার্ক প্রতিযোগিতা: স্পষ্ট টাইমস্ট্যাম্প ও বাইলিংগুয়াল সার্চ কীওয়ার্ড দিলে সার্চ আবিষ্কারযোগ্যতা বাড়ে।")
+      }
+      add("সততা নীতি: রিয়েল-টাইম YouTube ভিউ, CTR বা কম্পিটিটর স্টুডিও মেট্রিক আনুমানিকভাবে বানানো হয়নি।")
+    }
 
     if (apiKey.isNotBlank()) {
       val aiPkg =
@@ -766,8 +1005,18 @@ object LxrResearchEngine {
           trendingTerms = trendingTerms,
           checkedAt = checkedAt,
           specialistHint = specialistHint,
+          sourceVideoUrl = cleanUrl,
+          extractedVideoId = urlMeta?.videoId.orEmpty(),
+          defaultSearchIntent = intentSummary,
+          defaultCompetitorInsights = compInsights,
         )
-      if (aiPkg != null) return aiPkg
+      if (aiPkg != null) {
+        val (computedScore, suggestions) = computeSeoQualityScore(aiPkg)
+        return aiPkg.copy(
+          seoQualityScore = computedScore,
+          improvementSuggestions = suggestions,
+        )
+      }
     }
 
     // Dynamic topic- & trend-varied SEO builder (no repetitive static titles/hashtags/descriptions)
@@ -874,27 +1123,50 @@ object LxrResearchEngine {
       )
     val desc = descTemplates[(seed / 5) % descTemplates.size].trim()
 
-    return YoutubeSeoPackage(
+    val defaultChapters =
+      if (urlMeta != null && urlMeta.extractedChapters.size >= 3) {
+        urlMeta.extractedChapters
+      } else {
+        listOf(
+          "00:00 মূল প্রসঙ্গ ও কেন গুরুত্বপূর্ণ ($cleanTopic)",
+          "00:45 ধাপে ধাপে আসল প্রক্রিয়া",
+          "02:30 বাস্তব ফলাফল ও সতর্কতা",
+          "04:15 সারসংক্ষেপ ও পরবর্তী করণীয়",
+        )
+      }
+    val thumbIdea = "${words.take(3).joinToString(" ").ifBlank { cleanTopic.take(18) }} | $yearStr"
+    val thumbPrompt =
+      "High-contrast 16:9 YouTube thumbnail for '$cleanTopic': expressive foreground subject on right, bold glowing 3-word Bangla/English banner '$thumbIdea' on left, clean dark depth background, crisp rim light, mobile-readable typography."
+
+    val rawPkg = YoutubeSeoPackage(
       topic = cleanTopic,
       languageLabel = languageLabel,
       titles = chosenTitles,
-      keywords = keywords,
+      keywords = (keywords + urlMeta?.extractedTags.orEmpty()).distinct().take(9),
       hashtags = hashtags,
       description = desc,
       scriptHookBn = hook,
-      thumbnailTextIdea = "${words.take(3).joinToString(" ").ifBlank { cleanTopic.take(18) }} | $yearStr",
-    checklist =
+      thumbnailTextIdea = thumbIdea,
+      checklist =
         listOf(
           "১৫-এজেন্ট (${agentCodes.joinToString(", ") { it.name }}) ও সাম্প্রতিক ট্রেন্ড অনুযায়ী শিরোনাম নির্বাচন করা হয়েছে",
           "প্রতিটি টপিকের জন্য আলাদা হ্যাশট্যাগ ও লং-টেইল কিওয়ার্ড সাজানো হয়েছে",
           "ড্রামা-মুক্ত অথচ কৌতূহল তৈরি করা ওপেনিং হুক যুক্ত হয়েছে",
-          "সময়সূচি (Chapters) এবং $audienceGoal অনুযায়ী ডেসক্রিপশন তৈরি হয়েছে",
+          "সময়সূচি (Chapters), Thumbnail Design Prompt এবং $audienceGoal অনুযায়ী ডেসক্রিপশন তৈরি হয়েছে",
         ),
       sources = mergedSources,
       providerLabel =
         if (mergedSources.isNotEmpty()) "15-Agent + Dynamic Trending SEO" else "15-Agent + Dynamic Topic-Varied SEO",
       checkedAtDhaka = checkedAt,
+      sourceVideoUrl = urlMeta?.rawUrl ?: cleanUrl,
+      extractedVideoId = urlMeta?.videoId.orEmpty(),
+      searchIntentBn = intentSummary,
+      competitorInsights = compInsights,
+      thumbnailPrompt = thumbPrompt,
+      chaptersTimeline = defaultChapters,
     )
+    val (score, suggestions) = computeSeoQualityScore(rawPkg)
+    return rawPkg.copy(seoQualityScore = score, improvementSuggestions = suggestions)
   }
 
   private fun requestAiSeoStructuredJson(
@@ -906,26 +1178,38 @@ object LxrResearchEngine {
     trendingTerms: List<String>,
     checkedAt: String,
     specialistHint: String = "",
+    sourceVideoUrl: String = "",
+    extractedVideoId: String = "",
+    defaultSearchIntent: String = "",
+    defaultCompetitorInsights: List<String> = emptyList(),
   ): YoutubeSeoPackage? {
     val trendContext =
       if (trendingTerms.isNotEmpty()) "Live Bangladesh/Topic Trending Angles: ${trendingTerms.joinToString(", ")}"
       else "No external trending feed available; derive fresh angle strictly from the topic."
+    val urlContext =
+      if (sourceVideoUrl.isNotBlank()) "Reference YouTube URL: $sourceVideoUrl (Video ID: $extractedVideoId)"
+      else "No specific URL supplied; generate fresh topic SEO package."
     val prompt =
       """
       Create a unique, non-repetitive, trending-aware YouTube Video SEO package for:
       Topic: $topic
       Language: $languageLabel
       Audience Goal: $audienceGoal
+      $urlContext
       $specialistHint
       $trendContext
       Stamp: $checkedAt
-      IMPORTANT: NEVER reuse generic boilerplate titles or hashtags like #BanglaTutorial or #LxRAI. Tailor EVERY title, hashtag, hook, and description uniquely to this exact topic and current trending context.
+      IMPORTANT: NEVER reuse generic boilerplate titles or hashtags like #BanglaTutorial or #LxRAI. Tailor EVERY title, hashtag, hook, thumbnail prompt, chapters, and description uniquely to this exact topic and current trending context.
       Return ONLY valid JSON with these exact keys:
       {
         "titles": ["4 distinct, high-retention SEO titles tailored to the specific topic & trend"],
         "keywords": ["6 relevant search keywords combining topic and current trends"],
         "hashtags": ["5 unique topic-specific hashtags starting with #"],
         "thumbnailTextIdea": "3 to 5 punchy words for thumbnail",
+        "thumbnailPrompt": "Detailed 16:9 visual design prompt with color contrast, focal subject, and mobile text layout",
+        "searchIntentBn": "Concise 2 sentence Bengali explanation of viewer search intent and content gap",
+        "competitorInsights": ["3 honest market/search angle insights derived from topic & verified search snippets"],
+        "chaptersTimeline": ["00:00 Hook & Overview", "01:00 Core Walkthrough", "02:45 Practical Demo", "04:15 Summary"],
         "scriptHookBn": "2 sentence engaging opening hook in Bengali",
         "description": "Original structured YouTube description with unique intro and topic-matched chapters",
         "checklist": ["4 actionable creator SEO checks"]
@@ -969,7 +1253,14 @@ object LxrResearchEngine {
           }
           val titles = arrList("titles")
           if (titles.isEmpty()) return@use
-          return YoutubeSeoPackage(
+          val chapters = arrList("chaptersTimeline").ifEmpty {
+            listOf(
+              "00:00 ভূমিকা ও মূল বিষয় ($topic)",
+              "01:00 ধাপে ধাপে বিশ্লেষণ",
+              "03:00 বাস্তব ডেমো ও সারসংক্ষেপ",
+            )
+          }
+          val pkg = YoutubeSeoPackage(
             topic = topic,
             languageLabel = languageLabel,
             titles = titles,
@@ -982,7 +1273,16 @@ object LxrResearchEngine {
             sources = sources,
             providerLabel = "$seoModel SEO + Grounded Research",
             checkedAtDhaka = checkedAt,
+            sourceVideoUrl = sourceVideoUrl,
+            extractedVideoId = extractedVideoId,
+            searchIntentBn = j.optString("searchIntentBn").ifBlank { defaultSearchIntent },
+            competitorInsights = arrList("competitorInsights").ifEmpty { defaultCompetitorInsights },
+            thumbnailPrompt = j.optString("thumbnailPrompt").ifBlank {
+              "High-contrast 16:9 thumbnail for '$topic' featuring bold text '${j.optString("thumbnailTextIdea")}'."
+            },
+            chaptersTimeline = chapters,
           )
+          return pkg
         }
       } catch (_: Exception) {}
     }

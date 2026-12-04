@@ -202,6 +202,10 @@ object LxrParallelToolPlanner {
       "inspect_termux_frameworks",
       "run_osint_investigation",
       "list_osint_reports",
+      "query_public_api",
+      "organize_downloads_files",
+      "analyze_youtube_url_seo",
+      "search_github_open_source",
     )
 
   fun isParallelSafeTool(toolName: String): Boolean = toolName in PARALLEL_SAFE_TOOLS
@@ -288,6 +292,10 @@ object LxrToolWorkDescriber {
         "run_background_task" -> "ব্যাকগ্রাউন্ড টাস্ক কিউ..."
         "run_osint_investigation" -> "OSINT তদন্ত (${args.optString("target").take(20)})..."
         "list_osint_reports" -> "সংরক্ষিত OSINT রিপোর্ট..."
+        "query_public_api" -> "Public API Brain রিসার্চ..."
+        "organize_downloads_files" -> "Download ফাইল অর্গানাইজ..."
+        "analyze_youtube_url_seo" -> "YouTube URL SEO বিশ্লেষণ..."
+        "search_github_open_source" -> "GitHub ওপেন-সোর্স সার্চ..."
         else -> "${toolName.replace('_', ' ')}..."
       }
     return "কাজ করছে: $task"
@@ -765,7 +773,11 @@ class GeminiLive(private val ctx: Context) {
       {"name":"run_osint_investigation","description":"যেকোনো ব্যক্তি, প্রতিষ্ঠান, ডোমেইন, ওয়েবসাইট বা পাবলিক ইউজারনেম সম্পর্কে সম্পূর্ণ বৈধ ও পাবলিক OSINT তদন্ত চালিয়ে যাচাইকৃত প্রমাণ, দ্বন্দ্ব বিশ্লেষণ ও Download/LxR/OSINT ফোল্ডারে ৫টি HTML/JSON রিপোর্ট তৈরি করো (কখনোই পাসওয়ার্ড, হ্যাকিং বা লাইভ ট্র্যাকিং করবে না)।","parameters":{"type":"OBJECT","properties":{"target":{"type":"STRING","description":"যে ব্যক্তি, প্রতিষ্ঠান, ওয়েবসাইট বা ডোমেইন নিয়ে OSINT তদন্ত করতে হবে"},"objective":{"type":"STRING","description":"নির্দিষ্ট কোন বিষয় বা তথ্য যাচাই করতে হবে"},"target_type":{"type":"STRING","enum":["auto","person","organization","website","domain","username"],"description":"টার্গেটের ধরন (ডিফল্ট auto)"}},"required":["target"]}},
       {"name":"list_osint_reports","description":"Download/LxR/OSINT ফোল্ডারে সংরক্ষিত পূর্বের সব OSINT তদন্ত রিপোর্টের তালিকা ও ফাইল পাথ দেখাও।","parameters":{"type":"OBJECT","properties":{}}},
       {"name":"verify_owner_identity","description":"বসের ব্যক্তিগত মালিকানা শনাক্তকরণ (Steps 3 & 3.1: ফ্রন্ট ক্যামেরা বন্ধ-চালু না করে একটানা >=৫ সেকেন্ড লাইভ স্ক্যান + ৯টি রেফারেন্স ছবি owner_1..9.jpg-এর মুখমণ্ডলীয় বায়োমেট্রিক তুলনা + নাম 'মোঃ উজ্জ্বল হোসেন' + কঠোর চূড়ান্ত যাচাই)। শার্ট, প্যান্ট বা বেল্টের রঙে প্রভাব পড়বে না এবং শুধু মুখের দাবিতে মেনে নেবে না।","parameters":{"type":"OBJECT","properties":{"claimed_name":{"type":"STRING","description":"ব্যবহারকারী যে নাম বলেছেন"},"pin_or_secret":{"type":"STRING","description":"ব্যবহারকারীর দেওয়া PIN বা LockVault সিক্রেট (ঐচ্ছিক)"},"confirm_secondary":{"type":"BOOLEAN","description":"সেকেন্ডারি নিশ্চিতকরণ সম্পন্ন হলে true"}},"required":[]}},
-      {"name":"reset_owner_verification","description":"মালিকের সেকেন্ডারি PIN বা যাচাইকৃত পরিচয় নিশ্চিত করে ভেরিফাইড মালিক প্রোফাইল রিসেট করো।","parameters":{"type":"OBJECT","properties":{"pin_or_secret":{"type":"STRING","description":"মালিকের PIN বা রিসেট সিক্রেট"}},"required":["pin_or_secret"]}}
+      {"name":"reset_owner_verification","description":"মালিকের সেকেন্ডারি PIN বা যাচাইকৃত পরিচয় নিশ্চিত করে ভেরিফাইড মালিক প্রোফাইল রিসেট করো।","parameters":{"type":"OBJECT","properties":{"pin_or_secret":{"type":"STRING","description":"মালিকের PIN বা রিসেট সিক্রেট"}},"required":["pin_or_secret"]}},
+      {"name":"query_public_api","description":"৫১-ক্যাটাগরি Public API Brain Registry থেকে Free API Priority ব্যবহার করে আবহাওয়া, কারেন্সি FX, ডিকশনারি, দেশ/জিও, বই/কুরআন, অ্যানিমে, Wikipedia, GitHub ইত্যাদি রিয়েল-টাইম তথ্য আনো।","parameters":{"type":"OBJECT","properties":{"query":{"type":"STRING","description":"তথ্য বা প্রশ্ন"},"category":{"type":"STRING","description":"ঐচ্ছিক ক্যাটাগরি ID (যেমন weather, currency_exchange, dictionaries, books, open_source)"}},"required":["query"]}},
+      {"name":"organize_downloads_files","description":"Download ফোল্ডারের ছড়ানো PDF ও অন্যান্য ফাইল নিরাপদে LxR_Organized ফোল্ডারে সাজাও (কখনো ফাইল ওভাররাইট করে না, Scoped Storage সীমাবদ্ধতা থাকলে সৎভাবে BLOCKED জানায়)।","parameters":{"type":"OBJECT","properties":{"only_pdf":{"type":"BOOLEAN","description":"শুধু PDF ফাইল সাজাতে চাইলে true"},"dry_run":{"type":"BOOLEAN","description":"আগে ফাইল সরানো ছাড়া প্রিভিউ চাইলে true"}},"required":[]}},
+      {"name":"analyze_youtube_url_seo","description":"YouTube ভিডিও লিংক বা টপিক বিশ্লেষণ করে Search Intent, Competitor Insights, Title/Keywords/Hashtags, Thumbnail Prompt, Chapters ও ০-১০০ SEO Quality Score তৈরি করো।","parameters":{"type":"OBJECT","properties":{"topic":{"type":"STRING","description":"ভিডিওর বিষয় বা শিরোনাম"},"video_url":{"type":"STRING","description":"YouTube ভিডিও URL বা ID (ঐচ্ছিক)"},"audience_goal":{"type":"STRING","description":"দর্শক লক্ষ্য (ঐচ্ছিক)"}},"required":[]}},
+      {"name":"search_github_open_source","description":"GitHub থেকে Kotlin/Compose ও ওপেন-সোর্স প্রজেক্ট ও লাইব্রেরি স্টার ও লাইসেন্সসহ খুঁজে আনো।","parameters":{"type":"OBJECT","properties":{"query":{"type":"STRING","description":"যে লাইব্রেরি বা ফিচার খুঁজতে হবে"},"language":{"type":"STRING","description":"প্রোগ্রামিং ভাষা, ডিফল্ট Kotlin"}},"required":["query"]}}
     ]}]"""
 
   private val devCb =
@@ -3565,6 +3577,66 @@ class GeminiLive(private val ctx: Context) {
           val secret = a.optString("pin_or_secret")
           val (ok, msg) = LxrOwnerVerificationEngine.resetVerifiedOwnerProfile(ctx, secret)
           msg
+        }
+        "query_public_api" -> {
+          val q = a.optString("query")
+          val cat = a.optString("category")
+          val res = LxrUniversalApiClient.executeQuery(query = q, preferredCategory = cat)
+          buildString {
+            appendLine("[${res.status}] ক্যাটাগরি: ${res.selectedCategory.titleEn} (${res.selectedApi?.name ?: "Auto"})")
+            appendLine(res.summaryBn)
+            if (res.sourceUrls.isNotEmpty()) {
+              appendLine("সূত্র: ${res.sourceUrls.take(3).joinToString(" | ")}")
+            }
+          }.trim()
+        }
+        "organize_downloads_files" -> {
+          val onlyPdf = a.optBoolean("only_pdf", false)
+          val dryRun = a.optBoolean("dry_run", false)
+          val rep =
+            LxrDownloadFileOrganizer.organizeDownloads(
+              context = ctx,
+              options = DownloadOrganizeOptions(dryRun = dryRun, onlyPdf = onlyPdf),
+            )
+          rep.summaryBn
+        }
+        "analyze_youtube_url_seo" -> {
+          val t = a.optString("topic")
+          val vUrl = a.optString("video_url")
+          val aud = a.optString("audience_goal").ifBlank { "সাধারণ দর্শক ও সার্চ ট্রাফিক" }
+          val pkg =
+            LxrResearchEngine.generateYoutubeSeoPackage(
+              context = ctx,
+              topic = t,
+              audienceGoal = aud,
+              sourceVideoUrl = vUrl,
+            )
+          buildString {
+            appendLine("বস, YouTube SEO বিশ্লেষণ সম্পন্ন (Quality Score: ${pkg.seoQualityScore}/100 | ${pkg.providerLabel}):")
+            appendLine("শীর্ষ টাইটেল: ${pkg.titles.firstOrNull().orEmpty()}")
+            if (pkg.searchIntentBn.isNotBlank()) appendLine(pkg.searchIntentBn)
+            appendLine("হ্যাশট্যাগ: ${pkg.hashtags.joinToString(" ")}")
+            appendLine("থাম্বনেইল হুক: ${pkg.thumbnailTextIdea}")
+          }.trim()
+        }
+        "search_github_open_source" -> {
+          val q = a.optString("query")
+          val lang = a.optString("language").ifBlank { "Kotlin" }
+          val reposRes = LxrUniversalApiClient.searchGitHubOpenSource(query = q, languageFilter = lang, limit = 5)
+          reposRes.fold(
+            onSuccess = { repos ->
+              if (repos.isEmpty()) "GitHub-এ '$q' নিয়ে কোনো পাবলিক রিপো পাওয়া যায়নি বস।"
+              else {
+                buildString {
+                  appendLine("GitHub থেকে '${q}'-এর সেরা ${repos.size}টি ওপেন-সোর্স রিপো:")
+                  repos.forEachIndexed { idx, r ->
+                    appendLine("${idx + 1}. ${r.fullName} (★${r.stars}, ${r.licenseName}) — ${r.description.take(80)} | ${r.htmlUrl}")
+                  }
+                }.trim()
+              }
+            },
+            onFailure = { e -> "GitHub সার্চ ব্যর্থ: ${e.message ?: "নেটওয়ার্ক ত্রুটি"}" },
+          )
         }
         else -> "unknown tool"
       }
