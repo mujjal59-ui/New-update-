@@ -22,4 +22,10 @@
     <string name="seo_studio_status_note">ভিডিওর বিষয় লিখে Google Search, DuckDuckGo ও Wikipedia রিসার্চসহ পূর্ণাঙ্গ YouTube SEO প্যাকেজ তৈরি করুন ও Download/LxR/YouTube_SEO ফোল্ডারে সেভ করুন।</string>
     <string name="back_to_home_label">হোম স্ক্রিনে ফিরুন</string>
     <string name="device_admin_desc">বসের নির্দেশে দ্রুত স্ক্রিন লক নিয়ন্ত্রণ এবং ২৪/৭ ব্যাকগ্রাউন্ড সিস্টেম স্থায়িত্ব রক্ষার জন্য।</string>
+    <string name="screen_title_loans">হাওলাতের হিসাব</string>
+    <string name="screen_title_mess_bazar">মেসের বাজারের হিসাব</string>
+    <string name="screen_title_reminders">রিমাইন্ডার ও ডেইলি ব্রিফিং</string>
+    <string name="screen_title_automation">অটো-রিপ্লাই কনসোল ও সেফটি গার্ড</string>
+    <string name="screen_title_overlays">এজ গ্লো ও ক্যামেরা পিল স্টুডিও</string>
+    <string name="screen_title_profile">পার্সোনালিটি, ভয়েস পিচ ও প্রোফাইল</string>
 </resources>

@@ -161,16 +161,52 @@ class RiyaAiRepository {
     }
   }
 
+  fun streamAssistantReplyWithImage(
+    userPrompt: String,
+    bitmap: android.graphics.Bitmap,
+    screenSummary: String = "",
+    accessibilityActive: Boolean = true,
+    preferFastLowNet: Boolean = false,
+  ): Flow<String> = flow {
+    val enrichedPrompt = buildString {
+      appendLine("বস একটি ছবি পাঠিয়ে জিজ্ঞেস করেছেন: ${userPrompt.ifBlank { "ছবিটা দেখে বাংলায় বিস্তারিত বলো" }}")
+      appendLine("অ্যাক্সেসিবিলিটি স্ট্যাটাস: ${if (accessibilityActive) "চালু আছে" else "বন্ধ আছে"}")
+      if (screenSummary.isNotBlank()) appendLine("স্ক্রিন তথ্য: $screenSummary")
+      appendLine("ছবিতে বাস্তবে যা দেখছ শুধু তাই স্পষ্ট 'তুমি' ও 'বস' সম্বোধনে বাংলায় বলো; না দেখলে অনুমান কোরো না।")
+    }
+    val activeModel = if (preferFastLowNet) fastModel else chatModel
+    val accumulated = StringBuilder()
+    val inputContent =
+      content {
+        image(bitmap)
+        text(enrichedPrompt)
+      }
+    withTimeout(35_000L) {
+      activeModel.generateContentStream(inputContent).collect { chunk ->
+        val part = chunk.text.orEmpty()
+        if (part.isNotEmpty()) {
+          accumulated.append(part)
+          emit(com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(accumulated.toString()))
+        }
+      }
+    }
+  }
+
   suspend fun generateSmartAutoReply(
     appLabel: String,
     senderName: String,
     incomingMessage: String,
     busyTemplate: String = com.example.data.RiyaPreferences.DEFAULT_BUSY_REPLY_TEMPLATE_BN,
+    personalProfileBio: String = "",
   ): Result<String> {
     return try {
+      val profileHint =
+        personalProfileBio.trim().take(1200).takeIf { it.isNotBlank() }?.let {
+          "\nবসের পার্সোনাল প্রোফাইল তথ্য (শুধু প্রাসঙ্গিক অটো-রিপ্লাই খসড়ার জন্য, কখনোই ব্যক্তিগত গোপন তথ্য ফাঁস করবে না):\n$it\n"
+        }.orEmpty()
       val prompt =
         """
-        $appLabel-এ "$senderName" মেসেজ পাঠিয়েছেন: "$incomingMessage"
+        $appLabel-এ "$senderName" মেসেজ পাঠিয়েছেন: "$incomingMessage"$profileHint
         কাজ:
         ১) প্রথমে বুঝে নাও মেসেজটিতে কী বলা বা জিজ্ঞেস করা হয়েছে (যেমন: সালাম/কেমন আছেন, জরুরি কল, কোথায় আছেন, দেখা করা, টাকা/কাজের কথা, নাকি সাধারণ মেসেজ)।
         ২) যদি মেসেজটি শুধু সাধারণ খোঁজখবর বা বস ব্যস্ত থাকার কারণে অপেক্ষার অনুরোধের উপযোগী হয়, তাহলে এই ভদ্র কাঠামোর মতো উত্তর দাও:
