@@ -56,11 +56,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.MarkChatUnread
-import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
@@ -68,7 +65,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -121,18 +117,14 @@ import com.example.service.RiyaVoiceManager
 import com.example.ui.AboutPage
 import com.example.ui.AppBuilderScreen
 import com.example.ui.AutoReplyPage
-import com.example.ui.AutomationConsoleScreen
 import com.example.ui.CYBER_BLUE
-import com.example.ui.CYBER_CARD
 import com.example.ui.CYBER_CYAN
 import com.example.ui.CYBER_GREEN
 import com.example.ui.CYBER_PURPLE
 import com.example.ui.CYBER_RED
-import com.example.ui.CYBER_SURFACE
 import com.example.ui.ExtraLogicAgentsPage
 import com.example.ui.KeyPage
 import com.example.ui.LiveCamera
-import com.example.ui.LoanTrackerScreen
 import com.example.ui.LockVaultPage
 import com.example.ui.LxrDockAppsRow
 import com.example.ui.LxrLiveAvatarOverlay
@@ -144,18 +136,14 @@ import com.example.ui.LxrVoiceControlStrip
 import com.example.ui.LxrVoiceModelPopupDialog
 import com.example.ui.LxrVoiceModelTreeButton
 import com.example.ui.MemPage
-import com.example.ui.MessBazarScreen
 import com.example.ui.PermPage
-import com.example.ui.PersonalityAndProfileScreen
 import com.example.ui.PlaybookPage
-import com.example.ui.RemindersAndBriefingsScreen
 import com.example.ui.RiyaChatDialog
 import com.example.ui.RiyaThreeLineMenuDialog
 import com.example.ui.SeoStudioScreen
 import com.example.ui.SettingsPage
 import com.example.ui.TasksPage
 import com.example.ui.VideoCreatorScreen
-import com.example.ui.VisualOverlaysScreen
 import com.example.ui.hasPerm
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -494,12 +482,6 @@ fun RiyaApp(
       "video_creator" -> VideoCreatorScreen(back = { page = "home" }, onNavigate = { page = it })
       "seo_studio" -> SeoStudioScreen(back = { page = "home" }, onNavigate = { page = it })
       "extra_logic" -> ExtraLogicAgentsPage(back = { page = "home" }, onNavigate = { page = it })
-      "loans" -> LoanTrackerScreen(back = { page = "home" }, onNavigate = { page = it })
-      "mess_bazar" -> MessBazarScreen(back = { page = "home" }, onNavigate = { page = it })
-      "reminders" -> RemindersAndBriefingsScreen(back = { page = "home" }, onNavigate = { page = it })
-      "automation" -> AutomationConsoleScreen(back = { page = "home" }, onNavigate = { page = it })
-      "overlays" -> VisualOverlaysScreen(back = { page = "home" }, onNavigate = { page = it })
-      "profile" -> PersonalityAndProfileScreen(back = { page = "home" }, onNavigate = { page = it })
       "about" -> AboutPage(back = { page = "home" })
       else ->
         RiyaHomeScreen(
@@ -528,7 +510,6 @@ fun RiyaApp(
           },
           onChat = { chat = true },
           onSettings = { page = "settings" },
-          onProfile = { page = "profile" },
           onAppBuilder = { page = "app_builder" },
           onVideoCreator = { page = "video_creator" },
           onSeoStudio = { page = "seo_studio" },
@@ -572,7 +553,6 @@ fun RiyaHomeScreen(
   onCam: () -> Unit,
   onChat: () -> Unit,
   onSettings: () -> Unit,
-  onProfile: () -> Unit = {},
   onAppBuilder: () -> Unit = {},
   onVideoCreator: () -> Unit = {},
   onSeoStudio: () -> Unit = {},
@@ -595,7 +575,6 @@ fun RiyaHomeScreen(
   val activeWorkLabel by RiyaState.activeWorkLabel.collectAsState()
   val micMuted by RiyaState.micMuted.collectAsState()
   var showVoiceModelDialog by remember { mutableStateOf(false) }
-  var showCharacterSheet by remember { mutableStateOf(false) }
 
   BoxWithConstraints(Modifier.fillMaxSize().background(Color(0xFF03060F))) {
     val iw = 691f
@@ -680,52 +659,9 @@ fun RiyaHomeScreen(
       )
     }
 
-    // Top-right Character Switcher & Profile quick buttons (48dp touch targets cleanly above Voice Model button)
-    Row(
-      modifier =
-        Modifier
-          .align(Alignment.TopEnd)
-          .padding(top = (statusTopDp + 4f).dp, end = 10.dp),
-      horizontalArrangement = Arrangement.spacedBy(6.dp),
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      IconButton(
-        onClick = { showCharacterSheet = true },
-        modifier =
-          Modifier
-            .size(48.dp)
-            .testTag("home_character_button")
-            .background(Color(0xB309122B), CircleShape)
-            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.65f), CircleShape),
-      ) {
-        Icon(
-          imageVector = Icons.Filled.Groups,
-          contentDescription = "ক্যারেক্টার ও থিম পরিবর্তন",
-          tint = Color(0xFFD8B4FE),
-          modifier = Modifier.size(22.dp),
-        )
-      }
-      IconButton(
-        onClick = onProfile,
-        modifier =
-          Modifier
-            .size(48.dp)
-            .testTag("home_profile_button")
-            .background(Color(0xB309122B), CircleShape)
-            .border(1.dp, CYBER_CYAN.copy(alpha = 0.65f), CircleShape),
-      ) {
-        Icon(
-          imageVector = Icons.Filled.Person,
-          contentDescription = "প্রোফাইল ও পার্সোনালিটি",
-          tint = CYBER_CYAN,
-          modifier = Modifier.size(22.dp),
-        )
-      }
-    }
-
     // Animated Voice Model selector button right in front of the upper-right potted plant on all 3 themes
     val vmLeftX = minOf(ox + 0.885f * dw - 24f, sw - 58f).coerceAtLeast(16f)
-    val vmTopY = maxOf(oy + 0.272f * dh - 24f, statusTopDp + 56f)
+    val vmTopY = maxOf(oy + 0.272f * dh - 24f, statusTopDp + 48f)
     LxrVoiceModelTreeButton(
       activeModelId = liveModelId,
       onClick = { showVoiceModelDialog = true },
@@ -1369,58 +1305,6 @@ fun RiyaHomeScreen(
           showVoiceModelDialog = false
         },
         onDismiss = { showVoiceModelDialog = false },
-      )
-    }
-
-    if (showCharacterSheet) {
-      AlertDialog(
-        onDismissRequest = { showCharacterSheet = false },
-        containerColor = CYBER_SURFACE,
-        title = {
-          Column {
-            Text("Choose Character / থিম", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
-            Text("LXR--AI এর লুক ও পার্সোনালিটি সাথে সাথে পরিবর্তন হবে", color = Color(0xFFAAB4D0), fontSize = 11.sp)
-          }
-        },
-        text = {
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.testTag("character_sheet_dialog")) {
-            HomeTheme.entries.forEach { t ->
-              val selected = activeTheme == t
-              Row(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (selected) Color(0xFF211648) else CYBER_CARD)
-                    .border(
-                      width = if (selected) 1.5.dp else 1.dp,
-                      color = if (selected) CYBER_PURPLE else Color.White.copy(alpha = 0.1f),
-                      shape = RoundedCornerShape(14.dp),
-                    )
-                    .clickable {
-                      Store.setHomeTheme(ctx, t)
-                      showCharacterSheet = false
-                    }
-                    .padding(12.dp)
-                    .testTag("character_option_${t.id}"),
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Column(Modifier.weight(1f)) {
-                  Text(t.titleBn, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                  Text(t.subtitleBn, color = Color(0xFFAAB4D0), fontSize = 11.sp)
-                }
-                if (selected) {
-                  Text("ACTIVE", color = CYBER_CYAN, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp)
-                }
-              }
-            }
-          }
-        },
-        confirmButton = {
-          TextButton(onClick = { showCharacterSheet = false }) {
-            Text("Close", color = CYBER_CYAN, fontWeight = FontWeight.Bold)
-          }
-        },
       )
     }
   }

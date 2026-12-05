@@ -101,8 +101,8 @@ class LxrV244UpdateTest {
 
   @Test
   fun versionMetadata_upgradedTo244AndPreservesApplicationId() {
-    assertEquals(70, BuildConfig.VERSION_CODE)
-    assertEquals("2.52.0", BuildConfig.VERSION_NAME)
+    assertEquals(69, BuildConfig.VERSION_CODE)
+    assertEquals("2.51.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
   }
@@ -307,7 +307,7 @@ class LxrV244UpdateTest {
     composeTestRule.setContent {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
-    composeTestRule.onNodeWithText("Version\n2.52.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.51.0").assertIsDisplayed()
   }
 
   @Test

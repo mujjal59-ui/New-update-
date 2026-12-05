@@ -164,30 +164,7 @@ class LxrReminderReceiver : BroadcastReceiver() {
     } catch (_: Throwable) {}
 
     try {
-      if (alarmId.isNotBlank() || msg.isNotBlank()) {
-        LxrBriefingEngine.handleAlarmFiredRecurrence(context.applicationContext, alarmId, msg)
-      }
-    } catch (_: Throwable) {}
-
-    try {
-      if (msg.contains("ডেইলি ব্রিফিং") && !Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
-        val pendingRes = goAsync()
-        Thread {
-          try {
-            val slot =
-              DailyBriefingSlot.entries.firstOrNull { msg.contains(it.titleBn) }
-                ?: DailyBriefingSlot.MORNING
-            val report = LxrBriefingEngine.buildDailyBriefingSummaryBn(context.applicationContext, slot)
-            RiyaState.addLog("☀️ $report")
-            if (!com.example.data.RiyaState.micMuted.value) {
-              RiyaVoiceManager.speakUrgent(context.applicationContext, report)
-            }
-          } catch (_: Throwable) {
-          } finally {
-            runCatching { pendingRes.finish() }
-          }
-        }.start()
-      } else if (!com.example.data.RiyaState.micMuted.value) {
+      if (!com.example.data.RiyaState.micMuted.value) {
         RiyaVoiceManager.speakUrgent(context, "বস, তোমার অ্যালার্ম রিমাইন্ডার: $msg")
       }
     } catch (_: Throwable) {}

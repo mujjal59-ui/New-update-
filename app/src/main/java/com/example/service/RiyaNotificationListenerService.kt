@@ -411,28 +411,6 @@ class RiyaNotificationListenerService : NotificationListenerService() {
           )
 
           val senderCooldownKey = "$pkg:$sender"
-          val safetyCheck =
-            LxrAutoReplySafetyGuard.checkIncomingSafety(
-              ctx = ctx,
-              chatKey = senderCooldownKey,
-              appLabel = appLabel,
-              senderName = sender,
-              messageText = msgText,
-              nowMs = nowMs,
-            )
-          if (!safetyCheck.allowed) {
-            val blockStatus = if (safetyCheck.trigger24hQuietHold) "BLOCKED_OTP_LINK_24H" else "GUARD_HOLD"
-            repo.updateAutoReplyStatus(eventKey, blockStatus, immediateTemplate)
-            RiyaState.addLog("🛡️ ${safetyCheck.blockReasonBn}")
-            RiyaNotificationHelper.notifyIncomingMessageForPermission(ctx, event, notifId)
-            return@launch
-          }
-
-          val personalBio = Store.personalProfileBio(ctx)
-          val otherSenders =
-            RiyaRuntimeBridge.pendingMessages.value
-              .map { it.senderName }
-              .filter { !it.equals(sender, ignoreCase = true) }
           val askBoss = Store.requireBossPermission(ctx)
           if (
             !askBoss &&
@@ -440,28 +418,19 @@ class RiyaNotificationListenerService : NotificationListenerService() {
               RiyaRuntimeBridge.canAutoReplyToSender(senderCooldownKey)
           ) {
             ReplyPolicyScheduler.syncFromStore(ctx)
-            val sendGapMs = Store.autoReplySendDelaySec(ctx) * 1000L
-            val capturedDelayMs = maxOf(ReplyPolicyScheduler.captureVoiceDelayMs(ctx), sendGapMs)
+            val capturedDelayMs = ReplyPolicyScheduler.captureVoiceDelayMs(ctx)
             val currentLimit = ReplyPolicyScheduler.currentLimitMax(ctx)
             if (!ReplyPolicyScheduler.canSendReply(currentLimit)) {
               repo.updateAutoReplyStatus(eventKey, "LIMIT_REACHED", immediateTemplate)
-              LxrAutoReplySafetyGuard.recordEvent(ctx, appLabel, sender, "LIMIT_REACHED", "রিপ্লাই লিমিট পূর্ণ")
               RiyaState.addLog("Reply Limit ($currentLimit) পূর্ণ হয়েছে — $appLabel ($sender) এর অটো রিপ্লাই থামানো হয়েছে।")
               RiyaNotificationHelper.notifyIncomingMessageForPermission(ctx, event, notifId)
               return@launch
             }
 
-            val rawSmartReply =
+            val smartReply =
               kotlinx.coroutines.withTimeoutOrNull(2200L) {
-                aiRepo.generateSmartAutoReply(
-                  appLabel = appLabel,
-                  senderName = sender,
-                  incomingMessage = msgText,
-                  busyTemplate = immediateTemplate,
-                  personalProfileBio = personalBio,
-                ).getOrNull()
+                aiRepo.generateSmartAutoReply(appLabel, sender, msgText, immediateTemplate).getOrNull()
               } ?: immediateTemplate
-            val smartReply = LxrAutoReplySafetyGuard.sanitizeReplyForPrivacy(rawSmartReply, otherSenders).ifBlank { immediateTemplate }
             RiyaRuntimeBridge.updateIncomingMessageReplyText(eventKey, smartReply)
 
             var slotConsumed = false
@@ -493,20 +462,13 @@ class RiyaNotificationListenerService : NotificationListenerService() {
               if (sent) "AUTO_SENT" else "FAILED",
               smartReply,
             )
-            LxrAutoReplySafetyGuard.recordEvent(
-              ctx = ctx,
-              appLabel = appLabel,
-              senderName = sender,
-              status = if (sent) "AUTO_SENT" else "FAILED",
-              summary = if (sent) "নিরাপদ অটো-রিপ্লাই পাঠানো হয়েছে" else "অটো-রিপ্লাই ব্যর্থ",
-            )
             if (sent) {
               RiyaRuntimeBridge.updateIncomingMessageStatus(eventKey, IncomingReplyStatus.AUTO_SENT)
               RiyaRuntimeBridge.recordOutgoingMessage(appLabel, sender, smartReply)
               Store.remember(ctx, "[আমার পাঠানো উত্তর / SENT_BY_ME][$appLabel -> $sender]: $smartReply")
               val liveMsg = PendingIncomingMessage(appType, appLabel, sender, msgText, pkg, smartReply)
               val sentToLive = RiyaState.live?.onIncomingMessageReceived(liveMsg, autoSentReply = smartReply) == true
-              if (!sentToLive && !RiyaState.micMuted.value && Store.notifyOnIncomingMsg(ctx)) {
+              if (!sentToLive && !RiyaState.micMuted.value) {
                 RiyaVoiceManager.speakUrgent(
                   ctx,
                   "বস, $appLabel-এ $sender মেসেজ পাঠিয়েছেন: $msgText। আমি অটো রিপ্লাইয়ে লিখে পাঠিয়েছি: $smartReply।",
@@ -517,26 +479,18 @@ class RiyaNotificationListenerService : NotificationListenerService() {
             }
           } else {
             // Prepare contextual draft reply first (fast timeout) so Boss hears both the incoming text AND prepared reply!
-            val rawDraft =
+            val plannedDraft =
               (kotlinx.coroutines.withTimeoutOrNull(1800L) {
-                aiRepo.generateSmartAutoReply(
-                  appLabel = appLabel,
-                  senderName = sender,
-                  incomingMessage = msgText,
-                  busyTemplate = immediateTemplate,
-                  personalProfileBio = personalBio,
-                ).getOrNull()
+                aiRepo.generateSmartAutoReply(appLabel, sender, msgText, immediateTemplate).getOrNull()
               } ?: immediateTemplate).trim()
-            val plannedDraft = LxrAutoReplySafetyGuard.sanitizeReplyForPrivacy(rawDraft, otherSenders).ifBlank { immediateTemplate }
             if (plannedDraft != immediateTemplate) {
               RiyaRuntimeBridge.updateIncomingMessageReplyText(eventKey, plannedDraft)
             }
             val updatedEvent = event.copy(suggestedReply = plannedDraft)
             RiyaNotificationHelper.notifyIncomingMessageForPermission(ctx, updatedEvent, notifId)
-            LxrAutoReplySafetyGuard.recordEvent(ctx, appLabel, sender, "PENDING_APPROVAL", "রিপ্লাই খসড়া প্রস্তুত")
             val liveMsg = PendingIncomingMessage(appType, appLabel, sender, msgText, pkg, plannedDraft)
             val sentToLive = RiyaState.live?.onIncomingMessageReceived(liveMsg, autoSentReply = null) == true
-            if (!sentToLive && !RiyaState.micMuted.value && Store.notifyOnIncomingMsg(ctx)) {
+            if (!sentToLive && !RiyaState.micMuted.value) {
               RiyaVoiceManager.speakUrgent(
                 ctx,
                 "বস, $appLabel-এ $sender মেসেজ পাঠিয়েছেন: $msgText। আমি রিপ্লাই হিসেবে পাঠানোর জন্য তৈরি রেখেছি: $plannedDraft। পাঠিয়ে দেবো কি বস?",

@@ -48,17 +48,6 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VerifiedUser
-import android.graphics.BitmapFactory
-import android.net.Uri
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material.icons.filled.AccountBalanceWallet
-import androidx.compose.material.icons.filled.AddPhotoAlternate
-import androidx.compose.material.icons.filled.DeleteSweep
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.ShoppingCart
-import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -201,36 +190,6 @@ fun PremiumThreeDotButton(
             "extra_logic",
             "Extra Logic (১৫ এজেন্ট)",
             Pair(Icons.Filled.Hub, listOf(CYBER_PURPLE, CYBER_RED)),
-          ),
-          Triple(
-            "loans",
-            "হাওলাতের হিসাব",
-            Pair(Icons.Filled.AccountBalanceWallet, listOf(CYBER_GREEN, CYBER_CYAN)),
-          ),
-          Triple(
-            "mess_bazar",
-            "মেসের বাজারের হিসাব",
-            Pair(Icons.Filled.ShoppingCart, listOf(CYBER_AMBER, CYBER_RED)),
-          ),
-          Triple(
-            "reminders",
-            "রিমাইন্ডার ও ডেইলি ব্রিফিং",
-            Pair(Icons.Filled.WbSunny, listOf(CYBER_AMBER, CYBER_CYAN)),
-          ),
-          Triple(
-            "automation",
-            "অটো-রিপ্লাই কনসোল ও গার্ড",
-            Pair(Icons.Filled.MarkChatRead, listOf(CYBER_GREEN, CYBER_BLUE)),
-          ),
-          Triple(
-            "overlays",
-            "এজ গ্লো ও ক্যামেরা পিল",
-            Pair(Icons.Filled.AutoAwesome, listOf(CYBER_CYAN, CYBER_PURPLE)),
-          ),
-          Triple(
-            "profile",
-            "পার্সোনালিটি, পিচ ও প্রোফাইল",
-            Pair(Icons.Filled.Face, listOf(CYBER_RED, CYBER_PURPLE)),
           ),
           Triple(
             "settings",
@@ -443,72 +402,6 @@ fun RiyaThreeLineMenuDialog(
         }
 
         MenuSectionRow(
-          icon = Icons.Filled.AccountBalanceWallet,
-          colors = listOf(CYBER_GREEN, CYBER_CYAN),
-          title = "হাওলাতের হিসাব (Loan Tracker)",
-          subtitle = "পাওনা-দেনা, +৮৮ নম্বর ও হোয়াটসঅ্যাপ তাগাদা",
-          tag = "menu_loans",
-        ) {
-          onDismiss()
-          onNavigate("loans")
-        }
-
-        MenuSectionRow(
-          icon = Icons.Filled.ShoppingCart,
-          colors = listOf(CYBER_AMBER, CYBER_RED),
-          title = "মেসের বাজারের হিসাব",
-          subtitle = "মাথাপিছু গড় ও কে কাকে কত দেবে সেটেলমেন্ট",
-          tag = "menu_mess_bazar",
-        ) {
-          onDismiss()
-          onNavigate("mess_bazar")
-        }
-
-        MenuSectionRow(
-          icon = Icons.Filled.WbSunny,
-          colors = listOf(CYBER_AMBER, CYBER_CYAN),
-          title = "রিমাইন্ডার ও ডেইলি ব্রিফিং",
-          subtitle = "লাইভ আবহাওয়া, সকাল/দুপুর/রাত ব্রিফিং ও রিপিট",
-          tag = "menu_reminders",
-        ) {
-          onDismiss()
-          onNavigate("reminders")
-        }
-
-        MenuSectionRow(
-          icon = Icons.Filled.MarkChatRead,
-          colors = listOf(CYBER_GREEN, CYBER_BLUE),
-          title = "অটো-রিপ্লাই কনসোল ও সেফটি গার্ড",
-          subtitle = "২৪ ঘণ্টা OTP/লিংক সুরক্ষা, Pause/Stop ও প্রোফাইল",
-          tag = "menu_automation",
-        ) {
-          onDismiss()
-          onNavigate("automation")
-        }
-
-        MenuSectionRow(
-          icon = Icons.Filled.AutoAwesome,
-          colors = listOf(CYBER_CYAN, CYBER_PURPLE),
-          title = "এজ গ্লো ও ক্যামেরা পিল স্টুডিও",
-          subtitle = "স্ক্রিন বর্ডার গ্লো, নচ অ্যানিমেশন ও টেস্ট",
-          tag = "menu_overlays",
-        ) {
-          onDismiss()
-          onNavigate("overlays")
-        }
-
-        MenuSectionRow(
-          icon = Icons.Filled.Face,
-          colors = listOf(CYBER_RED, CYBER_PURPLE),
-          title = "পার্সোনালিটি, ভয়েস পিচ ও প্রোফাইল",
-          subtitle = "Care / Boss / Friend মোড, পিচ ও স্লিপ/ওয়েক",
-          tag = "menu_profile",
-        ) {
-          onDismiss()
-          onNavigate("profile")
-        }
-
-        MenuSectionRow(
           icon = Icons.Filled.Tune,
           colors = listOf(CYBER_CYAN, CYBER_PURPLE),
           title = "System Control Settings",
@@ -604,84 +497,17 @@ fun RiyaChatDialog(close: () -> Unit) {
   val ctx = LocalContext.current
   val log by RiyaState.log.collectAsState()
   val liveRunning by RiyaState.running.collectAsState()
-  val activeModelId by RiyaState.liveModelId.collectAsState()
   var input by remember { mutableStateOf("") }
   var generating by remember { mutableStateOf(false) }
   var streamText by remember { mutableStateOf("") }
-  var pickedImageUri by remember { mutableStateOf<Uri?>(null) }
-  var showModelPicker by remember { mutableStateOf(false) }
   val scope = rememberCoroutineScope()
   val aiRepo = remember { RiyaAiRepository() }
   val prefs = remember { RiyaPreferences(ctx) }
 
-  val photoPicker =
-    rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri ->
-      if (uri != null) {
-        pickedImageUri = uri
-      }
-    }
-
   fun submitMessage() {
     val q = input.trim()
-    val imgUri = pickedImageUri
-    if ((q.isBlank() && imgUri == null) || generating) return
+    if (q.isBlank() || generating) return
     input = ""
-    pickedImageUri = null
-
-    if (imgUri != null) {
-      val promptText = q.ifBlank { "এই ছবিটা দেখে বিস্তারিত বলো বসকে" }
-      RiyaState.addLog("বস [ছবি]: $promptText")
-      generating = true
-      streamText = ""
-      scope.launch {
-        try {
-          val bmp =
-            withContext(Dispatchers.IO) {
-              ctx.contentResolver.openInputStream(imgUri)?.use { BitmapFactory.decodeStream(it) }
-            }
-          if (bmp == null) {
-            RiyaState.addLog("LXR--AI: ছবিটি পড়া যায়নি বস।")
-            return@launch
-          }
-          if (liveRunning && RiyaState.live?.isReady() == true) {
-            val jpegBytes =
-              withContext(Dispatchers.IO) {
-                java.io.ByteArrayOutputStream().use { bos ->
-                  bmp.compress(android.graphics.Bitmap.CompressFormat.JPEG, 82, bos)
-                  bos.toByteArray()
-                }
-              }
-            RiyaState.live?.sendCameraInlineSnapshot(jpegBytes, promptText, triggerReply = true)
-            return@launch
-          }
-          val snap = withContext(Dispatchers.IO) { RiyaAccessibilityService.instance?.readEntireScreenTree() }
-          val accOk = withContext(Dispatchers.IO) { Keep.accessibilityOn(ctx) }
-          var finalReply = ""
-          aiRepo
-            .streamAssistantReplyWithImage(
-              userPrompt = promptText,
-              bitmap = bmp,
-              screenSummary = snap?.summaryLines?.take(8)?.joinToString(", ").orEmpty(),
-              accessibilityActive = accOk,
-              preferFastLowNet = Store.lowNetFastMode(ctx),
-            )
-            .collect { partial ->
-              streamText = partial
-              finalReply = partial
-            }
-          if (finalReply.isNotBlank()) {
-            RiyaState.addLog("LXR--AI: $finalReply")
-            withContext(Dispatchers.IO) { Store.remember(ctx, "LXR--AI: $finalReply") }
-          }
-        } catch (e: Exception) {
-          RiyaState.addLog("LXR--AI: ছবি বিশ্লেষণে সমস্যা হয়েছে (${e.localizedMessage ?: "নেটওয়ার্ক ত্রুটি"})।")
-        } finally {
-          streamText = ""
-          generating = false
-        }
-      }
-      return
-    }
 
     if (liveRunning && RiyaState.live?.isReady() == true) {
       RiyaState.live?.sendText(q)
@@ -746,75 +572,27 @@ fun RiyaChatDialog(close: () -> Unit) {
     onDismissRequest = close,
     containerColor = CYBER_SURFACE,
     title = {
-      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
         PremiumIconBadge(
           Icons.Filled.CheckCircle,
           "LXR--AI Chat",
           listOf(CYBER_CYAN, CYBER_BLUE),
-          sizeDp = 32,
+          sizeDp = 34,
         )
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("LXR--AI Chat", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text(
-              "ONLINE",
-              color = Color.Black,
-              fontSize = 9.sp,
-              fontWeight = FontWeight.ExtraBold,
-              modifier =
-                Modifier
-                  .background(CYBER_GREEN, RoundedCornerShape(8.dp))
-                  .padding(horizontal = 6.dp, vertical = 1.dp),
-            )
-          }
+        Spacer(Modifier.width(10.dp))
+        Column {
+          Text("LXR--AI Chat", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
           Text(
-            if (liveRunning) "Live Audio সংযুক্ত • ${Store.liveVoiceModelById(activeModelId).title}"
-            else "Smart Text Mode প্রস্তুত",
+            if (liveRunning) "Live Audio সংযুক্ত" else "Smart Text Mode প্রস্তুত",
             color = CYBER_CYAN,
-            fontSize = 10.sp,
+            fontSize = 11.sp,
           )
-        }
-        IconButton(
-          onClick = { showModelPicker = !showModelPicker },
-          modifier = Modifier.size(36.dp).testTag("chat_model_switch_btn"),
-        ) {
-          Icon(Icons.Filled.Tune, contentDescription = "মডেল", tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
-        }
-        IconButton(
-          onClick = { RiyaState.log.value = emptyList() },
-          modifier = Modifier.size(36.dp).testTag("chat_clear_btn"),
-        ) {
-          Icon(Icons.Filled.DeleteSweep, contentDescription = "Clear Chat", tint = CYBER_RED, modifier = Modifier.size(18.dp))
         }
       }
     },
     text = {
       Column {
-        if (showModelPicker) {
-          Row(horizontalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().padding(bottom = 6.dp)) {
-            Store.LIVE_VOICE_MODEL_OPTIONS.forEach { opt ->
-              val selected = Store.resolveLiveTransportModelId(activeModelId) == opt.modelId
-              Text(
-                text = opt.title.take(12),
-                color = if (selected) Color.Black else Color.White,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                modifier =
-                  Modifier
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(if (selected) CYBER_CYAN else CYBER_CARD)
-                    .clickable {
-                      Store.setModel(ctx, opt.modelId)
-                      RiyaState.live?.switchModelAndReconnect(opt.modelId)
-                      showModelPicker = false
-                    }
-                    .padding(horizontal = 8.dp, vertical = 5.dp),
-              )
-            }
-          }
-        }
-        LazyColumn(Modifier.heightIn(max = 260.dp)) {
+        LazyColumn(Modifier.heightIn(max = 280.dp)) {
           itemsIndexed(log, key = { idx, _ -> idx }) { _, line ->
             Text(line, Modifier.padding(vertical = 3.dp), fontSize = 14.sp, color = Color.White)
           }
@@ -835,51 +613,28 @@ fun RiyaChatDialog(close: () -> Unit) {
             color = CYBER_CYAN,
           )
         }
-        if (pickedImageUri != null) {
-          Text(
-            "📷 ছবি যুক্ত হয়েছে — প্রশ্ন লিখে Send চাপুন",
-            color = CYBER_GREEN,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(top = 4.dp),
-          )
-        }
         Spacer(Modifier.height(6.dp))
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          IconButton(
-            onClick = {
-              photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-            },
-            modifier =
-              Modifier
-                .size(48.dp)
-                .background(CYBER_CARD, RoundedCornerShape(12.dp))
-                .border(1.dp, CYBER_CYAN.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-                .testTag("chat_photo_btn"),
-          ) {
-            Icon(Icons.Filled.AddPhotoAlternate, contentDescription = "ছবি যুক্ত করুন", tint = CYBER_CYAN)
-          }
-          OutlinedTextField(
-            value = input,
-            onValueChange = { input = it },
-            modifier = Modifier.weight(1f).testTag("chat_input_field"),
-            placeholder = { Text("LXR--AI কে কিছু লিখুন বস…", color = Color.Gray, fontSize = 12.sp) },
-            colors =
-              OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = CYBER_CYAN,
-                unfocusedBorderColor = Color(0xFF475073),
-              ),
-            trailingIcon = {
-              TextButton(
-                onClick = { submitMessage() },
-                modifier = Modifier.testTag("chat_send_button"),
-              ) {
-                Text("Send", color = CYBER_RED, fontWeight = FontWeight.Bold)
-              }
-            },
-          )
-        }
+        OutlinedTextField(
+          value = input,
+          onValueChange = { input = it },
+          modifier = Modifier.fillMaxWidth().testTag("chat_input_field"),
+          placeholder = { Text("LXR--AI কে কিছু লিখুন বস…", color = Color.Gray) },
+          colors =
+            OutlinedTextFieldDefaults.colors(
+              focusedTextColor = Color.White,
+              unfocusedTextColor = Color.White,
+              focusedBorderColor = CYBER_CYAN,
+              unfocusedBorderColor = Color(0xFF475073),
+            ),
+          trailingIcon = {
+            TextButton(
+              onClick = { submitMessage() },
+              modifier = Modifier.testTag("chat_send_button"),
+            ) {
+              Text("Send", color = CYBER_RED, fontWeight = FontWeight.Bold)
+            }
+          },
+        )
       }
     },
     confirmButton = {
