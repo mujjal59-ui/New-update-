@@ -2,14 +2,19 @@ package com.example.ui
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
@@ -31,9 +36,12 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccessibilityNew
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Key
@@ -42,15 +50,21 @@ import androidx.compose.material.icons.filled.MarkChatRead
 import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.NotificationsActive
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.PhoneAndroid
 import androidx.compose.material.icons.filled.RecordVoiceOver
 import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.ShoppingCart
 import androidx.compose.material.icons.filled.TaskAlt
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.VerifiedUser
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -190,6 +204,21 @@ fun PremiumThreeDotButton(
             "extra_logic",
             "Extra Logic (১৫ এজেন্ট)",
             Pair(Icons.Filled.Hub, listOf(CYBER_PURPLE, CYBER_RED)),
+          ),
+          Triple(
+            "overlays",
+            "Edge Glow ও Camera Pill",
+            Pair(Icons.Filled.AutoAwesome, listOf(CYBER_CYAN, CYBER_PURPLE)),
+          ),
+          Triple(
+            "profile",
+            "প্রোফাইল ও ব্যক্তিত্ব মোড",
+            Pair(Icons.Filled.Person, listOf(CYBER_RED, CYBER_PURPLE)),
+          ),
+          Triple(
+            "automation",
+            "অটোমেশন ও সেফটি কনসোল",
+            Pair(Icons.Filled.Shield, listOf(CYBER_GREEN, CYBER_BLUE)),
           ),
           Triple(
             "settings",
@@ -429,11 +458,77 @@ fun RiyaThreeLineMenuDialog(
         }
 
         MenuSectionRow(
+          icon = Icons.Filled.AccountBalanceWallet,
+          colors = listOf(CYBER_GREEN, CYBER_CYAN),
+          title = "Loan Tracker (হাওলাতের হিসাব)",
+          subtitle = "হাওলাত, আংশিক পরিশোধ ও WhatsApp তাগাদা",
+          tag = "menu_loans",
+        ) {
+          onDismiss()
+          onNavigate("loans")
+        }
+
+        MenuSectionRow(
+          icon = Icons.Filled.ShoppingCart,
+          colors = listOf(CYBER_AMBER, CYBER_RED),
+          title = "Mess Bazar (মেসের বাজারের হিসাব)",
+          subtitle = "দৈনিক বাজার, অটো হিসাব ও মেস সেটেলমেন্ট",
+          tag = "menu_mess",
+        ) {
+          onDismiss()
+          onNavigate("mess")
+        }
+
+        MenuSectionRow(
+          icon = Icons.Filled.WbSunny,
+          colors = listOf(CYBER_CYAN, CYBER_AMBER),
+          title = "Reminders & Daily Briefings",
+          subtitle = "সকাল/দুপুর/রাত ব্রিফিং ও দৈনিক রিমাইন্ডার",
+          tag = "menu_reminders",
+        ) {
+          onDismiss()
+          onNavigate("reminders")
+        }
+
+        MenuSectionRow(
+          icon = Icons.Filled.Shield,
+          colors = listOf(CYBER_GREEN, CYBER_BLUE),
+          title = "Automation Console & Bio",
+          subtitle = "Pause / Stop All, ২৪ ঘণ্টা সেফটি গার্ড ও প্রোফাইল বায়ো",
+          tag = "menu_automation",
+        ) {
+          onDismiss()
+          onNavigate("automation")
+        }
+
+        MenuSectionRow(
+          icon = Icons.Filled.AutoAwesome,
+          colors = listOf(CYBER_CYAN, CYBER_PURPLE),
+          title = "Edge Glow & Camera Pill",
+          subtitle = "স্ক্রিন এজ লাইটিং, রঙ এবং ক্যামেরা পিল ওভারলে",
+          tag = "menu_overlays",
+        ) {
+          onDismiss()
+          onNavigate("overlays")
+        }
+
+        MenuSectionRow(
+          icon = Icons.Filled.Person,
+          colors = listOf(CYBER_RED, CYBER_PURPLE),
+          title = "Profile & Personality Mode",
+          subtitle = "Care / Extra Caring / Boss / Friend মোড ও স্লিপ-ওয়েক",
+          tag = "menu_profile",
+        ) {
+          onDismiss()
+          onNavigate("profile")
+        }
+
+        MenuSectionRow(
           tag = "menu_about",
           icon = Icons.Filled.Info,
           colors = listOf(CYBER_CYAN, CYBER_BLUE),
-          title = "About LXR--AI",
-          subtitle = "ডেভেলপার ও ভার্সন তথ্য",
+          title = "About LXR--AI (A to Z)",
+          subtitle = "ডেভেলপার ও সম্পূর্ণ A-to-Z সক্ষমতা",
           onClick = {
             onDismiss()
             onNavigate("about")
@@ -497,25 +592,52 @@ fun RiyaChatDialog(close: () -> Unit) {
   val ctx = LocalContext.current
   val log by RiyaState.log.collectAsState()
   val liveRunning by RiyaState.running.collectAsState()
+  val isSleeping by RiyaState.isSleeping.collectAsState()
+  val liveModelId by RiyaState.liveModelId.collectAsState()
+  val thinkingOn by RiyaState.thinkingModeEnabled.collectAsState()
   var input by remember { mutableStateOf("") }
+  var attachedImageBytes by remember { mutableStateOf<ByteArray?>(null) }
+  var attachedImageLabel by remember { mutableStateOf<String?>(null) }
   var generating by remember { mutableStateOf(false) }
   var streamText by remember { mutableStateOf("") }
   val scope = rememberCoroutineScope()
   val aiRepo = remember { RiyaAiRepository() }
   val prefs = remember { RiyaPreferences(ctx) }
 
+  val photoPickerLauncher =
+    rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia()) { uri: Uri? ->
+      if (uri != null) {
+        scope.launch {
+          val bytes =
+            withContext(Dispatchers.IO) {
+              runCatching { ctx.contentResolver.openInputStream(uri)?.use { it.readBytes() } }
+                .getOrNull()
+            }
+          if (bytes != null && bytes.isNotEmpty()) {
+            attachedImageBytes = bytes
+            attachedImageLabel = "ছবি যুক্ত (${bytes.size / 1024} KB)"
+          } else {
+            Toast.makeText(ctx, "ছবি পড়া যায়নি বস", Toast.LENGTH_SHORT).show()
+          }
+        }
+      }
+    }
+
   fun submitMessage() {
-    val q = input.trim()
+    val q = input.trim().ifBlank { if (attachedImageBytes != null) "এই ছবিটা দেখে বিস্তারিত বলো বস।" else "" }
+    val pendingImg = attachedImageBytes
     if (q.isBlank() || generating) return
     input = ""
+    attachedImageBytes = null
+    attachedImageLabel = null
 
-    if (liveRunning && RiyaState.live?.isReady() == true) {
+    if (liveRunning && RiyaState.live?.isReady() == true && pendingImg == null) {
       RiyaState.live?.sendText(q)
       return
     }
 
     // Fallback via Firebase AI Logic so Chat ALWAYS works smoothly even when Voice Live isn't started!
-    RiyaState.addLog("বস: $q")
+    RiyaState.addLog(if (pendingImg != null) "বস [📷]: $q" else "বস: $q")
     generating = true
     streamText = ""
     scope.launch {
@@ -536,19 +658,28 @@ fun RiyaChatDialog(close: () -> Unit) {
             Tuple5(s, a, st, mem, Store.lowNetFastMode(ctx))
           }
         var finalReply = ""
-        aiRepo
-          .streamAssistantReply(
-            userPrompt = q,
-            screenSummary = snap?.summaryLines?.take(12)?.joinToString(", ").orEmpty(),
-            accessibilityActive = accOk,
-            preferFastLowNet = lowNetFast,
-            memoryContext = combinedMemory,
-            context = ctx,
-          )
-          .collect { partial ->
-            streamText = partial
-            finalReply = partial
+        val replyFlow =
+          if (pendingImg != null) {
+            aiRepo.streamAssistantReplyWithImage(
+              userPrompt = q,
+              imageBytes = pendingImg,
+              memoryContext = combinedMemory,
+              context = ctx,
+            )
+          } else {
+            aiRepo.streamAssistantReply(
+              userPrompt = q,
+              screenSummary = snap?.summaryLines?.take(12)?.joinToString(", ").orEmpty(),
+              accessibilityActive = accOk,
+              preferFastLowNet = lowNetFast,
+              memoryContext = combinedMemory,
+              context = ctx,
+            )
           }
+        replyFlow.collect { partial ->
+          streamText = partial
+          finalReply = partial
+        }
         if (finalReply.isNotBlank()) {
           RiyaState.addLog("LXR--AI: $finalReply")
           withContext(Dispatchers.IO) { Store.remember(ctx, "LXR--AI: $finalReply") }
@@ -572,7 +703,7 @@ fun RiyaChatDialog(close: () -> Unit) {
     onDismissRequest = close,
     containerColor = CYBER_SURFACE,
     title = {
-      Row(verticalAlignment = Alignment.CenterVertically) {
+      Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PremiumIconBadge(
           Icons.Filled.CheckCircle,
           "LXR--AI Chat",
@@ -580,19 +711,72 @@ fun RiyaChatDialog(close: () -> Unit) {
           sizeDp = 34,
         )
         Spacer(Modifier.width(10.dp))
-        Column {
-          Text("LXR--AI Chat", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+        Column(Modifier.weight(1f)) {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Text("LXR--AI Chat", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text(
+              text = if (isSleeping) "SLEEP" else if (liveRunning) "LIVE" else "ONLINE",
+              color = if (isSleeping) CYBER_AMBER else CYBER_GREEN,
+              fontSize = 10.sp,
+              fontWeight = FontWeight.Bold,
+              modifier =
+                Modifier
+                  .background(Color(0xFF0A2420), RoundedCornerShape(8.dp))
+                  .border(1.dp, (if (isSleeping) CYBER_AMBER else CYBER_GREEN).copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+                  .padding(horizontal = 6.dp, vertical = 2.dp),
+            )
+          }
           Text(
-            if (liveRunning) "Live Audio সংযুক্ত" else "Smart Text Mode প্রস্তুত",
+            if (liveRunning) "Live Audio সংযুক্ত" else "Gemini Chat + Photo Q&A প্রস্তুত",
             color = CYBER_CYAN,
             fontSize = 11.sp,
           )
+        }
+        IconButton(
+          onClick = { RiyaState.log.value = emptyList() },
+          modifier = Modifier.size(48.dp).testTag("chat_clear_btn"),
+        ) {
+          Icon(Icons.Filled.DeleteSweep, contentDescription = "Clear Chat", tint = Color(0xFF94A3B8))
         }
       }
     },
     text = {
       Column {
-        LazyColumn(Modifier.heightIn(max = 280.dp)) {
+        Row(
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          val is31 = liveModelId == "gemini-3.1-flash-live-preview" && !thinkingOn
+          val is38 = liveModelId == "gemini-3.8-live" && !thinkingOn
+          FilterChip(
+            selected = is31,
+            onClick = {
+              Store.setThinkingModeEnabled(ctx, false)
+              Store.setModel(ctx, "gemini-3.1-flash-live-preview")
+            },
+            label = { Text("3.1 Live", fontSize = 11.sp) },
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_CYAN, selectedLabelColor = Color.Black, labelColor = Color.White),
+          )
+          FilterChip(
+            selected = is38,
+            onClick = {
+              Store.setThinkingModeEnabled(ctx, false)
+              Store.setModel(ctx, "gemini-3.8-live")
+            },
+            label = { Text("3.8 Live", fontSize = 11.sp) },
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_BLUE, selectedLabelColor = Color.White, labelColor = Color.White),
+          )
+          FilterChip(
+            selected = thinkingOn,
+            onClick = {
+              Store.setThinkingModeEnabled(ctx, true)
+              Store.setModel(ctx, "gemini-3.8-live")
+            },
+            label = { Text("3.8 Thinking", fontSize = 11.sp) },
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_GREEN, selectedLabelColor = Color.Black, labelColor = Color.White),
+          )
+        }
+        LazyColumn(Modifier.heightIn(max = 260.dp)) {
           itemsIndexed(log, key = { idx, _ -> idx }) { _, line ->
             Text(line, Modifier.padding(vertical = 3.dp), fontSize = 14.sp, color = Color.White)
           }
@@ -613,6 +797,9 @@ fun RiyaChatDialog(close: () -> Unit) {
             color = CYBER_CYAN,
           )
         }
+        attachedImageLabel?.let { lbl ->
+          Text(lbl, color = CYBER_GREEN, fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
+        }
         Spacer(Modifier.height(6.dp))
         OutlinedTextField(
           value = input,
@@ -626,6 +813,18 @@ fun RiyaChatDialog(close: () -> Unit) {
               focusedBorderColor = CYBER_CYAN,
               unfocusedBorderColor = Color(0xFF475073),
             ),
+          leadingIcon = {
+            IconButton(
+              onClick = {
+                photoPickerLauncher.launch(
+                  PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
+                )
+              },
+              modifier = Modifier.testTag("chat_attach_photo_btn"),
+            ) {
+              Icon(Icons.Filled.AddPhotoAlternate, contentDescription = "ছবি যুক্ত করুন", tint = CYBER_CYAN)
+            }
+          },
           trailingIcon = {
             TextButton(
               onClick = { submitMessage() },

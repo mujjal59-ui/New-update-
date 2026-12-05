@@ -2,13 +2,14 @@ package com.example.service
 
 import android.animation.ValueAnimator
 import android.content.Context
+import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
+import android.graphics.Matrix
 import android.graphics.Paint
 import android.graphics.PixelFormat
 import android.graphics.RectF
-import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -23,251 +24,262 @@ import com.example.data.EdgeGlowConfig
 import com.example.data.OverlayDisplayMode
 import com.example.data.Store
 import kotlin.math.sin
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 
-data class VisualOverlayRuntimeState(
-  val edgeGlowVisible: Boolean = false,
-  val cameraPillVisible: Boolean = false,
-  val overlayPermitted: Boolean = false,
-)
-
-/**
- * Real Android WindowManager overlays for Screen Edge Glow and Top Camera-Cutout Pill Animation.
- * Strict FLAG_NOT_TOUCHABLE + FLAG_NOT_FOCUSABLE keeps touches flowing transparently to underlying apps.
- */
 object LxrEdgeGlowAndPillOverlay {
-  private val mainHandler = Handler(Looper.getMainLooper())
-  private var wm: WindowManager? = null
-  private var edgeView: EdgeGlowOverlayView? = null
-  private var pillView: CameraPillOverlayView? = null
-  private var testEdgeOffRunnable: Runnable? = null
-  private var testPillOffRunnable: Runnable? = null
-
-  @Volatile private var testingEdgeUntilMs: Long = 0L
-  @Volatile private var testingPillUntilMs: Long = 0L
-
-  private val _state = MutableStateFlow(VisualOverlayRuntimeState())
-  val state: StateFlow<VisualOverlayRuntimeState> = _state.asStateFlow()
-
-  val EDGE_COLORS =
-    intArrayOf(
-      Color.parseColor("#00E5FF"), // Cyan
-      Color.parseColor("#0051FF"), // Electric Blue
-      Color.parseColor("#9C27B0"), // Violet
-      Color.parseColor("#FF0D55"), // Crimson
-      Color.parseColor("#00E676"), // Emerald
-      Color.parseColor("#FFB300"), // Amber
-      Color.parseColor("#FFFFFF"), // Pure White
+  val EDGE_GLOW_PALETTE: List<Pair<String, Long>> =
+    listOf(
+      "Cyan" to 0xFF00E5FFL,
+      "Electric Blue" to 0xFF2979FFL,
+      "Purple" to 0xFFAA00FFL,
+      "Pink" to 0xFFFF4081L,
+      "Crimson" to 0xFFFF1744L,
+      "Amber" to 0xFFFF9100L,
+      "Emerald" to 0xFF00E676L,
+      "White" to 0xFFFFFFFFL,
     )
 
-  fun canDrawOverlays(ctx: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.M || runCatching { Settings.canDrawOverlays(ctx) }.getOrDefault(false)
+  private val mainHandler = Handler(Looper.getMainLooper())
+  private var glowView: EdgeGlowOverlayView? = null
+  private var pillView: CameraPillOverlayView? = null
+  @Volatile private var currentlySpeaking = false
+  @Volatile private var testGlowUntilMs = 0L
+  @Volatile private var testPillUntilMs = 0L
 
-  fun shouldShowEdgeGlow(cfg: EdgeGlowConfig, isTalking: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
-    if (nowMs < testingEdgeUntilMs) return true
-    if (!cfg.enabled) return false
-    return cfg.mode == OverlayDisplayMode.ALWAYS || isTalking
+  private val clearTestRunnable = Runnable { refreshOverlaysIfReady() }
+  @Volatile private var appCtx: Context? = null
+
+  fun canDrawOverlay(c: Context): Boolean =
+    Build.VERSION.SDK_INT < Build.VERSION_CODES.M ||
+      runCatching { Settings.canDrawOverlays(c) }.getOrDefault(false)
+
+  fun isTestGlowActive(nowMs: Long = System.currentTimeMillis()): Boolean = nowMs < testGlowUntilMs
+
+  fun isTestPillActive(nowMs: Long = System.currentTimeMillis()): Boolean = nowMs < testPillUntilMs
+
+  fun notifySpeakingStateChanged(c: Context, speaking: Boolean) {
+    appCtx = c.applicationContext
+    currentlySpeaking = speaking
+    mainHandler.post { refreshOverlaysIfReady() }
   }
 
-  fun shouldShowCameraPill(cfg: CameraPillConfig, isTalking: Boolean, nowMs: Long = System.currentTimeMillis()): Boolean {
-    if (nowMs < testingPillUntilMs) return true
-    if (!cfg.enabled) return false
-    return cfg.mode == OverlayDisplayMode.ALWAYS || isTalking
+  fun updateLiveOverlays(c: Context) {
+    appCtx = c.applicationContext
+    mainHandler.post { refreshOverlaysIfReady() }
   }
 
-  fun sync(ctx: Context, isTalkingNow: Boolean = RiyaVoiceManager.isSpeaking.value) {
-    val appCtx = ctx.applicationContext
-    val egCfg = Store.edgeGlowConfig(appCtx)
-    val cpCfg = Store.cameraPillConfig(appCtx)
-    val nowMs = System.currentTimeMillis()
-    val permitted = canDrawOverlays(appCtx)
-
-    val showEdge = shouldShowEdgeGlow(egCfg, isTalkingNow, nowMs)
-    val showPill = shouldShowCameraPill(cpCfg, isTalkingNow, nowMs)
-    _state.value = VisualOverlayRuntimeState(showEdge && permitted, showPill && permitted, permitted)
-
-    if (!permitted || Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
-      return
-    }
-
+  fun testEdgeGlowForSeconds(c: Context, seconds: Int = 5) {
+    appCtx = c.applicationContext
+    testGlowUntilMs = System.currentTimeMillis() + (seconds.coerceIn(1, 20) * 1000L)
     mainHandler.post {
-      val manager = wm ?: (appCtx.getSystemService(Context.WINDOW_SERVICE) as? WindowManager)?.also { wm = it } ?: return@post
-      if (showEdge) showOrUpdateEdge(manager, appCtx, egCfg) else removeEdge(manager)
-      if (showPill) showOrUpdatePill(manager, appCtx, cpCfg, isTalkingNow || nowMs < testingPillUntilMs) else removePill(manager)
+      refreshOverlaysIfReady()
+      mainHandler.removeCallbacks(clearTestRunnable)
+      mainHandler.postDelayed(clearTestRunnable, seconds.coerceIn(1, 20) * 1000L + 80L)
     }
   }
 
-  fun testEdgeGlow5s(ctx: Context) {
-    testingEdgeUntilMs = System.currentTimeMillis() + 5_000L
-    sync(ctx, isTalkingNow = true)
-    testEdgeOffRunnable?.let { mainHandler.removeCallbacks(it) }
-    val r = Runnable {
-      testingEdgeUntilMs = 0L
-      sync(ctx, isTalkingNow = RiyaVoiceManager.isSpeaking.value)
+  fun testPillForSeconds(c: Context, seconds: Int = 6) {
+    appCtx = c.applicationContext
+    testPillUntilMs = System.currentTimeMillis() + (seconds.coerceIn(1, 20) * 1000L)
+    mainHandler.post {
+      refreshOverlaysIfReady()
+      mainHandler.removeCallbacks(clearTestRunnable)
+      mainHandler.postDelayed(clearTestRunnable, seconds.coerceIn(1, 20) * 1000L + 80L)
     }
-    testEdgeOffRunnable = r
-    mainHandler.postDelayed(r, 5_000L)
   }
 
-  fun testCameraPill6s(ctx: Context) {
-    testingPillUntilMs = System.currentTimeMillis() + 6_000L
-    sync(ctx, isTalkingNow = true)
-    testPillOffRunnable?.let { mainHandler.removeCallbacks(it) }
-    val r = Runnable {
-      testingPillUntilMs = 0L
-      sync(ctx, isTalkingNow = RiyaVoiceManager.isSpeaking.value)
+  fun hideAll(c: Context? = null) {
+    if (c != null) appCtx = c.applicationContext
+    testGlowUntilMs = 0L
+    testPillUntilMs = 0L
+    currentlySpeaking = false
+    mainHandler.post {
+      val wm = appCtx?.getSystemService(Context.WINDOW_SERVICE) as? WindowManager
+      glowView?.let { v -> runCatching { wm?.removeViewImmediate(v) } }
+      pillView?.let { v -> runCatching { wm?.removeViewImmediate(v) } }
+      glowView = null
+      pillView = null
     }
-    testPillOffRunnable = r
-    mainHandler.postDelayed(r, 6_000L)
   }
 
-  fun hideAll() {
-    testingEdgeUntilMs = 0L
-    testingPillUntilMs = 0L
-    _state.value = _state.value.copy(edgeGlowVisible = false, cameraPillVisible = false)
+  private fun refreshOverlaysIfReady() {
+    val c = appCtx ?: return
     if (Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) return
-    mainHandler.post {
-      wm?.let {
-        removeEdge(it)
-        removePill(it)
-      }
+    if (!canDrawOverlay(c)) return
+    val wm = c.getSystemService(Context.WINDOW_SERVICE) as? WindowManager ?: return
+
+    val now = System.currentTimeMillis()
+    val glowCfg = Store.edgeGlowConfig(c)
+    val shouldShowGlow =
+      (now < testGlowUntilMs) ||
+        (glowCfg.enabled &&
+          (glowCfg.displayMode == OverlayDisplayMode.ALWAYS_ON || currentlySpeaking))
+
+    if (shouldShowGlow) {
+      showOrUpdateGlow(wm, c, glowCfg)
+    } else {
+      glowView?.let { v -> runCatching { wm.removeViewImmediate(v) } }
+      glowView = null
+    }
+
+    val pillCfg = Store.cameraPillConfig(c)
+    val shouldShowPill = (now < testPillUntilMs) || pillCfg.enabled
+    if (shouldShowPill) {
+      showOrUpdatePill(wm, c, pillCfg, animatingSpeech = currentlySpeaking || (now < testPillUntilMs))
+    } else {
+      pillView?.let { v -> runCatching { wm.removeViewImmediate(v) } }
+      pillView = null
     }
   }
 
-  private fun overlayWindowType(): Int =
-    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
-    else @Suppress("DEPRECATION") WindowManager.LayoutParams.TYPE_PHONE
-
-  private fun showOrUpdateEdge(manager: WindowManager, ctx: Context, cfg: EdgeGlowConfig) {
-    val v = edgeView ?: EdgeGlowOverlayView(ctx).also { edgeView = it }
-    v.updateConfig(cfg)
-    if (v.parent == null) {
-      val lp =
-        WindowManager.LayoutParams(
-          WindowManager.LayoutParams.MATCH_PARENT,
-          WindowManager.LayoutParams.MATCH_PARENT,
-          overlayWindowType(),
-          WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-            WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-            WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
-          PixelFormat.TRANSLUCENT,
-        )
-      runCatching { manager.addView(v, lp) }
+  private fun showOrUpdateGlow(wm: WindowManager, c: Context, cfg: EdgeGlowConfig) {
+    val lp =
+      WindowManager.LayoutParams(
+        WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.MATCH_PARENT,
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+          WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+          WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        PixelFormat.TRANSLUCENT,
+      )
+    val existing = glowView
+    if (existing == null) {
+      val v = EdgeGlowOverlayView(c).apply { updateConfig(cfg) }
+      glowView = v
+      runCatching { wm.addView(v, lp) }
+    } else {
+      existing.updateConfig(cfg)
+      runCatching { wm.updateViewLayout(existing, lp) }
     }
   }
 
-  private fun removeEdge(manager: WindowManager) {
-    edgeView?.let { v ->
-      v.stopAnim()
-      if (v.parent != null) runCatching { manager.removeViewImmediate(v) }
-    }
-    edgeView = null
-  }
-
-  private fun showOrUpdatePill(manager: WindowManager, ctx: Context, cfg: CameraPillConfig, activeSpeak: Boolean) {
-    val v = pillView ?: CameraPillOverlayView(ctx).also { pillView = it }
-    v.updateConfig(cfg, activeSpeak)
-    val density = ctx.resources.displayMetrics.density
+  private fun showOrUpdatePill(
+    wm: WindowManager,
+    c: Context,
+    cfg: CameraPillConfig,
+    animatingSpeech: Boolean,
+  ) {
+    val density = c.resources.displayMetrics.density
     val scale = cfg.sizePercent / 100f
-    val widthPx = (146f * density * scale).toInt().coerceAtLeast(80)
-    val heightPx = (34f * density * scale).toInt().coerceAtLeast(24)
-    val yOffsetPx =
-      if (cfg.position == CameraPillPosition.OVER_CAMERA) (4f * density).toInt()
-      else ((28f + cfg.topMarginDp) * density).toInt()
+    val pillWidthPx = (184 * density * scale).toInt().coerceAtLeast(120)
+    val pillHeightPx = (40 * density * scale).toInt().coerceAtLeast(30)
+    val extraTopOffset =
+      if (cfg.position == CameraPillPosition.BELOW_CAMERA) 28 else 0
+    val topMarginPx = ((cfg.topMarginDp + extraTopOffset) * density).toInt()
 
     val lp =
       WindowManager.LayoutParams(
-        widthPx,
-        heightPx,
-        overlayWindowType(),
+        pillWidthPx,
+        pillHeightPx,
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
           WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
           WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
         PixelFormat.TRANSLUCENT,
       ).apply {
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-        y = yOffsetPx
+        y = topMarginPx
       }
-    if (v.parent == null) {
-      runCatching { manager.addView(v, lp) }
+    val existing = pillView
+    if (existing == null) {
+      val v = CameraPillOverlayView(c).apply { updateState(animatingSpeech) }
+      pillView = v
+      runCatching { wm.addView(v, lp) }
     } else {
-      runCatching { manager.updateViewLayout(v, lp) }
+      existing.updateState(animatingSpeech)
+      runCatching { wm.updateViewLayout(existing, lp) }
     }
   }
 
-  private fun removePill(manager: WindowManager) {
-    pillView?.let { v ->
-      v.stopAnim()
-      if (v.parent != null) runCatching { manager.removeViewImmediate(v) }
-    }
-    pillView = null
-  }
-
-  private class EdgeGlowOverlayView(ctx: Context) : View(ctx) {
+  private class EdgeGlowOverlayView(context: Context) : View(context) {
     private var cfg = EdgeGlowConfig()
-    private var phase = 0f
-    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val anim =
-      ValueAnimator.ofFloat(0f, 1f).apply {
-        duration = 2200L
+    private var rotationDeg = 0f
+    private val shaderMatrix = Matrix()
+    private val rect = RectF()
+    private val paint =
+      Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+      }
+
+    private val animator =
+      ValueAnimator.ofFloat(0f, 360f).apply {
+        duration = 3200L
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
-          phase = it.animatedValue as Float
+          rotationDeg = it.animatedValue as Float
           invalidate()
         }
       }
 
-    fun updateConfig(c: EdgeGlowConfig) {
-      cfg = c
-      anim.duration = (3200L - c.speed * 260L).coerceIn(600L, 3000L)
-      if (!anim.isStarted) anim.start()
+    init {
+      setLayerType(LAYER_TYPE_SOFTWARE, null)
+    }
+
+    fun updateConfig(newCfg: EdgeGlowConfig) {
+      cfg = newCfg
+      val speedRatio = (newCfg.rainbowSpeedPercent / 100f).coerceIn(0.15f, 1.5f)
+      animator.duration = (4200f / speedRatio).toLong().coerceIn(900L, 8000L)
+      if (!animator.isStarted && newCfg.isRainbow) animator.start()
+      else if (animator.isStarted && !newCfg.isRainbow) animator.cancel()
       invalidate()
     }
 
-    fun stopAnim() {
-      anim.cancel()
+    override fun onDetachedFromWindow() {
+      super.onDetachedFromWindow()
+      animator.cancel()
     }
 
     override fun onDraw(canvas: Canvas) {
       super.onDraw(canvas)
-      val strokePx = cfg.thicknessDp * resources.displayMetrics.density
-      val alpha = ((cfg.brightnessPercent / 100f) * 235).toInt().coerceIn(30, 255)
-      val baseColor = EDGE_COLORS[cfg.colorIndex.coerceIn(0, EDGE_COLORS.lastIndex)]
-      if (cfg.rainbow) {
-        val c1 = Color.HSVToColor(alpha, floatArrayOf((phase * 360f) % 360f, 0.95f, 1f))
-        val c2 = Color.HSVToColor(alpha, floatArrayOf(((phase * 360f) + 120f) % 360f, 0.95f, 1f))
-        val c3 = Color.HSVToColor(alpha, floatArrayOf(((phase * 360f) + 240f) % 360f, 0.95f, 1f))
-        paint.shader = LinearGradient(0f, 0f, width.toFloat(), height.toFloat(), intArrayOf(c1, c2, c3, c1), null, Shader.TileMode.CLAMP)
+      val density = resources.displayMetrics.density
+      val strokePx = cfg.thicknessDp * density
+      paint.strokeWidth = strokePx
+      paint.alpha = ((cfg.brightnessPercent / 100f) * 235f).toInt().coerceIn(35, 255)
+      paint.maskFilter = BlurMaskFilter(strokePx * 0.75f, BlurMaskFilter.Blur.NORMAL)
+
+      val cx = width / 2f
+      val cy = height / 2f
+      if (cfg.isRainbow) {
+        val colors =
+          intArrayOf(
+            Color.CYAN,
+            Color.BLUE,
+            Color.MAGENTA,
+            Color.parseColor("#FF4081"),
+            Color.parseColor("#FF9100"),
+            Color.GREEN,
+            Color.CYAN,
+          )
+        val sweep = SweepGradient(cx, cy, colors, null)
+        shaderMatrix.setRotate(rotationDeg, cx, cy)
+        sweep.setLocalMatrix(shaderMatrix)
+        paint.shader = sweep
       } else {
         paint.shader = null
-        paint.color = Color.argb(alpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+        paint.color = cfg.colorArgb.toInt()
       }
-      paint.strokeWidth = strokePx
-      val half = strokePx / 2f
-      val r = 24f * resources.displayMetrics.density
-      canvas.drawRoundRect(RectF(half, half, width - half, height - half), r, r, paint)
+      val inset = strokePx / 2f
+      val corner = 26f * density
+      rect.set(inset, inset, width - inset, height - inset)
+      canvas.drawRoundRect(rect, corner, corner, paint)
     }
   }
 
-  private class CameraPillOverlayView(ctx: Context) : View(ctx) {
-    private var cfg = CameraPillConfig()
-    private var activeSpeak = false
+  private class CameraPillOverlayView(context: Context) : View(context) {
     private var phase = 0f
-    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#E6060D1E") }
-    private val borderPaint =
-      Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        color = Color.parseColor("#00E5FF")
-        strokeWidth = 2.5f
-      }
-    private val eyePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.parseColor("#00E5FF") }
-    private val anim =
-      ValueAnimator.ofFloat(0f, 6.283f).apply {
-        duration = 1400L
+    private var speaking = true
+    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
+    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    private val eyePaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val blushPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val rect = RectF()
+
+    private val animator =
+      ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
+        duration = 1100L
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
@@ -276,15 +288,15 @@ object LxrEdgeGlowAndPillOverlay {
         }
       }
 
-    fun updateConfig(c: CameraPillConfig, speaking: Boolean) {
-      cfg = c
-      activeSpeak = speaking
-      if (!anim.isStarted) anim.start()
+    fun updateState(isSpeaking: Boolean) {
+      speaking = isSpeaking
+      if (!animator.isStarted) animator.start()
       invalidate()
     }
 
-    fun stopAnim() {
-      anim.cancel()
+    override fun onDetachedFromWindow() {
+      super.onDetachedFromWindow()
+      animator.cancel()
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -292,25 +304,53 @@ object LxrEdgeGlowAndPillOverlay {
       val w = width.toFloat()
       val h = height.toFloat()
       val r = h / 2f
-      canvas.drawRoundRect(RectF(2f, 2f, w - 2f, h - 2f), r, r, bgPaint)
-      canvas.drawRoundRect(RectF(2f, 2f, w - 2f, h - 2f), r, r, borderPaint)
+      rect.set(2f, 2f, w - 2f, h - 2f)
 
-      val blinkScale = if (sin(phase * 0.5f) > 0.94f) 0.25f else 1f
-      val eyeR = h * 0.14f
-      canvas.drawOval(
-        RectF(w * 0.26f - eyeR, h * 0.5f - eyeR * blinkScale, w * 0.26f + eyeR, h * 0.5f + eyeR * blinkScale),
-        eyePaint,
-      )
-      canvas.drawOval(
-        RectF(w * 0.74f - eyeR, h * 0.5f - eyeR * blinkScale, w * 0.74f + eyeR, h * 0.5f + eyeR * blinkScale),
-        eyePaint,
-      )
-      for (i in 0 until 4) {
-        val amp = if (activeSpeak) (0.25f + 0.55f * ((sin(phase * 2f + i) + 1f) * 0.5f)) else 0.22f
-        val barH = h * 0.48f * amp
-        val x = w * (0.41f + i * 0.06f)
-        canvas.drawRoundRect(RectF(x - 2f, h * 0.5f - barH, x + 2f, h * 0.5f + barH), 2f, 2f, eyePaint)
+      bgPaint.color = Color.parseColor("#E6061326")
+      canvas.drawRoundRect(rect, r, r, bgPaint)
+
+      borderPaint.strokeWidth = h * 0.06f
+      borderPaint.color = Color.parseColor("#FF6AD7FF")
+      canvas.drawRoundRect(rect, r, r, borderPaint)
+
+      // Left speech equalizer bars
+      barPaint.strokeWidth = (w * 0.022f).coerceAtLeast(3f)
+      barPaint.color = Color.parseColor("#FF38BDF8")
+      val barCount = 5
+      val startX = w * 0.12f
+      val gap = w * 0.045f
+      for (i in 0 until barCount) {
+        val x = startX + i * gap
+        val amp =
+          if (speaking) {
+            0.22f + 0.34f * ((sin((phase * 2f + i * 0.85f).toDouble()).toFloat() + 1f) / 2f)
+          } else {
+            0.16f
+          }
+        val halfH = h * amp
+        canvas.drawLine(x, h / 2f - halfH, x, h / 2f + halfH, barPaint)
       }
+
+      // Cute blinking pill eyes on the right side
+      val eyeRadius = h * 0.16f
+      val leftEyeX = w * 0.56f
+      val rightEyeX = w * 0.78f
+      val cy = h * 0.50f
+
+      eyePaint.color = Color.WHITE
+      canvas.drawCircle(leftEyeX, cy, eyeRadius, eyePaint)
+      canvas.drawCircle(rightEyeX, cy, eyeRadius, eyePaint)
+
+      eyePaint.color = Color.parseColor("#0B162C")
+      canvas.drawCircle(leftEyeX + 1.5f, cy, eyeRadius * 0.55f, eyePaint)
+      canvas.drawCircle(rightEyeX + 1.5f, cy, eyeRadius * 0.55f, eyePaint)
+
+      eyePaint.color = Color.WHITE
+      canvas.drawCircle(leftEyeX - eyeRadius * 0.25f, cy - eyeRadius * 0.25f, eyeRadius * 0.22f, eyePaint)
+      canvas.drawCircle(rightEyeX - eyeRadius * 0.25f, cy - eyeRadius * 0.25f, eyeRadius * 0.22f, eyePaint)
+
+      blushPaint.color = Color.parseColor(if (speaking) "#AAFF6B9D" else "#55FF6B9D")
+      canvas.drawCircle(w * 0.67f, h * 0.68f, eyeRadius * 0.45f, blushPaint)
     }
   }
 }

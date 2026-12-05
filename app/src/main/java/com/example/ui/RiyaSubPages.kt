@@ -627,12 +627,16 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   val ctx = LocalContext.current
   var key by remember { mutableStateOf(Store.apiKey(ctx)) }
   var model by remember { mutableStateOf(Store.model(ctx)) }
+  var customLiveModel by remember { mutableStateOf(Store.customLiveModelName(ctx)) }
+  var customCodeModel by remember { mutableStateOf(Store.customCodeModelName(ctx)) }
+  var thinkingMode by remember { mutableStateOf(Store.thinkingModeEnabled(ctx)) }
   var extraModel by remember { mutableStateOf(Store.extraCriticalModel(ctx)) }
   var voice by remember { mutableStateOf(Store.voice(ctx)) }
   var ttsCloud by remember { mutableStateOf(Store.ttsCloudEnabled(ctx)) }
   var ttsStyle by remember { mutableStateOf(Store.ttsStyleInstruction(ctx)) }
   val ttsStatus by RiyaVoiceManager.ttsStatusLabel.collectAsState()
   var voiceSpeed by remember { mutableFloatStateOf(Store.voiceSpeed(ctx)) }
+  var voicePitch by remember { mutableFloatStateOf(Store.voicePitch(ctx)) }
   var whisperBoost by remember { mutableStateOf(Store.whisperBoost(ctx)) }
   var lowNetFast by remember { mutableStateOf(Store.lowNetFastMode(ctx)) }
   var eqLowDb by remember { mutableFloatStateOf(Store.eqLowGainDb(ctx)) }
@@ -775,12 +779,18 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
 
   fun applyVoiceSettings() {
     Store.setApiKey(ctx, key)
-    Store.setModel(ctx, model)
+    val effectiveLive = customLiveModel.trim().ifBlank { model.trim() }.ifBlank { Store.DEFAULT_LIVE_MODEL }
+    model = effectiveLive
+    Store.setCustomLiveModelName(ctx, effectiveLive)
+    Store.setCustomCodeModelName(ctx, customCodeModel)
+    Store.setThinkingModeEnabled(ctx, thinkingMode)
+    Store.setModel(ctx, effectiveLive)
     Store.setExtraCriticalModel(ctx, extraModel)
     Store.setVoice(ctx, voice)
     Store.setTtsCloudEnabled(ctx, ttsCloud)
     Store.setTtsStyleInstruction(ctx, ttsStyle)
     Store.setVoiceSpeed(ctx, voiceSpeed)
+    Store.setVoicePitch(ctx, voicePitch)
     Store.setEqBands(ctx, eqLowDb, eqMidDb, eqHighDb)
     Store.setWhisperBoost(ctx, whisperBoost)
     Store.setLowNetFastMode(ctx, lowNetFast)
@@ -796,6 +806,13 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     Store.setVoiceSpeed(ctx, snapped)
     RiyaVoiceManager.refreshVoicePreferences(ctx)
     RiyaState.live?.updatePlaybackSpeed(snapped)
+  }
+
+  fun updatePitch(newPitch: Float) {
+    val snapped = ((newPitch * 20f).toInt() / 20f).coerceIn(Store.MIN_VOICE_PITCH, Store.MAX_VOICE_PITCH)
+    voicePitch = snapped
+    Store.setVoicePitch(ctx, snapped)
+    RiyaVoiceManager.refreshVoicePreferences(ctx)
   }
 
   Column(
@@ -872,14 +889,113 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       )
     }
 
-    OutlinedTextField(
-      value = model,
-      onValueChange = { model = it },
-      modifier = Modifier.fillMaxWidth(),
-      label = { Text("Live Voice Model") },
-      singleLine = true,
-      colors = fieldColors,
-    )
+    // Models Card matching screenshot (Select ready models with ⚡ + custom Live & Code model fields)
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .testTag("custom_models_card")
+          .background(Color(0xFF07132B), RoundedCornerShape(18.dp))
+          .border(1.dp, Color(0xFF1E3A6E), RoundedCornerShape(18.dp))
+          .padding(14.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween,
+      ) {
+        Text(
+          "Models",
+          color = Color(0xFF38BDF8),
+          fontWeight = FontWeight.Bold,
+          fontSize = 16.sp,
+        )
+        Text(
+          if (thinkingMode) "3.8 Thinking ON" else "Ready ⚡",
+          color = if (thinkingMode) CYBER_GREEN else Color(0xFFF5B041),
+          fontSize = 11.5.sp,
+          fontWeight = FontWeight.SemiBold,
+        )
+      }
+      Text(
+        "Pick the ready models with the ⚡ button at the top. Use the fields below only for a custom name.",
+        color = Color(0xFFF3C669),
+        fontSize = 12.sp,
+        lineHeight = 16.sp,
+      )
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
+        Store.LIVE_VOICE_MODEL_OPTIONS.forEach { opt ->
+          val shortName =
+            when (opt.id) {
+              "gemini_3_1_flash_live" -> "3.1 Flash Live"
+              "gemini_3_8_live" -> "3.8 Live"
+              else -> "2.5 Native Audio"
+            }
+          val active = model.equals(opt.modelId, ignoreCase = true) && !thinkingMode
+          FilterChip(
+            selected = active,
+            onClick = {
+              thinkingMode = false
+              model = opt.modelId
+              customLiveModel = opt.modelId
+              Store.setThinkingModeEnabled(ctx, false)
+              Store.setCustomLiveModelName(ctx, opt.modelId)
+            },
+            label = { Text(shortName, fontSize = 11.sp) },
+            colors =
+              FilterChipDefaults.filterChipColors(
+                selectedContainerColor = CYBER_BLUE,
+                selectedLabelColor = Color.White,
+                labelColor = Color(0xFFD5DEF5),
+              ),
+          )
+        }
+        FilterChip(
+          selected = thinkingMode,
+          onClick = {
+            thinkingMode = !thinkingMode
+            Store.setThinkingModeEnabled(ctx, thinkingMode)
+            if (thinkingMode) {
+              customCodeModel = "gemini-3.8-flash"
+              extraModel = "gemini-3.8-flash"
+              Store.setCustomCodeModelName(ctx, "gemini-3.8-flash")
+              Store.setExtraCriticalModel(ctx, "gemini-3.8-flash")
+            }
+          },
+          modifier = Modifier.testTag("key_38_thinking_chip"),
+          label = { Text("3.8 Thinking", fontSize = 11.sp) },
+          colors =
+            FilterChipDefaults.filterChipColors(
+              selectedContainerColor = CYBER_GREEN,
+              selectedLabelColor = Color.Black,
+              labelColor = Color(0xFFD5DEF5),
+            ),
+        )
+      }
+      OutlinedTextField(
+        value = customLiveModel,
+        onValueChange = {
+          customLiveModel = it
+          model = it
+        },
+        modifier = Modifier.fillMaxWidth().testTag("custom_live_model_input"),
+        label = { Text("Live model name (custom)") },
+        singleLine = true,
+        colors = fieldColors,
+      )
+      OutlinedTextField(
+        value = customCodeModel,
+        onValueChange = { customCodeModel = it },
+        modifier = Modifier.fillMaxWidth().testTag("custom_code_model_input"),
+        label = { Text("Code model (writes the apps AI Assistant builds)") },
+        singleLine = true,
+        colors = fieldColors,
+      )
+    }
 
     // Extra Critical-Task Reasoning AI Model selector card
     Column(
@@ -1144,6 +1260,64 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                   labelColor = Color(0xFFB8C4E0),
                 ),
             )
+          }
+        }
+      }
+
+      // Dedicated Voice Pitch Control (0.65x .. 1.45x)
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .testTag("voice_pitch_card")
+            .background(Color(0xFF0A1229), RoundedCornerShape(14.dp))
+            .border(1.dp, CYBER_CYAN.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text(
+          "কণ্ঠের পিচ / টোন (Voice Pitch • 0.65x – 1.45x)",
+          color = Color.White,
+          fontWeight = FontWeight.Bold,
+          fontSize = 13.sp,
+        )
+        Text(
+          text = Store.voicePitchLabelBn(voicePitch),
+          color = CYBER_CYAN,
+          fontSize = 12.sp,
+          fontWeight = FontWeight.SemiBold,
+        )
+        Row(
+          verticalAlignment = Alignment.CenterVertically,
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          modifier = Modifier.fillMaxWidth(),
+        ) {
+          OutlinedButton(
+            onClick = { updatePitch(voicePitch - 0.05f) },
+            modifier = Modifier.size(48.dp).testTag("voice_pitch_decrease_btn"),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+          ) {
+            Text("−", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+          }
+          Slider(
+            value = voicePitch,
+            onValueChange = { updatePitch(it) },
+            valueRange = Store.MIN_VOICE_PITCH..Store.MAX_VOICE_PITCH,
+            steps = 15,
+            modifier = Modifier.weight(1f).testTag("voice_pitch_slider"),
+            colors =
+              SliderDefaults.colors(
+                thumbColor = CYBER_CYAN,
+                activeTrackColor = CYBER_BLUE,
+                inactiveTrackColor = Color(0xFF283358),
+              ),
+          )
+          OutlinedButton(
+            onClick = { updatePitch(voicePitch + 0.05f) },
+            modifier = Modifier.size(48.dp).testTag("voice_pitch_increase_btn"),
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+          ) {
+            Text("+", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
           }
         }
       }
@@ -2724,6 +2898,118 @@ fun AboutPage(
             maxLines = 2,
             softWrap = false,
           )
+        }
+      }
+
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .background(
+              Brush.verticalGradient(listOf(Color(0xFF040D1E), Color(0xFF061329), Color(0xFF030916)))
+            )
+            .padding(horizontal = 16.dp, vertical = 18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
+        Text(
+          text = "About L.X.R AI OPERATOR",
+          color = Color.White,
+          fontSize = 22.sp,
+          fontWeight = FontWeight.Bold,
+          modifier = Modifier.testTag("about_operator_heading"),
+        )
+
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
+              .border(1.dp, CYBER_CYAN.copy(alpha = 0.38f), RoundedCornerShape(16.dp))
+              .padding(14.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Text("LXR--AI", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+          Text(
+            "Version $versionName (build ${BuildConfig.VERSION_CODE})",
+            color = Color(0xFF38BDF8),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+          Text(
+            "Developed by মোঃ উজ্জল হোসেন (MD UJJAL HOSSAIN)",
+            color = Color(0xFFCBD5E1),
+            fontSize = 13.sp,
+          )
+          Text(
+            "সম্পূর্ণ আনলকড ব্যক্তিগত জেমিনি এআই অপারেটর — সকল ফিচার সরাসরি সক্রিয়",
+            color = Color(0xFF34D399),
+            fontSize = 12.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+          Spacer(Modifier.height(4.dp))
+          OutlinedButton(
+            onClick = {
+              RiyaVoiceManager.initialize(ctx)
+              RiyaVoiceManager.speakUrgent(
+                ctx,
+                "আমি এল এক্স আর, তোমার এ টু জেড ব্যক্তিগত এআই অপারেটর। আমার নির্মাতা মোঃ উজ্জল হোসেন। অ্যালার্ম, অ্যাপ বিল্ডার, অটো রিপ্লাই, ব্রিফিং, ক্যামেরা ভিশন, হাওলাত ও মেস হিসাব, ভয়েস মড এবং এজ গ্লোসহ সব কাজে আমি প্রস্তুত বস!",
+              )
+            },
+            modifier = Modifier.height(48.dp).testTag("about_read_aloud_btn"),
+          ) {
+            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = CYBER_CYAN)
+            Spacer(Modifier.width(6.dp))
+            Text("পরিচিতি পড়ে শোনাও", color = CYBER_CYAN, fontWeight = FontWeight.Bold)
+          }
+        }
+
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .testTag("about_a_to_z_card")
+              .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
+              .border(1.dp, Color(0xFF1D4ED8).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+              .padding(14.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          Text(
+            "What this app can do, A to Z",
+            color = Color(0xFF38BDF8),
+            fontSize = 17.sp,
+            fontWeight = FontWeight.Bold,
+          )
+          val aToZItems =
+            listOf(
+              "Alarms & reminders" to "Say \"remind me at 7 pm\" or \"wake me at 6\". Repeat daily, on weekdays or weekly (Menu > Reminders & Briefings).",
+              "API key & AI model" to "Paste your Gemini key and choose 3.1 Flash Live, 3.8 Live, 3.8 Thinking, or custom Live & Code models (Menu > Gemini API Key ও Voice).",
+              "App builder" to "Design, generate, compile and install Android apps step by step using your chosen Gemini Code model and Termux.",
+              "Auto-reply" to "Reads WhatsApp, imo & Messenger notifications and replies naturally with configurable 2–5s human pacing, Pause & Stop All (Menu > Automation Console).",
+              "Briefings" to "Good morning, noon and night Bengali greetings with live Open-Meteo weather, reminders and helpful thoughts (Menu > Reminders & Briefings).",
+              "Calls & SMS" to "Search contacts cleanly with BD +880 helper and place calls or read notifications on your command.",
+              "Camera vision" to "Looks through front or back camera live (image/jpeg) and answers honestly based only on what it actually sees.",
+              "Chat memory" to "64 MB / 6-month continuous searchable conversation memory + photo Q&A in Chat; search or erase specific memories by voice.",
+              "Clipboard" to "Copy, read and pass clipboard text quickly via voice or Automation Console.",
+              "Contacts & WhatsApp" to "Finds saved numbers and sends polite WhatsApp Loan & Mess Bazar updates.",
+              "Conversation" to "Always speaks warm, human-like Bengali addressing you as \"বস\" with natural care, emotion, and zero-repeat clarity.",
+              "Custom lock" to "Protect phone/apps with PIN or Pattern vault and silent auto-relock after tasks (Menu > Phone & App Lock).",
+              "Edge glow & Camera Pill" to "Rainbow or 8 solid glow colours around screen edges plus animated equalizer camera pill with cute blinking eyes (Menu > Edge Glow & Camera Pill).",
+              "Extra Logic (15 Agents)" to "Multi-agent autonomous task runner + 51-category Public API registry + GitHub & OSINT tools.",
+              "Loan tracker (হাওলাতের হিসাব)" to "Tracks whom you lent or borrowed money from, partial payments, due dates and one-tap WhatsApp reminders (Menu > Loan Tracker).",
+              "Mess Bazar (মেসের বাজারের হিসাব)" to "Shared mess grocery ledger: add expenses by voice or UI, auto-compute who pays whom, share or close period (Menu > Mess Bazar).",
+              "Moods & Personality modes" to "Switch live between Care mode, Extra caring partner, Boss mode (FRIDAY-style) or Friend mode keeping conversation memory intact.",
+              "Phone & System settings" to "Controls brightness, volume, Wi-Fi, Bluetooth, DND, flashlight and reads hardware specs only on your command.",
+              "Profile & Wake by voice" to "Customize your name, AI name, personal bio (up to 3000 chars), Sleep LxR / Hey LxR wake trainer (5 voice samples).",
+              "Root tools" to "On a rooted phone runs read-only privilege checks safely when explicitly requested.",
+              "Safety filter" to "Auto-reply never answers OTP, verification PIN, or suspicious link messages — pauses that chat safely for 24 hours.",
+              "Voice pack & Pitch" to "Choose from 7 Gemini voices (Aoede, Leda, Achernar, Sulafat, Iapetus, Orus, Charon), voice speed and 0.65x–1.45x voice pitch.",
+            )
+          aToZItems.forEach { (heading, desc) ->
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Text(heading, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+              Text(desc, color = Color(0xFFB7C4E0), fontSize = 12.sp, lineHeight = 17.sp)
+            }
+          }
         }
       }
     }

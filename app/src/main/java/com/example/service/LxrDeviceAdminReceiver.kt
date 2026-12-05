@@ -73,6 +73,7 @@ class LxrReminderReceiver : BroadcastReceiver() {
 
     if (alarmId.isNotBlank()) {
       LxrDeviceAndHardwareEngine.markAlarmStatus(context, alarmId, "FIRED")
+      runCatching { LxrBriefingEngine.advanceReminderAfterTrigger(context, alarmId) }
     }
     RiyaState.addLog("⏰ অ্যালার্ম / রিমাইন্ডার বেজেছে: $msg")
     Store.remember(context, "[অ্যালার্ম / রিমাইন্ডার বেজেছে]: $msg")

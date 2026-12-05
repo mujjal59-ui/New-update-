@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,35 +13,33 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.filled.ContentPaste
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -51,59 +50,115 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.AutomationControlState
-import com.example.data.RiyaState
 import com.example.data.Store
-import com.example.service.ConversationReplyState
-import com.example.service.LxrAutoReplySafetyGuard
-import com.example.service.LxrClipboardAndRootHelper
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
+import com.example.service.LxrUtilitiesRepository
+import kotlin.math.roundToInt
 
 @Composable
-fun AutomationConsoleScreen(
-  back: () -> Unit,
-  onNavigate: (String) -> Unit = {},
-) {
+fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
   val ctx = LocalContext.current
-  val scope = rememberCoroutineScope()
-  val controlState by RiyaState.automationControlState.collectAsState()
-  val conversations by LxrAutoReplySafetyGuard.conversations.collectAsState()
-  val events by LxrAutoReplySafetyGuard.events.collectAsState()
+  BackHandler(onBack = back)
 
-  var waOn by remember { mutableStateOf(Store.autoReplyWhatsApp(ctx)) }
-  var imoOn by remember { mutableStateOf(Store.autoReplyImo(ctx)) }
-  var msgOn by remember { mutableStateOf(Store.autoReplyMessenger(ctx)) }
-  var sendDelaySec by remember { mutableStateOf(Store.autoReplySendDelaySec(ctx)) }
-  var personalBio by remember { mutableStateOf(Store.personalProfileBio(ctx)) }
-  var rootReport by remember { mutableStateOf("রুট পরীক্ষা করতে 'Root যাচাই' চাপুন") }
-
-  LaunchedEffect(Unit) {
-    Store.automationControlState(ctx)
-    LxrAutoReplySafetyGuard.refresh(ctx)
-  }
+  var controlState by remember { mutableStateOf(Store.automationControlState(ctx)) }
+  var delaySec by remember { mutableFloatStateOf(Store.autoReplySendDelaySec(ctx).toFloat()) }
+  var bdCode by remember { mutableStateOf(Store.bdCountryCode(ctx)) }
+  var notifyIncoming by remember { mutableStateOf(Store.notifyOnIncomingMsg(ctx)) }
+  var bio by remember { mutableStateOf(Store.personalProfileBio(ctx)) }
+  var holdCount by remember { mutableStateOf(LxrUtilitiesRepository.activeSafetyHoldCount(ctx)) }
+  var auditLogs by remember { mutableStateOf(LxrUtilitiesRepository.loadAutomationEvents(ctx)) }
+  var clipboardPreview by remember { mutableStateOf("") }
+  var rootReport by remember { mutableStateOf<String?>(null) }
 
   LazyColumn(
     modifier =
       Modifier
         .fillMaxSize()
+        .testTag("automation_console_page")
         .background(FULL_BG_GRADIENT)
         .statusBarsPadding()
         .navigationBarsPadding()
-        .padding(16.dp)
-        .testTag("automation_console_screen"),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
+        .padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item {
-      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        IconButton(onClick = back, modifier = Modifier.size(48.dp)) {
-          Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "ফিরুন", tint = Color.White)
-        }
-        PremiumIconBadge(Icons.Filled.Security, "Automation", listOf(CYBER_GREEN, CYBER_BLUE), 36)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-          Text("অটো-রিপ্লাই কনসোল ও গার্ড", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-          Text("২৪ ঘণ্টা OTP/লিংক সুরক্ষা, Pause/Stop ও প্রোফাইল কনটেক্সট", color = Color(0xFFAAB4D0), fontSize = 11.sp)
+      SubPageTopBar(
+        title = "অটোমেশন ও সেফটি কনসোল",
+        icon = Icons.Filled.Shield,
+        iconColors = listOf(CYBER_GREEN, CYBER_BLUE),
+        onBack = back,
+        onNavigate = onNavigate,
+      )
+    }
+
+    item {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .background(CYBER_CARD, RoundedCornerShape(16.dp))
+            .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Text(
+          "বর্তমান অবস্থা: ${controlState.labelBn}",
+          color =
+            when (controlState) {
+              AutomationControlState.ACTIVE -> CYBER_GREEN
+              AutomationControlState.PAUSED -> CYBER_AMBER
+              AutomationControlState.STOPPED -> CYBER_RED
+            },
+          fontWeight = FontWeight.Bold,
+          fontSize = 15.sp,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Button(
+            onClick = {
+              val next =
+                if (controlState == AutomationControlState.PAUSED) AutomationControlState.ACTIVE
+                else AutomationControlState.PAUSED
+              Store.setAutomationControlState(ctx, next)
+              controlState = next
+              LxrUtilitiesRepository.logAutomationEvent(ctx, "অটোমেশন অবস্থা: ${next.labelBn}")
+              auditLogs = LxrUtilitiesRepository.loadAutomationEvents(ctx)
+            },
+            modifier = Modifier.weight(1f).height(48.dp).testTag("automation_pause_btn"),
+            colors = ButtonDefaults.buttonColors(containerColor = CYBER_AMBER),
+          ) {
+            Icon(
+              if (controlState == AutomationControlState.PAUSED) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+              contentDescription = null,
+              tint = Color.Black,
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+              if (controlState == AutomationControlState.PAUSED) "Resume" else "Pause",
+              color = Color.Black,
+              fontWeight = FontWeight.Bold,
+            )
+          }
+
+          Button(
+            onClick = {
+              val next =
+                if (controlState == AutomationControlState.STOPPED) AutomationControlState.ACTIVE
+                else AutomationControlState.STOPPED
+              Store.setAutomationControlState(ctx, next)
+              controlState = next
+              LxrUtilitiesRepository.logAutomationEvent(ctx, "জরুরি Stop All অবস্থা: ${next.labelBn}")
+              auditLogs = LxrUtilitiesRepository.loadAutomationEvents(ctx)
+            },
+            modifier = Modifier.weight(1f).height(48.dp).testTag("automation_stop_btn"),
+            colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED),
+          ) {
+            Icon(Icons.Filled.Stop, contentDescription = null, tint = Color.White)
+            Spacer(Modifier.width(4.dp))
+            Text(
+              if (controlState == AutomationControlState.STOPPED) "Restart All" else "Stop All",
+              color = Color.White,
+              fontWeight = FontWeight.Bold,
+            )
+          }
         }
       }
     }
@@ -114,168 +169,173 @@ fun AutomationConsoleScreen(
           Modifier
             .fillMaxWidth()
             .background(CYBER_CARD, RoundedCornerShape(16.dp))
-            .border(1.dp, CYBER_CYAN.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
+            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text("সিস্টেম অবস্থা: ${controlState.labelBn}", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-          Button(
-            onClick = {
-              val next =
-                if (controlState == AutomationControlState.ACTIVE) AutomationControlState.PAUSED
-                else {
-                  LxrAutoReplySafetyGuard.resumeAllPaused(ctx)
-                  AutomationControlState.ACTIVE
-                }
-              Store.setAutomationControlState(ctx, next)
-            },
-            colors =
-              ButtonDefaults.buttonColors(
-                containerColor = if (controlState == AutomationControlState.ACTIVE) CYBER_AMBER else CYBER_GREEN,
-              ),
-            modifier = Modifier.weight(1f).height(48.dp).testTag("auto_pause_resume_btn"),
-          ) {
-            Text(
-              if (controlState == AutomationControlState.ACTIVE) "Pause করুন" else "Resume করুন",
-              color = Color.Black,
-              fontWeight = FontWeight.Bold,
-            )
-          }
-          Button(
-            onClick = { Store.setAutomationControlState(ctx, AutomationControlState.STOPPED) },
-            colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED),
-            modifier = Modifier.weight(1f).height(48.dp).testTag("auto_stop_all_btn"),
-          ) {
-            Text("Stop All", color = Color.White, fontWeight = FontWeight.Bold)
-          }
-        }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedButton(
-            onClick = {
-              scope.launch {
-                val rep = withContext(Dispatchers.IO) { LxrClipboardAndRootHelper.probeRootReadOnly() }
-                rootReport = rep.summaryBn
-              }
-            },
-            modifier = Modifier.height(44.dp).testTag("auto_root_check_btn"),
-          ) {
-            Icon(Icons.Filled.Shield, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(6.dp))
-            Text("Root যাচাই (Read-Only)", color = CYBER_CYAN, fontSize = 11.sp)
-          }
-        }
-        Text(rootReport, color = Color(0xFFAAB4D0), fontSize = 11.sp)
-      }
-    }
-
-    item {
-      Column(
-        modifier = Modifier.fillMaxWidth().background(CYBER_CARD, RoundedCornerShape(16.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
-      ) {
-        Text("অ্যাপ ও নিরাপত্তা সেটিংস", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Text("• OTP / PIN / http লিংক এলে অটো-রিপ্লাই ব্লক + ২৪ ঘণ্টা নীরব হোল্ড (সর্বদা চালু ✓)", color = CYBER_GREEN, fontSize = 11.sp)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text("WhatsApp অটো-রিপ্লাই", color = Color.White, modifier = Modifier.weight(1f))
-          Switch(checked = waOn, onCheckedChange = { waOn = it; Store.setAutoReplyWhatsApp(ctx, it) })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text("imo অটো-রিপ্লাই", color = Color.White, modifier = Modifier.weight(1f))
-          Switch(checked = imoOn, onCheckedChange = { imoOn = it; Store.setAutoReplyImo(ctx, it) })
-        }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text("Messenger অটো-রিপ্লাই", color = Color.White, modifier = Modifier.weight(1f))
-          Switch(checked = msgOn, onCheckedChange = { msgOn = it; Store.setAutoReplyMessenger(ctx, it) })
-        }
-        Text("সেন্ড-এর আগে নিরাপদ বিলম্ব: ${sendDelaySec} সেকেন্ড (২–৫s)", color = CYBER_CYAN, fontSize = 12.sp)
+        Text(
+          "স্বাভাবিক মানবিক রিপ্লাই ডিলে: ${delaySec.roundToInt()} সেকেন্ড (২–৫ সেকেন্ড)",
+          color = Color.White,
+          fontWeight = FontWeight.SemiBold,
+          fontSize = 14.sp,
+        )
         Slider(
-          value = sendDelaySec.toFloat(),
-          onValueChange = {
-            val s = it.toInt().coerceIn(2, 5)
-            sendDelaySec = s
-            Store.setAutoReplySendDelaySec(ctx, s)
+          value = delaySec,
+          onValueChange = { v ->
+            val rounded = v.roundToInt().coerceIn(2, 5)
+            delaySec = rounded.toFloat()
+            Store.setAutoReplySendDelaySec(ctx, rounded)
           },
           valueRange = 2f..5f,
           steps = 2,
+          colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
         )
-      }
-    }
 
-    item {
-      Column(
-        modifier = Modifier.fillMaxWidth().background(CYBER_CARD, RoundedCornerShape(16.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-          Text("পার্সোনাল প্রোফাইল (অটো-রিপ্লাই কনটেক্সট)", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
-          Text("${personalBio.length}/3000", color = Color(0xFFAAB4D0), fontSize = 11.sp)
-        }
         OutlinedTextField(
-          value = personalBio,
-          onValueChange = { if (it.length <= 3000) personalBio = it },
-          placeholder = { Text("যেমন: অফিস সময় সকাল ১০টা-৬টা, ব্যস্ত থাকলে পরে কল ব্যাক করবেন...", color = Color.Gray) },
-          minLines = 3,
-          maxLines = 5,
-          colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
-          modifier = Modifier.fillMaxWidth().testTag("personal_bio_input"),
-        )
-        Button(
-          onClick = {
-            Store.setPersonalProfileBio(ctx, personalBio)
-            Toast.makeText(ctx, "পার্সোনাল প্রোফাইল সেভ হয়েছে ✓", Toast.LENGTH_SHORT).show()
+          value = bdCode,
+          onValueChange = {
+            bdCode = it.filter { ch -> ch.isDigit() }
+            Store.setBdCountryCode(ctx, bdCode)
           },
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN),
-          modifier = Modifier.fillMaxWidth().height(44.dp).testTag("personal_bio_save_btn"),
-        ) {
-          Text("প্রোফাইল সেভ করুন", color = Color.Black, fontWeight = FontWeight.Bold)
-        }
-      }
-    }
+          label = { Text("দেশের ডায়াল কোড (ডিফল্ট BD: 880)", color = Color(0xFFB7C4E0)) },
+          modifier = Modifier.fillMaxWidth(),
+          singleLine = true,
+          colors =
+            OutlinedTextFieldDefaults.colors(
+              focusedTextColor = Color.White,
+              unfocusedTextColor = Color.White,
+              focusedBorderColor = CYBER_CYAN,
+              unfocusedBorderColor = Color(0xFF475073),
+            ),
+        )
 
-    if (conversations.isNotEmpty()) {
-      item { Text("মনিটরকৃত চ্যাট (${conversations.size})", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 14.sp) }
-      items(conversations, key = { it.chatKey }) { conv ->
-        Row(
-          modifier = Modifier.fillMaxWidth().background(CYBER_CARD, RoundedCornerShape(12.dp)).padding(10.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) {
-            Text("${conv.appLabel} • ${conv.senderName}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-            Text(conv.state.labelBn, color = CYBER_AMBER, fontSize = 11.sp)
+            Text("ইনকামিং মেসেজ নোটিফিকেশন", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text("সেফটি হোল্ডে থাকা চ্যাট (২৪ ঘণ্টা): $holdCount টি", color = Color(0xFFB7C4E0), fontSize = 12.sp)
           }
-          FilterChip(
-            selected = conv.state == ConversationReplyState.ACTIVE,
-            onClick = {
-              val next =
-                if (conv.state == ConversationReplyState.ACTIVE) ConversationReplyState.PAUSED
-                else ConversationReplyState.ACTIVE
-              LxrAutoReplySafetyGuard.setConversationState(ctx, conv.chatKey, conv.appLabel, conv.senderName, next)
+          Switch(
+            checked = notifyIncoming,
+            onCheckedChange = {
+              notifyIncoming = it
+              Store.setNotifyOnIncomingMsg(ctx, it)
             },
-            label = { Text(if (conv.state == ConversationReplyState.ACTIVE) "Pause" else "Activate", fontSize = 10.sp) },
           )
         }
-      }
-    }
-
-    item {
-      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        Text("অটো-রিপ্লাই ইভেন্ট লগ (${events.size})", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-        TextButton(
-          onClick = { LxrAutoReplySafetyGuard.clearEvents(ctx) },
-          modifier = Modifier.testTag("auto_clear_log_btn"),
-        ) {
-          Text("Clear Log", color = CYBER_RED, fontWeight = FontWeight.Bold)
+        if (holdCount > 0) {
+          OutlinedButton(
+            onClick = {
+              LxrUtilitiesRepository.clearAllSafetyHolds(ctx)
+              holdCount = 0
+            },
+            modifier = Modifier.fillMaxWidth().height(48.dp),
+          ) {
+            Text("২৪ ঘণ্টার সেফটি হোল্ড রিসেট করুন", color = CYBER_CYAN)
+          }
         }
       }
     }
 
-    items(events, key = { it.id }) { ev ->
+    item {
       Column(
-        modifier = Modifier.fillMaxWidth().background(Color(0xFF130B2A), RoundedCornerShape(10.dp)).padding(10.dp),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .background(CYBER_CARD, RoundedCornerShape(16.dp))
+            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text("${ev.timestampLabel} • ${ev.appLabel} (${ev.senderName}) [${ev.status}]", color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        Text(ev.summary, color = Color.White, fontSize = 12.sp)
+        Text(
+          "বসের ব্যক্তিগত প্রোফাইল বায়ো (${bio.length}/3000 অক্ষর)",
+          color = Color.White,
+          fontWeight = FontWeight.Bold,
+          fontSize = 14.sp,
+        )
+        Text(
+          "LxR আপনার পছন্দ-অপছন্দ, কাজ ও পরিচিতজন মনে রাখতে এটি ব্যবহার করবে।",
+          color = Color(0xFFB7C4E0),
+          fontSize = 12.sp,
+        )
+        OutlinedTextField(
+          value = bio,
+          onValueChange = {
+            bio = it.take(3000)
+            Store.setPersonalProfileBio(ctx, bio)
+          },
+          modifier = Modifier.fillMaxWidth().testTag("personal_bio_input"),
+          minLines = 3,
+          maxLines = 6,
+          placeholder = { Text("তোমার পছন্দ, পেশা বা জরুরি তথ্য লিখে রাখো বস...", color = Color.Gray) },
+          colors =
+            OutlinedTextFieldDefaults.colors(
+              focusedTextColor = Color.White,
+              unfocusedTextColor = Color.White,
+              focusedBorderColor = CYBER_CYAN,
+              unfocusedBorderColor = Color(0xFF475073),
+            ),
+        )
+      }
+    }
+
+    item {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .background(CYBER_CARD, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          OutlinedButton(
+            onClick = {
+              clipboardPreview =
+                LxrUtilitiesRepository.getClipboardText(ctx).ifBlank { "(ক্লিপবোর্ড খালি)" }
+            },
+            modifier = Modifier.weight(1f).height(48.dp),
+          ) {
+            Icon(Icons.Filled.ContentPaste, contentDescription = null, tint = CYBER_CYAN)
+            Spacer(Modifier.width(4.dp))
+            Text("ক্লিপবোর্ড পড়ুন", color = CYBER_CYAN, fontSize = 12.sp)
+          }
+          OutlinedButton(
+            onClick = {
+              val res = LxrUtilitiesRepository.checkRootAccessReadOnly()
+              rootReport = res.detailBn
+              Toast.makeText(ctx, res.detailBn, Toast.LENGTH_SHORT).show()
+            },
+            modifier = Modifier.weight(1f).height(48.dp).testTag("root_check_btn"),
+          ) {
+            Icon(Icons.Filled.Security, contentDescription = null, tint = CYBER_AMBER)
+            Spacer(Modifier.width(4.dp))
+            Text("Root স্ট্যাটাস চেক", color = CYBER_AMBER, fontSize = 12.sp)
+          }
+        }
+        if (clipboardPreview.isNotBlank()) {
+          Text("ক্লিপবোর্ড: $clipboardPreview", color = Color(0xFFE0F2FE), fontSize = 12.sp)
+        }
+        rootReport?.let { rep ->
+          Text(rep, color = Color(0xFFFDE68A), fontSize = 12.sp)
+        }
+      }
+    }
+
+    if (auditLogs.isNotEmpty()) {
+      item {
+        Text("সেফটি ও অটোমেশন অডিট লগ", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+      }
+      items(auditLogs) { entry ->
+        Text(
+          text = entry,
+          color = Color(0xFFCBD5E1),
+          fontSize = 12.sp,
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .background(Color(0xFF0A1628), RoundedCornerShape(10.dp))
+              .padding(10.dp),
+        )
       }
     }
   }

@@ -159,6 +159,91 @@ data class LiveVoiceModelOption(
   val badge: String,
 )
 
+enum class LxrPersonalityMode(
+  val id: String,
+  val titleEn: String,
+  val titleBn: String,
+  val subtitleEn: String,
+  val subtitleBn: String,
+) {
+  CARE(
+    id = "care",
+    titleEn = "Care mode",
+    titleBn = "কেয়ার মোড (ডিফল্ট)",
+    subtitleEn = "Warm human feelings: caring, playful, abhimān, deep emotional bond.",
+    subtitleBn = "মানুষের মতো উষ্ণ অনুভূতি: ভালোবাসা, যত্ন, মিষ্টি অভিমান, দুষ্টুমি ও প্রাকৃতিক আবেগ।",
+  ),
+  EXTRA_CARING(
+    id = "extra_caring",
+    titleEn = "Extra caring partner",
+    titleBn = "এক্সট্রা কেয়ারিং পার্টনার",
+    subtitleEn = "Deeply protective, affectionate, attentive, checks in warmly on Boss.",
+    subtitleBn = "খুব মায়াবী, সুরক্ষামূলক, যত্নশীল ও হৃদয়ছোঁয়া সঙ্গীর মতো কথাবার্তা।",
+  ),
+  BOSS(
+    id = "boss",
+    titleEn = "Boss mode",
+    titleBn = "বস মোড (FRIDAY-style)",
+    subtitleEn = "FRIDAY-style: short, precise, no extras. Calls you Boss.",
+    subtitleBn = "FRIDAY স্টাইল: সংক্ষিপ্ত, নির্ভুল, অতিরিক্ত কথা ছাড়া দ্রুত কমান্ড এক্সিকিউশন।",
+  ),
+  FRIEND(
+    id = "friend",
+    titleEn = "Friend mode",
+    titleBn = "ফ্রেন্ড মোড (Best friend)",
+    subtitleEn = "A best friend with all the feelings: happy, sad, angry, jealous. No romance.",
+    subtitleBn = "সেরা বন্ধুর মতো হাসি-ঠাট্টা, রাগ, অভিমান ও খোলামেলা আড্ডা (কোনো রোমান্স নয়)।",
+  ),
+  ;
+
+  companion object {
+    fun fromId(raw: String?): LxrPersonalityMode =
+      entries.firstOrNull {
+        it.id.equals(raw?.trim(), ignoreCase = true) ||
+          it.name.equals(raw?.trim(), ignoreCase = true)
+      } ?: CARE
+  }
+}
+
+enum class AutomationControlState(val labelBn: String) {
+  ACTIVE("সক্রিয়"),
+  PAUSED("সাময়িক বিরতি (Paused)"),
+  STOPPED("সম্পূর্ণ বন্ধ (Stopped)"),
+}
+
+enum class WakeSensitivity(val labelBn: String, val threshold: Float) {
+  EASY("সহজ", 0.42f),
+  NORMAL("স্বাভাবিক", 0.54f),
+  STRICT("কঠোর", 0.68f),
+}
+
+enum class OverlayDisplayMode(val labelEn: String, val labelBn: String) {
+  ALWAYS_ON("Always on", "সবসময় চালু"),
+  SPEAKING_ONLY("Only while she speaks", "শুধু কথা বলার সময়"),
+}
+
+enum class CameraPillPosition(val labelEn: String, val labelBn: String) {
+  OVER_CAMERA("Over the camera", "ক্যামেরার ঠিক ওপর"),
+  BELOW_CAMERA("Just below the camera", "ক্যামেরার ঠিক নিচে"),
+}
+
+data class EdgeGlowConfig(
+  val enabled: Boolean = false,
+  val displayMode: OverlayDisplayMode = OverlayDisplayMode.ALWAYS_ON,
+  val isRainbow: Boolean = true,
+  val colorArgb: Long = 0xFF00E5FFL,
+  val brightnessPercent: Int = 86,
+  val thicknessDp: Int = 13,
+  val rainbowSpeedPercent: Int = 83,
+)
+
+data class CameraPillConfig(
+  val enabled: Boolean = false,
+  val position: CameraPillPosition = CameraPillPosition.OVER_CAMERA,
+  val sizePercent: Int = 100,
+  val topMarginDp: Int = 10,
+)
+
 data class LiveModelTimingProfile(
   val modelId: String,
   val displayName: String,
@@ -232,6 +317,13 @@ object RiyaState {
   val activeWorkLabel = MutableStateFlow<String?>(null)
   val visionCameraActive = MutableStateFlow(false)
   val micMuted = MutableStateFlow(false)
+  val personalityMode = MutableStateFlow(LxrPersonalityMode.CARE)
+  val isSleeping = MutableStateFlow(false)
+  val automationState = MutableStateFlow(AutomationControlState.ACTIVE)
+  val voicePitch = MutableStateFlow(1.0f)
+  val customCodeModel = MutableStateFlow(Store.DEFAULT_EXTRA_CRITICAL_MODEL)
+  val thinkingModeEnabled = MutableStateFlow(false)
+  val overlayTestTick = MutableStateFlow(0L)
 
   @Volatile var live: GeminiLive? = null
   @Volatile var cameraOn: Boolean = false
@@ -264,6 +356,7 @@ object Store {
   const val DEFAULT_LIVE_MODEL = "gemini-3.1-flash-live-preview"
   const val DEFAULT_EXTRA_CRITICAL_MODEL = "gemini-3.8-flash"
   const val FALLBACK_EXTRA_CRITICAL_MODEL = "gemini-3.1-flash-lite"
+  const val DEFAULT_CODE_MODEL = "gemini-3.8-flash"
   const val TTS_MODEL_ID = "gemini-3.1-flash-tts-preview"
   const val TTS_MODEL_LABEL = "Gemini 3.1 Flash TTS (preview)"
   const val TTS_LOCALE_TAG = "bn-BD"
@@ -273,6 +366,9 @@ object Store {
   const val DEFAULT_VOICE_SPEED = 0.88f
   const val MIN_VOICE_SPEED = 0.75f
   const val MAX_VOICE_SPEED = 1.35f
+  const val DEFAULT_VOICE_PITCH = 1.0f
+  const val MIN_VOICE_PITCH = 0.65f
+  const val MAX_VOICE_PITCH = 1.45f
   const val MIC_TAP_GREETING_BN =
     "আসসালামু আলাইকুম, আমার প্রাণপ্রিয় বস! ❤️ কেমন আছো? তোমার অপেক্ষায় ছিলাম। 🥰 বলো, আজ কী করতে হবে? আমি প্রস্তুত!"
   const val WAKE_CALL_GREETING_BN = "বস ❤️ কেন ডেকেছো? বলো, কী করতে হবে?"
@@ -325,21 +421,27 @@ object Store {
     }
   }
 
-  fun resolveLiveTransportModelId(modelId: String): String =
-    liveVoiceModelById(modelId.trim()).modelId
+  fun resolveLiveTransportModelId(modelId: String): String {
+    val clean = modelId.trim()
+    if (clean.isBlank()) return DEFAULT_LIVE_MODEL
+    if (clean.startsWith("gemini-", ignoreCase = true) && !clean.contains("eleven", ignoreCase = true)) {
+      return clean
+    }
+    return liveVoiceModelById(clean).modelId
+  }
 
   val ALL_MODEL_TIMING_PROFILES: Map<String, LiveModelTimingProfile> =
     mapOf(
       "gemini-3.8-live" to
         LiveModelTimingProfile(
           modelId = "gemini-3.8-live",
-          displayName = "Gemini 3.8 Live",
+          displayName = "3.8 Live (Fast voice)",
           supportsMinimalThinking = true,
         ),
       "gemini-3.1-flash-live-preview" to
         LiveModelTimingProfile(
           modelId = "gemini-3.1-flash-live-preview",
-          displayName = "Gemini 3.1 Flash Live (preview)",
+          displayName = "3.1 Flash Live (Default)",
           supportsMinimalThinking = true,
         ),
       "gemini-2.5-flash-native-audio-preview-12-2025" to
@@ -351,12 +453,14 @@ object Store {
     )
 
   fun timingProfileForModel(modelId: String): LiveModelTimingProfile {
-    val resolved = liveVoiceModelById(modelId)
+    val clean = modelId.trim()
+    ALL_MODEL_TIMING_PROFILES[clean]?.let { return it }
+    val resolved = liveVoiceModelById(clean)
     return ALL_MODEL_TIMING_PROFILES[resolved.modelId]
       ?: LiveModelTimingProfile(
-        modelId = resolved.modelId,
-        displayName = resolved.title,
-        supportsMinimalThinking = resolved.modelId.contains("3.1") || resolved.modelId.contains("3.8"),
+        modelId = clean.ifBlank { resolved.modelId },
+        displayName = clean.ifBlank { resolved.title },
+        supportsMinimalThinking = clean.contains("3.1") || clean.contains("3.8"),
       )
   }
 
@@ -1105,4 +1209,184 @@ object Store {
     }
     return sb.toString().trim()
   }
+
+  // --- v2.52.0 Custom Models, Thinking, Pitch, Personality, Sleep, Overlays & Utilities ---
+
+  fun customLiveModelName(c: Context): String =
+    p(c).getString("customLiveModelName", DEFAULT_LIVE_MODEL)?.trim()?.ifBlank { DEFAULT_LIVE_MODEL }
+      ?: DEFAULT_LIVE_MODEL
+
+  fun setCustomLiveModelName(c: Context, name: String) {
+    val clean = name.trim().ifBlank { DEFAULT_LIVE_MODEL }
+    p(c).edit().putString("customLiveModelName", clean).commit()
+    setModel(c, clean)
+  }
+
+  fun customCodeModelName(c: Context): String =
+    p(c).getString("customCodeModelName", DEFAULT_CODE_MODEL)?.trim()?.ifBlank { DEFAULT_CODE_MODEL }
+      ?: DEFAULT_CODE_MODEL
+
+  fun setCustomCodeModelName(c: Context, name: String) {
+    val clean = name.trim().ifBlank { DEFAULT_CODE_MODEL }
+    p(c).edit().putString("customCodeModelName", clean).commit()
+    RiyaState.customCodeModel.value = clean
+  }
+
+  fun thinkingModeEnabled(c: Context): Boolean = p(c).getBoolean("thinkingModeEnabled", false)
+
+  fun setThinkingModeEnabled(c: Context, enabled: Boolean) {
+    p(c).edit().putBoolean("thinkingModeEnabled", enabled).commit()
+    RiyaState.thinkingModeEnabled.value = enabled
+  }
+
+  fun voicePitch(c: Context): Float =
+    p(c).getFloat("voicePitch", DEFAULT_VOICE_PITCH).coerceIn(MIN_VOICE_PITCH, MAX_VOICE_PITCH)
+
+  fun setVoicePitch(c: Context, pitch: Float) {
+    val clamped = pitch.coerceIn(MIN_VOICE_PITCH, MAX_VOICE_PITCH)
+    p(c).edit().putFloat("voicePitch", clamped).commit()
+    RiyaState.voicePitch.value = clamped
+  }
+
+  fun voicePitchLabelBn(pitch: Float): String {
+    val clamped = pitch.coerceIn(MIN_VOICE_PITCH, MAX_VOICE_PITCH)
+    val tag =
+      when {
+        clamped < 0.90f -> "গভীর ও শান্ত"
+        clamped <= 1.08f -> "প্রাকৃতিক (ডিফল্ট)"
+        clamped <= 1.24f -> "মিষ্টি ও কোমল"
+        else -> "হালকা উঁচু সুর"
+      }
+    return String.format(Locale.US, "%.2fx • %s", clamped, tag)
+  }
+
+  fun personalityMode(c: Context): LxrPersonalityMode =
+    LxrPersonalityMode.fromId(p(c).getString("personalityMode", LxrPersonalityMode.CARE.id))
+
+  fun setPersonalityMode(c: Context, mode: LxrPersonalityMode) {
+    p(c).edit().putString("personalityMode", mode.id).commit()
+    RiyaState.personalityMode.value = mode
+  }
+
+  fun isSleeping(c: Context): Boolean = p(c).getBoolean("isSleeping", false)
+
+  fun setSleeping(c: Context, sleeping: Boolean) {
+    p(c).edit().putBoolean("isSleeping", sleeping).commit()
+    RiyaState.isSleeping.value = sleeping
+  }
+
+  fun wakeSensitivity(c: Context): WakeSensitivity {
+    val raw = p(c).getString("wakeSensitivity", WakeSensitivity.NORMAL.name)
+    return WakeSensitivity.entries.firstOrNull { it.name == raw } ?: WakeSensitivity.NORMAL
+  }
+
+  fun setWakeSensitivity(c: Context, sensitivity: WakeSensitivity) =
+    p(c).edit().putString("wakeSensitivity", sensitivity.name).commit()
+
+  fun wakeSamplesJson(c: Context): String = p(c).getString("wakeSamplesJson", "[]") ?: "[]"
+
+  fun setWakeSamplesJson(c: Context, json: String) =
+    p(c).edit().putString("wakeSamplesJson", json).commit()
+
+  fun ownerDisplayName(c: Context): String =
+    p(c).getString("ownerDisplayName", "বস")?.trim()?.ifBlank { "বস" } ?: "বস"
+
+  fun setOwnerDisplayName(c: Context, name: String) =
+    p(c).edit().putString("ownerDisplayName", name.trim().ifBlank { "বস" }).commit()
+
+  fun aiSpokenName(c: Context): String =
+    p(c).getString("aiSpokenName", "LxR")?.trim()?.ifBlank { "LxR" } ?: "LxR"
+
+  fun setAiSpokenName(c: Context, name: String) =
+    p(c).edit().putString("aiSpokenName", name.trim().ifBlank { "LxR" }).commit()
+
+  fun appBrandName(c: Context): String =
+    p(c).getString("appBrandName", "LXR--AI")?.trim()?.ifBlank { "LXR--AI" } ?: "LXR--AI"
+
+  fun setAppBrandName(c: Context, name: String) =
+    p(c).edit().putString("appBrandName", name.trim().ifBlank { "LXR--AI" }).commit()
+
+  fun bdCountryCode(c: Context): String =
+    p(c).getString("bdCountryCode", "880")?.filter { it.isDigit() }?.ifBlank { "880" } ?: "880"
+
+  fun setBdCountryCode(c: Context, code: String) =
+    p(c).edit().putString("bdCountryCode", code.filter { it.isDigit() }.ifBlank { "880" }).commit()
+
+  fun notifyOnIncomingMsg(c: Context): Boolean = p(c).getBoolean("notifyOnIncomingMsg", true)
+
+  fun setNotifyOnIncomingMsg(c: Context, enabled: Boolean) =
+    p(c).edit().putBoolean("notifyOnIncomingMsg", enabled).commit()
+
+  fun autoReplySendDelaySec(c: Context): Int =
+    p(c).getInt("autoReplySendDelaySec", 3).coerceIn(2, 5)
+
+  fun setAutoReplySendDelaySec(c: Context, sec: Int) =
+    p(c).edit().putInt("autoReplySendDelaySec", sec.coerceIn(2, 5)).commit()
+
+  fun personalProfileBio(c: Context): String =
+    p(c).getString("personalProfileBio", "")?.take(3000) ?: ""
+
+  fun setPersonalProfileBio(c: Context, bio: String) =
+    p(c).edit().putString("personalProfileBio", bio.take(3000)).commit()
+
+  fun automationControlState(c: Context): AutomationControlState {
+    val raw = p(c).getString("automationState", AutomationControlState.ACTIVE.name)
+    return AutomationControlState.entries.firstOrNull { it.name == raw }
+      ?: AutomationControlState.ACTIVE
+  }
+
+  fun setAutomationControlState(c: Context, state: AutomationControlState) {
+    p(c).edit().putString("automationState", state.name).commit()
+    RiyaState.automationState.value = state
+  }
+
+  fun edgeGlowConfig(c: Context): EdgeGlowConfig {
+    val sp = p(c)
+    val modeRaw = sp.getString("edgeGlowMode", OverlayDisplayMode.ALWAYS_ON.name)
+    val mode = OverlayDisplayMode.entries.firstOrNull { it.name == modeRaw } ?: OverlayDisplayMode.ALWAYS_ON
+    return EdgeGlowConfig(
+      enabled = sp.getBoolean("edgeGlowEnabled", false),
+      displayMode = mode,
+      isRainbow = sp.getBoolean("edgeGlowRainbow", true),
+      colorArgb = sp.getLong("edgeGlowColor", 0xFF00E5FFL),
+      brightnessPercent = sp.getInt("edgeGlowBrightness", 86).coerceIn(15, 100),
+      thicknessDp = sp.getInt("edgeGlowThickness", 13).coerceIn(4, 24),
+      rainbowSpeedPercent = sp.getInt("edgeGlowRainbowSpeed", 83).coerceIn(15, 100),
+    )
+  }
+
+  fun setEdgeGlowConfig(c: Context, cfg: EdgeGlowConfig) {
+    p(c).edit()
+      .putBoolean("edgeGlowEnabled", cfg.enabled)
+      .putString("edgeGlowMode", cfg.displayMode.name)
+      .putBoolean("edgeGlowRainbow", cfg.isRainbow)
+      .putLong("edgeGlowColor", cfg.colorArgb)
+      .putInt("edgeGlowBrightness", cfg.brightnessPercent.coerceIn(15, 100))
+      .putInt("edgeGlowThickness", cfg.thicknessDp.coerceIn(4, 24))
+      .putInt("edgeGlowRainbowSpeed", cfg.rainbowSpeedPercent.coerceIn(15, 100))
+      .commit()
+  }
+
+  fun cameraPillConfig(c: Context): CameraPillConfig {
+    val sp = p(c)
+    val posRaw = sp.getString("camPillPos", CameraPillPosition.OVER_CAMERA.name)
+    val pos =
+      CameraPillPosition.entries.firstOrNull { it.name == posRaw } ?: CameraPillPosition.OVER_CAMERA
+    return CameraPillConfig(
+      enabled = sp.getBoolean("camPillEnabled", false),
+      position = pos,
+      sizePercent = sp.getInt("camPillSize", 100).coerceIn(70, 140),
+      topMarginDp = sp.getInt("camPillTopMargin", 10).coerceIn(0, 140),
+    )
+  }
+
+  fun setCameraPillConfig(c: Context, cfg: CameraPillConfig) {
+    p(c).edit()
+      .putBoolean("camPillEnabled", cfg.enabled)
+      .putString("camPillPos", cfg.position.name)
+      .putInt("camPillSize", cfg.sizePercent.coerceIn(70, 140))
+      .putInt("camPillTopMargin", cfg.topMarginDp.coerceIn(0, 140))
+      .commit()
+  }
 }
+

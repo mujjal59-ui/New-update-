@@ -1,15 +1,15 @@
 package com.example.ui
 
-import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -24,26 +24,25 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.Face
-import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Nightlight
+import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -51,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -58,432 +58,474 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.CameraPillPosition
-import com.example.data.HomeTheme
 import com.example.data.LxrPersonalityMode
 import com.example.data.OverlayDisplayMode
-import com.example.data.RiyaState
 import com.example.data.Store
 import com.example.data.WakeSensitivity
 import com.example.service.LxrEdgeGlowAndPillOverlay
-import com.example.service.LxrWakePhraseTrainer
-import com.example.service.RiyaVoiceManager
-import java.util.Locale
+import com.example.service.LxrUtilitiesRepository
+import kotlin.math.roundToInt
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun VisualOverlaysScreen(
-  back: () -> Unit,
-  onNavigate: (String) -> Unit = {},
-) {
+fun VisualOverlaysPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   val ctx = LocalContext.current
-  var edgeCfg by remember { mutableStateOf(Store.edgeGlowConfig(ctx)) }
+  BackHandler(onBack = back)
+
+  var glowCfg by remember { mutableStateOf(Store.edgeGlowConfig(ctx)) }
   var pillCfg by remember { mutableStateOf(Store.cameraPillConfig(ctx)) }
-  val overlayOk = LxrEdgeGlowAndPillOverlay.canDrawOverlays(ctx)
 
-  LaunchedEffect(Unit) {
-    edgeCfg = Store.edgeGlowConfig(ctx)
-    pillCfg = Store.cameraPillConfig(ctx)
-  }
-
-  fun updateEdge(next: com.example.data.EdgeGlowConfig) {
-    edgeCfg = next
+  fun saveGlow(next: com.example.data.EdgeGlowConfig) {
+    glowCfg = next
     Store.setEdgeGlowConfig(ctx, next)
-    LxrEdgeGlowAndPillOverlay.sync(ctx, RiyaVoiceManager.isSpeaking.value)
+    LxrEdgeGlowAndPillOverlay.updateLiveOverlays(ctx)
   }
 
-  fun updatePill(next: com.example.data.CameraPillConfig) {
+  fun savePill(next: com.example.data.CameraPillConfig) {
     pillCfg = next
     Store.setCameraPillConfig(ctx, next)
-    LxrEdgeGlowAndPillOverlay.sync(ctx, RiyaVoiceManager.isSpeaking.value)
+    LxrEdgeGlowAndPillOverlay.updateLiveOverlays(ctx)
   }
 
   LazyColumn(
     modifier =
       Modifier
         .fillMaxSize()
+        .testTag("visual_overlays_page")
         .background(FULL_BG_GRADIENT)
         .statusBarsPadding()
         .navigationBarsPadding()
-        .padding(16.dp)
-        .testTag("visual_overlays_screen"),
+        .padding(16.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item {
-      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        IconButton(onClick = back, modifier = Modifier.size(48.dp)) {
-          Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "ফিরুন", tint = Color.White)
-        }
-        PremiumIconBadge(Icons.Filled.AutoAwesome, "Visual Overlays", listOf(CYBER_CYAN, CYBER_PURPLE), 36)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-          Text("এজ গ্লো ও ক্যামেরা পিল স্টুডিও", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-          Text("স্ক্রিনের চারপাশে নিয়োন গ্লো ও নচ অ্যানিমেশন", color = Color(0xFFAAB4D0), fontSize = 11.sp)
-        }
-      }
+      SubPageTopBar(
+        title = "Edge Glow & Camera Pill",
+        icon = Icons.Filled.AutoAwesome,
+        iconColors = listOf(CYBER_CYAN, CYBER_PURPLE),
+        onBack = back,
+        onNavigate = onNavigate,
+      )
     }
 
-    if (!overlayOk) {
-      item {
-        Row(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .background(Color(0xFF3A0B1B), RoundedCornerShape(14.dp))
-              .border(1.dp, CYBER_RED, RoundedCornerShape(14.dp))
-              .padding(12.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Text("Display over other apps অনুমতি চালু নেই।", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-          Button(
-            onClick = {
-              runCatching {
-                ctx.startActivity(
-                  Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}"))
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                )
-              }
-            },
-            colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED),
-          ) {
-            Text("অনুমতি দিন", color = Color.White, fontSize = 11.sp)
-          }
-        }
-      }
-    }
-
+    // Edge Glow Section
     item {
       Column(
-        modifier = Modifier.fillMaxWidth().background(CYBER_CARD, RoundedCornerShape(16.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
+            .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text("এজ গ্লো (Screen Edge Glow)", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-          Switch(checked = edgeCfg.enabled, onCheckedChange = { updateEdge(edgeCfg.copy(enabled = it)) })
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          Column(Modifier.weight(1f)) {
+            Text("Edge Glow", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("স্ক্রিনের চারপাশে রঙিন আলোর বর্ডার", color = Color(0xFFB7C4E0), fontSize = 12.sp)
+          }
+          Switch(checked = glowCfg.enabled, onCheckedChange = { saveGlow(glowCfg.copy(enabled = it)) })
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OverlayDisplayMode.entries.forEach { m ->
-            FilterChip(
-              selected = edgeCfg.mode == m,
-              onClick = { updateEdge(edgeCfg.copy(mode = m)) },
-              label = { Text(m.labelBn, fontSize = 10.sp) },
-            )
+
+        Text("When should it glow?", color = Color(0xFF93C5FD), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        OverlayDisplayMode.entries.forEach { mode ->
+          val selected = glowCfg.displayMode == mode
+          Row(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (selected) Color(0xFF102A49) else Color.Transparent)
+                .clickable { saveGlow(glowCfg.copy(displayMode = mode)) }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Column(Modifier.weight(1f)) {
+              Text(mode.labelEn, color = if (selected) CYBER_CYAN else Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+              Text(mode.labelBn, color = Color(0xFFB7C4E0), fontSize = 11.sp)
+            }
+            if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = CYBER_CYAN)
           }
         }
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          LxrEdgeGlowAndPillOverlay.EDGE_COLORS.forEachIndexed { idx, argb ->
+
+        Text("Colour", color = Color(0xFF93C5FD), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(12.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          // Rainbow swatch
+          Box(
+            modifier =
+              Modifier
+                .size(48.dp)
+                .clip(CircleShape)
+                .background(
+                  Brush.sweepGradient(
+                    listOf(Color.Cyan, Color.Blue, Color.Magenta, Color.Red, Color.Yellow, Color.Green, Color.Cyan)
+                  )
+                )
+                .border(
+                  width = if (glowCfg.isRainbow) 3.dp else 1.dp,
+                  color = if (glowCfg.isRainbow) Color.White else Color.White.copy(alpha = 0.35f),
+                  shape = CircleShape,
+                )
+                .clickable { saveGlow(glowCfg.copy(isRainbow = true)) },
+          )
+          // 8 solid preset colors
+          LxrEdgeGlowAndPillOverlay.EDGE_GLOW_PALETTE.forEach { (_, argb) ->
+            val selected = !glowCfg.isRainbow && glowCfg.colorArgb == argb
             Box(
               modifier =
                 Modifier
-                  .size(28.dp)
+                  .size(48.dp)
                   .clip(CircleShape)
                   .background(Color(argb))
                   .border(
-                    width = if (!edgeCfg.rainbow && edgeCfg.colorIndex == idx) 3.dp else 1.dp,
-                    color = Color.White,
+                    width = if (selected) 3.dp else 1.dp,
+                    color = if (selected) Color.White else Color.White.copy(alpha = 0.25f),
                     shape = CircleShape,
                   )
-                  .clickable { updateEdge(edgeCfg.copy(colorIndex = idx, rainbow = false)) },
+                  .clickable { saveGlow(glowCfg.copy(isRainbow = false, colorArgb = argb)) },
             )
           }
-          FilterChip(
-            selected = edgeCfg.rainbow,
-            onClick = { updateEdge(edgeCfg.copy(rainbow = !edgeCfg.rainbow)) },
-            label = { Text("Rainbow", fontSize = 10.sp) },
-          )
         }
-        Text("Brightness: ${edgeCfg.brightnessPercent}% | Thickness: ${edgeCfg.thicknessDp}dp | Speed: ${edgeCfg.speed}", color = Color(0xFFAAB4D0), fontSize = 11.sp)
+
+        Text("Light: ${glowCfg.brightnessPercent}%", color = Color(0xFF60A5FA), fontSize = 13.sp)
         Slider(
-          value = edgeCfg.brightnessPercent.toFloat(),
-          onValueChange = { updateEdge(edgeCfg.copy(brightnessPercent = it.toInt())) },
-          valueRange = 10f..100f,
+          value = glowCfg.brightnessPercent.toFloat(),
+          onValueChange = { saveGlow(glowCfg.copy(brightnessPercent = it.roundToInt())) },
+          valueRange = 15f..100f,
+          colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
         )
+
+        Text("Thickness: ${glowCfg.thicknessDp} dp", color = Color(0xFF60A5FA), fontSize = 13.sp)
         Slider(
-          value = edgeCfg.thicknessDp.toFloat(),
-          onValueChange = { updateEdge(edgeCfg.copy(thicknessDp = it.toInt())) },
-          valueRange = 2f..24f,
+          value = glowCfg.thicknessDp.toFloat(),
+          onValueChange = { saveGlow(glowCfg.copy(thicknessDp = it.roundToInt())) },
+          valueRange = 4f..24f,
+          colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
         )
-        Button(
+
+        Text("Rainbow speed: ${glowCfg.rainbowSpeedPercent}%", color = Color(0xFF60A5FA), fontSize = 13.sp)
+        Slider(
+          value = glowCfg.rainbowSpeedPercent.toFloat(),
+          onValueChange = { saveGlow(glowCfg.copy(rainbowSpeedPercent = it.roundToInt())) },
+          valueRange = 15f..100f,
+          colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
+        )
+
+        Text(
+          "Shows the glow for 5 seconds with your current settings, even when LxR is not running.",
+          color = Color(0xFFB7C4E0),
+          fontSize = 12.sp,
+        )
+        OutlinedButton(
           onClick = {
-            if (!overlayOk) Toast.makeText(ctx, "আগে Overlay অনুমতি চালু করুন", Toast.LENGTH_SHORT).show()
-            else LxrEdgeGlowAndPillOverlay.testEdgeGlow5s(ctx)
+            LxrEdgeGlowAndPillOverlay.testEdgeGlowForSeconds(ctx, 5)
+            Toast.makeText(ctx, "৫ সেকেন্ডের জন্য Edge Glow চলছে", Toast.LENGTH_SHORT).show()
           },
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN),
-          modifier = Modifier.fillMaxWidth().height(46.dp).testTag("edge_glow_test_btn"),
+          modifier = Modifier.height(48.dp).testTag("edge_glow_test_btn"),
         ) {
-          Text("Test Edge Glow (5s)", color = Color.Black, fontWeight = FontWeight.Bold)
+          Text("Test glow (5s)", color = CYBER_CYAN, fontWeight = FontWeight.Bold)
         }
       }
     }
 
+    // Camera Pill Section
     item {
       Column(
-        modifier = Modifier.fillMaxWidth().background(CYBER_CARD, RoundedCornerShape(16.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
+            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text("ক্যামেরা পিল (Top Camera Pill)", color = CYBER_PURPLE, fontWeight = FontWeight.Bold, fontSize = 15.sp, modifier = Modifier.weight(1f))
-          Switch(checked = pillCfg.enabled, onCheckedChange = { updatePill(pillCfg.copy(enabled = it)) })
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+          Column(Modifier.weight(1f)) {
+            Text("Camera Pill", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+            Text("ফ্রন্ট ক্যামেরা হোল ঘিরে অ্যানিমেটেড ইকুয়ালাইজার ও চোখ", color = Color(0xFFB7C4E0), fontSize = 12.sp)
+          }
+          Switch(checked = pillCfg.enabled, onCheckedChange = { savePill(pillCfg.copy(enabled = it)) })
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          CameraPillPosition.entries.forEach { pos ->
-            FilterChip(
-              selected = pillCfg.position == pos,
-              onClick = { updatePill(pillCfg.copy(position = pos)) },
-              label = { Text(pos.labelBn, fontSize = 10.sp) },
-            )
+
+        CameraPillPosition.entries.forEach { pos ->
+          val selected = pillCfg.position == pos
+          Column(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (selected) Color(0xFF102A49) else Color.Transparent)
+                .clickable { savePill(pillCfg.copy(position = pos)) }
+                .padding(12.dp),
+          ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Text(pos.labelEn, color = if (selected) CYBER_CYAN else Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+              if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = CYBER_CYAN)
+            }
+            Text(pos.labelBn, color = Color(0xFFB7C4E0), fontSize = 11.sp)
           }
         }
-        Text("Size: ${pillCfg.sizePercent}% | Top Margin: ${pillCfg.topMarginDp}dp", color = Color(0xFFAAB4D0), fontSize = 11.sp)
+
+        Text("Size: ${pillCfg.sizePercent}%", color = Color(0xFF60A5FA), fontSize = 13.sp)
         Slider(
           value = pillCfg.sizePercent.toFloat(),
-          onValueChange = { updatePill(pillCfg.copy(sizePercent = it.toInt())) },
-          valueRange = 60f..160f,
+          onValueChange = { savePill(pillCfg.copy(sizePercent = it.roundToInt())) },
+          valueRange = 70f..140f,
+          colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
         )
-        Button(
-          onClick = {
-            if (!overlayOk) Toast.makeText(ctx, "আগে Overlay অনুমতি চালু করুন", Toast.LENGTH_SHORT).show()
-            else LxrEdgeGlowAndPillOverlay.testCameraPill6s(ctx)
-          },
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_PURPLE),
-          modifier = Modifier.fillMaxWidth().height(46.dp).testTag("camera_pill_test_btn"),
-        ) {
-          Text("Test Camera Pill (6s)", color = Color.White, fontWeight = FontWeight.Bold)
-        }
-      }
-    }
 
-    item {
-      OutlinedButton(
-        onClick = {
-          LxrEdgeGlowAndPillOverlay.hideAll()
-          updateEdge(com.example.data.EdgeGlowConfig())
-          updatePill(com.example.data.CameraPillConfig())
-        },
-        modifier = Modifier.fillMaxWidth().height(46.dp),
-      ) {
-        Text("সব ওভারলে বন্ধ ও রিসেট করুন", color = CYBER_RED, fontWeight = FontWeight.Bold)
+        Text("Distance from the top: ${pillCfg.topMarginDp} dp", color = Color(0xFF60A5FA), fontSize = 13.sp)
+        Slider(
+          value = pillCfg.topMarginDp.toFloat(),
+          onValueChange = { savePill(pillCfg.copy(topMarginDp = it.roundToInt())) },
+          valueRange = 0f..140f,
+          colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
+        )
+
+        Text(
+          "Press Test, then move the sliders: the pill follows at once.",
+          color = Color(0xFFB7C4E0),
+          fontSize = 12.sp,
+        )
+        OutlinedButton(
+          onClick = {
+            LxrEdgeGlowAndPillOverlay.testPillForSeconds(ctx, 6)
+            Toast.makeText(ctx, "৬ সেকেন্ডের জন্য Camera Pill চলছে", Toast.LENGTH_SHORT).show()
+          },
+          modifier = Modifier.height(48.dp).testTag("camera_pill_test_btn"),
+        ) {
+          Text("Test pill (6s)", color = CYBER_CYAN, fontWeight = FontWeight.Bold)
+        }
       }
     }
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun PersonalityAndProfileScreen(
-  back: () -> Unit,
-  onNavigate: (String) -> Unit = {},
-) {
+fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   val ctx = LocalContext.current
-  val themeIdx by RiyaState.homeThemeIndex.collectAsState()
-  var personality by remember { mutableStateOf(Store.personalityMode(ctx)) }
-  var pitch by remember { mutableStateOf(Store.voicePitch(ctx)) }
+  BackHandler(onBack = back)
+
+  var selectedMode by remember { mutableStateOf(Store.personalityMode(ctx)) }
   var sleeping by remember { mutableStateOf(Store.isSleeping(ctx)) }
+  var sensitivity by remember { mutableStateOf(Store.wakeSensitivity(ctx)) }
+  var wakeSamples by remember { mutableStateOf(LxrUtilitiesRepository.loadWakeSamples(ctx)) }
   var ownerName by remember { mutableStateOf(Store.ownerDisplayName(ctx)) }
   var aiName by remember { mutableStateOf(Store.aiSpokenName(ctx)) }
-  var countryCode by remember { mutableStateOf(Store.bdCountryCode(ctx)) }
-  var notifyArrival by remember { mutableStateOf(Store.notifyOnIncomingMsg(ctx)) }
-  var wakeSens by remember { mutableStateOf(Store.wakeSensitivity(ctx)) }
-  var wakeSampleCount by remember { mutableStateOf(LxrWakePhraseTrainer.getSavedSampleCount(ctx)) }
+  var appLabel by remember { mutableStateOf(Store.appBrandName(ctx)) }
 
   LazyColumn(
     modifier =
       Modifier
         .fillMaxSize()
+        .testTag("profile_personality_page")
         .background(FULL_BG_GRADIENT)
         .statusBarsPadding()
         .navigationBarsPadding()
-        .padding(16.dp)
-        .testTag("profile_personality_screen"),
-    verticalArrangement = Arrangement.spacedBy(10.dp),
+        .padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     item {
-      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-        IconButton(onClick = back, modifier = Modifier.size(48.dp)) {
-          Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "ফিরুন", tint = Color.White)
-        }
-        PremiumIconBadge(Icons.Filled.Face, "Profile", listOf(CYBER_RED, CYBER_PURPLE), 36)
-        Spacer(Modifier.width(10.dp))
-        Column(Modifier.weight(1f)) {
-          Text("পার্সোনালিটি, ভয়েস পিচ ও প্রোফাইল", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-          Text("Care / Boss / Friend মোড, পিচ, স্লিপ/ওয়েক ও পরিচয়", color = Color(0xFFAAB4D0), fontSize = 11.sp)
-        }
-      }
+      SubPageTopBar(
+        title = "প্রোফাইল ও ব্যক্তিত্ব মোড",
+        icon = Icons.Filled.Person,
+        iconColors = listOf(CYBER_RED, CYBER_PURPLE),
+        onBack = back,
+        onNavigate = onNavigate,
+      )
     }
 
+    // Personality Mode Selector Card (matches screenshot IMG_20261205_185925_499)
     item {
       Column(
-        modifier = Modifier.fillMaxWidth().background(CYBER_CARD, RoundedCornerShape(16.dp)).padding(14.dp),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF07162B), RoundedCornerShape(18.dp))
+            .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+            .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text("ক্যারেক্টার ও হোম থিম", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          HomeTheme.entries.forEach { t ->
-            FilterChip(
-              selected = themeIdx == t.id,
-              onClick = { Store.setHomeTheme(ctx, t) },
-              label = { Text(t.titleBn.take(14), fontSize = 10.sp) },
-            )
-          }
-        }
-        Text("পার্সোনালিটি মোড:", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        LxrPersonalityMode.entries.forEach { mode ->
-          FilterChip(
-            selected = personality == mode,
-            onClick = {
-              personality = mode
-              Store.setPersonalityMode(ctx, mode)
-            },
-            label = { Text("${mode.titleBn} — ${mode.subtitleBn}", fontSize = 11.sp) },
-            modifier = Modifier.fillMaxWidth().testTag("personality_chip_${mode.id}"),
-          )
-        }
-      }
-    }
-
-    item {
-      Column(
-        modifier = Modifier.fillMaxWidth().background(CYBER_CARD, RoundedCornerShape(16.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-      ) {
-        Text("ভয়েস পিচ (Voice Pitch: ${String.format(Locale.US, "%.2fx", pitch)})", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Slider(
-          value = pitch,
-          onValueChange = {
-            pitch = it
-            Store.setVoicePitch(ctx, it)
-            RiyaVoiceManager.setVoicePitch(it)
-            RiyaState.live?.updateVoicePitch(it)
-          },
-          valueRange = Store.MIN_VOICE_PITCH..Store.MAX_VOICE_PITCH,
+        Text("Personality mode", color = Color(0xFF60A5FA), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text(
+          "আপনি ভয়েসেও বলতে পারেন \"switch to boss mode\", \"care mode\", \"extra caring\" বা \"friend mode\" — চলমান কথোপকথনের মেমোরি ঠিকই থাকবে।",
+          color = Color(0xFFB7C4E0),
+          fontSize = 12.sp,
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          OutlinedButton(onClick = {
-            val p = (pitch - 0.1f).coerceAtLeast(Store.MIN_VOICE_PITCH)
-            pitch = p; Store.setVoicePitch(ctx, p); RiyaVoiceManager.setVoicePitch(p)
-          }) { Text("Lower", color = Color.White, fontSize = 11.sp) }
-          OutlinedButton(onClick = {
-            pitch = 1.0f; Store.setVoicePitch(ctx, 1.0f); RiyaVoiceManager.setVoicePitch(1.0f)
-          }) { Text("Reset", color = CYBER_CYAN, fontSize = 11.sp) }
-          OutlinedButton(onClick = {
-            val p = (pitch + 0.1f).coerceAtMost(Store.MAX_VOICE_PITCH)
-            pitch = p; Store.setVoicePitch(ctx, p); RiyaVoiceManager.setVoicePitch(p)
-          }) { Text("Higher", color = Color.White, fontSize = 11.sp) }
-          Spacer(Modifier.weight(1f))
-          Button(
-            onClick = {
-              RiyaVoiceManager.initialize(ctx)
-              RiyaVoiceManager.speakUrgent(ctx, "বস, এখন আমার কণ্ঠস্বর ও পিচ কেমন শোনাচ্ছে?")
-            },
-            colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN),
+        LxrPersonalityMode.entries.forEach { mode ->
+          val active = selectedMode == mode
+          Row(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .testTag("personality_mode_${mode.id}")
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (active) Color(0xFF102A49) else Color.Transparent)
+                .border(
+                  1.dp,
+                  if (active) CYBER_CYAN.copy(alpha = 0.45f) else Color.Transparent,
+                  RoundedCornerShape(12.dp),
+                )
+                .clickable {
+                  selectedMode = mode
+                  Store.setPersonalityMode(ctx, mode)
+                }
+                .padding(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
-            Icon(Icons.Filled.RecordVoiceOver, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("টেস্ট", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            Column(Modifier.weight(1f)) {
+              Text(
+                "${mode.titleEn} • ${mode.titleBn}",
+                color = if (active) CYBER_CYAN else Color.White,
+                fontWeight = FontWeight.Bold,
+                fontSize = 14.sp,
+              )
+              Text(mode.subtitleBn, color = Color(0xFFB7C4E0), fontSize = 11.sp)
+            }
+            if (active) Icon(Icons.Filled.Check, contentDescription = null, tint = CYBER_CYAN)
           }
         }
       }
     }
 
+    // Sleep & 5-Sample Wake Trainer
     item {
       Column(
-        modifier = Modifier.fillMaxWidth().background(CYBER_CARD, RoundedCornerShape(16.dp)).padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .background(CYBER_CARD, RoundedCornerShape(16.dp))
+            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Column(Modifier.weight(1f)) {
-            Text("ঘুম মোড (Sleep LxR / Hey LxR)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(if (sleeping) "এখন ঘুমাচ্ছে — Hey LxR বললে জাগবে" else "এখন জাগ্রত", color = CYBER_AMBER, fontSize = 11.sp)
-          }
-          Switch(checked = sleeping, onCheckedChange = { sleeping = it; Store.setSleeping(ctx, it) })
-        }
-        Text("ওয়েক-ওয়ার্ড ট্রেনিং স্যাম্পল: $wakeSampleCount/${LxrWakePhraseTrainer.TARGET_SAMPLES}", color = CYBER_CYAN, fontSize = 12.sp)
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          WakeSensitivity.entries.forEach { s ->
-            FilterChip(
-              selected = wakeSens == s,
-              onClick = { wakeSens = s; Store.setWakeSensitivity(ctx, s) },
-              label = { Text(s.labelBn.take(8), fontSize = 10.sp) },
-            )
-          }
-        }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+          if (sleeping) "অবস্থা: Sleep Mode (\"Hey LxR\" বললেই জাগবে)"
+          else "অবস্থা: Active Awake Mode",
+          color = if (sleeping) CYBER_AMBER else CYBER_GREEN,
+          fontWeight = FontWeight.Bold,
+          fontSize = 14.sp,
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           Button(
             onClick = {
-              wakeSampleCount = LxrWakePhraseTrainer.recordSignatureSample(ctx, "Hey LxR", 0.72f)
-              Toast.makeText(ctx, "ওয়েক স্যাম্পল $wakeSampleCount/${LxrWakePhraseTrainer.TARGET_SAMPLES} সংরক্ষিত ✓", Toast.LENGTH_SHORT).show()
+              sleeping = !sleeping
+              Store.setSleeping(ctx, sleeping)
             },
-            colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN),
-            modifier = Modifier.weight(1f).testTag("wake_record_sample_btn"),
+            modifier = Modifier.weight(1f).height(48.dp).testTag("sleep_toggle_btn"),
+            colors = ButtonDefaults.buttonColors(containerColor = if (sleeping) CYBER_GREEN else CYBER_PURPLE),
           ) {
-            Text("স্যাম্পল রেকর্ড", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Icon(
+              if (sleeping) Icons.Filled.WbSunny else Icons.Filled.Nightlight,
+              contentDescription = null,
+              tint = if (sleeping) Color.Black else Color.White,
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+              if (sleeping) "Hey LxR (Wake)" else "Sleep LxR",
+              color = if (sleeping) Color.Black else Color.White,
+              fontWeight = FontWeight.Bold,
+            )
           }
           OutlinedButton(
             onClick = {
-              LxrWakePhraseTrainer.clearSamples(ctx)
-              wakeSampleCount = 0
+              wakeSamples = LxrUtilitiesRepository.recordWakeSample(ctx, "Hey LxR", 0.68f)
+              Toast.makeText(ctx, "ওয়েক স্যাম্পল রেকর্ড হয়েছে (${wakeSamples.size}/5)", Toast.LENGTH_SHORT).show()
             },
-            modifier = Modifier.weight(1f),
+            modifier = Modifier.weight(1f).height(48.dp).testTag("wake_trainer_sample_btn"),
           ) {
-            Text("রিসেট", color = CYBER_RED, fontSize = 12.sp)
+            Icon(Icons.Filled.RecordVoiceOver, contentDescription = null, tint = CYBER_CYAN)
+            Spacer(Modifier.width(4.dp))
+            Text("ট্রেনিং স্যাম্পল (${wakeSamples.size}/5)", color = CYBER_CYAN, fontSize = 12.sp)
+          }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          WakeSensitivity.entries.forEach { s ->
+            FilterChip(
+              selected = sensitivity == s,
+              onClick = {
+                sensitivity = s
+                Store.setWakeSensitivity(ctx, s)
+              },
+              label = { Text(s.labelBn, fontSize = 12.sp) },
+              colors =
+                FilterChipDefaults.filterChipColors(
+                  selectedContainerColor = CYBER_CYAN,
+                  selectedLabelColor = Color.Black,
+                  labelColor = Color.White,
+                ),
+            )
           }
         }
       }
     }
 
+    // Profile Names
     item {
       Column(
-        modifier = Modifier.fillMaxWidth().background(CYBER_CARD, RoundedCornerShape(16.dp)).padding(14.dp),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .background(CYBER_CARD, RoundedCornerShape(16.dp))
+            .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text("বস ও এল এক্স আর প্রোফাইল", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("নাম ও ব্র্যান্ড কাস্টমাইজেশন", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         OutlinedTextField(
           value = ownerName,
-          onValueChange = { ownerName = it },
-          label = { Text("বসের প্রদর্শন নাম") },
-          colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
-          modifier = Modifier.fillMaxWidth(),
+          onValueChange = {
+            ownerName = it
+            Store.setOwnerDisplayName(ctx, it)
+          },
+          label = { Text("তোমার ডাকনাম (ডিফল্ট: বস)", color = Color(0xFFB7C4E0)) },
+          modifier = Modifier.fillMaxWidth().testTag("owner_name_input"),
+          singleLine = true,
+          colors =
+            OutlinedTextFieldDefaults.colors(
+              focusedTextColor = Color.White,
+              unfocusedTextColor = Color.White,
+              focusedBorderColor = CYBER_CYAN,
+              unfocusedBorderColor = Color(0xFF475073),
+            ),
         )
         OutlinedTextField(
           value = aiName,
-          onValueChange = { aiName = it },
-          label = { Text("অ্যাসিস্ট্যান্ট স্পোকেন নাম (ডিফল্ট LxR)") },
-          colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
+          onValueChange = {
+            aiName = it
+            Store.setAiSpokenName(ctx, it)
+          },
+          label = { Text("এআই-এর নাম (ডিফল্ট: LxR)", color = Color(0xFFB7C4E0)) },
           modifier = Modifier.fillMaxWidth(),
+          singleLine = true,
+          colors =
+            OutlinedTextFieldDefaults.colors(
+              focusedTextColor = Color.White,
+              unfocusedTextColor = Color.White,
+              focusedBorderColor = CYBER_CYAN,
+              unfocusedBorderColor = Color(0xFF475073),
+            ),
         )
         OutlinedTextField(
-          value = countryCode,
-          onValueChange = { countryCode = it },
-          label = { Text("ডিফল্ট কান্ট্রি কোড (যেমন 880)") },
-          colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
-          modifier = Modifier.fillMaxWidth(),
-        )
-        Row(verticalAlignment = Alignment.CenterVertically) {
-          Text("নতুন মেসেজে ভয়েস ঘোষণা", color = Color.White, modifier = Modifier.weight(1f), fontSize = 13.sp)
-          Switch(checked = notifyArrival, onCheckedChange = { notifyArrival = it; Store.setNotifyOnIncomingMsg(ctx, it) })
-        }
-        Button(
-          onClick = {
-            Store.setOwnerDisplayName(ctx, ownerName)
-            Store.setAiSpokenName(ctx, aiName)
-            Store.setBdCountryCode(ctx, countryCode)
-            Toast.makeText(ctx, "প্রোফাইল সেভ হয়েছে ✓", Toast.LENGTH_SHORT).show()
+          value = appLabel,
+          onValueChange = {
+            appLabel = it
+            Store.setAppBrandName(ctx, it)
           },
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN),
-          modifier = Modifier.fillMaxWidth().height(46.dp).testTag("save_profile_btn"),
-        ) {
-          Text("সেভ করুন", color = Color.Black, fontWeight = FontWeight.Bold)
-        }
-        Row(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .background(Color(0xFF140D2C), RoundedCornerShape(10.dp))
-              .border(1.dp, CYBER_AMBER.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
-              .padding(10.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Icon(Icons.Filled.Lock, contentDescription = "Locked Creator", tint = CYBER_AMBER, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(8.dp))
-          Text("Creator (স্থায়ী): ${Store.CREATOR_LOCKED_NAME}", color = CYBER_AMBER, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        }
+          label = { Text("অ্যাপ হেডার লেবেল (ডিফল্ট: LXR--AI)", color = Color(0xFFB7C4E0)) },
+          modifier = Modifier.fillMaxWidth(),
+          singleLine = true,
+          colors =
+            OutlinedTextFieldDefaults.colors(
+              focusedTextColor = Color.White,
+              unfocusedTextColor = Color.White,
+              focusedBorderColor = CYBER_CYAN,
+              unfocusedBorderColor = Color(0xFF475073),
+            ),
+        )
       }
     }
   }

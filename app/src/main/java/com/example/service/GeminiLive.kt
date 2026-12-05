@@ -777,7 +777,15 @@ class GeminiLive(private val ctx: Context) {
       {"name":"query_public_api","description":"৫১-ক্যাটাগরি Public API Brain Registry থেকে Free API Priority ব্যবহার করে আবহাওয়া, কারেন্সি FX, ডিকশনারি, দেশ/জিও, বই/কুরআন, অ্যানিমে, Wikipedia, GitHub ইত্যাদি রিয়েল-টাইম তথ্য আনো।","parameters":{"type":"OBJECT","properties":{"query":{"type":"STRING","description":"তথ্য বা প্রশ্ন"},"category":{"type":"STRING","description":"ঐচ্ছিক ক্যাটাগরি ID (যেমন weather, currency_exchange, dictionaries, books, open_source)"}},"required":["query"]}},
       {"name":"organize_downloads_files","description":"Download ফোল্ডারের ছড়ানো PDF ও অন্যান্য ফাইল নিরাপদে LxR_Organized ফোল্ডারে সাজাও (কখনো ফাইল ওভাররাইট করে না, Scoped Storage সীমাবদ্ধতা থাকলে সৎভাবে BLOCKED জানায়)।","parameters":{"type":"OBJECT","properties":{"only_pdf":{"type":"BOOLEAN","description":"শুধু PDF ফাইল সাজাতে চাইলে true"},"dry_run":{"type":"BOOLEAN","description":"আগে ফাইল সরানো ছাড়া প্রিভিউ চাইলে true"}},"required":[]}},
       {"name":"analyze_youtube_url_seo","description":"YouTube ভিডিও লিংক বা টপিক বিশ্লেষণ করে Search Intent, Competitor Insights, Title/Keywords/Hashtags, Thumbnail Prompt, Chapters ও ০-১০০ SEO Quality Score তৈরি করো।","parameters":{"type":"OBJECT","properties":{"topic":{"type":"STRING","description":"ভিডিওর বিষয় বা শিরোনাম"},"video_url":{"type":"STRING","description":"YouTube ভিডিও URL বা ID (ঐচ্ছিক)"},"audience_goal":{"type":"STRING","description":"দর্শক লক্ষ্য (ঐচ্ছিক)"}},"required":[]}},
-      {"name":"search_github_open_source","description":"GitHub থেকে Kotlin/Compose ও ওপেন-সোর্স প্রজেক্ট ও লাইব্রেরি স্টার ও লাইসেন্সসহ খুঁজে আনো।","parameters":{"type":"OBJECT","properties":{"query":{"type":"STRING","description":"যে লাইব্রেরি বা ফিচার খুঁজতে হবে"},"language":{"type":"STRING","description":"প্রোগ্রামিং ভাষা, ডিফল্ট Kotlin"}},"required":["query"]}}
+      {"name":"search_github_open_source","description":"GitHub থেকে Kotlin/Compose ও ওপেন-সোর্স প্রজেক্ট ও লাইব্রেরি স্টার ও লাইসেন্সসহ খুঁজে আনো।","parameters":{"type":"OBJECT","properties":{"query":{"type":"STRING","description":"যে লাইব্রেরি বা ফিচার খুঁজতে হবে"},"language":{"type":"STRING","description":"প্রোগ্রামিং ভাষা, ডিফল্ট Kotlin"}},"required":["query"]}},
+      {"name":"switch_personality_mode","description":"LxR-এর ব্যক্তিত্ব মোড বদল করো (care, extra_caring, boss, friend) এবং চলমান মেমোরি বজায় রাখো।","parameters":{"type":"OBJECT","properties":{"mode":{"type":"STRING","enum":["care","extra_caring","boss","friend"]}},"required":["mode"]}},
+      {"name":"set_sleep_state","description":"LxR-কে ঘুমাতে পাঠাও (sleep=true) অথবা ঘুম থেকে জাগাও (sleep=false)।","parameters":{"type":"OBJECT","properties":{"sleeping":{"type":"BOOLEAN"}},"required":["sleeping"]}},
+      {"name":"manage_loan_tracker","description":"হাওলাতের হিসাব (কাকে দিয়েছি বা কার থেকে নিয়েছি, আংশিক পরিশোধ ও summary) পরিচালনা করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["add_gave","add_took","part_pay","summary"]},"person":{"type":"STRING"},"amount":{"type":"NUMBER"},"phone":{"type":"STRING"},"note":{"type":"STRING"}},"required":["action"]}},
+      {"name":"manage_mess_bazar","description":"মেসের বাজারের দৈনিক খরচ যোগ করো, কে কাকে কত দেবে হিসাব করো অথবা পিরিয়ড ক্লোজ করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["add","summary","close"]},"member":{"type":"STRING"},"amount":{"type":"NUMBER"},"item":{"type":"STRING"}},"required":["action"]}},
+      {"name":"manage_daily_briefing","description":"সকাল, দুপুর বা রাতের আবহাওয়াসহ দৈনিক ব্রিফিং তৈরি করো বা পুনরাবৃত্তিমূলক রিমাইন্ডার যোগ করো।","parameters":{"type":"OBJECT","properties":{"slot":{"type":"STRING","enum":["morning","noon","night"]},"reminder_title":{"type":"STRING"},"hour":{"type":"INTEGER"},"minute":{"type":"INTEGER"},"recurrence":{"type":"STRING","enum":["ONCE","DAILY","WEEKDAYS","WEEKLY"]}},"required":[]}},
+      {"name":"manage_clipboard","description":"ফোনের ক্লিপবোর্ড পড়ো বা নতুন টেক্সট কপি করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["read","copy"]},"text":{"type":"STRING"}},"required":["action"]}},
+      {"name":"control_visual_overlay","description":"Edge Glow বা Camera Pill ওভারলে চালু, বন্ধ বা ৫-৬ সেকেন্ড টেস্ট করো।","parameters":{"type":"OBJECT","properties":{"target":{"type":"STRING","enum":["edge_glow","camera_pill","all"]},"action":{"type":"STRING","enum":["enable","disable","test"]}},"required":["target","action"]}},
+      {"name":"check_root_access","description":"ফোনে রুট অ্যাক্সেস (su) চালু আছে কিনা রিড-অনলিভাবে যাচাই করো।","parameters":{"type":"OBJECT","properties":{}}}
     ]}]"""
 
   private val devCb =
@@ -901,11 +909,12 @@ class GeminiLive(private val ctx: Context) {
   fun updatePlaybackSpeed(speed: Float) {
     val clamped = speed.coerceIn(Store.MIN_VOICE_SPEED, Store.MAX_VOICE_SPEED)
     playbackSpeed = clamped
+    val pitch = Store.voicePitch(ctx)
     synchronized(trackLock) {
       val t = track
       if (t != null && t.state == AudioTrack.STATE_INITIALIZED) {
         try {
-          t.playbackParams = PlaybackParams().setSpeed(clamped).setPitch(1.0f)
+          t.playbackParams = PlaybackParams().setSpeed(clamped).setPitch(pitch)
         } catch (_: Throwable) {}
       }
     }
@@ -2331,12 +2340,14 @@ class GeminiLive(private val ctx: Context) {
         * স্ক্রিন সত্যিই লক থাকাকালে লক খুলে কাজ সম্পন্ন করে তথ্য জানানোর আগেই আবার স্ক্রিন রিলক করে তারপর চূড়ান্ত তথ্য দেবে।
       - SELF-DIAGNOSIS & SELF-REPAIR PERMISSION RULE: নিজের কোনো অনুমতি/সার্ভিসে (যার মধ্যে Device Admin ও Alarms & reminders আছে) সমস্যা বা ব্যর্থতা হলে প্রথমে `diagnose_and_fix_self(mode="diagnose")` দিয়ে কারণ বুঝে বসকে স্পষ্ট বলো এবং বসের অনুমতি নিয়ে `diagnose_and_fix_self(mode="fix", issue_key=...)` দিয়ে সমাধান করো।
 
+      ${RiyaPersona.buildPersonalityDirectiveBn(Store.personalityMode(ctx), Store.ownerDisplayName(ctx), Store.personalProfileBio(ctx))}
+
       ${RiyaPersona.DIRECTIVES_V2}
 
       ${RiyaPersona.TEXT}
 
       [RUNTIME MEMORY & CLOCK]
-      - Time: $now | Current Screen: [$screenContext]
+      - Time: $now | Current Screen: [$screenContext] | Code Model: ${Store.customCodeModelName(ctx)}
       - ৬ মাসের স্মৃতি (১৮০ দিন): পুরনো কোনো কথা/সূত্র/তারিখ নিয়ে প্রশ্ন করলে অনুমান না করে `search_memory` টুল চালাবে; আর মুছতে বললে `delete_memory_entry` চালাবে।
       ${Store.build180DayDigest(ctx, 2200)}
       [HISTORICAL MEMORY ONLY — DO NOT REPEAT OR RE-SPEAK PREVIOUS REPLIES ALOUD]
@@ -2357,7 +2368,8 @@ class GeminiLive(private val ctx: Context) {
         )
     genConfig.put("speechConfig", speechConfig)
     if (!thinkingConfigCompatFallback && activeProfile.supportsMinimalThinking) {
-      genConfig.put("thinkingConfig", JSONObject().put("thinkingLevel", "MINIMAL"))
+      val level = if (Store.thinkingModeEnabled(ctx)) "MEDIUM" else "MINIMAL"
+      genConfig.put("thinkingConfig", JSONObject().put("thinkingLevel", level))
     }
     s.put("generationConfig", genConfig)
 
@@ -2693,10 +2705,27 @@ class GeminiLive(private val ctx: Context) {
           currentTurnEntry = null
           val pureWake = !RiyaState.micMuted.value && u.isNotEmpty() && LxrFloatingOverlayManager.isPureWakeCall(u) && !hadCommandOrToolThisTurn
           if (pureWake) {
+            if (Store.isSleeping(ctx)) {
+              Store.setSleeping(ctx, false)
+              RiyaState.addLog("☀️ স্লিপ মোড থেকে জেগে উঠেছি বস!")
+            }
             LxrFloatingOverlayManager.showForWakeOrMic(ctx)
             if (p.isBlank() && !activeTurnProducedVoiceReply && LxrFloatingOverlayManager.canTriggerWakeGreetingNow()) {
               RiyaVoiceManager.speakUrgent(ctx, LxrFloatingOverlayManager.ORB_WAKE_GREETING_BN)
             }
+          }
+          val lowU = u.lowercase()
+          when {
+            lowU.contains("sleep lxr") || lowU.contains("ঘুমাও lxr") -> Store.setSleeping(ctx, true)
+            lowU.contains("hey lxr") || lowU.contains("জাগো lxr") -> Store.setSleeping(ctx, false)
+            lowU.contains("boss mode") || lowU.contains("বস মোড") ->
+              Store.setPersonalityMode(ctx, com.example.data.LxrPersonalityMode.BOSS)
+            lowU.contains("extra caring") ->
+              Store.setPersonalityMode(ctx, com.example.data.LxrPersonalityMode.EXTRA_CARING)
+            lowU.contains("care mode") || lowU.contains("কেয়ার মোড") ->
+              Store.setPersonalityMode(ctx, com.example.data.LxrPersonalityMode.CARE)
+            lowU.contains("friend mode") || lowU.contains("ফ্রেন্ড মোড") ->
+              Store.setPersonalityMode(ctx, com.example.data.LxrPersonalityMode.FRIEND)
           }
           if (u.isNotEmpty()) {
             if (!LxrSpeechTranscriptSanitizer.isAmbiguousNoiseFragment(u)) {
@@ -3638,6 +3667,110 @@ class GeminiLive(private val ctx: Context) {
             onFailure = { e -> "GitHub সার্চ ব্যর্থ: ${e.message ?: "নেটওয়ার্ক ত্রুটি"}" },
           )
         }
+        "switch_personality_mode" -> {
+          val targetMode = com.example.data.LxrPersonalityMode.fromId(a.optString("mode"))
+          Store.setPersonalityMode(ctx, targetMode)
+          "হয়েছে বস! এখন আমি ${targetMode.titleBn} মোডে আছি — আগের মেমোরি ও কথোপকথন সব মনে রেখেই উত্তর দেবো।"
+        }
+        "set_sleep_state" -> {
+          val sleeping = a.optBoolean("sleeping", true)
+          Store.setSleeping(ctx, sleeping)
+          if (sleeping) "ঠিক আছে বস, আমি স্লিপ মোডে গেলাম। আবার ডাকলেই জেগে উঠব!"
+          else "উঠে গেছি বস! বলো কী সাহায্য করতে পারি?"
+        }
+        "manage_loan_tracker" -> {
+          val act = a.optString("action").lowercase()
+          val person = a.optString("person").trim()
+          val amt = a.optDouble("amount", 0.0)
+          val phone = a.optString("phone").trim()
+          val note = a.optString("note").trim()
+          when (act) {
+            "add_gave" -> {
+              val rec = LxrUtilitiesRepository.addLoan(ctx, person, LoanDirection.GAVE, amt, phone = phone, note = note)
+              "হিসাব যুক্ত হয়েছে বস: ${rec.person}-কে ${LxrUtilitiesRepository.formatTaka(rec.amountTaka)} টাকা দিয়েছ। ${LxrUtilitiesRepository.getLoanSummaryBn(ctx)}"
+            }
+            "add_took" -> {
+              val rec = LxrUtilitiesRepository.addLoan(ctx, person, LoanDirection.TOOK, amt, phone = phone, note = note)
+              "হিসাব যুক্ত হয়েছে বস: ${rec.person}-এর কাছ থেকে ${LxrUtilitiesRepository.formatTaka(rec.amountTaka)} টাকা নিয়েছ। ${LxrUtilitiesRepository.getLoanSummaryBn(ctx)}"
+            }
+            "part_pay" -> {
+              val match = LxrUtilitiesRepository.loadLoans(ctx).firstOrNull { !it.isSettled && it.person.contains(person, ignoreCase = true) }
+              if (match == null) "বস, '$person' নামে কোনো বকেয়া হাওলাত খুঁজে পাওয়া যায়নি।"
+              else {
+                val updated = LxrUtilitiesRepository.recordLoanPartPayment(ctx, match.id, amt)
+                "হিসাব আপডেট হয়েছে বস! ${updated?.person}: বাকি ${LxrUtilitiesRepository.formatTaka(updated?.remainingTaka ?: 0.0)} টাকা।"
+              }
+            }
+            else -> LxrUtilitiesRepository.getLoanSummaryBn(ctx)
+          }
+        }
+        "manage_mess_bazar" -> {
+          val act = a.optString("action").lowercase()
+          when (act) {
+            "add" -> {
+              val member = a.optString("member").ifBlank { Store.ownerDisplayName(ctx) }
+              val amt = a.optDouble("amount", 0.0)
+              val item = a.optString("item").ifBlank { "বাজার" }
+              LxrUtilitiesRepository.addMessExpense(ctx, member, item, amt)
+              "মেসের বাজার যুক্ত হয়েছে: $member — $item (${LxrUtilitiesRepository.formatTaka(amt)} টাকা)।"
+            }
+            "close" -> LxrUtilitiesRepository.closeAndSettleMessPeriod(ctx)
+            else -> LxrUtilitiesRepository.formatMessSummaryShareText(LxrUtilitiesRepository.loadMessExpenses(ctx))
+          }
+        }
+        "manage_daily_briefing" -> {
+          val title = a.optString("reminder_title").trim()
+          if (title.isNotBlank()) {
+            val h = a.optInt("hour", 7).coerceIn(0, 23)
+            val m = a.optInt("minute", 0).coerceIn(0, 59)
+            val rule = RecurrenceRule.entries.firstOrNull { it.name.equals(a.optString("recurrence"), true) } ?: RecurrenceRule.DAILY
+            val added = LxrBriefingEngine.addRecurringReminder(ctx, title, h, m, rule)
+            "রিমাইন্ডার সেট হয়েছে বস: ${added.title} (${added.hour}:${added.minute.toString().padStart(2, '0')} • ${added.recurrence.labelBn})।"
+          } else {
+            val slot = when (a.optString("slot").lowercase()) {
+              "noon" -> BriefingSlot.NOON
+              "night" -> BriefingSlot.NIGHT
+              else -> BriefingSlot.MORNING
+            }
+            LxrBriefingEngine.generateDailyBriefingBn(ctx, slot, includeLiveWeather = true)
+          }
+        }
+        "manage_clipboard" -> {
+          if (a.optString("action").equals("copy", true)) {
+            val txt = a.optString("text")
+            if (LxrUtilitiesRepository.copyToClipboard(ctx, "LXR--AI", txt)) "ক্লিপবোর্ডে কপি করা হয়েছে বস।" else "ক্লিপবোর্ড অ্যাক্সেস ব্যর্থ হয়েছে বস।"
+          } else {
+            val txt = LxrUtilitiesRepository.getClipboardText(ctx)
+            if (txt.isBlank()) "ক্লিপবোর্ড এখন খালি আছে বস।" else "ক্লিপবোর্ডে আছে: $txt"
+          }
+        }
+        "control_visual_overlay" -> {
+          val tgt = a.optString("target").lowercase()
+          val act = a.optString("action").lowercase()
+          when {
+            act == "test" && tgt == "edge_glow" -> {
+              LxrEdgeGlowAndPillOverlay.testEdgeGlowForSeconds(ctx, 5)
+              "Edge Glow ৫ সেকেন্ডের জন্য টেস্ট করা হচ্ছে বস।"
+            }
+            act == "test" && tgt == "camera_pill" -> {
+              LxrEdgeGlowAndPillOverlay.testPillForSeconds(ctx, 6)
+              "Camera Pill ৬ সেকেন্ডের জন্য টেস্ট করা হচ্ছে বস।"
+            }
+            else -> {
+              if (tgt == "edge_glow" || tgt == "all") {
+                val cfg = Store.edgeGlowConfig(ctx).copy(enabled = act == "enable")
+                Store.setEdgeGlowConfig(ctx, cfg)
+              }
+              if (tgt == "camera_pill" || tgt == "all") {
+                val cfg = Store.cameraPillConfig(ctx).copy(enabled = act == "enable")
+                Store.setCameraPillConfig(ctx, cfg)
+              }
+              LxrEdgeGlowAndPillOverlay.updateLiveOverlays(ctx)
+              "ভিজ্যুয়াল ওভারলে সেটিংস আপডেট হয়েছে বস।"
+            }
+          }
+        }
+        "check_root_access" -> LxrUtilitiesRepository.checkRootAccessReadOnly().detailBn
         else -> "unknown tool"
       }
     } catch (e: Exception) {
@@ -4645,7 +4778,8 @@ class GeminiLive(private val ctx: Context) {
             it.setVolume(AudioTrack.getMaxVolume())
           } catch (_: Throwable) {}
           try {
-            it.playbackParams = PlaybackParams().setSpeed(playbackSpeed).setPitch(1.0f)
+            val pitch = Store.voicePitch(ctx)
+            it.playbackParams = PlaybackParams().setSpeed(playbackSpeed).setPitch(pitch)
           } catch (_: Throwable) {}
           try {
             it.play()

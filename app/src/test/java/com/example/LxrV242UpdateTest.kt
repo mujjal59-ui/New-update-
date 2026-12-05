@@ -55,8 +55,8 @@ class LxrV242UpdateTest {
 
   @Test
   fun versionCode60AndVersionName242_andZeroReaAiStringsAnywhere() {
-    assertEquals(69, BuildConfig.VERSION_CODE)
-    assertEquals("2.51.0", BuildConfig.VERSION_NAME)
+    assertEquals(70, BuildConfig.VERSION_CODE)
+    assertEquals("2.52.0", BuildConfig.VERSION_NAME)
 
     val allPersonaStrings =
       listOf(
@@ -178,8 +178,8 @@ class LxrV242UpdateTest {
     composeTestRule.onNodeWithTag("menu_ar_wa").assertDoesNotExist()
     composeTestRule.onNodeWithTag("menu_advanced_network").assertDoesNotExist()
     composeTestRule.onNodeWithTag("menu_about").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("About LXR--AI").assertIsDisplayed()
-    composeTestRule.onNodeWithText("ডেভেলপার ও ভার্সন তথ্য").assertIsDisplayed()
+    composeTestRule.onNodeWithText("About LXR--AI (A to Z)").assertIsDisplayed()
+    composeTestRule.onNodeWithText("ডেভেলপার ও সম্পূর্ণ A-to-Z সক্ষমতা").assertIsDisplayed()
     composeTestRule.onNodeWithTag("menu_about").performClick()
     assertEquals("about", navigated)
   }

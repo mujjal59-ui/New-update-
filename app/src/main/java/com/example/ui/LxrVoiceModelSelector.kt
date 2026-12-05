@@ -37,6 +37,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -191,8 +192,16 @@ fun LxrVoiceModelPopupDialog(
   activeModelId: String,
   onSelectModel: (LiveVoiceModelOption) -> Unit,
   onDismiss: () -> Unit,
+  thinkingModeEnabled: Boolean = false,
+  onToggleThinkingMode: ((Boolean) -> Unit)? = null,
 ) {
+  val ctx = androidx.compose.ui.platform.LocalContext.current
   val selectedOption = remember(activeModelId) { Store.liveVoiceModelById(activeModelId) }
+  var localThinking by androidx.compose.runtime.remember(thinkingModeEnabled) {
+    androidx.compose.runtime.mutableStateOf(
+      thinkingModeEnabled || Store.thinkingModeEnabled(ctx)
+    )
+  }
   val inf = rememberInfiniteTransition(label = "voice_model_dialog_glow")
   val borderGlow by inf.animateFloat(
     initialValue = 0.45f,
@@ -209,10 +218,10 @@ fun LxrVoiceModelPopupDialog(
           .fillMaxWidth()
           .widthIn(max = 380.dp)
           .testTag("voice_model_dialog")
-          .shadow(22.dp, dialogShape, spotColor = Color(0xFF7C3AED))
+          .shadow(22.dp, dialogShape, spotColor = Color(0xFF00B8FF))
           .clip(dialogShape)
           .background(
-            Brush.verticalGradient(listOf(Color(0xFF1F1D26), Color(0xFF16141D))),
+            Brush.verticalGradient(listOf(Color(0xFF0B1C38), Color(0xFF071226))),
             dialogShape,
           )
           .border(
@@ -220,28 +229,28 @@ fun LxrVoiceModelPopupDialog(
             brush =
               Brush.linearGradient(
                 listOf(
+                  Color(0xFF00E5FF).copy(alpha = borderGlow * 0.85f),
                   Color(0xFF8B5CF6).copy(alpha = borderGlow),
-                  Color(0xFF00F0FF).copy(alpha = borderGlow * 0.72f),
-                  Color(0xFF8B5CF6).copy(alpha = borderGlow),
+                  Color(0xFF00E5FF).copy(alpha = borderGlow * 0.72f),
                 )
               ),
             shape = dialogShape,
           )
-          .padding(horizontal = 24.dp, vertical = 22.dp),
+          .padding(horizontal = 20.dp, vertical = 20.dp),
     ) {
       Text(
-        text = "Voice model",
-        color = Color(0xFFF3F4F6),
-        fontSize = 23.sp,
+        text = "Select Model",
+        color = Color(0xFF38BDF8),
+        fontSize = 20.sp,
         fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.Normal,
-        modifier = Modifier.padding(bottom = 14.dp),
+        fontWeight = FontWeight.SemiBold,
+        modifier = Modifier.padding(bottom = 12.dp),
       )
 
-      Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Store.ALL_VOICE_MODEL_OPTIONS.forEachIndexed { index, option ->
-          val isSelected = selectedOption.id == option.id
-          val rowShape = RoundedCornerShape(14.dp)
+          val isSelected = selectedOption.id == option.id && !localThinking
+          val rowShape = RoundedCornerShape(16.dp)
           val rowInteraction = remember { MutableInteractionSource() }
           val rowPressed by rowInteraction.collectIsPressedAsState()
           val rowScale by animateFloatAsState(
@@ -249,43 +258,152 @@ fun LxrVoiceModelPopupDialog(
             animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
             label = "vm_row_scale_$index",
           )
+          val displayHeadline =
+            when (option.id) {
+              "gemini_3_1_flash_live" -> "3.1 Flash Live"
+              "gemini_3_8_live" -> "3.8 Live"
+              else -> option.title
+            }
+          val subtitleLine =
+            when (option.id) {
+              "gemini_3_1_flash_live" -> "Default. Thinks a little • ${option.modelId}"
+              "gemini_3_8_live" -> "Fast voice • ${option.modelId}"
+              else -> "Stable voice • ${option.modelId}"
+            }
+          val badgeTint =
+            when (option.id) {
+              "gemini_3_1_flash_live" -> Color(0xFF38BDF8)
+              "gemini_3_8_live" -> Color(0xFFA78BFA)
+              else -> Color(0xFF34D399)
+            }
           Row(
             modifier =
               Modifier
                 .fillMaxWidth()
                 .scale(rowScale)
-                .heightIn(min = 52.dp)
+                .heightIn(min = 54.dp)
                 .testTag("voice_model_option_$index")
                 .clip(rowShape)
                 .background(
-                  if (isSelected) Color(0xFF7C3AED).copy(alpha = 0.16f) else Color.Transparent,
+                  if (isSelected) Color(0xFF15315B) else Color(0xFF0A172F),
                   rowShape,
                 )
-                .clickable(interactionSource = rowInteraction, indication = null) { onSelectModel(option) }
-                .padding(horizontal = 8.dp, vertical = 10.dp),
+                .border(
+                  1.dp,
+                  if (isSelected) badgeTint.copy(alpha = 0.7f) else Color(0xFF1D335B),
+                  rowShape,
+                )
+                .clickable(interactionSource = rowInteraction, indication = null) {
+                  localThinking = false
+                  Store.setThinkingModeEnabled(ctx, false)
+                  Store.setCustomLiveModelName(ctx, option.modelId)
+                  onSelectModel(option)
+                }
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Text(
-              text = option.title,
-              color = if (isSelected) Color.White else Color(0xFFE5E7EB),
-              fontSize = 16.5.sp,
-              lineHeight = 22.sp,
-              fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-              modifier = Modifier.weight(1f).padding(end = 12.dp),
-            )
+            Box(
+              modifier =
+                Modifier
+                  .size(34.dp)
+                  .clip(RoundedCornerShape(17.dp))
+                  .background(badgeTint.copy(alpha = 0.16f))
+                  .border(1.2.dp, badgeTint.copy(alpha = 0.75f), RoundedCornerShape(17.dp)),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text("✦", color = badgeTint, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            }
+            Spacer(Modifier.size(12.dp))
+            Column(Modifier.weight(1f).padding(end = 8.dp)) {
+              Text(
+                text = displayHeadline,
+                color = if (isSelected) Color(0xFF38BDF8) else Color.White,
+                fontSize = 16.sp,
+                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+              )
+              Text(
+                text = subtitleLine,
+                color = Color(0xFF9FB2D6),
+                fontSize = 11.5.sp,
+                lineHeight = 15.sp,
+              )
+            }
             if (isSelected) {
               Icon(
                 imageVector = Icons.Filled.Check,
                 contentDescription = "Selected",
-                tint = Color(0xFF8B5CF6),
-                modifier = Modifier.size(22.dp),
+                tint = Color(0xFF38BDF8),
+                modifier = Modifier.size(20.dp),
               )
             }
           }
         }
+
+        // 3.8 Thinking card matching screenshot (Deeper reasoning, async tools)
+        val thinkingShape = RoundedCornerShape(16.dp)
+        Row(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .heightIn(min = 54.dp)
+              .testTag("voice_model_thinking_option")
+              .clip(thinkingShape)
+              .background(if (localThinking) Color(0xFF113537) else Color(0xFF0A172F), thinkingShape)
+              .border(
+                1.dp,
+                if (localThinking) Color(0xFF34D399) else Color(0xFF1D335B),
+                thinkingShape,
+              )
+              .clickable {
+                val next = !localThinking
+                localThinking = next
+                Store.setThinkingModeEnabled(ctx, next)
+                if (next) {
+                  Store.setExtraCriticalModel(ctx, "gemini-3.8-flash")
+                  Store.setCustomCodeModelName(ctx, "gemini-3.8-flash")
+                }
+                onToggleThinkingMode?.invoke(next)
+              }
+              .padding(horizontal = 12.dp, vertical = 10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Box(
+            modifier =
+              Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(17.dp))
+                .background(Color(0xFF34D399).copy(alpha = 0.16f))
+                .border(1.2.dp, Color(0xFF34D399).copy(alpha = 0.78f), RoundedCornerShape(17.dp)),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text("✦", color = Color(0xFF34D399), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+          }
+          Spacer(Modifier.size(12.dp))
+          Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(
+              text = "3.8 Thinking",
+              color = if (localThinking) Color(0xFF34D399) else Color.White,
+              fontSize = 16.sp,
+              fontWeight = FontWeight.Bold,
+            )
+            Text(
+              text = "Deeper reasoning, async tools • gemini-3.8-flash",
+              color = Color(0xFF9FB2D6),
+              fontSize = 11.5.sp,
+            )
+          }
+          if (localThinking) {
+            Icon(
+              imageVector = Icons.Filled.Check,
+              contentDescription = "Selected Thinking",
+              tint = Color(0xFF34D399),
+              modifier = Modifier.size(20.dp),
+            )
+          }
+        }
       }
 
-      Spacer(Modifier.height(14.dp))
+      Spacer(Modifier.height(12.dp))
 
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -306,3 +424,4 @@ fun LxrVoiceModelPopupDialog(
     }
   }
 }
+

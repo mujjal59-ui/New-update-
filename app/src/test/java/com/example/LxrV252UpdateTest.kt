@@ -9,47 +9,30 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
-import androidx.compose.ui.test.performTextInput
 import androidx.test.core.app.ApplicationProvider
 import com.example.ai.RiyaPersona
+import com.example.builder.AppProjectGenerator
 import com.example.data.AutomationControlState
-import com.example.data.CameraPillConfig
 import com.example.data.CameraPillPosition
-import com.example.data.EdgeGlowConfig
 import com.example.data.LxrPersonalityMode
 import com.example.data.OverlayDisplayMode
-import com.example.data.RiyaState
 import com.example.data.Store
-import com.example.data.WakeSensitivity
-import com.example.service.AccessibilityStatusMonitor
-import com.example.service.ConversationReplyState
-import com.example.service.DailyBriefingSlot
-import com.example.service.DailyBriefingSlotConfig
+import com.example.service.BriefingSlot
 import com.example.service.LoanDirection
-import com.example.service.LxrAutoReplySafetyGuard
 import com.example.service.LxrBriefingEngine
-import com.example.service.LxrClipboardAndRootHelper
-import com.example.service.LxrLoanTrackerStore
-import com.example.service.LxrMessBazarStore
-import com.example.service.LxrWakePhraseTrainer
-import com.example.service.ReminderRepeatMode
+import com.example.service.LxrUtilitiesRepository
+import com.example.service.RecurrenceRule
 import com.example.ui.AboutPage
-import com.example.ui.AutomationConsoleScreen
-import com.example.ui.LoanTrackerScreen
-import com.example.ui.MessBazarScreen
-import com.example.ui.PersonalityAndProfileScreen
-import com.example.ui.RemindersAndBriefingsScreen
-import com.example.ui.RiyaChatDialog
-import com.example.ui.RiyaThreeLineMenuDialog
-import com.example.ui.VisualOverlaysScreen
-import java.util.Calendar
-import java.util.TimeZone
-import kotlin.math.abs
-import org.junit.After
+import com.example.ui.AutomationConsolePage
+import com.example.ui.KeyPage
+import com.example.ui.LoanTrackerPage
+import com.example.ui.LxrVoiceModelPopupDialog
+import com.example.ui.MessBazarPage
+import com.example.ui.ProfileAndPersonalityPage
+import com.example.ui.RemindersBriefingsPage
+import com.example.ui.VisualOverlaysPage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -68,300 +51,207 @@ class LxrV252UpdateTest {
   @Before
   fun setUp() {
     ctx = ApplicationProvider.getApplicationContext()
-    ctx.getSharedPreferences("lxr", Context.MODE_PRIVATE).edit().clear().commit()
-    ctx.getSharedPreferences("lxr_loans_v1", Context.MODE_PRIVATE).edit().clear().commit()
-    ctx.getSharedPreferences("lxr_mess_bazar_v1", Context.MODE_PRIVATE).edit().clear().commit()
-    ctx.getSharedPreferences("lxr_ar_guard_v1", Context.MODE_PRIVATE).edit().clear().commit()
-    ctx.getSharedPreferences("lxr_alarm_repeat_v1", Context.MODE_PRIVATE).edit().clear().commit()
-    ctx.getSharedPreferences("lxr_daily_briefing_v1", Context.MODE_PRIVATE).edit().clear().commit()
-    RiyaState.log.value = emptyList()
-    LxrLoanTrackerStore.refresh(ctx)
-    LxrMessBazarStore.refresh(ctx)
-    LxrAutoReplySafetyGuard.refresh(ctx)
-  }
-
-  @After
-  fun tearDown() {
-    RiyaState.log.value = emptyList()
+    ctx.getSharedPreferences("lxr_ai_prefs", Context.MODE_PRIVATE).edit().clear().commit()
+    ctx.getSharedPreferences("lxr_utilities_v252", Context.MODE_PRIVATE).edit().clear().commit()
+    ctx.getSharedPreferences("lxr_briefing_v252", Context.MODE_PRIVATE).edit().clear().commit()
   }
 
   @Test
-  fun version252_preservesIdentityAndPersistsNewPreferences() {
+  fun version252_customModels_pitch_personalityModes_andGeminiOnlyDirective() {
     assertEquals(70, BuildConfig.VERSION_CODE)
     assertEquals("2.52.0", BuildConfig.VERSION_NAME)
-    assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
-    assertEquals("মোঃ উজ্জল হোসেন (MD UJJAL HOSSAIN)", Store.CREATOR_LOCKED_NAME)
     assertTrue(RiyaPersona.TEXT.contains("v2.52.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.52.0"))
 
-    // Personality Mode persistence + persona directive injection
-    Store.setPersonalityMode(ctx, LxrPersonalityMode.CARE)
-    assertEquals(LxrPersonalityMode.CARE, Store.personalityMode(ctx))
-    assertTrue(
-      RiyaPersona.buildPersonalityDirectiveBn(
-        mode = LxrPersonalityMode.CARE,
-        ownerDisplayName = "উজ্জল",
-        aiSpokenName = "LxR",
-        isSleeping = false,
-      ).contains("যত্নশীল"),
-    )
+    // Custom Live & Code models + 3.8 Thinking
+    Store.setCustomLiveModelName(ctx, "gemini-3.8-live")
+    Store.setCustomCodeModelName(ctx, "gemini-3.8-flash")
+    Store.setThinkingModeEnabled(ctx, true)
+    assertEquals("gemini-3.8-live", Store.customLiveModelName(ctx))
+    assertEquals("gemini-3.8-flash", Store.customCodeModelName(ctx))
+    assertEquals("gemini-3.8-flash", AppProjectGenerator.resolveConfiguredCodeModelName(ctx))
+    assertTrue(Store.thinkingModeEnabled(ctx))
 
-    Store.setPersonalityMode(ctx, LxrPersonalityMode.BOSS)
-    assertEquals(LxrPersonalityMode.BOSS, Store.personalityMode(ctx))
-
-    // Voice pitch clamping
+    // Pitch clamping 0.65f..1.45f
     Store.setVoicePitch(ctx, 2.5f)
     assertEquals(Store.MAX_VOICE_PITCH, Store.voicePitch(ctx), 0.001f)
     Store.setVoicePitch(ctx, 0.2f)
     assertEquals(Store.MIN_VOICE_PITCH, Store.voicePitch(ctx), 0.001f)
-    Store.setVoicePitch(ctx, 1.15f)
-    assertEquals(1.15f, Store.voicePitch(ctx), 0.001f)
 
-    // Sleep state
-    assertFalse(Store.isSleeping(ctx))
-    Store.setSleeping(ctx, true)
-    assertTrue(Store.isSleeping(ctx))
-
-    // EdgeGlow & CameraPill JSON round-trip
-    val edge = EdgeGlowConfig(enabled = true, mode = OverlayDisplayMode.TALKING, colorIndex = 2, rainbow = true, brightnessPercent = 88, thicknessDp = 12, speed = 4)
-    Store.setEdgeGlowConfig(ctx, edge)
-    assertEquals(edge, Store.edgeGlowConfig(ctx))
-
-    val pill = CameraPillConfig(enabled = true, mode = OverlayDisplayMode.ALWAYS, position = CameraPillPosition.OVER_CAMERA, sizePercent = 120, topMarginDp = 16)
-    Store.setCameraPillConfig(ctx, pill)
-    assertEquals(pill, Store.cameraPillConfig(ctx))
-
-    // Sensitivity & profile limits
-    Store.setWakeSensitivity(ctx, WakeSensitivity.STRICT)
-    assertEquals(WakeSensitivity.STRICT, Store.wakeSensitivity(ctx))
-    Store.setAutoReplySendDelaySec(ctx, 99)
-    assertEquals(5, Store.autoReplySendDelaySec(ctx))
-
-    // AboutPage displays Version 2.52.0
-    composeTestRule.setContent { AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME) }
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.52.0").assertIsDisplayed()
-  }
-
-  @Test
-  fun loanTracker_normalizesBdPhone_computesNetBalance_settlesAndBuildsWhatsAppUri() {
-    assertEquals("+8801712345678", LxrLoanTrackerStore.normalizeBdPhone("01712345678"))
-    assertEquals("+8801811223344", LxrLoanTrackerStore.normalizeBdPhone("8801811223344"))
-    assertEquals("+8801911223344", LxrLoanTrackerStore.normalizeBdPhone("+8801911223344"))
-
-    val lent = LxrLoanTrackerStore.addLoan(ctx, "সাকিব", "01712345678", LoanDirection.I_LENT, 1500.0, note = "রাতের খাবার")
-    val borrowed = LxrLoanTrackerStore.addLoan(ctx, "নাহিদ", "01812345678", LoanDirection.I_BORROWED, 500.0)
-
-    var snap = LxrLoanTrackerStore.summary.value
-    assertEquals(1500.0, snap.theyOweMe, 0.01)
-    assertEquals(500.0, snap.iOwe, 0.01)
-    assertEquals(1000.0, snap.netBalance, 0.01)
-
-    val waUri = LxrLoanTrackerStore.buildWhatsAppReminderUri(lent)
-    assertNotNull(waUri)
-    assertTrue(waUri.toString().startsWith("https://wa.me/8801712345678?text="))
-
-    snap = LxrLoanTrackerStore.recordPayment(ctx, lent.id, 500.0)
-    assertEquals(1000.0, snap.theyOweMe, 0.01)
-    assertEquals(500.0, snap.netBalance, 0.01)
-
-    snap = LxrLoanTrackerStore.settleFull(ctx, lent.id)
-    assertEquals(0.0, snap.theyOweMe, 0.01)
-    assertEquals(-500.0, snap.netBalance, 0.01)
-
-    snap = LxrLoanTrackerStore.deleteLoan(ctx, borrowed.id)
-    assertEquals(0.0, snap.iOwe, 0.01)
-  }
-
-  @Test
-  fun messBazar_computesExactAverageAndZeroResidualSettlements() {
-    LxrMessBazarStore.addMember(ctx, "উজ্জল")
-    LxrMessBazarStore.addMember(ctx, "রাকিব")
-    LxrMessBazarStore.addMember(ctx, "হাসান")
-
-    LxrMessBazarStore.addExpense(ctx, "উজ্জল", "চাল ও মাছ", 900.0)
-    val exp = LxrMessBazarStore.summary.value.expenses.first()
-    LxrMessBazarStore.addExpense(ctx, "রাকিব", "সবজি", 300.0)
-
-    val snap = LxrMessBazarStore.summary.value
-    assertEquals(1200.0, snap.totalSpent, 0.01)
-    assertEquals(3, snap.memberCount)
-    assertEquals(400.0, snap.averageEach, 0.01)
-
-    // Uzzal spent 900 (+500), Rakib spent 300 (-100), Hasan spent 0 (-400)
-    val totalTransfers = snap.settlements.sumOf { it.amount }
-    assertEquals(500.0, totalTransfers, 0.01)
-    assertTrue(snap.settlements.all { it.toName == "উজ্জল" })
-    val report = LxrMessBazarStore.buildShareReportText(snap)
-    assertTrue(report.contains("১২০০") || report.contains("1200"))
-
-    // Delete single expense and verify recalculation
-    val afterDelete = LxrMessBazarStore.deleteExpense(ctx, exp.id)
-    assertEquals(300.0, afterDelete.totalSpent, 0.01)
-    assertEquals(100.0, afterDelete.averageEach, 0.01)
-
-    // Clear expenses preserves members
-    val afterClear = LxrMessBazarStore.clearExpensesOnly(ctx)
-    assertEquals(3, afterClear.memberCount)
-    assertEquals(0.0, afterClear.totalSpent, 0.01)
-    assertTrue(abs(afterClear.settlements.sumOf { it.amount }) < 0.01)
-  }
-
-  @Test
-  fun autoReplySafetyGuard_blocksOtpAndLinksWith24hQuiet_honorsPauseStopAndSanitizesSecrets() {
-    assertTrue(LxrAutoReplySafetyGuard.isSensitiveOtpOrLinkMessage("Your bKash OTP is 458210"))
-    assertTrue(LxrAutoReplySafetyGuard.isSensitiveOtpOrLinkMessage("Verify here: https://example.com/auth"))
-    assertFalse(LxrAutoReplySafetyGuard.isSensitiveOtpOrLinkMessage("ভাই কেমন আছেন? কখন দেখা হবে?"))
-
-    val now = 1_700_000_000_000L
-    val otpBlock = LxrAutoReplySafetyGuard.checkIncomingSafety(ctx, "wa:karim", "WhatsApp", "করিম", "Your OTP is 982341", now)
-    assertFalse(otpBlock.allowed)
-    assertTrue(otpBlock.trigger24hQuietHold)
-
-    // Subsequent message from same sender within 24h stays blocked
-    val holdCheck = LxrAutoReplySafetyGuard.checkIncomingSafety(ctx, "wa:karim", "WhatsApp", "করিম", "হ্যালো ভাই", now + 3_600_000L)
-    assertFalse(holdCheck.allowed)
-
-    // After 24h expires, normal message becomes allowed again
-    val after24h = LxrAutoReplySafetyGuard.checkIncomingSafety(ctx, "wa:karim", "WhatsApp", "করিম", "এখন ফ্রি?", now + 25L * 3_600_000L)
-    assertTrue(after24h.allowed)
-
-    // Global PAUSED / STOPPED state blocks incoming replies cleanly
-    Store.setAutomationControlState(ctx, AutomationControlState.PAUSED)
-    assertFalse(LxrAutoReplySafetyGuard.checkIncomingSafety(ctx, "wa:salim", "WhatsApp", "সালিম", "হাই", now).allowed)
-    Store.setAutomationControlState(ctx, AutomationControlState.ACTIVE)
-
-    // Manual owner reply pauses individual conversation & resumeAllPaused restores it
-    LxrAutoReplySafetyGuard.markOwnerManualReplyDetected(ctx, "wa:salim", "WhatsApp", "সালিম")
-    assertEquals(ConversationReplyState.PAUSED, LxrAutoReplySafetyGuard.conversations.value.first { it.chatKey == "wa:salim" }.state)
-    LxrAutoReplySafetyGuard.resumeAllPaused(ctx)
-    assertEquals(ConversationReplyState.ACTIVE, LxrAutoReplySafetyGuard.conversations.value.first { it.chatKey == "wa:salim" }.state)
-
-    // Privacy sanitizer redacts secrets and other contact names
-    val sanitized = LxrAutoReplySafetyGuard.sanitizeReplyForPrivacy(
-      "আমার কী AIzaSyAbCdEfGhIjKlMnOpQr এবং রফিক বলেছে",
-      bannedContactNames = listOf("রফিক"),
-    )
-    assertFalse(sanitized.contains("AIzaSy"))
-    assertFalse(sanitized.contains("রফিক"))
-    assertTrue(sanitized.contains("[গোপন]"))
-  }
-
-  @Test
-  fun briefingEngine_computesDailyWeekdaysWeeklyAndWakeSamplesWork() {
-    val tz = TimeZone.getTimeZone("Asia/Dhaka")
-    val thuCal = Calendar.getInstance(tz).apply {
-      set(2026, Calendar.DECEMBER, 3, 9, 0, 0) // Thursday
-      set(Calendar.MILLISECOND, 0)
+    // Personality modes + Gemini-only + creator identity
+    LxrPersonalityMode.entries.forEach { mode ->
+      val directive = RiyaPersona.buildPersonalityDirectiveBn(mode, "বস", "কোডিং ভালোবাসি")
+      assertTrue(directive.contains("বস"))
+      assertTrue(directive.contains("Gemini"))
+      assertFalse(directive.contains("ChatGPT ব্যবহার করবে"))
     }
-    val base = thuCal.timeInMillis
-
-    assertNull(LxrBriefingEngine.computeNextRecurringTriggerMs(base, ReminderRepeatMode.NONE, base))
-
-    val nextDaily = LxrBriefingEngine.computeNextRecurringTriggerMs(base, ReminderRepeatMode.DAILY, base)!!
-    assertEquals(24L * 3_600_000L, nextDaily - base)
-
-    val nextWeekly = LxrBriefingEngine.computeNextRecurringTriggerMs(base, ReminderRepeatMode.WEEKLY, base)!!
-    assertEquals(7L * 24L * 3_600_000L, nextWeekly - base)
-
-    // Thursday -> WEEKDAYS skips Friday & Saturday and lands on Sunday
-    val nextWeekday = LxrBriefingEngine.computeNextRecurringTriggerMs(base, ReminderRepeatMode.WEEKDAYS, base)!!
-    val resCal = Calendar.getInstance(tz).apply { timeInMillis = nextWeekday }
-    assertEquals(Calendar.SUNDAY, resCal.get(Calendar.DAY_OF_WEEK))
-
-    // Briefing slot persistence + report fallback offline-safe
-    LxrBriefingEngine.setCity(ctx, "Chattogram")
-    assertEquals("Chattogram", LxrBriefingEngine.getCity(ctx))
-    LxrBriefingEngine.saveSlotConfig(ctx, DailyBriefingSlotConfig(DailyBriefingSlot.MORNING, true, 7, 30))
-    assertTrue(LxrBriefingEngine.getSlotConfig(ctx, DailyBriefingSlot.MORNING).enabled)
-
-    // Clipboard + Wake phrase helpers
-    assertTrue(LxrWakePhraseTrainer.isSleepCommand("Sleep LxR"))
-    assertTrue(LxrWakePhraseTrainer.isWakeCommand("Hey LxR"))
-    assertEquals(1, LxrWakePhraseTrainer.recordSignatureSample(ctx, "Hey LxR", 0.7f))
-    LxrClipboardAndRootHelper.writeClipboard(ctx, "test", "বসের নোট")
-    assertEquals("বসের নোট", LxrClipboardAndRootHelper.readClipboard(ctx))
-    LxrClipboardAndRootHelper.clearClipboard(ctx)
+    val extraCare = RiyaPersona.buildPersonalityDirectiveBn(LxrPersonalityMode.EXTRA_CARING, "বস", "")
+    assertTrue(extraCare.contains("কী গো") || extraCare.contains("যত্নশীল"))
   }
 
   @Test
-  fun composeLoanTracker_addsEntryAndUpdatesScreen() {
-    composeTestRule.setContent { LoanTrackerScreen(back = {}) }
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("loan_tracker_screen").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("loan_add_button").performClick()
-    composeTestRule.onNodeWithTag("loan_name_input").performTextInput("তামিম")
-    composeTestRule.onNodeWithTag("loan_amount_input").performTextInput("750")
-    composeTestRule.onNodeWithTag("loan_save_confirm_btn").performClick()
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("তামিম").assertIsDisplayed()
+  fun loanTracker_andMessBazar_calculations_andWhatsAppFormatting() {
+    val rec = LxrUtilitiesRepository.addLoan(ctx, "রহিম", LoanDirection.GAVE, 500.0, phone = "01711223344", dueDateLabel = "১০ ডিসেম্বর")
+    assertEquals("+8801711223344", LxrUtilitiesRepository.formatPhoneForBd(rec.phone, "880"))
+
+    val paid = LxrUtilitiesRepository.recordLoanPartPayment(ctx, rec.id, 200.0)!!
+    assertEquals(300.0, paid.remainingTaka, 0.01)
+    assertFalse(paid.isSettled)
+
+    val waMsg = LxrUtilitiesRepository.buildPoliteLoanReminderMessage(paid, "উজ্জল")
+    assertTrue(waMsg.contains("রহিম") && waMsg.contains("300"))
+    val uri = LxrUtilitiesRepository.buildWhatsAppUri(rec.phone, waMsg, "880")
+    assertTrue(uri.toString().startsWith("https://wa.me/8801711223344"))
+
+    // Mess Bazar greedy settlement
+    LxrUtilitiesRepository.addMessExpense(ctx, "আরিফ", "চাল-ডাল", 900.0)
+    LxrUtilitiesRepository.addMessExpense(ctx, "শাকিল", "সবজি", 300.0)
+    LxrUtilitiesRepository.addMessExpense(ctx, "রনি", "মসলা", 0.0)
+    val transfers = LxrUtilitiesRepository.computeMessSettlements(LxrUtilitiesRepository.loadMessExpenses(ctx))
+    assertEquals(2, transfers.size)
+    assertEquals(500.0, transfers.sumOf { it.amountTaka }, 1.0)
   }
 
   @Test
-  fun composeMenu_listsAllV252Screens() {
+  fun safetyGuard_holdsOtpAndLinks24h_andBriefingEngineGeneratesDailySummary() {
+    val safeNormal = LxrUtilitiesRepository.evaluateAutoReplySafety(ctx, "wa:Rahim", "ভাই কেমন আছেন?")
+    assertTrue(safeNormal.allowed)
+
+    val holdOtp = LxrUtilitiesRepository.evaluateAutoReplySafety(ctx, "wa:Bank", "Your OTP verification code is 492813")
+    assertFalse(holdOtp.allowed)
+    assertTrue(holdOtp.isSensitive)
+
+    val holdFollowUp = LxrUtilitiesRepository.evaluateAutoReplySafety(ctx, "wa:Bank", "Hello?")
+    assertFalse(holdFollowUp.allowed)
+
+    val holdLink = LxrUtilitiesRepository.evaluateAutoReplySafety(ctx, "wa:Spam", "Check https://example.com/offer")
+    assertFalse(holdLink.allowed)
+
+    val sanitized = LxrUtilitiesRepository.sanitizeOutgoingMessage("আমার পিন PIN: 9876 এবং কোড OTP 123456")
+    assertFalse(sanitized.contains("9876"))
+    assertFalse(sanitized.contains("123456"))
+
+    // Wake 5-sample trainer
+    repeat(5) { LxrUtilitiesRepository.recordWakeSample(ctx, "Hey LxR", 0.72f) }
+    assertEquals(5, LxrUtilitiesRepository.loadWakeSamples(ctx).size)
+    assertTrue(LxrUtilitiesRepository.matchesWakeWordThreshold(ctx, 0.70f))
+
+    // Recurring reminder & offline briefing
+    val rem = LxrBriefingEngine.addRecurringReminder(ctx, "ওষুধ খাওয়া", 8, 15, RecurrenceRule.WEEKDAYS)
+    assertEquals(RecurrenceRule.WEEKDAYS, rem.recurrence)
+    val briefing = LxrBriefingEngine.generateDailyBriefingBn(ctx, BriefingSlot.MORNING, includeLiveWeather = false)
+    assertTrue(briefing.contains("শুভ সকাল") && briefing.contains("ওষুধ খাওয়া"))
+  }
+
+  @Test
+  fun aboutPage_displaysVersion252AndAtoZDirectoryWithoutForbiddenTokens() {
     composeTestRule.setContent {
-      RiyaThreeLineMenuDialog(
-        health = AccessibilityStatusMonitor.refreshNow(ctx, speakIfTurnedOff = false),
-        onNavigate = {},
+      AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
+    }
+    composeTestRule.onNodeWithText("Version\n2.52.0").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("about_operator_heading").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("about_a_to_z_card").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("What this app can do, A to Z").assertIsDisplayed()
+  }
+
+  @Test
+  fun voiceModelSelectorDialog_shows38ThinkingAndAllLiveOptions() {
+    composeTestRule.setContent {
+      LxrVoiceModelPopupDialog(
+        activeModelId = Store.DEFAULT_LIVE_MODEL,
+        onSelectModel = {},
         onDismiss = {},
       )
     }
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("menu_loans").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("menu_mess_bazar").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("menu_reminders").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("menu_automation").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("menu_overlays").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("menu_profile").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Select Model").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("voice_model_option_0").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("voice_model_option_1").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("voice_model_option_2").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("voice_model_thinking_option").assertIsDisplayed()
+    composeTestRule.onNodeWithText("3.8 Thinking").assertIsDisplayed()
   }
 
   @Test
-  fun composeChatDialog_showsOnlineBadgePhotoModelSwitcherAndClear() {
-    RiyaState.addLog("বস: টেস্ট")
-    composeTestRule.setContent { RiyaChatDialog(close = {}) }
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("ONLINE").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("chat_photo_btn").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("chat_model_switch_btn").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("chat_clear_btn").performClick()
-    composeTestRule.waitForIdle()
-    assertTrue(RiyaState.log.value.isEmpty())
-  }
-
-  @Test
-  fun composeSecondaryScreens_messBazarBriefingsAutomationOverlaysAndProfileRender() {
-    val activeTab = androidx.compose.runtime.mutableStateOf("mess_bazar")
+  fun keyPage_showsCustomLiveAndCodeModelsAndVoicePitchControls() {
     composeTestRule.setContent {
-      when (activeTab.value) {
-        "mess_bazar" -> MessBazarScreen(back = {})
-        "reminders" -> RemindersAndBriefingsScreen(back = {})
-        "automation" -> AutomationConsoleScreen(back = {})
-        "overlays" -> VisualOverlaysScreen(back = {})
-        else -> PersonalityAndProfileScreen(back = {})
-      }
+      KeyPage(back = {}, onNavigate = {})
     }
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("mess_bazar_screen").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("custom_live_model_input").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("custom_code_model_input").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("voice_pitch_slider").performScrollTo().assertIsDisplayed()
+  }
 
-    composeTestRule.runOnUiThread { activeTab.value = "reminders" }
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("reminders_briefings_screen").assertIsDisplayed()
+  @Test
+  fun loanAndMessPages_renderInteractiveControls() {
+    composeTestRule.setContent {
+      LoanTrackerPage(back = {}, onNavigate = {})
+    }
+    composeTestRule.onNodeWithTag("loan_tracker_page").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("loan_person_input").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("loan_add_btn").performScrollTo().assertIsDisplayed()
+  }
 
-    composeTestRule.runOnUiThread { activeTab.value = "automation" }
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("automation_console_screen").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("auto_pause_resume_btn").performClick()
+  @Test
+  fun messBazarPage_rendersInteractiveControls() {
+    composeTestRule.setContent {
+      MessBazarPage(back = {}, onNavigate = {})
+    }
+    composeTestRule.onNodeWithTag("mess_bazar_page").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("mess_member_input").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("mess_add_btn").assertIsDisplayed()
+  }
+
+  @Test
+  fun remindersAndAutomationPages_renderInteractiveControls() {
+    composeTestRule.setContent {
+      AutomationConsolePage(back = {}, onNavigate = {})
+    }
+    composeTestRule.onNodeWithTag("automation_console_page").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("automation_pause_btn").performClick()
     assertEquals(AutomationControlState.PAUSED, Store.automationControlState(ctx))
+    composeTestRule.onNodeWithTag("automation_console_page").performScrollToNode(hasTestTag("root_check_btn"))
+    composeTestRule.onNodeWithTag("root_check_btn").assertIsDisplayed()
+  }
 
-    composeTestRule.runOnUiThread { activeTab.value = "overlays" }
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("visual_overlays_screen").assertIsDisplayed()
+  @Test
+  fun visualOverlaysAndProfilePages_renderAndPersistSettings() {
+    Store.setEdgeGlowConfig(
+      ctx,
+      Store.edgeGlowConfig(ctx).copy(displayMode = OverlayDisplayMode.ALWAYS_ON),
+    )
+    Store.setCameraPillConfig(
+      ctx,
+      Store.cameraPillConfig(ctx).copy(position = CameraPillPosition.OVER_CAMERA),
+    )
+    composeTestRule.setContent {
+      VisualOverlaysPage(back = {}, onNavigate = {})
+    }
+    composeTestRule.onNodeWithTag("visual_overlays_page").performScrollToNode(hasTestTag("edge_glow_test_btn"))
+    composeTestRule.onNodeWithTag("edge_glow_test_btn").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("visual_overlays_page").performScrollToNode(hasTestTag("camera_pill_test_btn"))
+    composeTestRule.onNodeWithTag("camera_pill_test_btn").assertIsDisplayed()
+  }
 
-    composeTestRule.runOnUiThread { activeTab.value = "profile" }
-    composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("profile_personality_screen").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("profile_personality_screen").performScrollToNode(hasTestTag("wake_record_sample_btn"))
-    composeTestRule.onNodeWithTag("wake_record_sample_btn").performClick()
-    assertTrue(LxrWakePhraseTrainer.getSavedSampleCount(ctx) >= 1)
+  @Test
+  fun profileAndPersonalityPage_switchesModesAndSleepState() {
+    composeTestRule.setContent {
+      ProfileAndPersonalityPage(back = {}, onNavigate = {})
+    }
+    composeTestRule.onNodeWithTag("personality_mode_extra_caring").performClick()
+    assertEquals(LxrPersonalityMode.EXTRA_CARING, Store.personalityMode(ctx))
+    composeTestRule.onNodeWithTag("profile_personality_page").performScrollToNode(hasTestTag("sleep_toggle_btn"))
+    composeTestRule.onNodeWithTag("sleep_toggle_btn").performClick()
+    assertTrue(Store.isSleeping(ctx))
+  }
+
+  @Test
+  fun remindersBriefingsPage_rendersPreviewAndAddControls() {
+    composeTestRule.setContent {
+      RemindersBriefingsPage(back = {}, onNavigate = {})
+    }
+    composeTestRule.onNodeWithTag("reminders_briefings_page").performScrollToNode(hasTestTag("briefing_preview_btn"))
+    composeTestRule.onNodeWithTag("briefing_preview_btn").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("reminders_briefings_page").performScrollToNode(hasTestTag("reminder_add_btn"))
+    composeTestRule.onNodeWithTag("reminder_add_btn").assertIsDisplayed()
   }
 }

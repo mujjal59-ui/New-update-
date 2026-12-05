@@ -100,11 +100,12 @@ object RiyaVoiceManager {
     appCtx = ctx
     currentRate = Store.voiceSpeed(ctx)
     updateActiveStatusLabel(ctx)
+    val pitch = Store.voicePitch(ctx)
     synchronized(trackLock) {
       val t = activeAudioTrack
       if (t != null && t.state == AudioTrack.STATE_INITIALIZED) {
         try {
-          t.playbackParams = PlaybackParams().setSpeed(currentRate).setPitch(1.0f)
+          t.playbackParams = PlaybackParams().setSpeed(currentRate).setPitch(pitch)
         } catch (_: Throwable) {}
       }
     }
@@ -117,11 +118,12 @@ object RiyaVoiceManager {
 
   fun setSpeechRate(rate: Float) {
     currentRate = rate.coerceIn(Store.MIN_VOICE_SPEED, Store.MAX_VOICE_SPEED)
+    val pitch = appCtx?.let { Store.voicePitch(it) } ?: Store.DEFAULT_VOICE_PITCH
     synchronized(trackLock) {
       val t = activeAudioTrack
       if (t != null && t.state == AudioTrack.STATE_INITIALIZED) {
         try {
-          t.playbackParams = PlaybackParams().setSpeed(currentRate).setPitch(1.0f)
+          t.playbackParams = PlaybackParams().setSpeed(currentRate).setPitch(pitch)
         } catch (_: Throwable) {}
       }
     }
@@ -416,7 +418,8 @@ object RiyaVoiceManager {
         try {
           val speed = (ctx?.let { Store.voiceSpeed(it) } ?: currentRate)
             .coerceIn(Store.MIN_VOICE_SPEED, Store.MAX_VOICE_SPEED)
-          track.playbackParams = PlaybackParams().setSpeed(speed).setPitch(1.0f)
+          val pitch = ctx?.let { Store.voicePitch(it) } ?: Store.DEFAULT_VOICE_PITCH
+          track.playbackParams = PlaybackParams().setSpeed(speed).setPitch(pitch)
         } catch (_: Throwable) {}
         track.play()
       }
@@ -429,6 +432,7 @@ object RiyaVoiceManager {
 
       speakingStartedAtMs = System.currentTimeMillis()
       _isSpeaking.value = true
+      ctx?.let { LxrEdgeGlowAndPillOverlay.notifySpeakingStateChanged(it, true) }
 
       var offset = 0
       val chunk = 4096
@@ -470,6 +474,7 @@ object RiyaVoiceManager {
         }
       } catch (_: Throwable) {}
       _isSpeaking.value = false
+      appCtx?.let { LxrEdgeGlowAndPillOverlay.notifySpeakingStateChanged(it, false) }
     }
   }
 
@@ -487,12 +492,14 @@ object RiyaVoiceManager {
     speechSeq.incrementAndGet()
     stopActivePlaybackOnly()
     _isSpeaking.value = false
+    appCtx?.let { LxrEdgeGlowAndPillOverlay.notifySpeakingStateChanged(it, false) }
   }
 
   fun shutdown() {
     speechSeq.incrementAndGet()
     stopActivePlaybackOnly()
     _isSpeaking.value = false
+    appCtx?.let { LxrEdgeGlowAndPillOverlay.notifySpeakingStateChanged(it, false) }
   }
 
   /**

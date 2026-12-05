@@ -283,10 +283,11 @@ class LxrV223UpdateTest {
     // Test Voice Model tree button opens 3-option popup and persists selection
     composeTestRule.onNodeWithTag("voice_model_button").performClick()
     composeTestRule.onNodeWithTag("voice_model_dialog").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Voice model").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Gemini 3.8 Live").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Gemini 3.1 Flash Live (preview)").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Select Model").assertIsDisplayed()
+    composeTestRule.onNodeWithText("3.8 Live").assertIsDisplayed()
+    composeTestRule.onNodeWithText("3.1 Flash Live").assertIsDisplayed()
     composeTestRule.onNodeWithText("Gemini 2.5 Flash Native Audio (Dec 2025)").assertIsDisplayed()
+    composeTestRule.onNodeWithText("3.8 Thinking").assertIsDisplayed()
 
     composeTestRule.onNodeWithTag("voice_model_option_0").performClick()
     composeTestRule.waitForIdle()

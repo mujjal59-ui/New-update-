@@ -371,6 +371,28 @@ class RiyaNotificationListenerService : NotificationListenerService() {
           Store.remember(ctx, "[প্রাপ্ত মেসেজ / RECEIVED][$appLabel][$msgTimeStr] $sender: $msgText")
           RiyaState.addLog("📩 [$msgTimeStr] $appLabel ($sender): $msgText")
 
+          val threadSafetyKey = "$pkg:$sender"
+          val safetyDecision =
+            LxrUtilitiesRepository.evaluateAutoReplySafety(ctx, threadSafetyKey, msgText)
+          if (!safetyDecision.allowed) {
+            RiyaState.addLog("🛡️ অটো-রিপ্লাই সুরক্ষা: ${safetyDecision.reasonBn}")
+            if (Store.notifyOnIncomingMsg(ctx)) {
+              val holdEvent =
+                IncomingMessageEvent(
+                  eventKey = eventKey,
+                  packageName = pkg,
+                  appLabel = appLabel,
+                  senderName = sender,
+                  messageText = msgText,
+                  suggestedReply = "",
+                  hasRemoteInput = replyPair != null,
+                  status = IncomingReplyStatus.PENDING_PERMISSION,
+                )
+              RiyaNotificationHelper.notifyIncomingMessageForPermission(ctx, holdEvent, notifId)
+            }
+            return@launch
+          }
+
           val immediateTemplate =
             settings.customReplyTemplate.ifBlank { RiyaPreferences.DEFAULT_BUSY_REPLY_TEMPLATE_BN }
           val event =
@@ -428,15 +450,19 @@ class RiyaNotificationListenerService : NotificationListenerService() {
             }
 
             val smartReply =
-              kotlinx.coroutines.withTimeoutOrNull(2200L) {
-                aiRepo.generateSmartAutoReply(appLabel, sender, msgText, immediateTemplate).getOrNull()
-              } ?: immediateTemplate
+              LxrUtilitiesRepository.sanitizeOutgoingMessage(
+                kotlinx.coroutines.withTimeoutOrNull(2200L) {
+                  aiRepo.generateSmartAutoReply(appLabel, sender, msgText, immediateTemplate).getOrNull()
+                } ?: immediateTemplate
+              )
             RiyaRuntimeBridge.updateIncomingMessageReplyText(eventKey, smartReply)
 
+            val humanSendDelayMs = Store.autoReplySendDelaySec(ctx) * 1000L
+            val effectiveDelayMs = maxOf(capturedDelayMs, humanSendDelayMs)
             var slotConsumed = false
             val sent =
               ReplyPolicyScheduler.executeAfterCapturedDelayMs(
-                initialDelayMs = capturedDelayMs,
+                initialDelayMs = effectiveDelayMs,
                 onBeforeExecute = {
                   val latestLimit = ReplyPolicyScheduler.currentLimitMax(ctx)
                   val allowed = ReplyPolicyScheduler.tryConsumeAndPersist(ctx, latestLimit)
@@ -510,7 +536,8 @@ class RiyaNotificationListenerService : NotificationListenerService() {
     ): Boolean {
       val event = RiyaRuntimeBridge.getPendingMessage(eventKey) ?: return false
       val payload = RiyaRuntimeBridge.getReplyPayload(eventKey)
-      val replyText = (customReplyText ?: event.suggestedReply).trim()
+      val replyText =
+        LxrUtilitiesRepository.sanitizeOutgoingMessage((customReplyText ?: event.suggestedReply).trim())
       if (replyText.isEmpty()) return false
 
       RiyaRuntimeBridge.updateIncomingMessageStatus(eventKey, IncomingReplyStatus.SENDING)

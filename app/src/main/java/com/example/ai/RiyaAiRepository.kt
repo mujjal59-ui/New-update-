@@ -1,7 +1,9 @@
 package com.example.ai
 
 import android.content.Context
+import android.graphics.BitmapFactory
 import android.util.Log
+import com.example.data.Store
 import com.google.firebase.Firebase
 import com.google.firebase.ai.ai
 import com.google.firebase.ai.type.Schema
@@ -125,7 +127,20 @@ class RiyaAiRepository {
       return@flow
     }
 
+    val personalityDirective =
+      if (context != null) {
+        RiyaPersona.buildPersonalityDirectiveBn(
+          mode = Store.personalityMode(context),
+          ownerDisplayName = Store.ownerDisplayName(context),
+          aiSpokenName = Store.aiSpokenName(context),
+          personalBio = Store.personalProfileBio(context),
+        )
+      } else {
+        ""
+      }
+
     val enrichedPrompt = buildString {
+      if (personalityDirective.isNotBlank()) appendLine(personalityDirective)
       appendLine("বসের নির্দেশ: $userPrompt")
       appendLine("অ্যাক্সেসিবিলিটি স্ট্যাটাস: ${if (accessibilityActive) "চালু আছে" else "বন্ধ আছে (বসকে চালু করতে বলো)"}")
       if (screenSummary.isNotBlank()) {
@@ -158,6 +173,56 @@ class RiyaAiRepository {
     } catch (e: Exception) {
       Log.e(TAG, "Gemini stream failed", e)
       throw e
+    }
+  }
+
+  fun streamAssistantReplyWithImage(
+    userPrompt: String,
+    imageBytes: ByteArray,
+    screenSummary: String = "",
+    accessibilityActive: Boolean = false,
+    memoryContext: String = "",
+    context: Context? = null,
+  ): Flow<String> = flow {
+    val bmp =
+      BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
+        ?: throw IllegalArgumentException("ছবিটি পড়া যায়নি বস।")
+    val personalityDirective =
+      if (context != null) {
+        RiyaPersona.buildPersonalityDirectiveBn(
+          mode = Store.personalityMode(context),
+          ownerDisplayName = Store.ownerDisplayName(context),
+          aiSpokenName = Store.aiSpokenName(context),
+          personalBio = Store.personalProfileBio(context),
+        )
+      } else {
+        ""
+      }
+    val promptText = buildString {
+      if (personalityDirective.isNotBlank()) appendLine(personalityDirective)
+      appendLine("বস একটি ছবি পাঠিয়ে জিজ্ঞেস করেছেন: $userPrompt")
+      appendLine("অ্যাক্সেসিবিলিটি স্ট্যাটাস: ${if (accessibilityActive) "চালু" else "বন্ধ"}")
+      if (screenSummary.isNotBlank()) appendLine("স্ক্রিন তথ্য: $screenSummary")
+      if (memoryContext.isNotBlank()) appendLine("স্মৃতি: ${memoryContext.take(1500)}")
+      appendLine("ছবিটি মনোযোগ দিয়ে দেখে কেবল সত্য ও স্পষ্ট বাংলায় উত্তর দাও (কোনো ** ছাড়া)।")
+    }
+    val multimodalContent = content {
+      image(bmp)
+      text(promptText)
+    }
+    val accumulated = StringBuilder()
+    try {
+      withTimeout(35_000L) {
+        chatModel.generateContentStream(multimodalContent).collect { chunk ->
+          val part = chunk.text.orEmpty()
+          if (part.isNotEmpty()) {
+            accumulated.append(part)
+            emit(com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(accumulated.toString()))
+          }
+        }
+      }
+    } finally {
+      runCatching { bmp.recycle() }
     }
   }
 

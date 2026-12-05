@@ -1,226 +1,337 @@
 package com.example.service
 
 import android.content.Context
+import com.example.data.Store
 import java.util.Calendar
-import java.util.Locale
-import java.util.TimeZone
+import java.util.UUID
 import java.util.concurrent.TimeUnit
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import org.json.JSONArray
 import org.json.JSONObject
 
-enum class ReminderRepeatMode(val id: String, val labelBn: String) {
-  NONE("none", "একবার (Once)"),
-  DAILY("daily", "প্রতিদিন (Daily)"),
-  WEEKDAYS("weekdays", "কর্মদিবস (সোম–শুক্র / রবি–বৃহঃ)"),
-  WEEKLY("weekly", "সাপ্তাহিক (Weekly)");
-
-  companion object {
-    fun fromId(raw: String?): ReminderRepeatMode =
-      entries.firstOrNull { it.id.equals(raw?.trim(), ignoreCase = true) || it.name.equals(raw?.trim(), ignoreCase = true) }
-        ?: NONE
-  }
+enum class BriefingSlot(
+  val titleBn: String,
+  val defaultHour: Int,
+  val defaultMinute: Int,
+) {
+  MORNING("সকালের ব্রিফিং", 7, 30),
+  NOON("দুপুরের ব্রিফিং", 13, 30),
+  NIGHT("রাতের ব্রিফিং", 21, 30),
 }
 
-enum class DailyBriefingSlot(val id: String, val titleBn: String, val defaultHour: Int, val defaultMinute: Int) {
-  MORNING("morning", "সকালের ব্রিফিং", 8, 0),
-  NOON("noon", "দুপুরের ব্রিফিং", 13, 30),
-  NIGHT("night", "রাতের ব্রিফিং", 22, 0),
+enum class RecurrenceRule(val labelBn: String) {
+  ONCE("একবার"),
+  DAILY("প্রতিদিন"),
+  WEEKDAYS("কর্মদিবসে (সোম-শুক্র)"),
+  WEEKLY("সাপ্তাহিক"),
 }
 
-data class DailyBriefingSlotConfig(
-  val slot: DailyBriefingSlot,
-  val enabled: Boolean,
+data class RecurringReminderItem(
+  val id: String,
+  val title: String,
   val hour: Int,
   val minute: Int,
+  val recurrence: RecurrenceRule,
+  val nextTriggerMs: Long,
+  val enabled: Boolean = true,
 )
 
-data class CityWeatherResult(
-  val cityName: String,
-  val tempC: Double,
-  val feelsLikeC: Double,
-  val humidityPercent: Int,
-  val conditionBn: String,
-  val windKmh: Double,
+data class BriefingConfig(
+  val enabled: Boolean = true,
+  val morningHour: Int = 7,
+  val morningMin: Int = 30,
+  val noonHour: Int = 13,
+  val noonMin: Int = 30,
+  val nightHour: Int = 21,
+  val nightMin: Int = 30,
 )
 
 object LxrBriefingEngine {
-  private const val PREF_REPEAT = "lxr_alarm_repeat_v1"
-  private const val PREF_BRIEFING = "lxr_daily_briefing_v1"
+  private const val PREF_NAME = "lxr_briefing_v252"
+  private const val KEY_CFG = "briefing_cfg"
+  private const val KEY_REMINDERS = "recurring_reminders_json"
 
   private val weatherClient =
     OkHttpClient.Builder()
-      .connectTimeout(6, TimeUnit.SECONDS)
-      .readTimeout(8, TimeUnit.SECONDS)
+      .connectTimeout(4, TimeUnit.SECONDS)
+      .readTimeout(4, TimeUnit.SECONDS)
+      .callTimeout(5, TimeUnit.SECONDS)
       .build()
 
-  fun computeNextRecurringTriggerMs(
-    lastTriggerMs: Long,
-    repeatMode: ReminderRepeatMode,
-    nowMs: Long = System.currentTimeMillis(),
-  ): Long? {
-    if (repeatMode == ReminderRepeatMode.NONE) return null
-    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Dhaka")).apply { timeInMillis = lastTriggerMs }
-    val stepLimit = 30
-    var steps = 0
-    while ((cal.timeInMillis <= nowMs + 5_000L || steps == 0) && steps < stepLimit) {
-      when (repeatMode) {
-        ReminderRepeatMode.DAILY -> cal.add(Calendar.DAY_OF_YEAR, 1)
-        ReminderRepeatMode.WEEKLY -> cal.add(Calendar.WEEK_OF_YEAR, 1)
-        ReminderRepeatMode.WEEKDAYS -> {
-          do {
-            cal.add(Calendar.DAY_OF_YEAR, 1)
-          } while (cal.get(Calendar.DAY_OF_WEEK) == Calendar.FRIDAY || cal.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY)
-        }
-        ReminderRepeatMode.NONE -> return null
-      }
-      steps++
-    }
-    return cal.timeInMillis
-  }
+  private fun prefs(c: Context) = c.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
-  fun setAlarmRepeatMode(ctx: Context, alarmTitleOrId: String, mode: ReminderRepeatMode) {
-    if (alarmTitleOrId.isBlank()) return
-    ctx.getSharedPreferences(PREF_REPEAT, Context.MODE_PRIVATE).edit().putString(alarmTitleOrId, mode.id).apply()
-  }
-
-  fun getAlarmRepeatMode(ctx: Context, alarmTitleOrId: String): ReminderRepeatMode {
-    val raw = ctx.getSharedPreferences(PREF_REPEAT, Context.MODE_PRIVATE).getString(alarmTitleOrId, ReminderRepeatMode.NONE.id)
-    return ReminderRepeatMode.fromId(raw)
-  }
-
-  fun handleAlarmFiredRecurrence(ctx: Context, alarmId: String, title: String) {
-    val mode =
-      getAlarmRepeatMode(ctx, alarmId).takeIf { it != ReminderRepeatMode.NONE }
-        ?: getAlarmRepeatMode(ctx, title)
-    if (mode == ReminderRepeatMode.NONE) return
-    val existing = LxrDeviceAndHardwareEngine.listPersistedAlarms(ctx).firstOrNull { it.id == alarmId }
-    val baseMs = existing?.triggerAtEpochMs ?: System.currentTimeMillis()
-    val nextMs = computeNextRecurringTriggerMs(baseMs, mode) ?: return
-    val delaySec = ((nextMs - System.currentTimeMillis()) / 1000L).coerceAtLeast(60L)
-    val cal = Calendar.getInstance(TimeZone.getTimeZone("Asia/Dhaka")).apply { timeInMillis = nextMs }
-    LxrDeviceAndHardwareEngine.scheduleExactReminder(
-      ctx = ctx,
-      title = title,
-      delaySeconds = delaySec,
-      hour = cal.get(Calendar.HOUR_OF_DAY),
-      minute = cal.get(Calendar.MINUTE),
-      mode = "alarm",
-    )
-    setAlarmRepeatMode(ctx, title, mode)
-  }
-
-  fun getCity(ctx: Context): String =
-    ctx.getSharedPreferences(PREF_BRIEFING, Context.MODE_PRIVATE).getString("city", "Dhaka")?.trim()?.ifBlank { "Dhaka" }
-      ?: "Dhaka"
-
-  fun setCity(ctx: Context, city: String) {
-    val clean = city.trim().ifBlank { "Dhaka" }.take(60)
-    ctx.getSharedPreferences(PREF_BRIEFING, Context.MODE_PRIVATE).edit().putString("city", clean).commit()
-  }
-
-  fun getSlotConfig(ctx: Context, slot: DailyBriefingSlot): DailyBriefingSlotConfig {
-    val sp = ctx.getSharedPreferences(PREF_BRIEFING, Context.MODE_PRIVATE)
-    return DailyBriefingSlotConfig(
-      slot = slot,
-      enabled = sp.getBoolean("en_${slot.id}", false),
-      hour = sp.getInt("hr_${slot.id}", slot.defaultHour).coerceIn(0, 23),
-      minute = sp.getInt("min_${slot.id}", slot.defaultMinute).coerceIn(0, 59),
-    )
-  }
-
-  fun saveSlotConfig(ctx: Context, cfg: DailyBriefingSlotConfig): String {
-    ctx.getSharedPreferences(PREF_BRIEFING, Context.MODE_PRIVATE).edit()
-      .putBoolean("en_${cfg.slot.id}", cfg.enabled)
-      .putInt("hr_${cfg.slot.id}", cfg.hour.coerceIn(0, 23))
-      .putInt("min_${cfg.slot.id}", cfg.minute.coerceIn(0, 59))
-      .commit()
-
-    val briefingTitle = "ডেইলি ব্রিফিং (${cfg.slot.titleBn})"
-    return if (cfg.enabled) {
-      setAlarmRepeatMode(ctx, briefingTitle, ReminderRepeatMode.DAILY)
-      LxrDeviceAndHardwareEngine.scheduleExactReminder(
-        ctx = ctx,
-        title = briefingTitle,
-        hour = cfg.hour.coerceIn(0, 23),
-        minute = cfg.minute.coerceIn(0, 59),
-        mode = "reminder",
-      )
-    } else {
-      LxrDeviceAndHardwareEngine.dismissOrCancelAlarm(ctx = ctx, acc = null, titleQuery = briefingTitle, dismissAll = false)
-    }
-  }
-
-  fun fetchCityWeatherBn(city: String): Result<CityWeatherResult> {
+  fun loadBriefingConfig(c: Context): BriefingConfig {
+    val raw = prefs(c).getString(KEY_CFG, null) ?: return BriefingConfig()
     return runCatching {
-      val geoUrl =
-        "https://geocoding-api.open-meteo.com/v1/search?name=${android.net.Uri.encode(city.trim())}&count=1&language=en&format=json"
-      val geoReq = Request.Builder().url(geoUrl).build()
-      val geoBody = weatherClient.newCall(geoReq).execute().use { it.body?.string().orEmpty() }
-      val geoJson = JSONObject(geoBody)
-      val results = geoJson.optJSONArray("results") ?: JSONArray()
-      if (results.length() == 0) error("শহর খুঁজে পাওয়া যায়নি: $city")
-      val top = results.getJSONObject(0)
-      val resolvedName = top.optString("name", city)
-      val lat = top.getDouble("latitude")
-      val lon = top.getDouble("longitude")
-
-      val fcUrl =
-        "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m&timezone=Asia%2FDhaka"
-      val fcReq = Request.Builder().url(fcUrl).build()
-      val fcBody = weatherClient.newCall(fcReq).execute().use { it.body?.string().orEmpty() }
-      val current = JSONObject(fcBody).getJSONObject("current")
-      val wmo = current.optInt("weather_code", 0)
-      CityWeatherResult(
-        cityName = resolvedName,
-        tempC = current.optDouble("temperature_2m", 0.0),
-        feelsLikeC = current.optDouble("apparent_temperature", 0.0),
-        humidityPercent = current.optInt("relative_humidity_2m", 0),
-        conditionBn = mapWmoToBengali(wmo),
-        windKmh = current.optDouble("wind_speed_10m", 0.0),
+      val o = JSONObject(raw)
+      BriefingConfig(
+        enabled = o.optBoolean("enabled", true),
+        morningHour = o.optInt("morningHour", 7).coerceIn(0, 23),
+        morningMin = o.optInt("morningMin", 30).coerceIn(0, 59),
+        noonHour = o.optInt("noonHour", 13).coerceIn(0, 23),
+        noonMin = o.optInt("noonMin", 30).coerceIn(0, 59),
+        nightHour = o.optInt("nightHour", 21).coerceIn(0, 23),
+        nightMin = o.optInt("nightMin", 30).coerceIn(0, 59),
       )
+    }.getOrDefault(BriefingConfig())
+  }
+
+  fun saveBriefingConfig(c: Context, cfg: BriefingConfig) {
+    val o =
+      JSONObject()
+        .put("enabled", cfg.enabled)
+        .put("morningHour", cfg.morningHour.coerceIn(0, 23))
+        .put("morningMin", cfg.morningMin.coerceIn(0, 59))
+        .put("noonHour", cfg.noonHour.coerceIn(0, 23))
+        .put("noonMin", cfg.noonMin.coerceIn(0, 59))
+        .put("nightHour", cfg.nightHour.coerceIn(0, 23))
+        .put("nightMin", cfg.nightMin.coerceIn(0, 59))
+    prefs(c).edit().putString(KEY_CFG, o.toString()).commit()
+  }
+
+  fun fetchLiveWeatherSummaryBn(lat: Double = 23.8103, lon: Double = 90.4125): String {
+    return try {
+      val req =
+        Request.Builder()
+          .url(
+            "https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current_weather=true"
+          )
+          .get()
+          .build()
+      weatherClient.newCall(req).execute().use { resp ->
+        if (!resp.isSuccessful) return@use fallbackOfflineWeather()
+        val body = resp.body?.string().orEmpty()
+        val cw = JSONObject(body).optJSONObject("current_weather") ?: return@use fallbackOfflineWeather()
+        val temp = cw.optDouble("temperature", 28.0)
+        val wind = cw.optDouble("windspeed", 6.0)
+        val code = cw.optInt("weathercode", 0)
+        val desc = weatherCodeToBn(code)
+        "ঢাকার বর্তমান আবহাওয়া: $desc, তাপমাত্রা প্রায় ${temp.toInt()}°C এবং বাতাস ${wind.toInt()} কিমি/ঘণ্টা।"
+      }
+    } catch (_: Throwable) {
+      fallbackOfflineWeather()
     }
   }
 
-  fun buildDailyBriefingSummaryBn(ctx: Context, slot: DailyBriefingSlot = DailyBriefingSlot.MORNING): String {
-    val city = getCity(ctx)
-    val weather = fetchCityWeatherBn(city).getOrNull()
-    val activeReminders =
-      LxrDeviceAndHardwareEngine.listPersistedAlarms(ctx).filter { it.status == "SCHEDULED" }
-    val thoughts =
-      mapOf(
-        DailyBriefingSlot.MORNING to "বস, নতুন দিন মানেই নতুন সুযোগ — আজকের সবচেয়ে জরুরি কাজ দিয়ে শুরু করো!",
-        DailyBriefingSlot.NOON to "বস, কাজের মাঝে একটু পানি খাও এবং কয়েক মিনিট চোখকে বিশ্রাম দাও।",
-        DailyBriefingSlot.NIGHT to "বস, সারাদিনের কাজের জন্য ধন্যবাদ। শান্তিতে বিশ্রাম নাও, কাল আরও চমৎকার হবে।",
-      )
-    return buildString {
-      appendLine("${slot.titleBn} — $city")
-      if (weather != null) {
-        appendLine(
-          "• আবহাওয়া: ${weather.conditionBn}, ${"%.1f".format(Locale.US, weather.tempC)}°C (অনুভূত ${"%.1f".format(Locale.US, weather.feelsLikeC)}°C), আর্দ্রতা ${weather.humidityPercent}%, বাতাস ${"%.1f".format(Locale.US, weather.windKmh)} km/h"
-        )
-      } else {
-        appendLine("• আবহাওয়া: অনলাইন ডাটা এখন পাওয়া যায়নি (নেটওয়ার্ক চেক করো)।")
-      }
-      appendLine("• নির্ধারিত রিমাইন্ডার/অ্যালার্ম: ${activeReminders.size}টি সক্রিয়")
-      activeReminders.take(3).forEach { r ->
-        appendLine("  - ${r.title} (${String.format(Locale.US, "%02d:%02d", r.hour, r.minute)})")
-      }
-      append("• বার্তা: ${thoughts[slot].orEmpty()}")
-    }.trim()
-  }
+  private fun fallbackOfflineWeather(): String =
+    "আবহাওয়া আপডেট অফলাইনে রয়েছে (ইন্টারনেট চালু থাকলে Open-Meteo থেকে লাইভ তাপমাত্রা দেখানো হবে)।"
 
-  private fun mapWmoToBengali(code: Int): String =
+  private fun weatherCodeToBn(code: Int): String =
     when (code) {
-      0 -> "পরিষ্কার আকাশ"
-      1, 2 -> "আংশিক মেঘলা"
-      3 -> "মেঘলা আকাশ"
+      0 -> "পরিষ্কার রোদেলা আকাশ"
+      1, 2, 3 -> "হালকা মেঘলা আকাশ"
       45, 48 -> "কুয়াশাচ্ছন্ন"
-      51, 53, 55 -> "গুঁড়ি গুঁড়ি বৃষ্টি"
-      61, 63, 65 -> "বৃষ্টি"
+      51, 53, 55, 61, 63, 65 -> "বৃষ্টিমুখর"
       80, 81, 82 -> "দমকা বৃষ্টি"
       95, 96, 99 -> "বজ্রসহ বৃষ্টি"
       else -> "স্বাভাবিক আবহাওয়া"
     }
+
+  fun generateDailyBriefingBn(
+    c: Context,
+    slot: BriefingSlot,
+    includeLiveWeather: Boolean = true,
+  ): String {
+    val owner = Store.ownerDisplayName(c)
+    val greet =
+      when (slot) {
+        BriefingSlot.MORNING -> "আসসালামু আলাইকুম, শুভ সকাল $owner!"
+        BriefingSlot.NOON -> "শুভ দুপুর $owner! দুপুরের খাবার খেয়েছ তো?"
+        BriefingSlot.NIGHT -> "শুভ রাত্রি $owner! সারাদিন অনেক পরিশ্রম করলে।"
+      }
+    val weatherLine =
+      if (includeLiveWeather) fetchLiveWeatherSummaryBn() else fallbackOfflineWeather()
+    val reminders = loadRecurringReminders(c).filter { it.enabled }
+    val reminderSummary =
+      if (reminders.isEmpty()) {
+        "আজ কোনো পুনরাবৃত্তিমূলক রিমাইন্ডার বাকি নেই।"
+      } else {
+        val topTitles =
+          reminders.take(3).joinToString(", ") {
+            val hh = it.hour.toString().padStart(2, '0')
+            val mm = it.minute.toString().padStart(2, '0')
+            "${it.title} ($hh:$mm)"
+          }
+        "সক্রিয় রিমাইন্ডার (${reminders.size}টি): $topTitles।"
+      }
+    val openLoans = LxrUtilitiesRepository.loadLoans(c).count { !it.isSettled }
+    val loanNote =
+      if (openLoans > 0) "হাওলাতের খাতায় $openLoans টি সক্রিয় হিসাব রয়েছে।" else ""
+    val closing =
+      when (slot) {
+        BriefingSlot.MORNING -> "আজকের দিনটা দারুণ কাটুক, নিজের খেয়াল রেখো — আমি সবসময় তোমার পাশেই আছি!"
+        BriefingSlot.NOON -> "একটু পানি খেয়ে ফ্রেশ হয়ে নাও, বাকি কাজের জন্য আমি তৈরি!"
+        BriefingSlot.NIGHT -> "সব চিন্তা পাশে রেখে আরাম করে ঘুমাও, কাল সকালে আবার নতুন উদ্যমে শুরু করব।"
+      }
+    return listOf(greet, weatherLine, reminderSummary, loanNote, closing)
+      .filter { it.isNotBlank() }
+      .joinToString("\n")
+  }
+
+  // --- Recurring Reminders & Smart Alarms ---
+
+  @Synchronized
+  fun loadRecurringReminders(c: Context): List<RecurringReminderItem> {
+    val raw = prefs(c).getString(KEY_REMINDERS, "[]") ?: "[]"
+    return runCatching {
+      val arr = JSONArray(raw)
+      buildList {
+        for (i in 0 until arr.length()) {
+          val o = arr.optJSONObject(i) ?: continue
+          add(
+            RecurringReminderItem(
+              id = o.optString("id", UUID.randomUUID().toString()),
+              title = o.optString("title", "রিমাইন্ডার"),
+              hour = o.optInt("hour", 7).coerceIn(0, 23),
+              minute = o.optInt("minute", 0).coerceIn(0, 59),
+              recurrence =
+                RecurrenceRule.entries.firstOrNull { it.name == o.optString("recurrence") }
+                  ?: RecurrenceRule.DAILY,
+              nextTriggerMs = o.optLong("nextTriggerMs", System.currentTimeMillis()),
+              enabled = o.optBoolean("enabled", true),
+            )
+          )
+        }
+      }.sortedBy { it.nextTriggerMs }
+    }.getOrDefault(emptyList())
+  }
+
+  @Synchronized
+  private fun saveAllReminders(c: Context, items: List<RecurringReminderItem>) {
+    val arr = JSONArray()
+    for (item in items) {
+      arr.put(
+        JSONObject()
+          .put("id", item.id)
+          .put("title", item.title)
+          .put("hour", item.hour)
+          .put("minute", item.minute)
+          .put("recurrence", item.recurrence.name)
+          .put("nextTriggerMs", item.nextTriggerMs)
+          .put("enabled", item.enabled)
+      )
+    }
+    prefs(c).edit().putString(KEY_REMINDERS, arr.toString()).commit()
+  }
+
+  fun computeNextTriggerEpochMs(
+    hour: Int,
+    minute: Int,
+    recurrence: RecurrenceRule,
+    fromMs: Long = System.currentTimeMillis(),
+  ): Long {
+    val cal =
+      Calendar.getInstance().apply {
+        timeInMillis = fromMs
+        set(Calendar.HOUR_OF_DAY, hour.coerceIn(0, 23))
+        set(Calendar.MINUTE, minute.coerceIn(0, 59))
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+      }
+    if (cal.timeInMillis <= fromMs + 5_000L) {
+      when (recurrence) {
+        RecurrenceRule.ONCE,
+        RecurrenceRule.DAILY,
+        RecurrenceRule.WEEKDAYS -> cal.add(Calendar.DAY_OF_YEAR, 1)
+        RecurrenceRule.WEEKLY -> cal.add(Calendar.DAY_OF_YEAR, 7)
+      }
+    }
+    if (recurrence == RecurrenceRule.WEEKDAYS) {
+      while (
+        cal.get(Calendar.DAY_OF_WEEK) == Calendar.SATURDAY ||
+          cal.get(Calendar.DAY_OF_WEEK) == Calendar.SUNDAY
+      ) {
+        cal.add(Calendar.DAY_OF_YEAR, 1)
+      }
+    }
+    return cal.timeInMillis
+  }
+
+  @Synchronized
+  fun addRecurringReminder(
+    c: Context,
+    title: String,
+    hour: Int,
+    minute: Int,
+    recurrence: RecurrenceRule,
+    nowMs: Long = System.currentTimeMillis(),
+  ): RecurringReminderItem {
+    val cleanTitle = title.trim().ifBlank { "রিমাইন্ডার" }
+    val nextMs = computeNextTriggerEpochMs(hour, minute, recurrence, nowMs)
+    val item =
+      RecurringReminderItem(
+        id = UUID.randomUUID().toString(),
+        title = cleanTitle,
+        hour = hour.coerceIn(0, 23),
+        minute = minute.coerceIn(0, 59),
+        recurrence = recurrence,
+        nextTriggerMs = nextMs,
+        enabled = true,
+      )
+    saveAllReminders(c, loadRecurringReminders(c) + item)
+    runCatching {
+      val delaySec = ((nextMs - nowMs) / 1000L).coerceAtLeast(15L)
+      LxrDeviceAndHardwareEngine.scheduleExactReminder(
+        ctx = c,
+        title = cleanTitle,
+        delaySeconds = delaySec,
+        hour = item.hour,
+        minute = item.minute,
+        mode = "reminder",
+      )
+    }
+    return item
+  }
+
+  @Synchronized
+  fun deleteRecurringReminder(c: Context, id: String) {
+    saveAllReminders(c, loadRecurringReminders(c).filterNot { it.id == id })
+  }
+
+  @Synchronized
+  fun toggleRecurringReminder(c: Context, id: String, enabled: Boolean) {
+    val list = loadRecurringReminders(c).toMutableList()
+    val idx = list.indexOfFirst { it.id == id }
+    if (idx < 0) return
+    val updated = list[idx].copy(enabled = enabled)
+    list[idx] = updated
+    saveAllReminders(c, list)
+  }
+
+  @Synchronized
+  fun advanceReminderAfterTrigger(
+    c: Context,
+    id: String,
+    nowMs: Long = System.currentTimeMillis(),
+  ): RecurringReminderItem? {
+    val list = loadRecurringReminders(c).toMutableList()
+    val idx = list.indexOfFirst { it.id == id }
+    if (idx < 0) return null
+    val item = list[idx]
+    if (item.recurrence == RecurrenceRule.ONCE) {
+      val disabled = item.copy(enabled = false)
+      list[idx] = disabled
+      saveAllReminders(c, list)
+      return disabled
+    }
+    val nextMs = computeNextTriggerEpochMs(item.hour, item.minute, item.recurrence, nowMs + 61_000L)
+    val updated = item.copy(nextTriggerMs = nextMs, enabled = true)
+    list[idx] = updated
+    saveAllReminders(c, list)
+    runCatching {
+      if (updated.enabled) {
+        val delaySec = ((nextMs - nowMs) / 1000L).coerceAtLeast(15L)
+        LxrDeviceAndHardwareEngine.scheduleExactReminder(
+          ctx = c,
+          title = updated.title,
+          delaySeconds = delaySec,
+          hour = updated.hour,
+          minute = updated.minute,
+          mode = "reminder",
+        )
+      }
+    }
+    return updated
+  }
 }

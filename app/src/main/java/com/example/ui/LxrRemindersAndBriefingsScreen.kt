@@ -1,10 +1,13 @@
 package com.example.ui
 
 import android.widget.Toast
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -20,24 +23,20 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Alarm
+import androidx.compose.material.icons.filled.AlarmAdd
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.WbSunny
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -53,281 +52,263 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.service.DailyBriefingSlot
+import com.example.service.BriefingSlot
 import com.example.service.LxrBriefingEngine
-import com.example.service.LxrDeviceAndHardwareEngine
-import com.example.service.ReminderRepeatMode
+import com.example.service.RecurrenceRule
 import com.example.service.RiyaVoiceManager
-import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun RemindersAndBriefingsScreen(
-  back: () -> Unit,
-  onNavigate: (String) -> Unit = {},
-) {
+fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   val ctx = LocalContext.current
   val scope = rememberCoroutineScope()
-  var city by remember { mutableStateOf(LxrBriefingEngine.getCity(ctx)) }
-  var weatherStatus by remember { mutableStateOf("শহরের নাম দিয়ে টেস্ট করুন") }
-  var alarms by remember { mutableStateOf(LxrDeviceAndHardwareEngine.listPersistedAlarms(ctx)) }
-  var showAddReminder by remember { mutableStateOf(false) }
+  BackHandler(onBack = back)
 
-  var morningCfg by remember { mutableStateOf(LxrBriefingEngine.getSlotConfig(ctx, DailyBriefingSlot.MORNING)) }
-  var noonCfg by remember { mutableStateOf(LxrBriefingEngine.getSlotConfig(ctx, DailyBriefingSlot.NOON)) }
-  var nightCfg by remember { mutableStateOf(LxrBriefingEngine.getSlotConfig(ctx, DailyBriefingSlot.NIGHT)) }
+  var cfg by remember { mutableStateOf(LxrBriefingEngine.loadBriefingConfig(ctx)) }
+  var selectedSlot by remember { mutableStateOf(BriefingSlot.MORNING) }
+  var previewText by remember { mutableStateOf("") }
+  var loadingPreview by remember { mutableStateOf(false) }
 
-  fun refreshAlarms() {
-    alarms = LxrDeviceAndHardwareEngine.listPersistedAlarms(ctx)
+  var reminders by remember { mutableStateOf(LxrBriefingEngine.loadRecurringReminders(ctx)) }
+  var titleInput by remember { mutableStateOf("") }
+  var hourInput by remember { mutableStateOf("7") }
+  var minInput by remember { mutableStateOf("30") }
+  var ruleInput by remember { mutableStateOf(RecurrenceRule.DAILY) }
+
+  fun reloadReminders() {
+    reminders = LxrBriefingEngine.loadRecurringReminders(ctx)
   }
 
-  Scaffold(
-    containerColor = Color.Transparent,
-    floatingActionButton = {
-      FloatingActionButton(
-        onClick = { showAddReminder = true },
-        containerColor = CYBER_CYAN,
-        contentColor = Color.Black,
-        modifier = Modifier.testTag("add_reminder_fab"),
+  LazyColumn(
+    modifier =
+      Modifier
+        .fillMaxSize()
+        .testTag("reminders_briefings_page")
+        .background(FULL_BG_GRADIENT)
+        .statusBarsPadding()
+        .navigationBarsPadding()
+        .padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(12.dp),
+  ) {
+    item {
+      SubPageTopBar(
+        title = "রিমাইন্ডার ও দৈনিক ব্রিফিং",
+        icon = Icons.Filled.WbSunny,
+        iconColors = listOf(CYBER_CYAN, CYBER_AMBER),
+        onBack = back,
+        onNavigate = onNavigate,
+      )
+    }
+
+    item {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .background(CYBER_CARD, RoundedCornerShape(16.dp))
+            .border(1.dp, CYBER_CYAN.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Icon(Icons.Filled.Add, contentDescription = "নতুন রিমাইন্ডার")
-      }
-    },
-  ) { innerPad ->
-    LazyColumn(
-      modifier =
-        Modifier
-          .fillMaxSize()
-          .background(FULL_BG_GRADIENT)
-          .statusBarsPadding()
-          .navigationBarsPadding()
-          .padding(innerPad)
-          .padding(16.dp)
-          .testTag("reminders_briefings_screen"),
-      verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      item {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-          IconButton(onClick = back, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "ফিরুন", tint = Color.White)
-          }
-          PremiumIconBadge(Icons.Filled.WbSunny, "Briefing", listOf(CYBER_AMBER, CYBER_CYAN), 36)
-          Spacer(Modifier.width(10.dp))
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) {
-            Text("রিমাইন্ডার ও ডেইলি ব্রিফিং", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
-            Text("লাইভ আবহাওয়া, সকাল/দুপুর/রাত ব্রিফিং ও পৌনঃপুনিক অ্যালার্ম", color = Color(0xFFAAB4D0), fontSize = 11.sp)
+            Text("দৈনিক ব্রিফিং (সকাল / দুপুর / রাত)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text("আবহাওয়া, আজকের কাজ ও আন্তরিক শুভেচ্ছা", color = Color(0xFFB7C4E0), fontSize = 12.sp)
+          }
+          Switch(
+            checked = cfg.enabled,
+            onCheckedChange = {
+              cfg = cfg.copy(enabled = it)
+              LxrBriefingEngine.saveBriefingConfig(ctx, cfg)
+            },
+          )
+        }
+
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          BriefingSlot.entries.forEach { slot ->
+            FilterChip(
+              selected = selectedSlot == slot,
+              onClick = { selectedSlot = slot },
+              label = { Text(slot.titleBn, fontSize = 12.sp) },
+              colors =
+                FilterChipDefaults.filterChipColors(
+                  selectedContainerColor = CYBER_CYAN,
+                  selectedLabelColor = Color.Black,
+                  labelColor = Color.White,
+                ),
+            )
           }
         }
-      }
 
-      item {
-        Column(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .background(CYBER_CARD, RoundedCornerShape(16.dp))
-              .border(1.dp, CYBER_CYAN.copy(alpha = 0.4f), RoundedCornerShape(16.dp))
-              .padding(14.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
-        ) {
-          Text("আবহাওয়া ও ব্রিফিং শহর", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedTextField(
-              value = city,
-              onValueChange = { city = it },
-              label = { Text("শহর (যেমন Dhaka)") },
-              singleLine = true,
-              colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
-              modifier = Modifier.weight(1f).testTag("briefing_city_input"),
-            )
-            Button(
-              onClick = {
-                LxrBriefingEngine.setCity(ctx, city)
-                weatherStatus = "আবহাওয়া আনা হচ্ছে..."
-                scope.launch {
-                  val res = withContext(Dispatchers.IO) { LxrBriefingEngine.fetchCityWeatherBn(city) }
-                  weatherStatus =
-                    res.fold(
-                      onSuccess = { w -> "${w.cityName}: ${w.conditionBn}, ${w.tempC}°C (আর্দ্রতা ${w.humidityPercent}%)" },
-                      onFailure = { e -> "ব্যর্থ: ${e.message ?: "নেটওয়ার্ক ত্রুটি"}" },
-                    )
+        Button(
+          onClick = {
+            if (loadingPreview) return@Button
+            loadingPreview = true
+            scope.launch {
+              val txt =
+                withContext(Dispatchers.IO) {
+                  LxrBriefingEngine.generateDailyBriefingBn(ctx, selectedSlot, includeLiveWeather = true)
                 }
-              },
-              colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN),
-              modifier = Modifier.height(48.dp).testTag("test_weather_btn"),
-            ) {
-              Text("টেস্ট", color = Color.Black, fontWeight = FontWeight.Bold)
+              previewText = txt
+              loadingPreview = false
+              RiyaVoiceManager.initialize(ctx)
+              RiyaVoiceManager.speakUrgent(ctx, txt)
             }
-          }
-          Text(weatherStatus, color = Color(0xFFAAB4D0), fontSize = 12.sp)
-          OutlinedButton(
-            onClick = {
-              scope.launch {
-                val report = withContext(Dispatchers.IO) { LxrBriefingEngine.buildDailyBriefingSummaryBn(ctx) }
-                weatherStatus = report
-                RiyaVoiceManager.initialize(ctx)
-                RiyaVoiceManager.speakUrgent(ctx, report)
-              }
-            },
-            modifier = Modifier.fillMaxWidth().height(44.dp).testTag("speak_briefing_now_btn"),
-          ) {
-            Text("এখনই ব্রিফিং শুনুন", color = CYBER_AMBER, fontWeight = FontWeight.Bold)
-          }
-        }
-      }
-
-      item {
-        Column(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .background(CYBER_CARD, RoundedCornerShape(16.dp))
-              .padding(14.dp),
-          verticalArrangement = Arrangement.spacedBy(8.dp),
+          },
+          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("briefing_preview_btn"),
+          colors = ButtonDefaults.buttonColors(containerColor = CYBER_BLUE),
         ) {
-          Text("দৈনিক ব্রিফিং শিডিউল", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-          listOf(
-            morningCfg to { enabled: Boolean ->
-              val updated = morningCfg.copy(enabled = enabled)
-              morningCfg = updated
-              LxrBriefingEngine.saveSlotConfig(ctx, updated)
-              refreshAlarms()
-            },
-            noonCfg to { enabled: Boolean ->
-              val updated = noonCfg.copy(enabled = enabled)
-              noonCfg = updated
-              LxrBriefingEngine.saveSlotConfig(ctx, updated)
-              refreshAlarms()
-            },
-            nightCfg to { enabled: Boolean ->
-              val updated = nightCfg.copy(enabled = enabled)
-              nightCfg = updated
-              LxrBriefingEngine.saveSlotConfig(ctx, updated)
-              refreshAlarms()
-            },
-          ).forEach { (cfg, onToggle) ->
-            Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-              Column(Modifier.weight(1f)) {
-                Text(cfg.slot.titleBn, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text(
-                  "প্রতিদিন ${String.format(Locale.US, "%02d:%02d", cfg.hour, cfg.minute)}",
-                  color = Color(0xFFAAB4D0),
-                  fontSize = 11.sp,
-                )
-              }
-              Switch(checked = cfg.enabled, onCheckedChange = onToggle)
-            }
-          }
+          Text(
+            if (loadingPreview) "আবহাওয়া ও ব্রিফিং লোড হচ্ছে..." else "ব্রিফিং প্রিভিউ দেখুন ও শুনুন",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+          )
         }
-      }
 
-      item {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-          Icon(Icons.Filled.Alarm, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
-          Spacer(Modifier.width(6.dp))
-          Text("সংরক্ষিত রিমাইন্ডার ও অ্যালার্ম (${alarms.size})", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        }
-      }
-
-      items(alarms, key = { it.id }) { item ->
-        val repeatMode = LxrBriefingEngine.getAlarmRepeatMode(ctx, item.id).let {
-          if (it == ReminderRepeatMode.NONE) LxrBriefingEngine.getAlarmRepeatMode(ctx, item.title) else it
-        }
-        Row(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .background(CYBER_CARD, RoundedCornerShape(12.dp))
-              .padding(12.dp),
-          verticalAlignment = Alignment.CenterVertically,
-        ) {
-          Column(Modifier.weight(1f)) {
-            Text(item.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(
-              "${String.format(Locale.US, "%02d:%02d", item.hour, item.minute)} • ${item.status} • ${repeatMode.labelBn}",
-              color = Color(0xFFAAB4D0),
-              fontSize = 11.sp,
-            )
-          }
-          if (item.status == "SCHEDULED") {
-            TextButton(
-              onClick = {
-                LxrDeviceAndHardwareEngine.dismissOrCancelAlarm(ctx, null, item.title, item.hour, item.minute, false)
-                refreshAlarms()
-              },
-            ) {
-              Text("বন্ধ", color = CYBER_RED, fontWeight = FontWeight.Bold)
-            }
-          }
+        if (previewText.isNotBlank()) {
+          Text(
+            text = previewText,
+            color = Color(0xFFE0F2FE),
+            fontSize = 13.sp,
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .background(Color(0xFF0A192F), RoundedCornerShape(10.dp))
+                .padding(10.dp),
+          )
         }
       }
     }
-  }
 
-  if (showAddReminder) {
-    var title by remember { mutableStateOf("") }
-    var delayMin by remember { mutableStateOf("10") }
-    var repeatMode by remember { mutableStateOf(ReminderRepeatMode.NONE) }
-
-    AlertDialog(
-      onDismissRequest = { showAddReminder = false },
-      containerColor = CYBER_SURFACE,
-      title = { Text("নতুন রিমাইন্ডার / অ্যালার্ম", color = Color.White, fontWeight = FontWeight.Bold) },
-      text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    item {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .background(CYBER_CARD, RoundedCornerShape(16.dp))
+            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text("পুনরাবৃত্তিমূলক অ্যালার্ম / রিমাইন্ডার", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        OutlinedTextField(
+          value = titleInput,
+          onValueChange = { titleInput = it },
+          label = { Text("রিমাইন্ডারের নাম (যেমন: ওষুধ খাওয়া)", color = Color(0xFFB7C4E0)) },
+          modifier = Modifier.fillMaxWidth().testTag("reminder_title_input"),
+          singleLine = true,
+          colors =
+            OutlinedTextFieldDefaults.colors(
+              focusedTextColor = Color.White,
+              unfocusedTextColor = Color.White,
+              focusedBorderColor = CYBER_CYAN,
+              unfocusedBorderColor = Color(0xFF475073),
+            ),
+        )
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           OutlinedTextField(
-            value = title,
-            onValueChange = { title = it },
-            label = { Text("রিমাইন্ডার শিরোনাম") },
-            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
-            modifier = Modifier.fillMaxWidth().testTag("reminder_title_input"),
-          )
-          OutlinedTextField(
-            value = delayMin,
-            onValueChange = { delayMin = it },
-            label = { Text("কত মিনিট পর বাজবে") },
+            value = hourInput,
+            onValueChange = { hourInput = it },
+            label = { Text("ঘণ্টা (0-23)", color = Color(0xFFB7C4E0)) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            colors = OutlinedTextFieldDefaults.colors(focusedTextColor = Color.White, unfocusedTextColor = Color.White),
-            modifier = Modifier.fillMaxWidth(),
+            modifier = Modifier.weight(1f),
+            singleLine = true,
+            colors =
+              OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedBorderColor = CYBER_CYAN,
+                unfocusedBorderColor = Color(0xFF475073),
+              ),
           )
-          Text("পৌনঃপুনিক (Repeat):", color = CYBER_CYAN, fontSize = 12.sp)
-          Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            listOf(ReminderRepeatMode.NONE, ReminderRepeatMode.DAILY, ReminderRepeatMode.WEEKDAYS, ReminderRepeatMode.WEEKLY).forEach { m ->
-              FilterChip(
-                selected = repeatMode == m,
-                onClick = { repeatMode = m },
-                label = { Text(m.id.uppercase(), fontSize = 10.sp) },
-              )
-            }
+          OutlinedTextField(
+            value = minInput,
+            onValueChange = { minInput = it },
+            label = { Text("মিনিট (0-59)", color = Color(0xFFB7C4E0)) },
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            modifier = Modifier.weight(1f),
+            singleLine = true,
+            colors =
+              OutlinedTextFieldDefaults.colors(
+                focusedTextColor = Color.White,
+                unfocusedTextColor = Color.White,
+                focusedBorderColor = CYBER_CYAN,
+                unfocusedBorderColor = Color(0xFF475073),
+              ),
+          )
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          RecurrenceRule.entries.forEach { r ->
+            FilterChip(
+              selected = ruleInput == r,
+              onClick = { ruleInput = r },
+              label = { Text(r.labelBn, fontSize = 11.sp) },
+              colors =
+                FilterChipDefaults.filterChipColors(
+                  selectedContainerColor = CYBER_PURPLE,
+                  selectedLabelColor = Color.White,
+                  labelColor = Color(0xFFCBD5E1),
+                ),
+            )
           }
         }
-      },
-      confirmButton = {
         Button(
           onClick = {
-            val mins = (delayMin.toLongOrNull() ?: 10L).coerceAtLeast(1L)
-            val cleanTitle = title.trim().ifBlank { "বসের রিমাইন্ডার" }
-            LxrBriefingEngine.setAlarmRepeatMode(ctx, cleanTitle, repeatMode)
-            val msg =
-              LxrDeviceAndHardwareEngine.scheduleExactReminder(
-                ctx = ctx,
-                title = cleanTitle,
-                delaySeconds = mins * 60L,
-                mode = "reminder",
-              )
-            Toast.makeText(ctx, msg.lines().firstOrNull() ?: "সেট হয়েছে", Toast.LENGTH_SHORT).show()
-            refreshAlarms()
-            showAddReminder = false
+            val h = hourInput.trim().toIntOrNull()?.coerceIn(0, 23) ?: 7
+            val m = minInput.trim().toIntOrNull()?.coerceIn(0, 59) ?: 0
+            if (titleInput.isBlank()) {
+              Toast.makeText(ctx, "রিমাইন্ডারের শিরোনাম লিখুন বস", Toast.LENGTH_SHORT).show()
+              return@Button
+            }
+            LxrBriefingEngine.addRecurringReminder(ctx, titleInput, h, m, ruleInput)
+            titleInput = ""
+            reloadReminders()
           },
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN),
-          modifier = Modifier.testTag("reminder_save_btn"),
+          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("reminder_add_btn"),
+          colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN),
         ) {
-          Text("সেট করুন", color = Color.Black, fontWeight = FontWeight.Bold)
+          Icon(Icons.Filled.AlarmAdd, contentDescription = null, tint = Color.Black)
+          Spacer(Modifier.width(6.dp))
+          Text("রিমাইন্ডার সেট করুন", color = Color.Black, fontWeight = FontWeight.Bold)
         }
-      },
-      dismissButton = { TextButton(onClick = { showAddReminder = false }) { Text("বাতিল", color = Color.White) } },
-    )
+      }
+    }
+
+    items(reminders, key = { it.id }) { rem ->
+      val timeStr =
+        "${rem.hour.toString().padStart(2, '0')}:${rem.minute.toString().padStart(2, '0')}"
+      Row(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .background(CYBER_CARD, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Column(Modifier.weight(1f)) {
+          Text(rem.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          Text("$timeStr • ${rem.recurrence.labelBn}", color = CYBER_CYAN, fontSize = 12.sp)
+        }
+        Switch(
+          checked = rem.enabled,
+          onCheckedChange = {
+            LxrBriefingEngine.toggleRecurringReminder(ctx, rem.id, it)
+            reloadReminders()
+          },
+        )
+        IconButton(
+          onClick = {
+            LxrBriefingEngine.deleteRecurringReminder(ctx, rem.id)
+            reloadReminders()
+          },
+          modifier = Modifier.size(48.dp),
+        ) {
+          Icon(Icons.Filled.Delete, contentDescription = "মুছুন", tint = CYBER_RED)
+        }
+      }
+    }
   }
 }

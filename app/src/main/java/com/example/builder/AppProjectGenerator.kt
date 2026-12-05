@@ -81,6 +81,23 @@ object AppProjectGenerator {
     Firebase.ai.generativeModel(modelName = "gemini-3.8-flash")
   }
 
+  internal fun resolveConfiguredCodeModelName(context: Context? = null): String {
+    val raw =
+      (context?.let { com.example.data.Store.customCodeModelName(it) }
+        ?: com.example.data.RiyaState.customCodeModel.value)
+        .trim()
+    return if (raw.isNotBlank() && raw.startsWith("gemini-", ignoreCase = true)) raw else "gemini-3.8-flash"
+  }
+
+  internal fun activeCodeModel(context: Context? = null): com.google.firebase.ai.GenerativeModel {
+    val configured = resolveConfiguredCodeModelName(context)
+    return if (!configured.equals("gemini-3.8-flash", ignoreCase = true)) {
+      Firebase.ai.generativeModel(modelName = configured)
+    } else {
+      freeCodeModel
+    }
+  }
+
   suspend fun runAutomaticDevelopmentPipeline(
     draft: AppBuilderProject,
     context: Context? = null,
@@ -137,7 +154,7 @@ object AppProjectGenerator {
 
     // Enhance primary screen source code via free Firebase AI when user provided rich custom description
     if (baseProject.description.trim().length >= 12) {
-      tryAiCustomMainScreen(baseProject, generatedFiles)?.let { enhancementNote ->
+      tryAiCustomMainScreen(baseProject, generatedFiles, context)?.let { enhancementNote ->
         collectedLogs.add("✓ ফ্রি AI কোড কাস্টমাইজেশন যুক্ত হয়েছে: $enhancementNote")
       }
     }
@@ -240,6 +257,7 @@ object AppProjectGenerator {
   private suspend fun tryAiCustomMainScreen(
     project: AppBuilderProject,
     files: MutableMap<String, String>,
+    context: Context? = null,
   ): String? {
     val effective = AppRichScreenTemplates.resolveEffectiveCategory(project.category, project.description)
     if (
@@ -276,7 +294,7 @@ object AppProjectGenerator {
         ```
         Return ONLY valid complete file code (no markdown explanation) preserving the exact package statement `package ${project.packageName}` and class `MainActivity`.
         """.trimIndent()
-      val resp = withTimeout(22_000L) { freeCodeModel.generateContent(prompt) }
+      val resp = withTimeout(22_000L) { activeCodeModel(context).generateContent(prompt) }
       val cleaned = extractCleanCodeBlock(resp.text.orEmpty())
       if (isValidMainActivityCandidate(cleaned, project.packageName, project.language, layoutXml != null)) {
         files[mainFilePath] = cleaned
