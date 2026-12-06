@@ -58,8 +58,8 @@ class LxrV252UpdateTest {
 
   @Test
   fun version252_customModels_pitch_personalityModes_andGeminiOnlyDirective() {
-    assertEquals(70, BuildConfig.VERSION_CODE)
-    assertEquals("2.52.0", BuildConfig.VERSION_NAME)
+    assertEquals(71, BuildConfig.VERSION_CODE)
+    assertEquals("2.53.0", BuildConfig.VERSION_NAME)
     assertTrue(RiyaPersona.TEXT.contains("v2.52.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.52.0"))
 
@@ -80,12 +80,12 @@ class LxrV252UpdateTest {
 
     // Personality modes + Gemini-only + creator identity
     LxrPersonalityMode.entries.forEach { mode ->
-      val directive = RiyaPersona.buildPersonalityDirectiveBn(mode, "বস", "কোডিং ভালোবাসি")
+      val directive = RiyaPersona.buildPersonalityDirectiveBn(mode, "বস", aiSpokenName = "LxR", personalBio = "কোডিং ভালোবাসি")
       assertTrue(directive.contains("বস"))
       assertTrue(directive.contains("Gemini"))
       assertFalse(directive.contains("ChatGPT ব্যবহার করবে"))
     }
-    val extraCare = RiyaPersona.buildPersonalityDirectiveBn(LxrPersonalityMode.EXTRA_CARING, "বস", "")
+    val extraCare = RiyaPersona.buildPersonalityDirectiveBn(LxrPersonalityMode.EXTRA_CARING, "বস", aiSpokenName = "LxR", personalBio = "")
     assertTrue(extraCare.contains("কী গো") || extraCare.contains("যত্নশীল"))
   }
 
@@ -148,7 +148,7 @@ class LxrV252UpdateTest {
     composeTestRule.setContent {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
-    composeTestRule.onNodeWithText("Version\n2.52.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.53.0").assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_operator_heading").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_a_to_z_card").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("What this app can do, A to Z").assertIsDisplayed()

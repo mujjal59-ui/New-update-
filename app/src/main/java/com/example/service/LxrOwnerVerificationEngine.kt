@@ -531,7 +531,7 @@ object LxrOwnerVerificationEngine {
           RiyaState.setVisionCameraActive(true)
           LxrCameraVisionEngine.clearSnapshot()
           if (frameProvider == null && !Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
-            RiyaService.syncCameraState(ctx)
+            runCatching { RiyaService.syncCameraState(ctx) }
           }
         }
         val deadline = clockMs() + CAMERA_SCAN_WINDOW_MS
@@ -542,13 +542,15 @@ object LxrOwnerVerificationEngine {
         while (clockMs() < deadline) {
           val remaining = (deadline - clockMs()).coerceAtLeast(1L)
           val snap =
-            frameProvider?.invoke(ctx)
-              ?: LxrCameraVisionEngine.captureOrAwaitFreshFrame(
-                ctx = ctx,
-                requestedFrontLens = true,
-                timeoutMs = remaining.coerceAtMost(900L),
-                minCapturedAfterMs = lastConsumedCaptureMs + 1L,
-              )
+            runCatching {
+              frameProvider?.invoke(ctx)
+                ?: LxrCameraVisionEngine.captureOrAwaitFreshFrame(
+                  ctx = ctx,
+                  requestedFrontLens = true,
+                  timeoutMs = remaining.coerceAtMost(900L),
+                  minCapturedAfterMs = lastConsumedCaptureMs + 1L,
+                )
+            }.getOrNull()
           if (snap != null &&
             snap.capturedAtMs > lastConsumedCaptureMs &&
             snap.jpegBytes != null &&
@@ -564,7 +566,7 @@ object LxrOwnerVerificationEngine {
                 try {
                   matchBitmapAgainstReferences(candidateBmp, references)
                 } finally {
-                  candidateBmp.recycle()
+                  runCatching { candidateBmp.recycle() }
                 }
               val weightedScore = candidateScore + if (snap.faceDetected) 0.05f else 0f
               if (weightedScore > bestWeightedScore) {
@@ -575,10 +577,12 @@ object LxrOwnerVerificationEngine {
           }
           val nowAfter = clockMs()
           if (nowAfter < deadline) {
-            sleepMsFn(minOf(220L, deadline - nowAfter))
+            runCatching { sleepMsFn(minOf(220L, deadline - nowAfter)) }
           }
         }
         frameBytes = (bestMatchedSnap ?: bestSnap)?.jpegBytes
+      } catch (_: Throwable) {
+        frameBytes = null
       } finally {
         LxrCameraVisionEngine.endContinuousVerificationScan()
         if (!wasCamActive) {
@@ -586,7 +590,7 @@ object LxrOwnerVerificationEngine {
           RiyaState.useFrontCamera.value = prevFront
           LxrCameraVisionEngine.clearSnapshot()
           if (frameProvider == null && !Build.FINGERPRINT.equals("robolectric", ignoreCase = true)) {
-            RiyaService.syncCameraState(ctx)
+            runCatching { RiyaService.syncCameraState(ctx) }
           }
         }
       }

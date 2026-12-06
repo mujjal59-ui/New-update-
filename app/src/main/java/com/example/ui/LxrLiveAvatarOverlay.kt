@@ -497,6 +497,13 @@ fun LxrLiveAvatarOverlay(
   }
 }
 
+private val PETAL_PALETTE =
+  listOf(
+    Color(0xFFF472B6), // soft pink
+    Color(0xFFC084FC), // lavender purple
+    Color(0xFF60A5FA), // subtle cyber blue
+  )
+
 private fun DrawScope.drawFallingPetalLayer(
   petalFall: Float,
   wavePhase: Float,
@@ -506,12 +513,7 @@ private fun DrawScope.drawFallingPetalLayer(
   fyPx: (Float) -> Float,
 ) {
   val count = if (isForeground) 12 else 14
-  val palette =
-    listOf(
-      Color(0xFFF472B6), // soft pink
-      Color(0xFFC084FC), // lavender purple
-      Color(0xFF60A5FA), // subtle cyber blue
-    )
+  val petalPath = Path()
   for (i in 0 until count) {
     val speedMult = if (isForeground) 1.0f else 0.78f
     val yFrac = ((petalFall * speedMult + i * 0.083f + (i % 3) * 0.04f) % 1.08f) - 0.04f
@@ -537,7 +539,7 @@ private fun DrawScope.drawFallingPetalLayer(
         else -> baseAlpha
       }
 
-    val color = palette[i % palette.size]
+    val color = PETAL_PALETTE[i % PETAL_PALETTE.size]
     val pLen = (if (isForeground) 7.5f else 5.2f + (i % 2) * 1.0f).dp.toPx()
     val pWid = pLen * 0.56f
     val cx = fx(xFrac)
@@ -545,27 +547,25 @@ private fun DrawScope.drawFallingPetalLayer(
     val rotDeg = (petalFall * 360f * (if (i % 2 == 0) 1f else -1f)) + i * 37f
 
     rotate(degrees = rotDeg, pivot = Offset(cx, cy)) {
-      val petalPath =
-        Path().apply {
-          moveTo(cx, cy - pLen * 0.5f)
-          cubicTo(
-            cx + pWid * 0.95f,
-            cy - pLen * 0.18f,
-            cx + pWid * 0.80f,
-            cy + pLen * 0.42f,
-            cx,
-            cy + pLen * 0.52f,
-          )
-          cubicTo(
-            cx - pWid * 0.80f,
-            cy + pLen * 0.42f,
-            cx - pWid * 0.95f,
-            cy - pLen * 0.18f,
-            cx,
-            cy - pLen * 0.5f,
-          )
-          close()
-        }
+      petalPath.reset()
+      petalPath.moveTo(cx, cy - pLen * 0.5f)
+      petalPath.cubicTo(
+        cx + pWid * 0.95f,
+        cy - pLen * 0.18f,
+        cx + pWid * 0.80f,
+        cy + pLen * 0.42f,
+        cx,
+        cy + pLen * 0.52f,
+      )
+      petalPath.cubicTo(
+        cx - pWid * 0.80f,
+        cy + pLen * 0.42f,
+        cx - pWid * 0.95f,
+        cy - pLen * 0.18f,
+        cx,
+        cy - pLen * 0.5f,
+      )
+      petalPath.close()
       drawPath(
         path = petalPath,
         brush =

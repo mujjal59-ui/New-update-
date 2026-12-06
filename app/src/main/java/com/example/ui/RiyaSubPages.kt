@@ -190,7 +190,18 @@ fun SubPageTopBar(
 ) {
   val ctx = LocalContext.current
   Row(
-    modifier = Modifier.fillMaxWidth(),
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .lxrAnimatedGlowBorder(
+          cornerRadiusDp = 18.dp,
+          colors = listOf(iconColors.firstOrNull() ?: CYBER_CYAN, CYBER_PURPLE, CYBER_BLUE),
+          strokeWidthDp = 1.2.dp,
+          durationMs = 4200,
+        )
+        .clip(RoundedCornerShape(18.dp))
+        .background(Color(0xB309112A))
+        .padding(horizontal = 4.dp, vertical = 4.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
@@ -204,7 +215,7 @@ fun SubPageTopBar(
     Spacer(Modifier.width(10.dp))
     Text(
       text = title,
-      fontSize = 20.sp,
+      fontSize = 19.sp,
       color = Color.White,
       fontWeight = FontWeight.Bold,
       modifier = Modifier.weight(1f),
@@ -1111,7 +1122,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         FilterChip(
           selected = genderFilter == null,
           onClick = { genderFilter = null },
-          label = { Text("সব (৭টি)") },
+          label = { Text("সব (১১টি)") },
           colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_BLUE, selectedLabelColor = Color.White, labelColor = Color(0xFFB8C4E0)),
         )
         FilterChip(
@@ -2923,8 +2934,12 @@ fun AboutPage(
           modifier =
             Modifier
               .fillMaxWidth()
+              .lxrAnimatedGlowBorder(
+                cornerRadiusDp = 16.dp,
+                colors = listOf(CYBER_CYAN, CYBER_BLUE, CYBER_PURPLE),
+                strokeWidthDp = 1.4.dp,
+              )
               .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
-              .border(1.dp, CYBER_CYAN.copy(alpha = 0.38f), RoundedCornerShape(16.dp))
               .padding(14.dp),
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
@@ -2968,8 +2983,12 @@ fun AboutPage(
             Modifier
               .fillMaxWidth()
               .testTag("about_a_to_z_card")
+              .lxrAnimatedGlowBorder(
+                cornerRadiusDp = 16.dp,
+                colors = listOf(CYBER_BLUE, CYBER_CYAN, CYBER_PURPLE),
+                strokeWidthDp = 1.4.dp,
+              )
               .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
-              .border(1.dp, Color(0xFF1D4ED8).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
               .padding(14.dp),
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -2983,7 +3002,7 @@ fun AboutPage(
             listOf(
               "Alarms & reminders" to "Say \"remind me at 7 pm\" or \"wake me at 6\". Repeat daily, on weekdays or weekly (Menu > Reminders & Briefings).",
               "API key & AI model" to "Paste your Gemini key and choose 3.1 Flash Live, 3.8 Live, 3.8 Thinking, or custom Live & Code models (Menu > Gemini API Key ও Voice).",
-              "App builder" to "Design, generate, compile and install Android apps step by step using your chosen Gemini Code model and Termux.",
+              "App builder & AI Auto-Fix" to "Design, generate, compile and install Android apps step by step using Termux + automatic build error repair & Gemini AI auto-fix.",
               "Auto-reply" to "Reads WhatsApp, imo & Messenger notifications and replies naturally with configurable 2–5s human pacing, Pause & Stop All (Menu > Automation Console).",
               "Briefings" to "Good morning, noon and night Bengali greetings with live Open-Meteo weather, reminders and helpful thoughts (Menu > Reminders & Briefings).",
               "Calls & SMS" to "Search contacts cleanly with BD +880 helper and place calls or read notifications on your command.",
@@ -2993,8 +3012,8 @@ fun AboutPage(
               "Contacts & WhatsApp" to "Finds saved numbers and sends polite WhatsApp Loan & Mess Bazar updates.",
               "Conversation" to "Always speaks warm, human-like Bengali addressing you as \"বস\" with natural care, emotion, and zero-repeat clarity.",
               "Custom lock" to "Protect phone/apps with PIN or Pattern vault and silent auto-relock after tasks (Menu > Phone & App Lock).",
-              "Edge glow & Camera Pill" to "Rainbow or 8 solid glow colours around screen edges plus animated equalizer camera pill with cute blinking eyes (Menu > Edge Glow & Camera Pill).",
-              "Extra Logic (15 Agents)" to "Multi-agent autonomous task runner + 51-category Public API registry + GitHub & OSINT tools.",
+              "Edge glow & Camera Pill" to "60fps hardware-accelerated Rainbow or 8 solid glow colours around screen edges plus animated equalizer camera pill with cute blinking eyes (Menu > Edge Glow & Camera Pill).",
+              "Extra Logic (15 Agents & 51 APIs)" to "Multi-agent autonomous task runner + 51-category Public API registry + GitHub & OSINT tools.",
               "Loan tracker (হাওলাতের হিসাব)" to "Tracks whom you lent or borrowed money from, partial payments, due dates and one-tap WhatsApp reminders (Menu > Loan Tracker).",
               "Mess Bazar (মেসের বাজারের হিসাব)" to "Shared mess grocery ledger: add expenses by voice or UI, auto-compute who pays whom, share or close period (Menu > Mess Bazar).",
               "Moods & Personality modes" to "Switch live between Care mode, Extra caring partner, Boss mode (FRIDAY-style) or Friend mode keeping conversation memory intact.",
@@ -3002,7 +3021,8 @@ fun AboutPage(
               "Profile & Wake by voice" to "Customize your name, AI name, personal bio (up to 3000 chars), Sleep LxR / Hey LxR wake trainer (5 voice samples).",
               "Root tools" to "On a rooted phone runs read-only privilege checks safely when explicitly requested.",
               "Safety filter" to "Auto-reply never answers OTP, verification PIN, or suspicious link messages — pauses that chat safely for 24 hours.",
-              "Voice pack & Pitch" to "Choose from 7 Gemini voices (Aoede, Leda, Achernar, Sulafat, Iapetus, Orus, Charon), voice speed and 0.65x–1.45x voice pitch.",
+              "Video Studio (Cinema / 2D-3D)" to "Creates 16:9 cinema, 9:16 shorts, episodic 3D cartoons & motion graphics with 22 camera moves, real stock media & clean cinema subtitles.",
+              "Voice pack & Pitch" to "Choose from 11 Gemini voices (Aoede, Leda, Achernar, Sulafat, Kore, Zephyr, Callirrhoe, Despina, Iapetus, Orus, Charon), voice speed and 0.65x–1.45x pitch.",
             )
           aToZItems.forEach { (heading, desc) ->
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

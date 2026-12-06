@@ -636,13 +636,16 @@ fun IdeBuildAndTermuxTab(
         Text(if (state.isBuilding) "বিল্ড চলছে..." else "Termux-এ APK Build", fontWeight = FontWeight.Bold, fontSize = 12.sp)
       }
       OutlinedButton(
-        onClick = { vm.verifyAndFinalizeSharedBuild() },
-        enabled = state.activeProject != null,
+        onClick = {
+          Toast.makeText(ctx, "APK ও Termux বিল্ড লগ যাচাই শুরু হয়েছে...", Toast.LENGTH_SHORT).show()
+          vm.verifyAndFinalizeSharedBuild()
+        },
+        enabled = state.activeProject != null && !state.isVerifyingApk,
         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_verify_apk_btn"),
       ) {
         Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = CYBER_GREEN, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(5.dp))
-        Text("APK ও লগ যাচাই", color = Color.White, fontSize = 12.sp)
+        Text(if (state.isVerifyingApk) "যাচাই চলছে..." else "APK ও লগ যাচাই", color = Color.White, fontSize = 12.sp)
       }
     }
 
@@ -681,18 +684,22 @@ fun IdeBuildAndTermuxTab(
     }
   }
 
-  // 3. Error Panel + Automatic Error Fixing
+  // 3. Error Panel + Automatic & Gemini AI Error Fixing
   state.errorDiagnosis?.let { diag ->
     Column(
       modifier =
         Modifier
           .fillMaxWidth()
           .testTag("builder_error_panel")
+          .lxrAnimatedGlowBorder(
+            cornerRadiusDp = 16.dp,
+            colors = listOf(CYBER_RED, CYBER_AMBER, CYBER_RED),
+            strokeWidthDp = 1.4.dp,
+          )
           .clip(RoundedCornerShape(16.dp))
           .background(Color(0xFF2B0915))
-          .border(1.4.dp, CYBER_RED, RoundedCornerShape(16.dp))
           .padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(6.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = CYBER_RED, modifier = Modifier.size(20.dp))
@@ -731,6 +738,17 @@ fun IdeBuildAndTermuxTab(
           Text("অটো-ফিক্স প্রয়োগ হয়েছে — পুনরায় Build দিন", fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
       }
+      OutlinedButton(
+        onClick = {
+          Toast.makeText(ctx, "Gemini AI দিয়ে বিল্ড ত্রুটি অটো-ফিক্স চলছে...", Toast.LENGTH_SHORT).show()
+          vm.requestAiAutoRepair(rebuildAfterFix = false)
+        },
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("builder_ai_autofix_btn"),
+      ) {
+        Icon(Icons.Filled.AutoFixHigh, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("🤖 Gemini AI দিয়ে কঠিন ত্রুটি অটো-ফিক্স করুন", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+      }
     }
   }
 
@@ -741,13 +759,13 @@ fun IdeBuildAndTermuxTab(
       Modifier
         .fillMaxWidth()
         .testTag("builder_apk_result_card")
+        .lxrAnimatedGlowBorder(
+          cornerRadiusDp = 16.dp,
+          colors = if (apk?.exists == true) listOf(CYBER_GREEN, CYBER_CYAN) else listOf(CYBER_BLUE, CYBER_PURPLE),
+          strokeWidthDp = 1.4.dp,
+        )
         .clip(RoundedCornerShape(16.dp))
         .background(if (apk?.exists == true) Color(0xFF07231C) else CYBER_CARD)
-        .border(
-          1.4.dp,
-          if (apk?.exists == true) CYBER_GREEN else Color(0xFF334155),
-          RoundedCornerShape(16.dp),
-        )
         .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {

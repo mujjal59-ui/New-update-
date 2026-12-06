@@ -161,11 +161,16 @@ object AdvancedCharacterAnimator {
       )
     }
 
-    // 3. Foreground Living Articulated Characters (NEVER a static photo slideshow!)
-    val drawCharacters = mode != VideoProductionMode.MOTION_GRAPHICS ||
-      scene.characterPreset in producePresetSet() ||
-      scene.motionStyle == MotionChoreography.TALKING_LIPSYNC ||
-      scene.castNames.isNotEmpty()
+    // 3. Foreground Living Articulated Characters
+    // Skip cartoon vector figures on pure REAL_FOOTAGE documentary/stock scenes unless explicit cartoon preset is active
+    val isCartoonOrHybrid = mode == VideoProductionMode.REAL_AI_VIDEO || mode == VideoProductionMode.HYBRID_ALL_THREE
+    val hasProducePreset = scene.characterPreset in producePresetSet()
+    val hasMediaSpin = scene.userMediaPath.isNotBlank() && motion == MotionChoreography.FASHION_360_SPIN
+    val drawCharacters = when (mode) {
+      VideoProductionMode.REAL_FOOTAGE -> hasProducePreset || hasMediaSpin
+      VideoProductionMode.MOTION_GRAPHICS -> hasProducePreset || motion == MotionChoreography.TALKING_LIPSYNC
+      else -> isCartoonOrHybrid && (scene.castNames.isNotEmpty() || motion != MotionChoreography.MOTION_GRAPHICS || hasProducePreset)
+    }
 
     if (drawCharacters) {
       val preset = scene.characterPreset
@@ -806,66 +811,65 @@ object AdvancedCharacterAnimator {
     mouthOpen: Float,
     showSubtitles: Boolean,
   ) {
-    val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(175, 10, 15, 36) }
-    val badgeStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      style = Paint.Style.STROKE
-      strokeWidth = 2.2f * scale
-      color = Color.rgb(0, 229, 255)
+    // Subtle corner badge only for episodic series (no oversized blocking banner over the top of the frame)
+    if (scene.episodeNumber > 1) {
+      val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(120, 6, 12, 28) }
+      val cornerRect = RectF(w * 0.035f, h * 0.04f, w * 0.24f, h * 0.10f)
+      canvas.drawRoundRect(cornerRect, 14f * scale, 14f * scale, badgePaint)
+      val epPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.argb(230, 186, 230, 253)
+        textSize = 15f * scale
+        typeface = Typeface.DEFAULT_BOLD
+        textAlign = Paint.Align.CENTER
+      }
+      canvas.drawText("EP %02d • Scene %d".format(scene.episodeNumber, scene.index), cornerRect.centerX(), cornerRect.centerY() + 5f * scale, epPaint)
     }
 
-    val topRect = RectF(w * 0.06f, h * 0.06f, w * 0.94f, h * 0.145f)
-    canvas.drawRoundRect(topRect, 20f * scale, 20f * scale, badgePaint)
-    canvas.drawRoundRect(topRect, 20f * scale, 20f * scale, badgeStroke)
+    val hasDialogue = scene.characterName.isNotBlank() && scene.dialogueLine.isNotBlank()
+    val hasNarration = showSubtitles && scene.narrationText.isNotBlank()
+    if (!hasDialogue && !hasNarration) return
 
-    val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-      color = Color.rgb(0, 229, 255)
-      textSize = 22f * scale
-      typeface = Typeface.DEFAULT_BOLD
-      textAlign = Paint.Align.CENTER
+    // Sleek translucent bottom cinema scrim instead of chunky cyan/magenta boxes
+    val scrimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+      shader = LinearGradient(
+        0f,
+        h * 0.72f,
+        0f,
+        h,
+        Color.TRANSPARENT,
+        Color.argb(205, 3, 7, 18),
+        Shader.TileMode.CLAMP,
+      )
     }
-    val epTag = if (scene.episodeNumber > 1) "EP %02d • ".format(scene.episodeNumber) else ""
-    canvas.drawText(
-      "${epTag}Scene ${scene.index} • ${scene.cameraShot.name.replace('_', ' ')}: ${scene.overlayHeadline.take(24)}",
-      w * 0.5f,
-      topRect.centerY() + 8f * scale,
-      titlePaint,
-    )
+    canvas.drawRect(0f, h * 0.72f, w, h, scrimPaint)
 
-    if (scene.characterName.isNotBlank() && scene.dialogueLine.isNotBlank()) {
-      val dlgRect = RectF(w * 0.08f, h * 0.69f, w * 0.92f, h * 0.775f)
-      badgePaint.color = Color.argb(190, 22, 16, 48)
-      badgeStroke.color = if (mouthOpen > 0.18f) Color.rgb(250, 204, 21) else Color.argb(150, 232, 121, 249)
-      canvas.drawRoundRect(dlgRect, 16f * scale, 16f * scale, badgePaint)
-      canvas.drawRoundRect(dlgRect, 16f * scale, 16f * scale, badgeStroke)
-
+    if (hasDialogue) {
       val dlgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.rgb(253, 224, 71)
         textSize = 18.5f * scale
         typeface = Typeface.DEFAULT_BOLD
         textAlign = Paint.Align.CENTER
+        setShadowLayer(4f * scale, 0f, 1.5f * scale, Color.argb(220, 0, 0, 0))
       }
-      val waveBars = if (mouthOpen > 0.2f) "🔊 " else ""
+      val speakerTag = "${scene.characterName}: "
+      val waveBars = if (mouthOpen > 0.2f) "♪ " else ""
       canvas.drawText(
-        "$waveBars${scene.dialogueLine.take(54)}",
+        "$waveBars$speakerTag${scene.dialogueLine.take(56)}",
         w * 0.5f,
-        dlgRect.centerY() + 6f * scale,
+        if (hasNarration) h * 0.845f else h * 0.905f,
         dlgPaint,
       )
     }
 
-    if (showSubtitles && scene.narrationText.isNotBlank()) {
-      val subRect = RectF(w * 0.05f, h * 0.80f, w * 0.95f, h * 0.925f)
-      badgePaint.color = Color.argb(210, 4, 9, 22)
-      badgeStroke.color = Color.argb(185, 0, 229, 255)
-      canvas.drawRoundRect(subRect, 18f * scale, 18f * scale, badgePaint)
-      canvas.drawRoundRect(subRect, 18f * scale, 18f * scale, badgeStroke)
-
+    if (hasNarration) {
       val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
         textSize = 20f * scale
+        typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         textAlign = Paint.Align.CENTER
+        setShadowLayer(5f * scale, 0f, 2f * scale, Color.argb(235, 0, 0, 0))
       }
-      canvas.drawText(scene.narrationText.take(66), w * 0.5f, subRect.centerY() + 7f * scale, subPaint)
+      canvas.drawText(scene.narrationText.take(70), w * 0.5f, h * 0.925f, subPaint)
     }
   }
 }

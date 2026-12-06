@@ -613,12 +613,15 @@ object LxrCameraVisionEngine {
     sensorOrientationDeg: Int,
     maxDim: Int,
   ): Bitmap? {
+    val w = image.width
+    val h = image.height
+    if (w <= 0 || h <= 0) return null
     val nv21 = yuv420ToNv21(image) ?: return null
-    val yuv = YuvImage(nv21, ImageFormat.NV21, image.width, image.height, null)
+    val yuv = runCatching { YuvImage(nv21, ImageFormat.NV21, w, h, null) }.getOrNull() ?: return null
     val os = ByteArrayOutputStream()
-    yuv.compressToJpeg(Rect(0, 0, image.width, image.height), 78, os)
+    if (!runCatching { yuv.compressToJpeg(Rect(0, 0, w, h), 78, os) }.getOrDefault(false)) return null
     val rawBytes = os.toByteArray()
-    val rawBmp = BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) ?: return null
+    val rawBmp = runCatching { BitmapFactory.decodeByteArray(rawBytes, 0, rawBytes.size) }.getOrNull() ?: return null
     var rotatedBmp: Bitmap? = null
     return try {
       val rot = ((sensorOrientationDeg % 360) + 360) % 360
@@ -667,50 +670,61 @@ object LxrCameraVisionEngine {
   }
 
   private fun yuv420ToNv21(image: Image): ByteArray? {
-    val planes = image.planes
-    if (planes.size < 3) return null
-    val w = image.width
-    val h = image.height
-    val ySize = w * h
-    val uvSize = ySize / 2
-    val out = ByteArray(ySize + uvSize)
+    return try {
+      val planes = image.planes
+      if (planes.size < 3) return null
+      val w = image.width
+      val h = image.height
+      if (w <= 1 || h <= 1) return null
+      val ySize = w * h
+      val uvSize = ySize / 2
+      val out = ByteArray(ySize + uvSize)
 
-    val yPlane = planes[0]
-    val yBuf = yPlane.buffer
-    val yRowStride = yPlane.rowStride
-    val yPixelStride = yPlane.pixelStride
-    var pos = 0
-    for (row in 0 until h) {
-      val rowStart = row * yRowStride
-      if (yPixelStride == 1) {
-        yBuf.position(rowStart)
-        yBuf.get(out, pos, w)
-        pos += w
-      } else {
-        for (col in 0 until w) {
-          out[pos++] = yBuf.get(rowStart + col * yPixelStride)
+      val yPlane = planes[0]
+      val yBuf = yPlane.buffer
+      val yLimit = yBuf.limit()
+      val yRowStride = yPlane.rowStride
+      val yPixelStride = yPlane.pixelStride
+      var pos = 0
+      for (row in 0 until h) {
+        val rowStart = row * yRowStride
+        if (yPixelStride == 1 && rowStart + w <= yLimit) {
+          yBuf.position(rowStart)
+          yBuf.get(out, pos, w)
+          pos += w
+        } else {
+          for (col in 0 until w) {
+            val idx = rowStart + col * yPixelStride
+            out[pos++] = if (idx in 0 until yLimit) yBuf.get(idx) else 0
+          }
         }
       }
-    }
 
-    val uPlane = planes[1]
-    val vPlane = planes[2]
-    val uBuf = uPlane.buffer
-    val vBuf = vPlane.buffer
-    val uRowStride = uPlane.rowStride
-    val vRowStride = vPlane.rowStride
-    val uPixelStride = uPlane.pixelStride
-    val vPixelStride = vPlane.pixelStride
-    val chromaH = h / 2
-    val chromaW = w / 2
-    for (row in 0 until chromaH) {
-      val uRowStart = row * uRowStride
-      val vRowStart = row * vRowStride
-      for (col in 0 until chromaW) {
-        out[pos++] = vBuf.get(vRowStart + col * vPixelStride)
-        out[pos++] = uBuf.get(uRowStart + col * uPixelStride)
+      val uPlane = planes[1]
+      val vPlane = planes[2]
+      val uBuf = uPlane.buffer
+      val vBuf = vPlane.buffer
+      val uLimit = uBuf.limit()
+      val vLimit = vBuf.limit()
+      val uRowStride = uPlane.rowStride
+      val vRowStride = vPlane.rowStride
+      val uPixelStride = uPlane.pixelStride
+      val vPixelStride = vPlane.pixelStride
+      val chromaH = h / 2
+      val chromaW = w / 2
+      for (row in 0 until chromaH) {
+        val uRowStart = row * uRowStride
+        val vRowStart = row * vRowStride
+        for (col in 0 until chromaW) {
+          val vIdx = vRowStart + col * vPixelStride
+          val uIdx = uRowStart + col * uPixelStride
+          out[pos++] = if (vIdx in 0 until vLimit) vBuf.get(vIdx) else 128.toByte()
+          out[pos++] = if (uIdx in 0 until uLimit) uBuf.get(uIdx) else 128.toByte()
+        }
       }
+      out
+    } catch (_: Throwable) {
+      null
     }
-    return out
   }
 }

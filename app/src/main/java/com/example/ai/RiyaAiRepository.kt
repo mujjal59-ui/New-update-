@@ -44,18 +44,39 @@ class RiyaAiRepository {
       """
   }
 
-  private val chatModel by lazy {
+  private fun generativeModelFor(
+    modelName: String,
+    systemInstructionText: String = SYSTEM_INSTRUCTION,
+  ) =
     Firebase.ai.generativeModel(
-      modelName = "gemini-3.8-flash",
-      systemInstruction = content { text(SYSTEM_INSTRUCTION) },
+      modelName = modelName,
+      systemInstruction = content { text(systemInstructionText) },
     )
+
+  internal fun resolveActiveModelChain(
+    context: Context?,
+    preferFastLowNet: Boolean,
+  ): List<String> {
+    if (context == null) {
+      return if (preferFastLowNet) {
+        listOf("gemini-3.5-flash-lite", "gemini-2.5-flash")
+      } else {
+        listOf("gemini-3.8-flash", "gemini-2.5-flash")
+      }
+    }
+    val thinking = Store.thinkingModeEnabled(context)
+    val extra = Store.extraCriticalModel(context).takeIf { it.isNotBlank() && !it.equals("auto", true) }
+    val primary =
+      when {
+        preferFastLowNet -> Store.FALLBACK_EXTRA_CRITICAL_MODEL
+        thinking -> extra ?: Store.DEFAULT_CODE_MODEL
+        else -> extra ?: Store.DEFAULT_EXTRA_CRITICAL_MODEL
+      }
+    return listOf(primary, "gemini-2.5-flash", "gemini-2.5-flash-lite").distinct()
   }
 
   private val fastModel by lazy {
-    Firebase.ai.generativeModel(
-      modelName = "gemini-3.5-flash-lite",
-      systemInstruction = content { text(SYSTEM_INSTRUCTION) },
-    )
+    generativeModelFor("gemini-2.5-flash")
   }
 
   private val completionSchema by lazy {
@@ -77,7 +98,7 @@ class RiyaAiRepository {
 
   private val completionModel by lazy {
     Firebase.ai.generativeModel(
-      modelName = "gemini-3.5-flash-lite",
+      modelName = "gemini-2.5-flash",
       generationConfig = generationConfig {
         responseMimeType = "application/json"
         responseSchema = completionSchema
@@ -96,7 +117,7 @@ class RiyaAiRepository {
   ): Flow<String> = flow {
     val q = userPrompt.lowercase()
     val asksCreator =
-      (q.contains("কে তৈরি") || q.contains("কে বানিয়ে") || q.contains("কে বানাই") || q.contains("তৈরি করেছে") || q.contains("who made") || q.contains("who created") || q.contains("creator")) &&
+      (q.contains("কে তৈরি") || q.contains("কে বানিয়ে") || q.contains("কে বানাই") || q.contains("তৈরি করেছে") || q.contains("নির্মাতা") || q.contains("who made") || q.contains("who created") || q.contains("creator")) &&
         (q.contains("তোমা") || q.contains("you") || q.contains("lxr"))
     if (asksCreator) {
       emit(RiyaPersona.CREATOR_IDENTITY_BN)
@@ -127,10 +148,15 @@ class RiyaAiRepository {
       return@flow
     }
 
+    if (context != null && com.google.firebase.FirebaseApp.getApps(context).isEmpty()) {
+      throw IllegalStateException("FirebaseApp সক্রিয় নেই।")
+    }
+
+    val activeMode = context?.let { Store.personalityMode(it) }
     val personalityDirective =
-      if (context != null) {
+      if (context != null && activeMode != null) {
         RiyaPersona.buildPersonalityDirectiveBn(
-          mode = Store.personalityMode(context),
+          mode = activeMode,
           ownerDisplayName = Store.ownerDisplayName(context),
           aiSpokenName = Store.aiSpokenName(context),
           personalBio = Store.personalProfileBio(context),
@@ -141,6 +167,9 @@ class RiyaAiRepository {
 
     val enrichedPrompt = buildString {
       if (personalityDirective.isNotBlank()) appendLine(personalityDirective)
+      if (activeMode != null) {
+        appendLine("[MANDATORY ACTIVE PERSONALITY]: তুমি এখন '${activeMode.titleEn} (${activeMode.titleBn})' মোডে কথা বলছো — পুরো উত্তর এই ব্যক্তিত্বেই দাও।")
+      }
       appendLine("বসের নির্দেশ: $userPrompt")
       appendLine("অ্যাক্সেসিবিলিটি স্ট্যাটাস: ${if (accessibilityActive) "চালু আছে" else "বন্ধ আছে (বসকে চালু করতে বলো)"}")
       if (screenSummary.isNotBlank()) {
@@ -153,27 +182,33 @@ class RiyaAiRepository {
       appendLine("গভীর বুদ্ধিমত্তা ও স্নেহ-সম্মানের সাথে স্পষ্ট, প্রাকৃতিক 'তুমি' ও 'বস' সম্বোধনে বাংলায় উত্তর দাও (কোনো ** ছাড়া)।")
     }
 
-    val activeModel = if (preferFastLowNet) fastModel else chatModel
-    val accumulated = StringBuilder()
-    try {
-      withTimeout(30_000L) {
-        activeModel.generateContentStream(enrichedPrompt).collect { chunk ->
-          val part = chunk.text.orEmpty()
-          if (part.isNotEmpty()) {
-            accumulated.append(part)
-            emit(com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(accumulated.toString()))
+    val modelChain = resolveActiveModelChain(context, preferFastLowNet)
+    var lastError: Exception? = null
+    for (modelName in modelChain) {
+      val accumulated = StringBuilder()
+      try {
+        val activeModel = generativeModelFor(modelName)
+        withTimeout(30_000L) {
+          activeModel.generateContentStream(enrichedPrompt).collect { chunk ->
+            val part = chunk.text.orEmpty()
+            if (part.isNotEmpty()) {
+              accumulated.append(part)
+              emit(com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(accumulated.toString()))
+            }
           }
         }
+        if (accumulated.isNotEmpty()) return@flow
+      } catch (e: TimeoutCancellationException) {
+        Log.e(TAG, "Gemini stream timed out on $modelName", e)
+        lastError = e
+      } catch (e: CancellationException) {
+        throw e
+      } catch (e: Exception) {
+        Log.e(TAG, "Gemini stream failed on $modelName", e)
+        lastError = e
       }
-    } catch (e: TimeoutCancellationException) {
-      Log.e(TAG, "Gemini stream timed out", e)
-      throw e
-    } catch (e: CancellationException) {
-      throw e
-    } catch (e: Exception) {
-      Log.e(TAG, "Gemini stream failed", e)
-      throw e
     }
+    throw lastError ?: IllegalStateException("Gemini মডেল থেকে উত্তর পাওয়া যায়নি।")
   }
 
   fun streamAssistantReplyWithImage(
@@ -184,13 +219,17 @@ class RiyaAiRepository {
     memoryContext: String = "",
     context: Context? = null,
   ): Flow<String> = flow {
+    if (context != null && com.google.firebase.FirebaseApp.getApps(context).isEmpty()) {
+      throw IllegalStateException("FirebaseApp সক্রিয় নেই।")
+    }
     val bmp =
       BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
         ?: throw IllegalArgumentException("ছবিটি পড়া যায়নি বস।")
+    val activeMode = context?.let { Store.personalityMode(it) }
     val personalityDirective =
-      if (context != null) {
+      if (context != null && activeMode != null) {
         RiyaPersona.buildPersonalityDirectiveBn(
-          mode = Store.personalityMode(context),
+          mode = activeMode,
           ownerDisplayName = Store.ownerDisplayName(context),
           aiSpokenName = Store.aiSpokenName(context),
           personalBio = Store.personalProfileBio(context),
@@ -210,17 +249,30 @@ class RiyaAiRepository {
       image(bmp)
       text(promptText)
     }
-    val accumulated = StringBuilder()
+    val modelChain = resolveActiveModelChain(context, preferFastLowNet = false)
+    var lastError: Exception? = null
     try {
-      withTimeout(35_000L) {
-        chatModel.generateContentStream(multimodalContent).collect { chunk ->
-          val part = chunk.text.orEmpty()
-          if (part.isNotEmpty()) {
-            accumulated.append(part)
-            emit(com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(accumulated.toString()))
+      for (modelName in modelChain) {
+        val accumulated = StringBuilder()
+        try {
+          withTimeout(35_000L) {
+            generativeModelFor(modelName).generateContentStream(multimodalContent).collect { chunk ->
+              val part = chunk.text.orEmpty()
+              if (part.isNotEmpty()) {
+                accumulated.append(part)
+                emit(com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(accumulated.toString()))
+              }
+            }
           }
+          if (accumulated.isNotEmpty()) return@flow
+        } catch (e: CancellationException) {
+          throw e
+        } catch (e: Exception) {
+          Log.e(TAG, "Multimodal stream failed on $modelName", e)
+          lastError = e
         }
       }
+      throw lastError ?: IllegalStateException("ছবিটি বিশ্লেষণ করা যায়নি।")
     } finally {
       runCatching { bmp.recycle() }
     }

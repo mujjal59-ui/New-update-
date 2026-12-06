@@ -64,8 +64,8 @@ class LxrV250UpdateTest {
 
   @Test
   fun version250_all12AnalyticalPillars_coreWorkflow_andForbiddenWordChecks() {
-    assertEquals(70, BuildConfig.VERSION_CODE)
-    assertEquals("2.52.0", BuildConfig.VERSION_NAME)
+    assertEquals(71, BuildConfig.VERSION_CODE)
+    assertEquals("2.53.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.51.0"))
@@ -95,7 +95,7 @@ class LxrV250UpdateTest {
 
     // Verify all 3 voice models, 7 TTS voices, 5 Deep Reasoning models & 15 Specialist Agents remain intact
     assertEquals(3, Store.LIVE_VOICE_MODEL_OPTIONS.size)
-    assertEquals(7, Store.VOICE_OPTIONS.size)
+    assertEquals(11, Store.VOICE_OPTIONS.size)
     assertEquals(5, Store.EXTRA_CRITICAL_MODEL_OPTIONS.size)
     assertEquals(15, LxrAgentCode.entries.size)
 
@@ -110,7 +110,7 @@ class LxrV250UpdateTest {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.52.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.53.0").assertIsDisplayed()
   }
 
   @Test

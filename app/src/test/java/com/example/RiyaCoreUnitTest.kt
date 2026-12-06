@@ -156,10 +156,10 @@ class RiyaCoreUnitTest {
     assertTrue(Store.DEFAULT_TTS_STYLE.contains("calmly", ignoreCase = true))
     assertTrue(Store.DEFAULT_TTS_STYLE.contains("slightly slower", ignoreCase = true))
 
-    val expectedNames = listOf("Aoede", "Iapetus", "Leda", "Orus", "Achernar", "Charon", "Sulafat")
+    val expectedNames = listOf("Aoede", "Iapetus", "Leda", "Orus", "Achernar", "Charon", "Sulafat", "Kore", "Zephyr", "Callirrhoe", "Despina")
     val actualNames = Store.VOICE_OPTIONS.map { it.id }
     assertTrue(actualNames.containsAll(expectedNames))
-    assertEquals(7, Store.VOICE_OPTIONS.size)
+    assertEquals(11, Store.VOICE_OPTIONS.size)
     assertTrue(Store.VOICE_OPTIONS.any { it.gender == VoiceGender.MALE })
     assertTrue(Store.VOICE_OPTIONS.any { it.gender == VoiceGender.FEMALE })
   }

@@ -229,23 +229,38 @@ object TermuxBuildBridge {
       fi
     fi
 
+    handle_interrupt() {
+      CODE=${'$'}?
+      [ "${'$'}CODE" -eq 0 ] && CODE=130
+      echo "ERROR: Build interrupted or killed (exit code ${'$'}CODE) — Check Android Phantom Process Killer / Battery Optimization for Termux"
+      JSON_LINE=${'$'}(printf '{"status":"failed","exitCode":%s,"apkPath":"","sizeBytes":0}' "${'$'}CODE")
+      printf '%s\n' "${'$'}JSON_LINE" > "${'$'}RESULT_JSON"
+      echo "LXR_RESULT_JSON=${'$'}JSON_LINE"
+      exit "${'$'}CODE"
+    }
+    trap handle_interrupt INT TERM
+
+    find "${'$'}HOME/.gradle" -name "*.lock" -delete 2>/dev/null || true
+
     echo "Verified Native Tool Binary: ${'$'}{AAPT2_BIN:-default-sdk}"
     echo "LXR_PROGRESS:STEP=4:GRADLE_BUILD"
     echo "Running Gradle task: $task..."
 
-    export GRADLE_OPTS="-Dorg.gradle.daemon=false -Xmx1024m"
+    export GRADLE_OPTS="-Dorg.gradle.daemon=false -Dorg.gradle.workers.max=2 -Dorg.gradle.parallel=false -Xmx768m"
     if [ -n "${'$'}AAPT2_BIN" ]; then
-      gradle $task --no-daemon --console=plain -Pandroid.aapt2FromMavenOverride="${'$'}AAPT2_BIN"
+      gradle $task --no-daemon --max-workers=2 --console=plain -Pandroid.aapt2FromMavenOverride="${'$'}AAPT2_BIN"
     else
-      gradle $task --no-daemon --console=plain
+      gradle $task --no-daemon --max-workers=2 --console=plain
     fi
     BUILD_EXIT=${'$'}?
 
     echo "LXR_PROGRESS:STEP=5:VERIFY_APK"
     if [ "${if (isAab) "1" else "0"}" = "1" ]; then
-      OUT_APK="${'$'}(find app/build/outputs/bundle -type f -name '*.aab' | head -n 1)"
+      OUT_APK=""
+      [ -d "app/build/outputs/bundle" ] && OUT_APK="${'$'}(find app/build/outputs/bundle -type f -name '*.aab' 2>/dev/null | head -n 1)"
     else
-      OUT_APK="${'$'}(find app/build/outputs/apk -type f -name '*.apk' | head -n 1)"
+      OUT_APK=""
+      [ -d "app/build/outputs/apk" ] && OUT_APK="${'$'}(find app/build/outputs/apk -type f -name '*.apk' 2>/dev/null | head -n 1)"
     fi
     LXR_APK_DIR="/sdcard/Download/LxR/APK/$slug"
     LXR_LOG_DIR="/sdcard/Download/LxR/Logs/$slug"

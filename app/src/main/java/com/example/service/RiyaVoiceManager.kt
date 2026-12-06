@@ -519,6 +519,8 @@ object RiyaVoiceManager {
     text = text.replace("প্রিয়া", "এল এক্স আর")
     text = text.replace("রিয়া এআই", "এল এক্স আর")
     text = text.replace("রিয়া", "এল এক্স আর")
+    // Strip Gemini TTS / stage performance cues like [thoughtful], [chuckles], [softly], [short pause] before punctuation cleanup
+    text = text.replace(Regex("\\[[a-zA-Z0-9 _\\-:,/]{1,48}]"), " ")
     text = text.replace(Regex("[*#_`~>|\\[\\]{}]"), " ")
     return text.replace(Regex("[ \\t]+"), " ").replace(Regex("\\n{3,}"), "\n\n").trim()
   }

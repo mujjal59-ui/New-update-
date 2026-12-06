@@ -231,6 +231,20 @@ class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
 
+    val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
+    Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
+      runCatching {
+        val logText = buildString {
+          appendLine("TIME: ${java.util.Date()}")
+          appendLine("VERSION: ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})")
+          appendLine("THREAD: ${thread.name}")
+          appendLine(android.util.Log.getStackTraceString(throwable))
+        }
+        java.io.File(filesDir, "last_crash.txt").writeText(logText)
+      }
+      prevHandler?.uncaughtException(thread, throwable)
+    }
+
     // Configure Firebase App Check before Compose UI or AI usage
     configureAppCheck(this, intent)
 
@@ -764,6 +778,8 @@ fun RiyaHomeScreen(
                     .background(if (selected) Color(0xFF102A49) else Color.Transparent)
                     .clickable {
                       Store.setPersonalityMode(ctx, mode)
+                      RiyaState.live?.reconnectPreservingMemory("ব্যক্তিত্ব: ${mode.titleEn}")
+                      Toast.makeText(ctx, "ব্যক্তিত্ব মোড: ${mode.titleBn} ✓", Toast.LENGTH_SHORT).show()
                       showPersonalityDialog = false
                     }
                     .padding(10.dp),

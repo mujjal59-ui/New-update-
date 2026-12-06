@@ -2,7 +2,6 @@ package com.example.service
 
 import android.animation.ValueAnimator
 import android.content.Context
-import android.graphics.BlurMaskFilter
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Matrix
@@ -37,6 +36,24 @@ object LxrEdgeGlowAndPillOverlay {
       "Emerald" to 0xFF00E676L,
       "White" to 0xFFFFFFFFL,
     )
+
+  private val RAINBOW_COLORS =
+    intArrayOf(
+      Color.CYAN,
+      Color.BLUE,
+      Color.MAGENTA,
+      0xFFFF4081.toInt(),
+      0xFFFF9100.toInt(),
+      Color.GREEN,
+      Color.CYAN,
+    )
+
+  private const val PILL_BG_COLOR = 0xE6061326.toInt()
+  private const val PILL_BORDER_COLOR = 0xFF6AD7FF.toInt()
+  private const val PILL_BAR_COLOR = 0xFF38BDF8.toInt()
+  private const val PILL_PUPIL_COLOR = 0xFF0B162C.toInt()
+  private const val PILL_BLUSH_ACTIVE = 0xAAFF6B9D.toInt()
+  private const val PILL_BLUSH_IDLE = 0x55FF6B9D.toInt()
 
   private val mainHandler = Handler(Looper.getMainLooper())
   private var glowView: EdgeGlowOverlayView? = null
@@ -131,26 +148,75 @@ object LxrEdgeGlowAndPillOverlay {
     }
   }
 
+  private fun applyDisplayCutoutMode(lp: WindowManager.LayoutParams) {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+      lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+    }
+  }
+
   private fun showOrUpdateGlow(wm: WindowManager, c: Context, cfg: EdgeGlowConfig) {
+    val overlayType =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+      } else {
+        @Suppress("DEPRECATION")
+        WindowManager.LayoutParams.TYPE_PHONE
+      }
     val lp =
       WindowManager.LayoutParams(
         WindowManager.LayoutParams.MATCH_PARENT,
         WindowManager.LayoutParams.MATCH_PARENT,
-        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        overlayType,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
           WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
           WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
           WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT,
-      )
+      ).also { applyDisplayCutoutMode(it) }
+
     val existing = glowView
-    if (existing == null) {
+    if (existing == null || !existing.isAttachedToWindow) {
+      if (existing != null) runCatching { wm.removeViewImmediate(existing) }
       val v = EdgeGlowOverlayView(c).apply { updateConfig(cfg) }
       glowView = v
       runCatching { wm.addView(v, lp) }
     } else {
       existing.updateConfig(cfg)
       runCatching { wm.updateViewLayout(existing, lp) }
+    }
+  }
+
+  private fun resolveCutoutYOffsetPx(
+    wm: WindowManager,
+    density: Float,
+    cfg: CameraPillConfig,
+    pillHeightPx: Int,
+  ): Int {
+    val cutout =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        runCatching { wm.currentWindowMetrics.windowInsets.displayCutout }.getOrNull()
+      } else {
+        null
+      }
+    val cutoutRect = cutout?.boundingRects?.firstOrNull()
+    val safeTop = cutout?.safeInsetTop ?: 0
+    return if (cfg.position == CameraPillPosition.OVER_CAMERA) {
+      if (cutoutRect != null && cutoutRect.height() > 0) {
+        val centeredY = cutoutRect.centerY() - (pillHeightPx / 2)
+        (centeredY + (cfg.topMarginDp * density).toInt()).coerceAtLeast(0)
+      } else {
+        ((6f + cfg.topMarginDp) * density).toInt().coerceAtLeast(0)
+      }
+    } else {
+      val baseBelow =
+        when {
+          cutoutRect != null && cutoutRect.bottom > 0 -> cutoutRect.bottom + (4f * density).toInt()
+          safeTop > 0 -> safeTop + (4f * density).toInt()
+          else -> (32f * density).toInt()
+        }
+      (baseBelow + (cfg.topMarginDp * density).toInt()).coerceAtLeast(0)
     }
   }
 
@@ -164,25 +230,33 @@ object LxrEdgeGlowAndPillOverlay {
     val scale = cfg.sizePercent / 100f
     val pillWidthPx = (184 * density * scale).toInt().coerceAtLeast(120)
     val pillHeightPx = (40 * density * scale).toInt().coerceAtLeast(30)
-    val extraTopOffset =
-      if (cfg.position == CameraPillPosition.BELOW_CAMERA) 28 else 0
-    val topMarginPx = ((cfg.topMarginDp + extraTopOffset) * density).toInt()
+    val topMarginPx = resolveCutoutYOffsetPx(wm, density, cfg, pillHeightPx)
+    val overlayType =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY
+      } else {
+        @Suppress("DEPRECATION")
+        WindowManager.LayoutParams.TYPE_PHONE
+      }
 
     val lp =
       WindowManager.LayoutParams(
         pillWidthPx,
         pillHeightPx,
-        WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+        overlayType,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
           WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
-          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
+          WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
+          WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT,
       ).apply {
         gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
         y = topMarginPx
+        applyDisplayCutoutMode(this)
       }
     val existing = pillView
-    if (existing == null) {
+    if (existing == null || !existing.isAttachedToWindow) {
+      if (existing != null) runCatching { wm.removeViewImmediate(existing) }
       val v = CameraPillOverlayView(c).apply { updateState(animatingSpeech) }
       pillView = v
       runCatching { wm.addView(v, lp) }
@@ -192,11 +266,18 @@ object LxrEdgeGlowAndPillOverlay {
     }
   }
 
+  /**
+   * Hardware-accelerated 60fps Edge Glow renderer:
+   * - Uses LAYER_TYPE_HARDWARE (never CPU software blur on 2.5MP full-screen layer)
+   * - Caches SweepGradient shader in onSizeChanged() and transforms via Matrix only
+   * - Draws 3 layered translucent glow strokes (outer aura, mid bloom, crisp core)
+   */
   private class EdgeGlowOverlayView(context: Context) : View(context) {
     private var cfg = EdgeGlowConfig()
     private var rotationDeg = 0f
     private val shaderMatrix = Matrix()
     private val rect = RectF()
+    private var cachedSweep: SweepGradient? = null
     private val paint =
       Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
@@ -214,7 +295,14 @@ object LxrEdgeGlowAndPillOverlay {
       }
 
     init {
-      setLayerType(LAYER_TYPE_SOFTWARE, null)
+      setLayerType(LAYER_TYPE_HARDWARE, null)
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+      super.onSizeChanged(w, h, oldw, oldh)
+      if (w > 0 && h > 0) {
+        cachedSweep = SweepGradient(w * 0.5f, h * 0.5f, RAINBOW_COLORS, null)
+      }
     }
 
     fun updateConfig(newCfg: EdgeGlowConfig) {
@@ -233,26 +321,17 @@ object LxrEdgeGlowAndPillOverlay {
 
     override fun onDraw(canvas: Canvas) {
       super.onDraw(canvas)
+      val w = width.toFloat()
+      val h = height.toFloat()
+      if (w <= 0f || h <= 0f) return
       val density = resources.displayMetrics.density
-      val strokePx = cfg.thicknessDp * density
-      paint.strokeWidth = strokePx
-      paint.alpha = ((cfg.brightnessPercent / 100f) * 235f).toInt().coerceIn(35, 255)
-      paint.maskFilter = BlurMaskFilter(strokePx * 0.75f, BlurMaskFilter.Blur.NORMAL)
+      val coreStrokePx = cfg.thicknessDp * density
+      val masterAlpha = ((cfg.brightnessPercent / 100f) * 240f).toInt().coerceIn(35, 255)
 
-      val cx = width / 2f
-      val cy = height / 2f
+      val cx = w * 0.5f
+      val cy = h * 0.5f
       if (cfg.isRainbow) {
-        val colors =
-          intArrayOf(
-            Color.CYAN,
-            Color.BLUE,
-            Color.MAGENTA,
-            Color.parseColor("#FF4081"),
-            Color.parseColor("#FF9100"),
-            Color.GREEN,
-            Color.CYAN,
-          )
-        val sweep = SweepGradient(cx, cy, colors, null)
+        val sweep = cachedSweep ?: SweepGradient(cx, cy, RAINBOW_COLORS, null).also { cachedSweep = it }
         shaderMatrix.setRotate(rotationDeg, cx, cy)
         sweep.setLocalMatrix(shaderMatrix)
         paint.shader = sweep
@@ -260,9 +339,27 @@ object LxrEdgeGlowAndPillOverlay {
         paint.shader = null
         paint.color = cfg.colorArgb.toInt()
       }
-      val inset = strokePx / 2f
+
       val corner = 26f * density
-      rect.set(inset, inset, width - inset, height - inset)
+      // Outer soft glow ring
+      paint.strokeWidth = coreStrokePx * 2.2f
+      paint.alpha = (masterAlpha * 0.24f).toInt().coerceIn(12, 120)
+      val outerInset = paint.strokeWidth * 0.5f
+      rect.set(outerInset, outerInset, w - outerInset, h - outerInset)
+      canvas.drawRoundRect(rect, corner, corner, paint)
+
+      // Mid bloom ring
+      paint.strokeWidth = coreStrokePx * 1.45f
+      paint.alpha = (masterAlpha * 0.50f).toInt().coerceIn(20, 180)
+      val midInset = paint.strokeWidth * 0.5f
+      rect.set(midInset, midInset, w - midInset, h - midInset)
+      canvas.drawRoundRect(rect, corner, corner, paint)
+
+      // Crisp inner core neon border
+      paint.strokeWidth = coreStrokePx
+      paint.alpha = masterAlpha
+      val coreInset = coreStrokePx * 0.5f
+      rect.set(coreInset, coreInset, w - coreInset, h - coreInset)
       canvas.drawRoundRect(rect, corner, corner, paint)
     }
   }
@@ -270,16 +367,24 @@ object LxrEdgeGlowAndPillOverlay {
   private class CameraPillOverlayView(context: Context) : View(context) {
     private var phase = 0f
     private var speaking = true
-    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val borderPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.STROKE }
-    private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { strokeCap = Paint.Cap.ROUND }
+    private val bgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = PILL_BG_COLOR }
+    private val borderPaint =
+      Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        style = Paint.Style.STROKE
+        color = PILL_BORDER_COLOR
+      }
+    private val barPaint =
+      Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        strokeCap = Paint.Cap.ROUND
+        color = PILL_BAR_COLOR
+      }
     private val eyePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val blushPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val rect = RectF()
 
     private val animator =
       ValueAnimator.ofFloat(0f, (Math.PI * 2).toFloat()).apply {
-        duration = 1100L
+        duration = 1400L
         repeatCount = ValueAnimator.INFINITE
         interpolator = LinearInterpolator()
         addUpdateListener {
@@ -287,6 +392,10 @@ object LxrEdgeGlowAndPillOverlay {
           invalidate()
         }
       }
+
+    init {
+      setLayerType(LAYER_TYPE_HARDWARE, null)
+    }
 
     fun updateState(isSpeaking: Boolean) {
       speaking = isSpeaking
@@ -303,19 +412,17 @@ object LxrEdgeGlowAndPillOverlay {
       super.onDraw(canvas)
       val w = width.toFloat()
       val h = height.toFloat()
+      if (w <= 0f || h <= 0f) return
       val r = h / 2f
       rect.set(2f, 2f, w - 2f, h - 2f)
 
-      bgPaint.color = Color.parseColor("#E6061326")
       canvas.drawRoundRect(rect, r, r, bgPaint)
 
       borderPaint.strokeWidth = h * 0.06f
-      borderPaint.color = Color.parseColor("#FF6AD7FF")
       canvas.drawRoundRect(rect, r, r, borderPaint)
 
       // Left speech equalizer bars
       barPaint.strokeWidth = (w * 0.022f).coerceAtLeast(3f)
-      barPaint.color = Color.parseColor("#FF38BDF8")
       val barCount = 5
       val startX = w * 0.12f
       val gap = w * 0.045f
@@ -325,7 +432,7 @@ object LxrEdgeGlowAndPillOverlay {
           if (speaking) {
             0.22f + 0.34f * ((sin((phase * 2f + i * 0.85f).toDouble()).toFloat() + 1f) / 2f)
           } else {
-            0.16f
+            0.16f + 0.06f * ((sin((phase + i * 0.7f).toDouble()).toFloat() + 1f) / 2f)
           }
         val halfH = h * amp
         canvas.drawLine(x, h / 2f - halfH, x, h / 2f + halfH, barPaint)
@@ -336,20 +443,29 @@ object LxrEdgeGlowAndPillOverlay {
       val leftEyeX = w * 0.56f
       val rightEyeX = w * 0.78f
       val cy = h * 0.50f
+      val blinkGate = sin(phase.toDouble()).toFloat()
+      val isBlinking = blinkGate > 0.94f
 
-      eyePaint.color = Color.WHITE
-      canvas.drawCircle(leftEyeX, cy, eyeRadius, eyePaint)
-      canvas.drawCircle(rightEyeX, cy, eyeRadius, eyePaint)
+      if (isBlinking) {
+        eyePaint.color = Color.WHITE
+        eyePaint.strokeWidth = (h * 0.06f).coerceAtLeast(2f)
+        canvas.drawLine(leftEyeX - eyeRadius, cy, leftEyeX + eyeRadius, cy, eyePaint)
+        canvas.drawLine(rightEyeX - eyeRadius, cy, rightEyeX + eyeRadius, cy, eyePaint)
+      } else {
+        eyePaint.color = Color.WHITE
+        canvas.drawCircle(leftEyeX, cy, eyeRadius, eyePaint)
+        canvas.drawCircle(rightEyeX, cy, eyeRadius, eyePaint)
 
-      eyePaint.color = Color.parseColor("#0B162C")
-      canvas.drawCircle(leftEyeX + 1.5f, cy, eyeRadius * 0.55f, eyePaint)
-      canvas.drawCircle(rightEyeX + 1.5f, cy, eyeRadius * 0.55f, eyePaint)
+        eyePaint.color = PILL_PUPIL_COLOR
+        canvas.drawCircle(leftEyeX + 1.5f, cy, eyeRadius * 0.55f, eyePaint)
+        canvas.drawCircle(rightEyeX + 1.5f, cy, eyeRadius * 0.55f, eyePaint)
 
-      eyePaint.color = Color.WHITE
-      canvas.drawCircle(leftEyeX - eyeRadius * 0.25f, cy - eyeRadius * 0.25f, eyeRadius * 0.22f, eyePaint)
-      canvas.drawCircle(rightEyeX - eyeRadius * 0.25f, cy - eyeRadius * 0.25f, eyeRadius * 0.22f, eyePaint)
+        eyePaint.color = Color.WHITE
+        canvas.drawCircle(leftEyeX - eyeRadius * 0.25f, cy - eyeRadius * 0.25f, eyeRadius * 0.22f, eyePaint)
+        canvas.drawCircle(rightEyeX - eyeRadius * 0.25f, cy - eyeRadius * 0.25f, eyeRadius * 0.22f, eyePaint)
+      }
 
-      blushPaint.color = Color.parseColor(if (speaking) "#AAFF6B9D" else "#55FF6B9D")
+      blushPaint.color = if (speaking) PILL_BLUSH_ACTIVE else PILL_BLUSH_IDLE
       canvas.drawCircle(w * 0.67f, h * 0.68f, eyeRadius * 0.45f, blushPaint)
     }
   }

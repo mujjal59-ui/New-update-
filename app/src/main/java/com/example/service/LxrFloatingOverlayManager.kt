@@ -572,12 +572,14 @@ object LxrFloatingOverlayManager {
   private class LxrPlanetOrbitView(context: Context) : View(context) {
     private val orbitColors =
       intArrayOf(
-        Color.parseColor("#00E5FF"), // Cyan
-        Color.parseColor("#FF1744"), // Crimson Red
-        Color.parseColor("#2979FF"), // Electric Blue
-        Color.parseColor("#00E676"), // Emerald Green
-        Color.parseColor("#FFB300"), // Solar Gold
+        0xFF00E5FF.toInt(), // Cyan
+        0xFFFF1744.toInt(), // Crimson Red
+        0xFF2979FF.toInt(), // Electric Blue
+        0xFF00E676.toInt(), // Emerald Green
+        0xFFFFB300.toInt(), // Solar Gold
       )
+    private val fallbackOrbColor = 0xFFFF5722.toInt()
+    private val cyanRingColor = 0xFF00E5FF.toInt()
 
     private val ringPaint =
       Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -746,12 +748,12 @@ object LxrFloatingOverlayManager {
         arcRect.set(cx - drawR, cy - drawR, cx + drawR, cy + drawR)
         canvas.drawBitmap(bmp, null, arcRect, planetPaint)
       } else {
-        orbPaint.color = Color.parseColor("#FF5722")
+        orbPaint.color = fallbackOrbColor
         canvas.drawCircle(cx, cy, planetRadius, orbPaint)
       }
       canvas.restore()
 
-      ringPaint.color = Color.parseColor(if (screenReadingPulse) "#00E5FF" else "#00E5FF")
+      ringPaint.color = cyanRingColor
       ringPaint.alpha = if (screenReadingPulse) 250 else 195
       ringPaint.strokeWidth = (if (screenReadingPulse) 2.5f else 1.6f) * density
       canvas.drawCircle(cx, cy, planetRadius, ringPaint)

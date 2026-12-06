@@ -413,6 +413,36 @@ object AutoErrorFixer {
       }
     }
 
+    // Rule 0b: Termux Exit Code 130 / SIGINT / Phantom Process Killer
+    if (lower.contains("exit code 130") || lower.contains("sigint") || lower.contains("phantom process") || (lower.contains("killed") && lower.contains("gradle"))) {
+      val gp = updatedFiles["gradle.properties"].orEmpty()
+      val patched = buildString {
+        appendLine("org.gradle.jvmargs=-Xmx640m -Dfile.encoding=UTF-8")
+        appendLine("org.gradle.daemon=false")
+        appendLine("org.gradle.parallel=false")
+        appendLine("org.gradle.workers.max=2")
+        appendLine("kotlin.compiler.execution.strategy=in-process")
+        appendLine("android.useAndroidX=true")
+        appendLine("android.nonTransitiveRClass=true")
+        if (gp.contains("android.aapt2FromMavenOverride=")) {
+          val line = gp.lineSequence().firstOrNull { it.startsWith("android.aapt2FromMavenOverride=") }
+          if (line != null) appendLine(line)
+        }
+      }.trimEnd()
+      if (!repeatedSignature && attemptCount < 3) {
+        updatedFiles["gradle.properties"] = patched
+        return BuildErrorDiagnosis(
+          rawLogSnippet = realSnippet,
+          rootCauseBn = "Android সিস্টেম (Phantom Process Killer / Battery Saver) বা ব্যবহারকারী Termux Gradle প্রক্রিয়াটি Exit 130-এ বন্ধ করেছে।",
+          suggestedFixBn = "gradle.properties-এ আল্ট্রা-লো মেমোরি (-Xmx640m) ও ২টি ওয়ার্কার সীমা প্রয়োগ করা হয়েছে; অনুগ্রহ করে Termux-এর Battery Optimization 'Unrestricted' রাখুন।",
+          affectedFile = "gradle.properties",
+          autoFixApplied = true,
+          attemptCount = attemptCount,
+          isRepeatedSameError = false,
+        ) to updatedFiles
+      }
+    }
+
     // Rule 1: Genuine Termux ARM64 AAPT2 binary incompatibility (NOT triggered by "Using Termux AAPT2" + "Daemon will be stopped")
     val isRealAapt2Failure =
       lower.contains("exec format error") ||
@@ -551,13 +581,108 @@ object AutoErrorFixer {
       rawLogSnippet = realSnippet,
       rootCauseBn = cause,
       suggestedFixBn =
-        if (repeated) "একই ত্রুটি বারবার হচ্ছে — অনুগ্রহ করে Error Details দেখে Termux সেটআপ বা কোড ঠিক করুন।"
-        else "Termux সেটআপ নির্দেশনা অনুসরণ করে অথবা ম্যানুয়াল এডিটরে ফাইলটি দেখে আবার বিল্ড দিন।",
+        if (repeated) "একই ত্রুটি বারবার হচ্ছে — নিচের AI অটো-ফিক্স চাপুন অথবা Error Details দেখে Termux সেটআপ ঠিক করুন।"
+        else "Termux সেটআপ নির্দেশনা অনুসরণ করে অথবা AI অটো-ফিক্স চালিয়ে আবার বিল্ড দিন।",
       affectedFile = null,
       autoFixApplied = false,
       attemptCount = attemptCount,
       isRepeatedSameError = repeated,
     ) to updatedFiles
+  }
+
+  /**
+   * Deep AI-assisted build repair using Gemini Code model when rule-based repair isn't enough.
+   * Parses JSON `{ "rootCauseBn": "...", "summaryBn": "...", "fixedFiles": { "rel/path": "content" } }`.
+   */
+  suspend fun autoRepairWithAi(
+    context: Context,
+    project: AppBuilderProject,
+    errorLog: String,
+    attemptCount: Int = 1,
+  ): Result<Pair<BuildErrorDiagnosis, Map<String, String>>> = runCatching {
+    if (com.google.firebase.FirebaseApp.getApps(context).isEmpty()) {
+      error("Firebase AI প্রস্তুত নয় — অনুগ্রহ করে অ্যাপে ইন্টারনেট ও Firebase যাচাই করুন।")
+    }
+    val realSnippet = extractRealErrorSnippet(errorLog, maxChars = 1800)
+    val buildGradle = project.files["app/build.gradle.kts"].orEmpty().take(3500)
+    val gradleProps = project.files["gradle.properties"].orEmpty().take(1200)
+    val manifest = project.files["app/src/main/AndroidManifest.xml"].orEmpty().take(2500)
+    val pkgPath = project.packageName.replace('.', '/')
+    val mainPath =
+      if (project.language == ProgrammingLanguage.JAVA) "app/src/main/java/$pkgPath/MainActivity.java"
+      else "app/src/main/java/$pkgPath/MainActivity.kt"
+    val mainCode = project.files[mainPath].orEmpty().take(6500)
+
+    val prompt = """
+      You are LxR Senior Android/Termux Gradle Auto-Fix Engineer.
+      Fix the following Android/Termux build failure surgically.
+      Project: ${project.name} (${project.packageName}), language=${project.language.name}
+      Build Error Snippet:
+      $realSnippet
+
+      Current app/build.gradle.kts:
+      $buildGradle
+
+      Current gradle.properties:
+      $gradleProps
+
+      Current AndroidManifest.xml:
+      $manifest
+
+      Current $mainPath:
+      $mainCode
+
+      Return ONLY valid JSON (no markdown fences) with schema:
+      {
+        "rootCauseBn": "১ বাক্যে বাংলায় আসল কারণ",
+        "summaryBn": "১-২ বাক্যে বাংলায় কী ঠিক করা হলো",
+        "fixedFiles": {
+          "relative/file/path": "complete updated file content"
+        }
+      }
+      Only include files that genuinely need changes. Keep `package ${project.packageName}` and `MainActivity` intact if modifying MainActivity.
+    """.trimIndent()
+
+    val models = listOf(AppProjectGenerator.resolveConfiguredCodeModelName(context), "gemini-2.5-flash").distinct()
+    var rawResp = ""
+    for (m in models) {
+      val candidate = runCatching {
+        withTimeout(22_000L) { Firebase.ai.generativeModel(modelName = m).generateContent(prompt).text.orEmpty() }
+      }.getOrNull().orEmpty()
+      if (candidate.isNotBlank()) {
+        rawResp = candidate
+        break
+      }
+    }
+    val cleanJson = Regex("```(?:json)?\\s*([\\s\\S]*?)```").find(rawResp)?.groupValues?.getOrNull(1)?.trim() ?: rawResp.trim()
+    val startIdx = cleanJson.indexOf('{')
+    val endIdx = cleanJson.lastIndexOf('}')
+    if (startIdx < 0 || endIdx <= startIdx) error("AI থেকে বৈধ JSON ফিক্স পাওয়া যায়নি।")
+    val obj = JSONObject(cleanJson.substring(startIdx, endIdx + 1))
+    val fixedObj = obj.optJSONObject("fixedFiles") ?: JSONObject()
+    val updatedFiles = project.files.toMutableMap()
+    val appliedPaths = mutableListOf<String>()
+    val keys = fixedObj.keys()
+    while (keys.hasNext()) {
+      val path = keys.next().trim().trimStart('/').replace("..", "")
+      val content = fixedObj.optString(path)
+      if (path.isNotBlank() && content.isNotBlank()) {
+        updatedFiles[path] = content
+        appliedPaths += path
+      }
+    }
+    if (appliedPaths.isEmpty()) error("AI কোনো ফাইল পরিবর্তনের প্রয়োজন দেখেনি।")
+
+    val diag = BuildErrorDiagnosis(
+      rawLogSnippet = realSnippet.take(900),
+      rootCauseBn = obj.optString("rootCauseBn").ifBlank { "Gemini AI দ্বারা বিল্ড ত্রুটি বিশ্লেষণ সম্পন্ন।" },
+      suggestedFixBn = obj.optString("summaryBn").ifBlank { "AI দ্বারা ফাইল অটো-ফিক্স প্রয়োগ হয়েছে (${appliedPaths.joinToString(", ")})।" },
+      affectedFile = appliedPaths.joinToString(", "),
+      autoFixApplied = true,
+      attemptCount = attemptCount,
+      isRepeatedSameError = false,
+    )
+    diag to updatedFiles
   }
 }
 

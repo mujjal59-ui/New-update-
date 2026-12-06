@@ -69,7 +69,7 @@ class LxrVideoStudioTest {
   fun catalog_contains15PlusVideoTypes_all7GoogleVoices_and60BundledAssets() {
     val app = ApplicationProvider.getApplicationContext<Application>()
     assertTrue("Must support at least 15 video types + custom", VideoType.entries.size >= 16)
-    val expectedVoices = setOf("Aoede", "Iapetus", "Leda", "Orus", "Achernar", "Charon", "Sulafat")
+    val expectedVoices = setOf("Aoede", "Iapetus", "Leda", "Orus", "Achernar", "Charon", "Sulafat", "Kore", "Zephyr", "Callirrhoe", "Despina")
     val actualVoices = VideoStudioCatalog.GOOGLE_VOICES.map { it.id }.toSet()
     assertEquals(expectedVoices, actualVoices)
 

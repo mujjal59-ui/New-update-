@@ -479,6 +479,10 @@ object VideoStudioCatalog {
     GoogleVoiceCatalogItem("Achernar", "Achernar", VoiceGender.FEMALE, "উৎসাহী, নাচ-গান ও কার্টুন কণ্ঠ", "Bright & Expressive"),
     GoogleVoiceCatalogItem("Charon", "Charon", VoiceGender.MALE, "গভীর, রহস্যময় ও সিরিয়াল বিবরণী কণ্ঠ", "Deep & Dramatic"),
     GoogleVoiceCatalogItem("Sulafat", "Sulafat", VoiceGender.FEMALE, "আন্তরিক ও ফ্যাশন/ব্যাখ্যামূলক উপস্থাপিকা কণ্ঠ", "Sincere & Clear"),
+    GoogleVoiceCatalogItem("Kore", "Kore", VoiceGender.FEMALE, "আত্মবিশ্বাসী, দৃঢ় ও স্পষ্ট উপস্থাপিকা কণ্ঠ", "Firm & Assertive"),
+    GoogleVoiceCatalogItem("Zephyr", "Zephyr", VoiceGender.FEMALE, "প্রাণবন্ত, উজ্জ্বল ও চটপটে নারী কণ্ঠ", "Bright & Upbeat"),
+    GoogleVoiceCatalogItem("Callirrhoe", "Callirrhoe", VoiceGender.FEMALE, "স্বাভাবিক, সাবলীল ও আন্তরিক কথোপকথন কণ্ঠ", "Easygoing & Warm"),
+    GoogleVoiceCatalogItem("Despina", "Despina", VoiceGender.FEMALE, "মসৃণ, উষ্ণ ও হৃদয়ছোঁয়া নারী কণ্ঠ", "Smooth & Expressive"),
   )
 
   fun voiceIds(): List<String> = Store.VOICE_OPTIONS.map { it.id }

@@ -114,8 +114,12 @@ fun VisualOverlaysPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
+            .lxrAnimatedGlowBorder(
+              cornerRadiusDp = 16.dp,
+              colors = listOf(CYBER_CYAN, CYBER_BLUE, CYBER_PURPLE),
+              strokeWidthDp = 1.3.dp,
+            )
             .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
-            .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
@@ -237,8 +241,12 @@ fun VisualOverlaysPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
+            .lxrAnimatedGlowBorder(
+              cornerRadiusDp = 16.dp,
+              colors = listOf(CYBER_PURPLE, CYBER_CYAN, CYBER_BLUE),
+              strokeWidthDp = 1.3.dp,
+            )
             .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
-            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
@@ -345,8 +353,12 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
+            .lxrAnimatedGlowBorder(
+              cornerRadiusDp = 18.dp,
+              colors = listOf(CYBER_CYAN, CYBER_PURPLE, CYBER_BLUE),
+              strokeWidthDp = 1.35.dp,
+            )
             .background(Color(0xFF07162B), RoundedCornerShape(18.dp))
-            .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
@@ -373,6 +385,8 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                 .clickable {
                   selectedMode = mode
                   Store.setPersonalityMode(ctx, mode)
+                  com.example.data.RiyaState.live?.reconnectPreservingMemory("ব্যক্তিত্ব: ${mode.titleEn}")
+                  Toast.makeText(ctx, "ব্যক্তিত্ব: ${mode.titleBn} সক্রিয় ✓", Toast.LENGTH_SHORT).show()
                 }
                 .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -398,8 +412,12 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
+            .lxrAnimatedGlowBorder(
+              cornerRadiusDp = 16.dp,
+              colors = listOf(CYBER_PURPLE, CYBER_RED, CYBER_CYAN),
+              strokeWidthDp = 1.3.dp,
+            )
             .background(CYBER_CARD, RoundedCornerShape(16.dp))
-            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
@@ -470,6 +488,11 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
+            .lxrAnimatedGlowBorder(
+              cornerRadiusDp = 16.dp,
+              colors = listOf(CYBER_BLUE, CYBER_CYAN, CYBER_PURPLE),
+              strokeWidthDp = 1.3.dp,
+            )
             .background(CYBER_CARD, RoundedCornerShape(16.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -526,6 +549,21 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               unfocusedBorderColor = Color(0xFF475073),
             ),
         )
+        Button(
+          onClick = {
+            Store.setOwnerDisplayName(ctx, ownerName)
+            Store.setAiSpokenName(ctx, aiName)
+            Store.setAppBrandName(ctx, appLabel)
+            com.example.data.RiyaState.live?.reconnectPreservingMemory("নাম পরিবর্তন: $ownerName / $aiName")
+            Toast.makeText(ctx, "নাম ও ব্র্যান্ড সেভ ও লাইভ প্রয়োগ হয়েছে ✓", Toast.LENGTH_SHORT).show()
+          },
+          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("profile_apply_names_btn"),
+          colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN, contentColor = Color.Black),
+        ) {
+          Icon(Icons.Filled.Check, contentDescription = null)
+          Spacer(Modifier.width(6.dp))
+          Text("নাম সেভ ও লাইভ কথা বলায় প্রয়োগ করুন", fontWeight = FontWeight.Bold)
+        }
       }
     }
   }

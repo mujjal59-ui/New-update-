@@ -571,9 +571,14 @@ private fun MenuSectionRow(
           scaleY = scale
         }
         .testTag(tag)
+        .lxrAnimatedGlowBorder(
+          cornerRadiusDp = 14.dp,
+          colors = colors,
+          strokeWidthDp = 1.15.dp,
+          durationMs = 3800,
+        )
         .clip(RoundedCornerShape(14.dp))
         .background(CYBER_CARD)
-        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(14.dp))
         .clickable(interactionSource = interaction, indication = null, onClick = onClick)
         .padding(horizontal = 12.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -753,6 +758,8 @@ fun RiyaChatDialog(close: () -> Unit) {
             onClick = {
               Store.setThinkingModeEnabled(ctx, false)
               Store.setModel(ctx, "gemini-3.1-flash-live-preview")
+              RiyaState.live?.switchModelAndReconnect("gemini-3.1-flash-live-preview")
+              Toast.makeText(ctx, "Model: 3.1 Flash Live ✓", Toast.LENGTH_SHORT).show()
             },
             label = { Text("3.1 Live", fontSize = 11.sp) },
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_CYAN, selectedLabelColor = Color.Black, labelColor = Color.White),
@@ -762,6 +769,8 @@ fun RiyaChatDialog(close: () -> Unit) {
             onClick = {
               Store.setThinkingModeEnabled(ctx, false)
               Store.setModel(ctx, "gemini-3.8-live")
+              RiyaState.live?.switchModelAndReconnect("gemini-3.8-live")
+              Toast.makeText(ctx, "Model: 3.8 Live ✓", Toast.LENGTH_SHORT).show()
             },
             label = { Text("3.8 Live", fontSize = 11.sp) },
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_BLUE, selectedLabelColor = Color.White, labelColor = Color.White),
@@ -771,6 +780,8 @@ fun RiyaChatDialog(close: () -> Unit) {
             onClick = {
               Store.setThinkingModeEnabled(ctx, true)
               Store.setModel(ctx, "gemini-3.8-live")
+              RiyaState.live?.switchModelAndReconnect("gemini-3.8-live")
+              Toast.makeText(ctx, "Model: 3.8 Thinking ✓", Toast.LENGTH_SHORT).show()
             },
             label = { Text("3.8 Thinking", fontSize = 11.sp) },
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_GREEN, selectedLabelColor = Color.Black, labelColor = Color.White),

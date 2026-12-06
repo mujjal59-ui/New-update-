@@ -597,11 +597,15 @@ private fun FinalVideoReadySummaryCard(state: VideoStudioUiState, vm: VideoStudi
     modifier = Modifier
       .fillMaxWidth()
       .testTag("final_video_ready_card")
+      .lxrAnimatedGlowBorder(
+        cornerRadiusDp = 12.dp,
+        colors = if (ready) listOf(CYBER_GREEN, CYBER_CYAN) else listOf(CYBER_BLUE, CYBER_PURPLE),
+        strokeWidthDp = 1.2.dp,
+      )
       .clip(RoundedCornerShape(12.dp))
       .background(if (ready) Color(0xFF0E2921) else Color(0xFF0E1530))
-      .border(1.dp, if (ready) CYBER_GREEN else Color(0xFF2B3759), RoundedCornerShape(12.dp))
       .clickable(enabled = proj != null) { vm.setShowPreviewDialog(true) }
-      .padding(horizontal = 12.dp, vertical = 8.dp),
+      .padding(horizontal = 12.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(
@@ -679,19 +683,29 @@ private fun ToolGridCard(
 ) {
   Row(
     modifier = modifier
-      .height(48.dp)
-      .clip(RoundedCornerShape(10.dp))
-      .background(if (selected) accent.copy(alpha = 0.18f) else CYBER_CARD)
-      .border(if (selected) 1.5.dp else 1.dp, if (selected) accent else Color(0xFF283459), RoundedCornerShape(10.dp))
+      .heightIn(min = 60.dp)
+      .then(
+        if (selected) {
+          Modifier.lxrAnimatedGlowBorder(
+            cornerRadiusDp = 12.dp,
+            colors = listOf(accent, CYBER_CYAN, accent),
+            strokeWidthDp = 1.4.dp,
+          )
+        } else {
+          Modifier.border(1.dp, Color(0xFF283459), RoundedCornerShape(12.dp))
+        }
+      )
+      .clip(RoundedCornerShape(12.dp))
+      .background(if (selected) accent.copy(alpha = 0.20f) else CYBER_CARD)
       .clickable(onClick = onClick)
-      .padding(horizontal = 10.dp, vertical = 6.dp),
+      .padding(horizontal = 10.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(icon, contentDescription = tab.badgeEn, tint = accent, modifier = Modifier.size(16.dp))
-    Spacer(Modifier.width(6.dp))
-    Column {
-      Text(tab.badgeEn, color = accent, fontWeight = FontWeight.Bold, fontSize = 10.5.sp, maxLines = 1)
-      Text(tab.titleBn, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 11.sp, maxLines = 1)
+    Icon(icon, contentDescription = tab.badgeEn, tint = accent, modifier = Modifier.size(18.dp))
+    Spacer(Modifier.width(8.dp))
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+      Text(tab.badgeEn, color = accent, fontWeight = FontWeight.Bold, fontSize = 10.5.sp, lineHeight = 13.sp, maxLines = 1)
+      Text(tab.titleBn, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 1)
     }
   }
 }
@@ -703,9 +717,13 @@ private fun CameraMovement22AndDirectorCard(state: VideoStudioUiState, vm: Video
     modifier = Modifier
       .fillMaxWidth()
       .testTag("camera_movement_22_panel")
+      .lxrAnimatedGlowBorder(
+        cornerRadiusDp = 16.dp,
+        colors = listOf(CYBER_CYAN, CYBER_BLUE, CYBER_PURPLE),
+        strokeWidthDp = 1.3.dp,
+      )
       .clip(RoundedCornerShape(16.dp))
       .background(CYBER_CARD)
-      .border(1.dp, CYBER_CYAN.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
       .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {

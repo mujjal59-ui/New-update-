@@ -771,11 +771,69 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
               finishedAtLabel = dhakaTimeLabel(),
             ),
           statusBanner =
-            if (diagnosis.isRepeatedSameError) "একই Error বারবার হচ্ছে — Error Panel দেখুন।"
+            if (diagnosis.isRepeatedSameError) "একই Error বারবার হচ্ছে — নিচে Gemini AI অটো-ফিক্স ব্যবহার করুন।"
             else if (diagnosis.autoFixApplied) "অটো-ফিক্স প্রয়োগ হয়েছে — পুনরায় Build দিন।"
             else diagnosis.rootCauseBn,
         )
       }
+    }
+  }
+
+  fun requestAiAutoRepair(rebuildAfterFix: Boolean = false) {
+    val project = _uiState.value.activeProject ?: return
+    val diagSnippet = _uiState.value.errorDiagnosis?.rawLogSnippet.orEmpty()
+    val errorLog =
+      listOf(diagSnippet, _uiState.value.consoleLogs.takeLast(30).joinToString("\n"))
+        .filter { it.isNotBlank() }
+        .joinToString("\n")
+        .ifBlank { "Build failed in Termux (${project.slug})" }
+    val nextAttempt = _uiState.value.autoFixAttempts + 1
+
+    _uiState.update {
+      it.copy(
+        statusBanner = "🤖 Gemini AI দিয়ে কঠিন বিল্ড ত্রুটি বিশ্লেষণ ও অটো-ফিক্স চলছে...",
+        termuxStepLabel = "AI অটো-ফিক্স চলছে...",
+      )
+    }
+
+    viewModelScope.launch(Dispatchers.IO) {
+      val result = AutoErrorFixer.autoRepairWithAi(getApplication(), project, errorLog, nextAttempt)
+      result.fold(
+        onSuccess = { (diag, repairedFiles) ->
+          val updated =
+            repo.saveProject(
+              project.copy(
+                files = repairedFiles,
+                buildStatus = BuildStatus.AUTO_FIXING,
+                lastDiagnosis = diag,
+              )
+            )
+          TermuxBuildBridge.syncProjectToSharedWorkspace(repo, updated)
+          val selectedPath = _uiState.value.selectedFilePath
+          val updatedEditor = updated.files[selectedPath] ?: _uiState.value.editorText
+          _uiState.update {
+            it.copy(
+              activeProject = updated,
+              editorText = updatedEditor,
+              errorDiagnosis = diag,
+              autoFixAttempts = nextAttempt,
+              termuxStepLabel = "AI অটো-ফিক্স প্রয়োগ হয়েছে ✓",
+              statusBanner = "🤖 ${diag.suggestedFixBn} — এখন পুনরায় Build দিন।",
+            )
+          }
+          if (rebuildAfterFix) {
+            withContext(Dispatchers.Main) { syncAndBuildViaTermux() }
+          }
+        },
+        onFailure = { err ->
+          _uiState.update {
+            it.copy(
+              termuxStepLabel = "AI অটো-ফিক্স সম্পন্ন হয়নি",
+              statusBanner = "AI অটো-ফিক্স ব্যর্থ: ${err.message ?: "নেটওয়ার্ক বা কী যাচাই করুন"}",
+            )
+          }
+        },
+      )
     }
   }
 

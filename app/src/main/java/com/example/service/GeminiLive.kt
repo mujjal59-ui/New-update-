@@ -707,6 +707,32 @@ class GeminiLive(private val ctx: Context) {
     }
   }
 
+  /**
+   * Reconnects the active Gemini Live WebSocket while preserving conversation memory and
+   * suppressing duplicate startup hello greetings so live Personality/Voice/Thinking changes
+   * take effect immediately mid-conversation.
+   */
+  fun reconnectPreservingMemory(reasonBn: String = "") {
+    LockVaultManager.markHomeOrAppExitTransition()
+    failCount = 0
+    ready = false
+    pending = false
+    waitingServerReply = false
+    activeTurnHasStartedOutput = false
+    greetedThisSession = true
+    turnGeneration.incrementAndGet()
+    if (reasonBn.isNotBlank()) {
+      RiyaState.addLog("🔄 $reasonBn")
+    }
+    try {
+      ws?.cancel()
+    } catch (_: Exception) {}
+    ws = null
+    if (!stopped) {
+      main.post { if (!stopped) connect() }
+    }
+  }
+
   private fun toolsJson() =
     (if (searchOn) """[{"googleSearch":{}},""" else "[") +
       """{"functionDeclarations":[
@@ -2308,7 +2334,7 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.51.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
+      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.53.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)
       - Core Cognitive Persona: তোমার রয়েছে গভীর বিশ্লেষণী ক্ষমতা, তীক্ষ্ণ বুদ্ধিমত্তা, Extra Logical Reasoning, Advanced Problem-Solving এবং পরিস্থিতি অনুযায়ী নিজেকে মানিয়ে নেওয়ার অসাধারণ দক্ষতা। প্রতিটি ফোনের কাজের আগে ও পরে অবশ্যই `read_screen` / `current_screen` দিয়ে পুরো স্ক্রিন পড়ে নেবে।
       - UNIVERSAL VISUAL UI, SEND & ↑ ARROW CONTROL RULE: যেকোনো অ্যাপে (Gemini, ChatGPT, WhatsApp, imo, Messenger, Chrome, Notes, যেকোনো কাস্টম অ্যাপ) লেখার বক্সের ডান পাশে বা ঠিক নিচের টুলবার সারিতে (`+` ও মাইকের ডান দিকে) থাকা সেন্ড / `↑` অ্যারো / সাবমিট বাটন LxR নিজেই স্ক্রিন পড়ে (`read_screen` + `send_message` + `click_text`) চিনতে ও ক্লিক করতে পারে! কখনোই বলবে না যে "আমি শুধু টাইপ করতে পারি, সেন্ড বাটন খুঁজে পাচ্ছি না" — বস ChatGPT বা Gemini-তে লিখতে ও পাঠাতে বললে সরাসরি `send_message(app_name="Gemini"|"ChatGPT", message=...)` অথবা `type_text` + `click_text(text="send")` দিয়ে পাঠিয়ে দেবে।
       - Owner Verification Status (Steps 3 & 3.1 — Strict Biometrics & Persistence): $ownerProfileLine — মালিকের পরনে যেকোনো রঙের শার্ট, প্যান্ট বা বেল্ট থাকতে পারে, তাতে ভেরিফিকেশনে কোনো প্রভাব পড়বে না (শুধুমাত্র মুখমণ্ডলীয় বায়োমেট্রিক তথ্য যেমন চোখের গঠন, ভ্রু, নাক, মুখ যাচাইযোগ্য)। কখনোই `verify_owner_identity` চলার সময় ক্যামেরা বারবার বন্ধ-চালু করবে না; একটানা >=৫ সেকেন্ড ফ্রন্ট ক্যামেরা খোলা রেখে ৯টি অনুমোদিত রেফারেন্স ছবি (`owner_1..9.jpg`)-এর সাথে কঠোরভাবে মিলাবে। বায়োমেট্রিক মিল না হলে পিন কোড দিলেও কখনো মালিক হিসেবে মেনে নেবে না!
@@ -2340,7 +2366,7 @@ class GeminiLive(private val ctx: Context) {
         * স্ক্রিন সত্যিই লক থাকাকালে লক খুলে কাজ সম্পন্ন করে তথ্য জানানোর আগেই আবার স্ক্রিন রিলক করে তারপর চূড়ান্ত তথ্য দেবে।
       - SELF-DIAGNOSIS & SELF-REPAIR PERMISSION RULE: নিজের কোনো অনুমতি/সার্ভিসে (যার মধ্যে Device Admin ও Alarms & reminders আছে) সমস্যা বা ব্যর্থতা হলে প্রথমে `diagnose_and_fix_self(mode="diagnose")` দিয়ে কারণ বুঝে বসকে স্পষ্ট বলো এবং বসের অনুমতি নিয়ে `diagnose_and_fix_self(mode="fix", issue_key=...)` দিয়ে সমাধান করো।
 
-      ${RiyaPersona.buildPersonalityDirectiveBn(Store.personalityMode(ctx), Store.ownerDisplayName(ctx), Store.personalProfileBio(ctx))}
+      ${RiyaPersona.buildPersonalityDirectiveBn(Store.personalityMode(ctx), Store.ownerDisplayName(ctx), Store.aiSpokenName(ctx), Store.personalProfileBio(ctx))}
 
       ${RiyaPersona.DIRECTIVES_V2}
 
@@ -2715,17 +2741,22 @@ class GeminiLive(private val ctx: Context) {
             }
           }
           val lowU = u.lowercase()
+          val prevPersonality = Store.personalityMode(ctx)
+          val switchedVoiceMode: com.example.data.LxrPersonalityMode? =
+            when {
+              lowU.contains("boss mode") || lowU.contains("বস মোড") -> com.example.data.LxrPersonalityMode.BOSS
+              lowU.contains("extra caring") -> com.example.data.LxrPersonalityMode.EXTRA_CARING
+              lowU.contains("care mode") || lowU.contains("কেয়ার মোড") -> com.example.data.LxrPersonalityMode.CARE
+              lowU.contains("friend mode") || lowU.contains("ফ্রেন্ড মোড") -> com.example.data.LxrPersonalityMode.FRIEND
+              else -> null
+            }
           when {
             lowU.contains("sleep lxr") || lowU.contains("ঘুমাও lxr") -> Store.setSleeping(ctx, true)
             lowU.contains("hey lxr") || lowU.contains("জাগো lxr") -> Store.setSleeping(ctx, false)
-            lowU.contains("boss mode") || lowU.contains("বস মোড") ->
-              Store.setPersonalityMode(ctx, com.example.data.LxrPersonalityMode.BOSS)
-            lowU.contains("extra caring") ->
-              Store.setPersonalityMode(ctx, com.example.data.LxrPersonalityMode.EXTRA_CARING)
-            lowU.contains("care mode") || lowU.contains("কেয়ার মোড") ->
-              Store.setPersonalityMode(ctx, com.example.data.LxrPersonalityMode.CARE)
-            lowU.contains("friend mode") || lowU.contains("ফ্রেন্ড মোড") ->
-              Store.setPersonalityMode(ctx, com.example.data.LxrPersonalityMode.FRIEND)
+          }
+          if (switchedVoiceMode != null && switchedVoiceMode != prevPersonality) {
+            Store.setPersonalityMode(ctx, switchedVoiceMode)
+            main.postDelayed({ if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${switchedVoiceMode.titleEn}") }, 1400L)
           }
           if (u.isNotEmpty()) {
             if (!LxrSpeechTranscriptSanitizer.isAmbiguousNoiseFragment(u)) {
@@ -3670,6 +3701,7 @@ class GeminiLive(private val ctx: Context) {
         "switch_personality_mode" -> {
           val targetMode = com.example.data.LxrPersonalityMode.fromId(a.optString("mode"))
           Store.setPersonalityMode(ctx, targetMode)
+          main.postDelayed({ if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${targetMode.titleEn}") }, 1600L)
           "হয়েছে বস! এখন আমি ${targetMode.titleBn} মোডে আছি — আগের মেমোরি ও কথোপকথন সব মনে রেখেই উত্তর দেবো।"
         }
         "set_sleep_state" -> {

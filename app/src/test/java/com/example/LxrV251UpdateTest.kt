@@ -49,8 +49,8 @@ class LxrV251UpdateTest {
 
   @Test
   fun version251_preservesBaselineArchitectureAndEnforcesCleanCapabilities() {
-    assertEquals(70, BuildConfig.VERSION_CODE)
-    assertEquals("2.52.0", BuildConfig.VERSION_NAME)
+    assertEquals(71, BuildConfig.VERSION_CODE)
+    assertEquals("2.53.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.51.0"))
@@ -58,7 +58,7 @@ class LxrV251UpdateTest {
 
     // Core counts preserved
     assertEquals(3, Store.LIVE_VOICE_MODEL_OPTIONS.size)
-    assertEquals(7, Store.VOICE_OPTIONS.size)
+    assertEquals(11, Store.VOICE_OPTIONS.size)
     assertEquals(5, Store.EXTRA_CRITICAL_MODEL_OPTIONS.size)
     assertEquals(15, LxrAgentCode.entries.size)
 
@@ -86,7 +86,7 @@ class LxrV251UpdateTest {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.52.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.53.0").assertIsDisplayed()
   }
 
   @Test

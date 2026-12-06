@@ -163,6 +163,7 @@ class RiyaService : Service() {
   companion object {
     const val ACTION_SYNC_CAMERA = "com.example.service.SYNC_CAMERA"
     @Volatile var pausedForVoiceMatch: Boolean = false
+    @Volatile var isForegroundRunning: Boolean = false
 
     fun syncCameraState(context: Context) {
       val appCtx = context.applicationContext
@@ -170,10 +171,14 @@ class RiyaService : Service() {
         LxrCameraVisionEngine.stopBackgroundCamera()
         return
       }
-      LxrCameraVisionEngine.ensureBackgroundCaptureIfActive(appCtx)
+      runCatching { LxrCameraVisionEngine.ensureBackgroundCaptureIfActive(appCtx) }
       try {
         val intent = Intent(appCtx, RiyaService::class.java).setAction(ACTION_SYNC_CAMERA)
-        ContextCompat.startForegroundService(appCtx, intent)
+        if (isForegroundRunning) {
+          appCtx.startService(intent)
+        } else {
+          ContextCompat.startForegroundService(appCtx, intent)
+        }
       } catch (_: Throwable) {}
     }
   }
@@ -240,17 +245,30 @@ class RiyaService : Service() {
 
   private fun promoteForegroundSafely(notification: Notification) {
     if (Build.VERSION.SDK_INT >= 29) {
-      try {
-        startForeground(1, notification, computeForegroundType(allowCamera = true))
-      } catch (_: SecurityException) {
+      val promoted =
         try {
-          startForeground(1, notification, computeForegroundType(allowCamera = false))
+          startForeground(1, notification, computeForegroundType(allowCamera = true))
+          true
         } catch (_: Throwable) {
-          startForeground(1, notification)
+          try {
+            startForeground(1, notification, computeForegroundType(allowCamera = false))
+            true
+          } catch (_: Throwable) {
+            // Do NOT call untyped startForeground(1, notification) on Android 14+ (targetSdk 36),
+            // as it throws MissingForegroundServiceTypeException; gracefully post notification instead.
+            runCatching {
+              val nm = getSystemService(NotificationManager::class.java)
+              nm?.notify(1, notification)
+            }
+            false
+          }
         }
-      }
+      isForegroundRunning = promoted
     } else {
-      startForeground(1, notification)
+      runCatching {
+        startForeground(1, notification)
+        isForegroundRunning = true
+      }
     }
   }
 
@@ -395,6 +413,7 @@ class RiyaService : Service() {
 
   override fun onDestroy() {
     serviceDestroyed = true
+    isForegroundRunning = false
     val shouldStayAlive = !Store.userStoppedService(applicationContext) && !pausedForVoiceMatch
     LxrNetworkHealthMonitor.stopMonitoring(applicationContext)
     try {

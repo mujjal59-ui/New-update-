@@ -121,8 +121,10 @@ object VideoScriptAndMediaGenerator {
       } else ""
 
     val aiBlueprint = runCatching {
+      val hasFirebase =
+        context != null && com.google.firebase.FirebaseApp.getApps(context).isNotEmpty()
+      if (!hasFirebase) return@runCatching null
       withTimeout(10_000L) {
-        val model = Firebase.ai.generativeModel(modelName = "gemini-3.5-flash-lite")
         val typeName = customTypeLabel.ifBlank { animationFormat.labelEn }
         val castPromptHint = if (selectedCast.isNotEmpty()) {
           "CastCharacters: " + selectedCast.take(4).joinToString("; ") { "${it.name} (${it.roleBn}, Voice=${it.recommendedVoiceId})" }
@@ -143,12 +145,21 @@ object VideoScriptAndMediaGenerator {
             "title": "short catchy title",
             "topicAnalysis": "2-sentence creative direction",
             "bgmMood": "ambient mood label",
-            "characters": [{"name":"...","role":"...","visual":"...","voiceId":"Aoede|Iapetus|Leda|Orus|Achernar|Charon|Sulafat","variant":"cauliflower|cabbage|banana|apple|flower|finger|girl_3d|boy_3d"}],
-            "scenes": [{"title":"...","narration":"clear natural spoken line (not monotonic)","dialogue":"expressive character dialogue","character":"...","voiceId":"Aoede|Iapetus|Leda|Orus|Achernar|Charon|Sulafat","emotion":"Happy|Sad|Angry|Fear|Shy|Excited|Surprised|Calm","motion":"talking|walking|running|jumping|sitting|hand_wave|hug|handshake|dancing|group_dance|singing|classroom|playing|fashion_360|motion_graphics|drama_cinematic","visualPrompt":"...","headline":"short screen title","themeKeyword":"village|produce_story|dance|fashion|drama|space_kid|school|general"}]
+            "characters": [{"name":"...","role":"...","visual":"...","voiceId":"Aoede|Iapetus|Leda|Orus|Achernar|Charon|Sulafat|Kore|Zephyr|Callirrhoe|Despina","variant":"cauliflower|cabbage|banana|apple|flower|finger|girl_3d|boy_3d"}],
+            "scenes": [{"title":"...","narration":"clear natural spoken line (not monotonic)","dialogue":"expressive character dialogue","character":"...","voiceId":"Aoede|Iapetus|Leda|Orus|Achernar|Charon|Sulafat|Kore|Zephyr|Callirrhoe|Despina","emotion":"Happy|Sad|Angry|Fear|Shy|Excited|Surprised|Calm","motion":"talking|walking|running|jumping|sitting|hand_wave|hug|handshake|dancing|group_dance|singing|classroom|playing|fashion_360|motion_graphics|drama_cinematic","visualPrompt":"...","headline":"short screen title","themeKeyword":"village|produce_story|dance|fashion|drama|space_kid|school|general"}]
           }
           Produce $desiredSceneCount vivid varied scenes. No markdown fences.
         """.trimIndent()
-        val resp = model.generateContent(systemReq).text.orEmpty().trim()
+        val candidateModels = listOf(Store.DEFAULT_CODE_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite").distinct()
+        var resp = ""
+        for (modelId in candidateModels) {
+          val attempt = runCatching { Firebase.ai.generativeModel(modelName = modelId).generateContent(systemReq).text.orEmpty().trim() }.getOrNull()
+          if (!attempt.isNullOrBlank()) {
+            resp = attempt
+            break
+          }
+        }
+        if (resp.isBlank()) return@withTimeout null
         parseAiStoryboardJson(
           context = context,
           raw = resp,
@@ -1018,6 +1029,10 @@ object VideoScriptAndMediaGenerator {
       "Leda" -> 204.0
       "Achernar" -> 236.0
       "Sulafat" -> 196.0
+      "Kore" -> 188.0
+      "Zephyr" -> 228.0
+      "Callirrhoe" -> 212.0
+      "Despina" -> 200.0
       "Iapetus" -> 126.0
       "Orus" -> 112.0
       "Charon" -> 96.0

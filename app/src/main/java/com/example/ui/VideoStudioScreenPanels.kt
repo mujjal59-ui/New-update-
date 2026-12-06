@@ -208,7 +208,7 @@ fun ToolCardVoicePanel(
       .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    Text("B. VOICE OVER — ৭টি Google Voice Model ও ফ্রি অফলাইন ভয়েস", color = Color(0xFFE879F9), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    Text("B. VOICE OVER — ১১টি Google Voice Model ও ফ্রি অফলাইন ভয়েস", color = Color(0xFFE879F9), fontWeight = FontWeight.Bold, fontSize = 13.sp)
     Text(
       "১০০% ফ্রি নীতি: ফ্রি Google Voice মডেল বা অফলাইন Piper / LXR ভয়েস ইঞ্জিন ব্যবহৃত হয় — কোনো Paid API ব্যবহার হয় না।",
       color = CYBER_GREEN,
@@ -232,7 +232,7 @@ fun ToolCardVoicePanel(
     }
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-      listOf("ALL" to "সব ভয়েস (৭টি)", "FEMALE" to "নারী (Female)", "MALE" to "পুরুষ (Male)").forEach { (k, label) ->
+      listOf("ALL" to "সব ভয়েস (১১টি)", "FEMALE" to "নারী (Female)", "MALE" to "পুরুষ (Male)").forEach { (k, label) ->
         FilterChip(
           selected = settings.selectedVoiceGenderFilter == k,
           onClick = { vm.updateSettings { it.copy(selectedVoiceGenderFilter = k) } },
