@@ -273,7 +273,7 @@ fun VideoCreatorStudioScreen(
         )
 
         // 6. Final Video Ready Status Banner + Complete Progress & Preview/Save/Export Card
-        FinalVideoReadySummaryCard(state = state, vm = vm)
+        FinalVideoReadySummaryCard(state = state, vm = vm, onNavigate = onNavigate)
 
         ProgressDashboardCard(
           progress = state.progress,
@@ -543,10 +543,18 @@ private fun OneLinePromptCard(
       OutlinedButton(
         onClick = { vm.launch30SecondShowcaseTest() },
         enabled = !isRunning,
-        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
         modifier = Modifier.height(40.dp).testTag("test_30s_showcase_btn"),
       ) {
-        Text("৩০সে. টেস্ট", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 11.sp)
+        Text("৩০সে. টেস্ট", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
+      }
+      OutlinedButton(
+        onClick = { vm.launchBenchmarkDemoVideo() },
+        enabled = !isRunning,
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+        modifier = Modifier.height(40.dp).testTag("demo_3d_bengali_btn"),
+      ) {
+        Text("ডেমো 3D", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
       }
     }
   }
@@ -590,7 +598,11 @@ private fun AutoPipelineChecklistGrid(state: VideoStudioUiState) {
 }
 
 @Composable
-private fun FinalVideoReadySummaryCard(state: VideoStudioUiState, vm: VideoStudioViewModel) {
+private fun FinalVideoReadySummaryCard(
+  state: VideoStudioUiState,
+  vm: VideoStudioViewModel,
+  onNavigate: (String) -> Unit,
+) {
   val proj = state.activeProject
   val ready = state.progress.status == PipelineRunStatus.COMPLETED && proj != null
   Row(
@@ -605,7 +617,7 @@ private fun FinalVideoReadySummaryCard(state: VideoStudioUiState, vm: VideoStudi
       .clip(RoundedCornerShape(12.dp))
       .background(if (ready) Color(0xFF0E2921) else Color(0xFF0E1530))
       .clickable(enabled = proj != null) { vm.setShowPreviewDialog(true) }
-      .padding(horizontal = 12.dp, vertical = 10.dp),
+      .padding(horizontal = 12.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
     Icon(
@@ -623,6 +635,16 @@ private fun FinalVideoReadySummaryCard(state: VideoStudioUiState, vm: VideoStudi
         fontSize = 13.sp,
       )
       Text("Preview • Save • Export", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+    }
+    OutlinedButton(
+      onClick = {
+        com.example.service.LxrStudioHandoff.requestSeoTab(1)
+        vm.sendActiveVideoToSeoStudio(onNavigate)
+      },
+      contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+      modifier = Modifier.height(34.dp).testTag("video_open_thumbnail_studio_btn"),
+    ) {
+      Text("থাম্বনেইল", color = CYBER_CYAN, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
     }
   }
 }

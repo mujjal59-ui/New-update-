@@ -271,7 +271,21 @@ object LxrStudioHandoff {
       )
   }
 
+  @Volatile
+  private var requestedSeoTab: Int = 0
+
+  fun requestSeoTab(tabIndex: Int) {
+    requestedSeoTab = tabIndex.coerceIn(0, 2)
+  }
+
+  fun consumeRequestedSeoTab(): Int {
+    val t = requestedSeoTab
+    requestedSeoTab = 0
+    return t
+  }
+
   fun clear() {
     _latestVideoHandoff.value = null
+    requestedSeoTab = 0
   }
 }

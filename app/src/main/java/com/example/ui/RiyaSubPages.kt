@@ -637,6 +637,8 @@ fun PermPage(back: () -> Unit, onNavigate: (String) -> Unit) {
 fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   val ctx = LocalContext.current
   var key by remember { mutableStateOf(Store.apiKey(ctx)) }
+  var ytOAuthClientId by remember { mutableStateOf(Store.googleOAuthClientId(ctx)) }
+  var ytDataApiKey by remember { mutableStateOf(Store.youtubeDataApiKey(ctx)) }
   var model by remember { mutableStateOf(Store.model(ctx)) }
   var customLiveModel by remember { mutableStateOf(Store.customLiveModelName(ctx)) }
   var customCodeModel by remember { mutableStateOf(Store.customCodeModelName(ctx)) }
@@ -790,6 +792,8 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
 
   fun applyVoiceSettings() {
     Store.setApiKey(ctx, key)
+    Store.setGoogleOAuthClientId(ctx, ytOAuthClientId)
+    Store.setYoutubeDataApiKey(ctx, ytDataApiKey)
     val effectiveLive = customLiveModel.trim().ifBlank { model.trim() }.ifBlank { Store.DEFAULT_LIVE_MODEL }
     model = effectiveLive
     Store.setCustomLiveModelName(ctx, effectiveLive)
@@ -1950,6 +1954,40 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       }
     }
 
+    // Optional YouTube Channel OAuth Client ID & Data API v3 Key
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .background(CYBER_CARD, RoundedCornerShape(18.dp))
+          .border(1.dp, Color(0xFFFF179E).copy(alpha = 0.4f), RoundedCornerShape(18.dp))
+          .padding(14.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Text(
+        "LxR YouTube Channel (ঐচ্ছিক OAuth & API)",
+        color = Color(0xFFFF179E),
+        fontWeight = FontWeight.Bold,
+        fontSize = 13.5.sp,
+      )
+      OutlinedTextField(
+        value = ytOAuthClientId,
+        onValueChange = { ytOAuthClientId = it },
+        modifier = Modifier.fillMaxWidth().testTag("youtube_oauth_client_id_input"),
+        label = { Text("Google OAuth Client ID (YouTube Channel Connect)") },
+        singleLine = true,
+        colors = fieldColors,
+      )
+      OutlinedTextField(
+        value = ytDataApiKey,
+        onValueChange = { ytDataApiKey = it },
+        modifier = Modifier.fillMaxWidth().testTag("youtube_api_key_input"),
+        label = { Text("YouTube Data API v3 Key (ঐচ্ছিক)") },
+        singleLine = true,
+        colors = fieldColors,
+      )
+    }
+
     Button(
       onClick = {
         applyVoiceSettings()
@@ -3015,12 +3053,14 @@ fun AboutPage(
               "Edge glow & Camera Pill" to "60fps hardware-accelerated Rainbow or 8 solid glow colours around screen edges plus animated equalizer camera pill with cute blinking eyes (Menu > Edge Glow & Camera Pill).",
               "Extra Logic (15 Agents & 51 APIs)" to "Multi-agent autonomous task runner + 51-category Public API registry + GitHub & OSINT tools.",
               "Loan tracker (হাওলাতের হিসাব)" to "Tracks whom you lent or borrowed money from, partial payments, due dates and one-tap WhatsApp reminders (Menu > Loan Tracker).",
+              "LxR YouTube Channel & SEO" to "Public channel URL/RSS analytics, 100-point YouTube SEO packages, Google OAuth 2.0 PKCE channel analytics, draft plans, confirmation-gated uploads & 24h monitor.",
               "Mess Bazar (মেসের বাজারের হিসাব)" to "Shared mess grocery ledger: add expenses by voice or UI, auto-compute who pays whom, share or close period (Menu > Mess Bazar).",
               "Moods & Personality modes" to "Switch live between Care mode, Extra caring partner, Boss mode (FRIDAY-style) or Friend mode keeping conversation memory intact.",
               "Phone & System settings" to "Controls brightness, volume, Wi-Fi, Bluetooth, DND, flashlight and reads hardware specs only on your command.",
               "Profile & Wake by voice" to "Customize your name, AI name, personal bio (up to 3000 chars), Sleep LxR / Hey LxR wake trainer (5 voice samples).",
               "Root tools" to "On a rooted phone runs read-only privilege checks safely when explicitly requested.",
               "Safety filter" to "Auto-reply never answers OTP, verification PIN, or suspicious link messages — pauses that chat safely for 24 hours.",
+              "Thumbnail Studio (1280×720 A/B/C)" to "Creates 3 YouTube-compliant 16:9 thumbnails (<=2MB JPEG/PNG) via Firebase AI Logic or Local Studio Composer with Bengali hook headlines.",
               "Video Studio (Cinema / 2D-3D)" to "Creates 16:9 cinema, 9:16 shorts, episodic 3D cartoons & motion graphics with 22 camera moves, real stock media & clean cinema subtitles.",
               "Voice pack & Pitch" to "Choose from 11 Gemini voices (Aoede, Leda, Achernar, Sulafat, Kore, Zephyr, Callirrhoe, Despina, Iapetus, Orus, Charon), voice speed and 0.65x–1.45x pitch.",
             )

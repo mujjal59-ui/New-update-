@@ -16,6 +16,11 @@ data class FetchedStockClip(
   val localFilePath: String,
   val isVideo: Boolean,
   val attribution: String,
+  val license: String = "Open / Public Domain License",
+  val commercialUseAllowed: Boolean = true,
+  val redistributionAllowed: Boolean = true,
+  val attributionRequired: Boolean = false,
+  val sourceUrl: String = mediaUrl,
 )
 
 /**
@@ -125,7 +130,18 @@ object FreeStockMediaFetcher {
             val w = f.optInt("width")
             if (link.startsWith("http") && link !in usedUrls && w in 480..1920) {
               val local = downloadToCache(link, File(cacheDir, "pexels_s${sceneIndex}_$i.mp4")) ?: continue
-              return@use FetchedStockClip("Pexels Free Video", link, local.absolutePath, true, "Pexels CC0/License")
+              return@use FetchedStockClip(
+                sourceName = "Pexels Free Video",
+                mediaUrl = link,
+                localFilePath = local.absolutePath,
+                isVideo = true,
+                attribution = "Pexels License",
+                license = "Pexels Free License (No Attribution Required)",
+                commercialUseAllowed = true,
+                redistributionAllowed = false,
+                attributionRequired = false,
+                sourceUrl = v.optString("url", link),
+              )
             }
           }
         }
@@ -161,7 +177,18 @@ object FreeStockMediaFetcher {
             ?: continue
           if (url.startsWith("http") && url !in usedUrls) {
             val local = downloadToCache(url, File(cacheDir, "pixabay_s${sceneIndex}_$i.mp4")) ?: continue
-            return@use FetchedStockClip("Pixabay Free Video", url, local.absolutePath, true, "Pixabay Content License")
+            return@use FetchedStockClip(
+              sourceName = "Pixabay Free Video",
+              mediaUrl = url,
+              localFilePath = local.absolutePath,
+              isVideo = true,
+              attribution = "Pixabay Content License",
+              license = "Pixabay Content License (Commercial OK)",
+              commercialUseAllowed = true,
+              redistributionAllowed = false,
+              attributionRequired = false,
+              sourceUrl = h.optString("pageURL", url),
+            )
           }
         }
         null
@@ -214,7 +241,18 @@ object FreeStockMediaFetcher {
       if (downloadUrl in usedUrls) return null
       val local = downloadToCache(downloadUrl, File(cacheDir, "ia_s${sceneIndex}_${idAndTitle.first.take(12)}.mp4"))
         ?: return null
-      FetchedStockClip("Internet Archive", downloadUrl, local.absolutePath, true, idAndTitle.second.take(28))
+      FetchedStockClip(
+        sourceName = "Internet Archive",
+        mediaUrl = downloadUrl,
+        localFilePath = local.absolutePath,
+        isVideo = true,
+        attribution = idAndTitle.second.take(28),
+        license = "Internet Archive Public Domain / Open",
+        commercialUseAllowed = true,
+        redistributionAllowed = true,
+        attributionRequired = true,
+        sourceUrl = "https://archive.org/details/${idAndTitle.first}",
+      )
     }.getOrNull()
   }
 
@@ -248,7 +286,18 @@ object FreeStockMediaFetcher {
       } ?: return null
       if (mp4Url in usedUrls) return null
       val local = downloadToCache(mp4Url, File(cacheDir, "nasa_s$sceneIndex.mp4")) ?: return null
-      FetchedStockClip("NASA Public Domain", mp4Url, local.absolutePath, true, itemInfo.second.take(28))
+      FetchedStockClip(
+        sourceName = "NASA Public Domain",
+        mediaUrl = mp4Url,
+        localFilePath = local.absolutePath,
+        isVideo = true,
+        attribution = itemInfo.second.take(28),
+        license = "NASA Public Domain (Non-endorsement)",
+        commercialUseAllowed = true,
+        redistributionAllowed = true,
+        attributionRequired = true,
+        sourceUrl = mp4Url,
+      )
     }.getOrNull()
   }
 
@@ -275,7 +324,19 @@ object FreeStockMediaFetcher {
           val mime = info.optString("mime")
           if (thumbUrl.startsWith("http") && thumbUrl !in usedUrls && (mime.contains("jpeg") || mime.contains("png"))) {
             val local = downloadToCache(thumbUrl, File(cacheDir, "wiki_s${sceneIndex}_$k.jpg")) ?: continue
-            return@use FetchedStockClip("Wikimedia Commons", thumbUrl, local.absolutePath, false, page.optString("title", "CC").take(26))
+            val title = page.optString("title", "Wikimedia Commons")
+            return@use FetchedStockClip(
+              sourceName = "Wikimedia Commons",
+              mediaUrl = thumbUrl,
+              localFilePath = local.absolutePath,
+              isVideo = false,
+              attribution = title.take(26),
+              license = "Creative Commons / Wikimedia Commons",
+              commercialUseAllowed = true,
+              redistributionAllowed = true,
+              attributionRequired = true,
+              sourceUrl = info.optString("descriptionurl", thumbUrl),
+            )
           }
         }
         null

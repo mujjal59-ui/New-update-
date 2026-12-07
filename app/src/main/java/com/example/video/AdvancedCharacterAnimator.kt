@@ -225,7 +225,7 @@ object AdvancedCharacterAnimator {
             context = context,
           )
 
-          if (scene.matchedAssetFile.isNotBlank() && context != null && motion == MotionChoreography.FASHION_360_SPIN) {
+          if (scene.explicitlySelectedAsset && scene.matchedAssetFile.isNotBlank() && context != null && motion == MotionChoreography.FASHION_360_SPIN) {
             val fgBmp = StudioMediaLibrary.loadStudioBitmap(context, assetFileName = scene.matchedAssetFile, maxDim = 420, stripLightBackgroundIfSprite = true)
             if (fgBmp != null) {
               drawChoreographedBitmap(canvas, fgBmp, w * 0.80f, h * 0.45f, w * 0.28f, h * 0.42f, scale * 0.7f, framePhase, motion, mouthOpen, isSprite = true)
@@ -329,7 +329,7 @@ object AdvancedCharacterAnimator {
 
     // Priority B: User Reference photo only as subtle atmospheric backdrop when NOT showing produce preset,
     // because the main character rig uses Reference Image for living face/lip-sync animation!
-    val bgAsset = scene.backgroundAssetFile.ifBlank { scene.matchedAssetFile }
+    val bgAsset = if (scene.explicitlySelectedAsset) scene.backgroundAssetFile else ""
     val bgBmp =
       if (context != null && bgAsset.isNotBlank() && scene.productionMode != VideoProductionMode.MOTION_GRAPHICS) {
         StudioMediaLibrary.loadStudioBitmap(context, assetFileName = bgAsset, maxDim = 760)

@@ -247,6 +247,7 @@ class MainActivity : ComponentActivity() {
 
     // Configure Firebase App Check before Compose UI or AI usage
     configureAppCheck(this, intent)
+    handleIncomingOAuthIntent(intent)
 
     RiyaNotificationHelper.ensureChannels(this)
     val appCtx = applicationContext
@@ -341,6 +342,24 @@ class MainActivity : ComponentActivity() {
       }
       if (changed) {
         window.attributes = lp
+      }
+    }
+  }
+
+  override fun onNewIntent(intent: Intent) {
+    super.onNewIntent(intent)
+    setIntent(intent)
+    handleIncomingOAuthIntent(intent)
+  }
+
+  private fun handleIncomingOAuthIntent(intent: Intent?) {
+    val data = intent?.data ?: return
+    if (data.scheme == "com.aistudio.riyaai.krmxvp" && data.path == "/oauth2redirect") {
+      kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+        val res = com.example.service.LxrYoutubeChannelEngine.handleOAuthRedirectUri(applicationContext, data)
+        withContext(Dispatchers.Main) {
+          Toast.makeText(applicationContext, res.messageBn, Toast.LENGTH_LONG).show()
+        }
       }
     }
   }

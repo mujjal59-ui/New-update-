@@ -408,6 +408,7 @@ data class VideoScenePlan(
   val extrasCount: Int = 2,
   val cameraMovement22: CameraMovement22 = CameraMovement22.DOLLY_IN,
   val characterConsistencyToken: String = "LXR_CAST_LOCK_V1",
+  val explicitlySelectedAsset: Boolean = false,
 ) {
   val effectiveDurationSec: Float
     get() = (trimEndSec - trimStartSec).coerceAtLeast(1.5f)
@@ -468,6 +469,8 @@ data class VideoQualityReport(
   val videoDurationSec: Float,
   val verdictBn: String,
   val checks: List<VideoQualityCheckItem>,
+  val frameAuditSource: String = "MP4_EXTRACTED_FRAMES",
+  val checkerboardDetected: Boolean = false,
 )
 
 object VideoStudioCatalog {

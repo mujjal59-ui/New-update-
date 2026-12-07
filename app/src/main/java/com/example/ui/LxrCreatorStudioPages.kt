@@ -598,8 +598,8 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
   var loading by remember { mutableStateOf(false) }
   var seoResult by remember { mutableStateOf<YoutubeSeoPackage?>(null) }
   var exportMessage by remember { mutableStateOf("") }
+  var activeTab by remember { mutableIntStateOf(LxrStudioHandoff.consumeRequestedSeoTab()) }
   val handoff by LxrStudioHandoff.latestVideoHandoff.collectAsState()
-  val providers = remember { LxrProviderRegistry.inspectProviders(ctx) }
 
   fun copyBlock(label: String, content: String) {
     clipboard.setText(AnnotatedString(content))
@@ -736,30 +736,36 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
         Text(statusNote, color = Color(0xFFE0E7FF), fontSize = 12.sp, lineHeight = 17.sp)
       }
 
-      // Honest Provider Status Strip (BYO Keys vs Open Free Sources)
+      // 3-Tab Studio Switcher: Video SEO | Thumbnails | LxR YouTube Channel
       Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).testTag("seo_provider_registry_strip"),
+        modifier = Modifier.fillMaxWidth().testTag("seo_three_tab_bar"),
         horizontalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        providers.forEach { p ->
-          val chipColor = if (p.isConfigured) CYBER_GREEN else Color(0xFF94A3B8)
-          Box(
-            modifier =
-              Modifier
-                .clip(RoundedCornerShape(10.dp))
-                .background(chipColor.copy(alpha = 0.14f))
-                .border(1.dp, chipColor.copy(alpha = 0.5f), RoundedCornerShape(10.dp))
-                .padding(horizontal = 8.dp, vertical = 5.dp),
+        listOf(
+          Triple(0, "Video SEO", "seo_tab_seo"),
+          Triple(1, "Thumbnails", "seo_tab_thumbnails"),
+          Triple(2, "LxR YT Channel", "seo_tab_channel"),
+        ).forEach { (idx, label, tag) ->
+          val selected = activeTab == idx
+          Button(
+            onClick = { activeTab = idx },
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+            modifier = Modifier.weight(1f).heightIn(min = 40.dp).testTag(tag),
+            colors = ButtonDefaults.buttonColors(
+              containerColor = if (selected) accentPrimary else Color(0xFF141D38),
+              contentColor = Color.White,
+            ),
           ) {
-            Text(
-              text = "${p.displayName.substringBefore(" (")}: ${if (p.isConfigured) "Active" else "Not configured"}",
-              color = chipColor,
-              fontSize = 10.sp,
-              fontWeight = FontWeight.SemiBold,
-            )
+            Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
           }
         }
       }
+
+      if (activeTab == 1) {
+        ThumbnailsStudioTabContent(handoff = handoff)
+      } else if (activeTab == 2) {
+        YoutubeChannelManagerTabContent(handoff = handoff)
+      } else {
 
       handoff?.let { h ->
         Column(
@@ -1047,6 +1053,7 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
             Text("ভিডিও স্টুডিও", color = Color.White, fontSize = 11.5.sp, maxLines = 1)
           }
         }
+      }
       }
     }
 

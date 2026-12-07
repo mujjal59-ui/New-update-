@@ -274,8 +274,18 @@ object VideoScriptAndMediaGenerator {
         val dlg = s.optString("dialogue", "")
         val matchedPair =
           if (context != null) {
-            StudioMediaLibrary.matchAssetsForScene(context, prompt, "$nar $dlg", videoType, i + 1, selectedBundledFiles, visualUserItems)
+            StudioMediaLibrary.matchAssetsForScene(
+              context,
+              prompt,
+              "$nar $dlg",
+              videoType,
+              i + 1,
+              selectedBundledFiles,
+              visualUserItems,
+              allowAutoBundledFallback = false,
+            )
           } else null to null
+        val isManualAsset = selectedBundledFiles.isNotEmpty() && (matchedPair.first != null || matchedPair.second != null)
         val userMedia = visualUserItems.getOrNull(i % visualUserItems.size.coerceAtLeast(1))
         val charPreset = detectCharacterPreset(prompt, "$nar $dlg", settings, i)
         val motionStyle = detectMotionChoreography(prompt, s.optString("motion"), videoType, settings, i)
@@ -330,6 +340,8 @@ object VideoScriptAndMediaGenerator {
             weatherMood = settings.preferredWeatherMood,
             episodeNumber = episodeNumber,
             extrasCount = if (sceneEnv in setOf(EnvironmentSetting.SCHOOL_YARD, EnvironmentSetting.CONCERT_STAGE, EnvironmentSetting.MARKETPLACE, EnvironmentSetting.CITY_STREET)) 3 else 2,
+            characterConsistencyToken = if (settings.characterConsistencyLocked) settings.characterConsistencyToken else "LXR_DYNAMIC_$i",
+            explicitlySelectedAsset = isManualAsset,
           )
         )
       }
@@ -664,8 +676,18 @@ object VideoScriptAndMediaGenerator {
       val voiceForScene = if (settings.useCharacterVoicesPerScene) charProfile.recommendedVoiceId else settings.selectedVoiceId
       val matchedPair =
         if (context != null) {
-          StudioMediaLibrary.matchAssetsForScene(context, prompt, "$narration $dialogue", videoType, idx + 1, selectedBundledFiles, visualUserItems)
+          StudioMediaLibrary.matchAssetsForScene(
+            context,
+            prompt,
+            "$narration $dialogue",
+            videoType,
+            idx + 1,
+            selectedBundledFiles,
+            visualUserItems,
+            allowAutoBundledFallback = false,
+          )
         } else null to null
+      val isManualAsset = selectedBundledFiles.isNotEmpty() && (matchedPair.first != null || matchedPair.second != null)
       val userMedia = if (visualUserItems.isNotEmpty()) visualUserItems[idx % visualUserItems.size] else null
       val charPreset = detectCharacterPreset(prompt, "$narration $dialogue", settings, idx)
       val motionStyle = detectMotionChoreography(prompt, scTitle, videoType, settings, idx)
@@ -723,6 +745,7 @@ object VideoScriptAndMediaGenerator {
         extrasCount = if (sceneEnv in setOf(EnvironmentSetting.SCHOOL_YARD, EnvironmentSetting.CONCERT_STAGE, EnvironmentSetting.MARKETPLACE, EnvironmentSetting.CITY_STREET)) 3 else 2,
         cameraMovement22 = if (idx == 0) settings.cameraMovement22 else CameraMovement22.entries[(settings.cameraMovement22.ordinal + idx) % CameraMovement22.entries.size],
         characterConsistencyToken = if (settings.characterConsistencyLocked) settings.characterConsistencyToken else "LXR_DYNAMIC_${idx}",
+        explicitlySelectedAsset = isManualAsset,
       )
     }
 

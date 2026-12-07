@@ -759,18 +759,44 @@ object LxrSocialAndBrowserAgent {
           }
         for (lbl in opener) {
           if (acc.clickText(lbl).contains("ক্লিক করা হয়েছে")) {
-            Thread.sleep(480L)
+            Thread.sleep(520L)
             break
           }
         }
         if (text.isNotBlank()) {
           acc.typeText(text, target = "auto")
-          Thread.sleep(320L)
+          Thread.sleep(360L)
         }
-        val postAttempt =
-          if (act.contains("status") && text.isNotBlank()) acc.clickText("Post")
-          else "বস, পোস্ট বক্স/গ্যালারি খুলে রেখেছি (${if (text.isNotBlank()) "ক্যাপশন লেখা হয়েছে" else "ছবি/ভিডিও বেছে নিন"}), চূড়ান্ত নিশ্চিত করলে 'Post' চাপছি।"
-        "Facebook অ্যাকশন আপডেট: $postAttempt\n[এখনকার স্ক্রিন]:\n${acc.readScreen().take(1600)}"
+        // Step 1: Tap bottom "Share" or top-right "Next" (Facebook New post flow)
+        var stepLog = acc.clickText("Share")
+        if (!stepLog.contains("ক্লিক করা হয়েছে")) {
+          stepLog = acc.clickText("Next")
+        }
+        Thread.sleep(520L)
+
+        // Step 2: Handle "Post settings" screen (top-right SHARE / Post button)
+        val midScreen = acc.readScreen()
+        val finalPublishRes =
+          if (midScreen.contains("Post settings", ignoreCase = true) ||
+            midScreen.contains("SHARE", ignoreCase = true) ||
+            midScreen.contains("Post", ignoreCase = true)
+          ) {
+            val s1 = acc.clickText("SHARE")
+            if (s1.contains("ক্লিক করা হয়েছে")) s1 else acc.clickText("Post")
+          } else {
+            stepLog
+          }
+        Thread.sleep(850L)
+
+        // Step 3: Verify appearance in Facebook Home feed ("Just now" / caption)
+        val afterScreen = acc.readScreen()
+        val verifiedPublished =
+          afterScreen.contains("Just now", ignoreCase = true) ||
+            (text.isNotBlank() && afterScreen.contains(text.take(24), ignoreCase = true))
+        val verifyNote =
+          if (verifiedPublished) "হোম ফিডে 'Just now' পোস্ট যাচাই সম্পন্ন ✓"
+          else "শেয়ার ধাপ চালানো হয়েছে — স্ক্রিনে বর্তমান অবস্থা দেখে নিন"
+        "Facebook অ্যাকশন আপডেট ($verifyNote): $finalPublishRes\n[এখনকার স্ক্রিন]:\n${afterScreen.take(1600)}"
       }
       "reply_comment", "comment" -> {
         val openComm = acc.clickText("Comment")
@@ -832,18 +858,45 @@ object LxrSocialAndBrowserAgent {
       }
       "post_photo", "photo", "post_reel", "reel" -> {
         if (!confirmed) {
-          return "বস, Instagram-এ $act পোস্ট করার আগে নিশ্চিত হচ্ছি${if (text.isNotBlank()) " (ক্যাপশন: \"$text\")" else ""}। হ্যাঁ বললে গ্যালারি ও ক্যাপশন ধাপ চালু করবো।"
+          return "বস, Instagram-এ $act পোস্ট করার আগে নিশ্চিত হচ্ছি${if (text.isNotBlank()) " (ক্যাপশন: \"$text\")" else ""}। হ্যাঁ বললে Profile (+) > Create > Next > Share ধাপে এগোবো।"
         }
-        acc.clickText("Create")
+        // Step 1: Open Create (+) menu from Home or Profile tab
+        val createClick = acc.clickText("Create")
+        if (!createClick.contains("ক্লিক করা হয়েছে")) {
+          acc.clickText("Profile")
+          Thread.sleep(360L)
+          acc.clickText("Create")
+        }
+        Thread.sleep(480L)
+
+        // Step 2: Select Reel vs Post in the Create bottom sheet
+        val targetMenuItem = if (act.contains("reel")) "Reel" else "Post"
+        acc.clickText(targetMenuItem)
+        Thread.sleep(560L)
+
+        // Step 3: Tap Next (if media selection screen has Next)
+        val nextRes = acc.clickText("Next")
+        Thread.sleep(460L)
+        acc.clickText("Next")
         Thread.sleep(420L)
-        if (act.contains("reel")) {
-          acc.clickText("Reel")
-          Thread.sleep(320L)
-        }
+
+        // Step 4: Write caption & tap Share if ready
         if (text.isNotBlank()) {
           acc.typeText(text, target = "auto")
+          Thread.sleep(320L)
         }
-        "Instagram $act স্ক্রিন খোলা হয়েছে বস — ছবি/রিল নির্বাচন করলে বাকিটা সম্পন্ন করছি।\n[স্ক্রিন]:\n${acc.readScreen().take(1600)}"
+        val shareClick =
+          if (text.isNotBlank()) acc.clickText("Share") else "গ্যালারি/মিডিয়া স্ক্রিনে আছে"
+        Thread.sleep(750L)
+
+        // Step 5: Verify on Home/Feed screen
+        val afterScreen = acc.readScreen()
+        val verifiedFeed =
+          text.isNotBlank() && afterScreen.contains(text.take(20), ignoreCase = true)
+        val statusMsg =
+          if (verifiedFeed) "Instagram পোস্ট/রিল ফিডে যাচাই সম্পন্ন ✓"
+          else "Instagram $targetMenuItem ধাপ সম্পন্ন ($nextRes / $shareClick) — প্রয়োজনে গ্যালারি থেকে ফাইল বেছে নিন।"
+        "$statusMsg\n[স্ক্রিন]:\n${afterScreen.take(1600)}"
       }
       "reply_comment", "comment" -> {
         acc.clickText("Comment")

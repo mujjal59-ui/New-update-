@@ -411,6 +411,40 @@ class VideoStudioViewModel(application: Application) : AndroidViewModel(applicat
     startFullPipeline(allowNetworkCloudTry = allowNetworkCloudTry)
   }
 
+  /**
+   * Reference Bengali 3D Benchmark Demo (16-20s):
+   * Tests character consistency (Maya & Rafi), real articulated limb/lip-sync animation,
+   * multi-scene setting shifts (Classroom -> Park -> Stage), clear Bengali narration & subtitles,
+   * and automatic VideoQualityGate verification without any auto-cutout sprites.
+   */
+  fun launchBenchmarkDemoVideo(allowNetworkCloudTry: Boolean = true) {
+    _uiState.update { st ->
+      val castIds = st.characterLibrary.take(2).map { it.id }
+      st.copy(
+        selectedCastIds = castIds,
+        selectedBundledAssetFiles = emptyList(),
+        promptInput = "একটি প্রফেশনাল বাংলা 3D কার্টুন গল্প: মায়া ও রাফি ক্লাসরুম, সবুজ পার্ক ও রঙিন মঞ্চে হেঁটে-দৌড়ে কথা বলছে, আনন্দে হাত নাড়ছে এবং স্পষ্ট বাংলা ভয়েসওভার ও লিপ-সিঙ্ক করছে।",
+        selectedVideoType = VideoType.ANIMATION_3D_STYLE,
+        selectedDurationPreset = DurationPreset.SHORT_15_60S,
+        customDurationSec = 18,
+        settings = st.settings.copy(
+          animationFormat = AnimationFormat.SHORT_FILM_3D,
+          productionMode = VideoProductionMode.REAL_AI_VIDEO,
+          preferredMotionStyle = MotionChoreography.AUTO,
+          preferredEnvironment = EnvironmentSetting.AUTO,
+          preferredEmotion = CharacterEmotion.HAPPY,
+          characterConsistencyLocked = true,
+          characterConsistencyToken = "LXR_BN_DEMO_BENCHMARK_3D",
+          lipSyncEnabled = true,
+          subtitlesEnabled = true,
+          backgroundMusicEnabled = true,
+          voiceoverEnabled = true,
+        ),
+      )
+    }
+    startFullPipeline(allowNetworkCloudTry = allowNetworkCloudTry)
+  }
+
   fun pausePipeline() {
     if (_uiState.value.progress.status != PipelineRunStatus.RUNNING) return
     pauseRequested = true

@@ -245,6 +245,18 @@ object LxrAppDiscoveryEngine {
       "phone services" to listOf("phone services", "android.phone", "telecom"),
       "ফোন সার্ভিসেস" to listOf("phone services", "android.phone"),
       "apps" to listOf("app center", "palmstore", "google play", "vending"),
+      "threads" to listOf("threads", "com.instagram.barcelona"),
+      "থ্রেডস" to listOf("threads", "com.instagram.barcelona"),
+      "canva" to listOf("canva", "com.canva.editor"),
+      "ক্যানভা" to listOf("canva", "com.canva.editor"),
+      "pixellab" to listOf("pixellab", "imagestudio"),
+      "পিক্সেলল্যাব" to listOf("pixellab", "imagestudio"),
+      "zoom" to listOf("zoom", "us.zoom.videomeetings"),
+      "জুম" to listOf("zoom", "us.zoom.videomeetings"),
+      "গুগল ড্রাইভ" to listOf("drive", "google drive"),
+      "গুগল মিট" to listOf("meet", "google meet"),
+      "গুগল ফটোস" to listOf("photos", "google photos"),
+      "ভিডিও এডিটর" to listOf("capcut", "inshot", "kinemaster", "vn"),
     )
 
   fun normalizeUnicode(raw: String): String =

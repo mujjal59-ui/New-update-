@@ -55,6 +55,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.CameraPillPosition
@@ -454,11 +455,19 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               wakeSamples = LxrUtilitiesRepository.recordWakeSample(ctx, "Hey LxR", 0.68f)
               Toast.makeText(ctx, "ওয়েক স্যাম্পল রেকর্ড হয়েছে (${wakeSamples.size}/5)", Toast.LENGTH_SHORT).show()
             },
+            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
             modifier = Modifier.weight(1f).height(48.dp).testTag("wake_trainer_sample_btn"),
           ) {
-            Icon(Icons.Filled.RecordVoiceOver, contentDescription = null, tint = CYBER_CYAN)
+            Icon(Icons.Filled.RecordVoiceOver, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text("ট্রেনিং স্যাম্পল (${wakeSamples.size}/5)", color = CYBER_CYAN, fontSize = 12.sp)
+            Text(
+              "স্যাম্পল (${wakeSamples.size}/5)",
+              color = CYBER_CYAN,
+              fontSize = 11.5.sp,
+              maxLines = 1,
+              softWrap = false,
+              overflow = TextOverflow.Ellipsis,
+            )
           }
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {

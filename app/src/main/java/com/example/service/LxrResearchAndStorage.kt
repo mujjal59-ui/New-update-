@@ -21,6 +21,7 @@ enum class LxrStorageCategory(val folderName: String) {
   APPS("Apps"),
   APK("APK"),
   VIDEOS("Videos"),
+  THUMBNAILS("Thumbnails"),
   YOUTUBE_SEO("YouTube_SEO"),
   IMAGES("Images"),
   DOCUMENTS("Documents"),
@@ -241,7 +242,7 @@ object LxrDownloadStorage {
     }
 
   fun termuxSyncDirectoriesCommand(): String =
-    "mkdir -p ~/storage/downloads/LxR/{Apps,APK,Videos,YouTube_SEO,Images,Documents,Logs,Backups,OSINT}"
+    "mkdir -p ~/storage/downloads/LxR/{Apps,APK,Videos,Thumbnails,YouTube_SEO,Images,Documents,Logs,Backups,OSINT}"
 }
 
 /**

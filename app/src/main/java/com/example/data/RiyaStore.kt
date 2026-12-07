@@ -1392,5 +1392,17 @@ object Store {
       .putInt("camPillTopMargin", cfg.topMarginDp.coerceIn(0, 140))
       .commit()
   }
+
+  fun googleOAuthClientId(c: Context): String =
+    p(c).getString("googleOAuthClientId", "")?.trim() ?: ""
+
+  fun setGoogleOAuthClientId(c: Context, clientId: String) =
+    p(c).edit().putString("googleOAuthClientId", clientId.trim()).commit()
+
+  fun youtubeDataApiKey(c: Context): String =
+    p(c).getString("youtubeDataApiKey", "")?.trim() ?: ""
+
+  fun setYoutubeDataApiKey(c: Context, apiKey: String) =
+    p(c).edit().putString("youtubeDataApiKey", apiKey.trim()).commit()
 }
 

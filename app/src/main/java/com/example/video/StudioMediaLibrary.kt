@@ -124,7 +124,8 @@ object StudioMediaLibrary {
   }
 
   /**
-   * Matches the best foreground asset + landscape background for a scene based on Bengali/English script & prompt.
+   * Matches explicitly user-selected bundled assets ONLY unless allowAutoBundledFallback is explicitly enabled.
+   * Never auto-injects cutout sprites on articulated 3D, user media, or documentary/real-footage scenes.
    */
   fun matchAssetsForScene(
     context: Context,
@@ -134,77 +135,29 @@ object StudioMediaLibrary {
     sceneIndex: Int,
     selectedBundledFiles: List<String>,
     userMediaItems: List<UserMediaItem>,
+    allowAutoBundledFallback: Boolean = false,
   ): Pair<StudioAssetEntry?, StudioAssetEntry?> {
     val catalog = listBundledAssets(context)
     if (catalog.isEmpty()) return null to null
 
-    // If user explicitly picked specific assets in Gallery tab, rotate through them first
-    val manualPool =
-      if (selectedBundledFiles.isNotEmpty()) {
-        catalog.filter { it.fileName in selectedBundledFiles }
-      } else emptyList()
-
-    val q = "$prompt $sceneText ${videoType.labelEn}".lowercase()
-
-    val scoredFg = catalog.map { item ->
-      var score = 0
-      if (q.anyContains("মেয়ে", "নাচ", "গান", "ফ্যাশন", "শাড়ি", "ড্রেস", "মডেল", "রিলস", "girl", "dance", "fashion", "360", "model")) {
-        if (AssetTag.GIRL_3D in item.tags) score += 28
-        if (AssetTag.DANCE in item.tags) score += 24
-        if (AssetTag.FASHION in item.tags) score += 26
+    // Only use bundled studio_packs when explicitly chosen by the user in Gallery tab.
+    if (selectedBundledFiles.isNotEmpty() && userMediaItems.isEmpty()) {
+      val manualPool = catalog.filter { it.fileName in selectedBundledFiles }
+      if (manualPool.isNotEmpty()) {
+        val picked = manualPool[(sceneIndex - 1).coerceAtLeast(0) % manualPool.size]
+        val fg = if (picked.isCutoutSprite) picked else null
+        val bg = if (!picked.isCutoutSprite) picked else null
+        return fg to bg
       }
-      if (q.anyContains("নাটক", "সিরিয়াল", "পর্ব", "অফিস", "কথা", "ঝগড়া", "ভালোবাসা", "drama", "serial", "episode", "story")) {
-        if (AssetTag.OFFICE_DRAMA in item.tags) score += 22
-        if (AssetTag.GIRL_3D in item.tags || AssetTag.BOY_3D in item.tags) score += 16
-      }
-      if (q.anyContains("পাখি", "bird", "টিয়া")) if (AssetTag.BIRD in item.tags) score += 45
-      if (q.anyContains("পান্ডা", "ভাল্লুক", "panda")) if (AssetTag.PANDA in item.tags) score += 45
-      if (q.anyContains("ইঁদুর", "mouse", "rat")) if (AssetTag.MOUSE in item.tags) score += 45
-      if (q.anyContains("ছেলে", "বাচ্চা", "শিশু", "স্কুল", "পড়া", "বই", "boy", "kid", "student", "school")) {
-        if (AssetTag.BOY_3D in item.tags) score += 20
-        if (AssetTag.KIDS_GROUP in item.tags) score += 22
-      }
-      if (q.anyContains("এডিট", "ভিডিও", "ক্যামেরা", "কম্পিউটার", "সিনেমা", "youtube", "studio", "motion")) {
-        if (AssetTag.VIDEO_EDITOR in item.tags) score += 24
-      }
-      if (q.anyContains("রাত", "night", "চাঁদ", "ভুত", "অন্ধকার")) if (AssetTag.NIGHT in item.tags) score += 20
-      if (q.anyContains("গ্রাম", "বাড়ি", "মাঠ", "কৃষক", "village", "hut", "rural")) {
-        if (AssetTag.VILLAGE in item.tags) score += 18
-      }
-      if (q.anyContains("জঙ্গল", "বন", "গাছ", "প্রকৃতি", "forest", "tree", "jungle", "nature")) {
-        if (AssetTag.FOREST in item.tags || AssetTag.NATURE_HILL in item.tags) score += 18
-      }
-      // Prefer cutout sprites so they animate vividly over backgrounds, or full portraits for scene variety
-      if (item.isCutoutSprite) score += 6
-      // Slight deterministic tie-breaker per scene index so consecutive scenes pick distinct visuals!
-      val varietyBoost = ((item.fileName.hashCode() + sceneIndex * 31) and 0x07)
-      item to (score + varietyBoost)
-    }.sortedByDescending { it.second }
-
-    val fg =
-      if (manualPool.isNotEmpty() && userMediaItems.isEmpty()) {
-        manualPool[(sceneIndex - 1).coerceAtLeast(0) % manualPool.size]
-      } else {
-        val topPool = scoredFg.take(6).map { it.first }
-        topPool[(sceneIndex - 1).coerceAtLeast(0) % topPool.size]
-      }
-
-    // Pick complementary landscape background (especially when fg is a sprite cutout)
-    val backgrounds = catalog.filter {
-      AssetTag.VILLAGE in it.tags || AssetTag.FOREST in it.tags || AssetTag.NATURE_HILL in it.tags ||
-        AssetTag.NIGHT in it.tags
     }
-    val bgScore = backgrounds.map { bg ->
-      var sc = 0
-      if (q.anyContains("রাত", "night", "তারা") && AssetTag.NIGHT in bg.tags) sc += 30
-      if (q.anyContains("জঙ্গল", "বন", "পাখি", "পান্ডা", "forest", "bird", "panda") && AssetTag.FOREST in bg.tags) sc += 25
-      if (q.anyContains("গ্রাম", "মেয়ে", "কৃষক", "village", "শাড়ি", "নাটক") && AssetTag.VILLAGE in bg.tags) sc += 25
-      sc += ((bg.fileName.hashCode() + sceneIndex * 17) and 0x07)
-      bg to sc
-    }.sortedByDescending { it.second }
 
-    val bg = bgScore.firstOrNull()?.first
-    return fg to bg
+    // Never auto-inject cutout sprites or bundled packs when user did not select them,
+    // or when user media is present, or in documentary/real-footage modes.
+    if (!allowAutoBundledFallback || userMediaItems.isNotEmpty() || videoType == VideoType.DOCUMENTARY) {
+      return null to null
+    }
+
+    return null to null
   }
 
   private fun String.anyContains(vararg needles: String): Boolean = needles.any { this.contains(it) }

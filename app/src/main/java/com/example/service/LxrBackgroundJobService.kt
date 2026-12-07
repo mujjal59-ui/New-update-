@@ -28,7 +28,11 @@ class LxrBackgroundJobService : JobService() {
     activeJob =
       jobScope.launch {
         try {
-          LxrBackgroundTaskManager.runQueuedJobNow(applicationContext, taskId)
+          if (taskId == "yt_channel_monitor") {
+            LxrYoutubeChannelEngine.runScheduledMonitorTick(applicationContext)
+          } else {
+            LxrBackgroundTaskManager.runQueuedJobNow(applicationContext, taskId)
+          }
         } finally {
           jobFinished(params, false)
         }
