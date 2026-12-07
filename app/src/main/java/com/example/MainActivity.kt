@@ -431,6 +431,7 @@ fun RiyaApp(
     RiyaState.thinkingModeEnabled.value = Store.thinkingModeEnabled(ctx)
     ReplyPolicyScheduler.syncFromStore(ctx)
     LxrEdgeGlowAndPillOverlay.updateLiveOverlays(ctx)
+    runCatching { com.example.data.LxrCloudAuthManager.attemptAutoSignIn(ctx) }
   }
 
   val running by RiyaState.running.collectAsState()

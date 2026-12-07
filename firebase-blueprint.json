@@ -1,0 +1,154 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated LXR user profile owning cloud memory backups and connected YouTube channel state.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Authentication UID matching the user document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name shown in LXR settings and YouTube channel header."
+        },
+        "email": {
+          "type": "string",
+          "description": "Verified Google account email address if provided."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Profile avatar URI string."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "displayName", "createdAt", "updatedAt"]
+    },
+    "MemoryBackupRecord": {
+      "title": "MemoryBackupRecord",
+      "description": "Categorized and scrubbed long-term LXR memory backup record synced to Firestore.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Authentication UID of the memory owner."
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "LONG_TERM_USER",
+            "CONVERSATION",
+            "PROJECT_FEATURE",
+            "TASK_HISTORY",
+            "DATE_EVENT",
+            "TECHNICAL_KNOWLEDGE"
+          ],
+          "description": "One of the 6 structured memory taxonomy categories."
+        },
+        "title": {
+          "type": "string",
+          "description": "Concise searchable summary title."
+        },
+        "content": {
+          "type": "string",
+          "description": "Secret-scrubbed memory payload body."
+        },
+        "dhakaDate": {
+          "type": "string",
+          "description": "ISO local date in Asia/Dhaka timezone (YYYY-MM-DD)."
+        },
+        "monthKey": {
+          "type": "string",
+          "description": "Year-month partition key (YYYY-MM)."
+        },
+        "confidence": {
+          "type": "string",
+          "enum": ["VERIFIED", "RECORDED", "INFERRED", "NOT_FOUND"],
+          "description": "Memory truthfulness classification."
+        },
+        "versionName": {
+          "type": "string",
+          "description": "App version tag when the record was captured."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "category", "title", "content", "dhakaDate", "monthKey", "createdAt", "updatedAt"]
+    },
+    "YoutubeChannelSyncRecord": {
+      "title": "YoutubeChannelSyncRecord",
+      "description": "User-scoped YouTube channel summary and 16-agent report checkpoint.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Authentication UID of the channel operator."
+        },
+        "channelId": {
+          "type": "string",
+          "description": "YouTube channel ID or handle slug."
+        },
+        "channelTitle": {
+          "type": "string",
+          "description": "Channel title shown in YouTube Studio."
+        },
+        "accessMode": {
+          "type": "string",
+          "enum": ["PUBLIC_URL_ANALYSIS", "GOOGLE_SIGNIN_AUTHORIZED", "OWNER_OAUTH_AUTHORIZED"],
+          "description": "Current honest access boundary."
+        },
+        "lastReportSummary": {
+          "type": "string",
+          "description": "Latest aggregated 16-agent report digest."
+        },
+        "activeAgentsCount": {
+          "type": "integer",
+          "description": "Number of specialist agents included in the last pipeline run."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "channelId", "channelTitle", "accessMode", "lastReportSummary", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Authenticated user profile document."
+    },
+    "/users/{userId}/memoryBackups/{backupId}": {
+      "schema": { "$ref": "#/entities/MemoryBackupRecord" },
+      "description": "Per-user long-term memory backups."
+    },
+    "/users/{userId}/youtubeChannels/{channelDocId}": {
+      "schema": { "$ref": "#/entities/YoutubeChannelSyncRecord" },
+      "description": "Per-user YouTube channel analytics and agent report sync records."
+    }
+  }
+}

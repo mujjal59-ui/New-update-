@@ -321,7 +321,11 @@ object LxrCapabilityInspector {
       append("তুমি যেকোনো কাজ বললে আমি ঠিক উপরের যাচাইকৃত পথ ব্যবহার করে কাজ সম্পন্ন করবো, আর যেটায় অনুমতি নেই সেটা আগে তোমাকে স্পষ্ট জানাবো বস।")
     }.trim()
 
-  fun buildLiveCapabilityReportBn(ctx: Context): String = inspectLive(ctx).summaryBn
+  fun buildLiveCapabilityReportBn(ctx: Context): String {
+    val base = inspectLive(ctx).summaryBn
+    val registry = com.example.data.LxrCapabilityRegistry.buildDynamicSummaryForVoiceOrPrompt(ctx)
+    return "$base\n\n$registry"
+  }
 }
 
 /**

@@ -900,6 +900,7 @@ object Store {
 
   fun clear(c: Context) {
     f(c).delete()
+    LxrStructuredMemoryManager.clearStructuredStorage(c)
   }
 
   /**
@@ -950,18 +951,21 @@ object Store {
     if (removedLines.isNotEmpty()) {
       file.writeText(if (kept.isEmpty()) "" else kept.joinToString("\n") + "\n", Charsets.UTF_8)
     }
-    return removedLines.size to removedLines
+    val structRemoved = runCatching { LxrStructuredMemoryManager.removeMatchingFromStructured(c, query) }.getOrDefault(0)
+    return maxOf(removedLines.size, structRemoved) to removedLines
   }
 
   private fun sanitizeLine(line: String): String =
-    line
-      .replace(Regex("\\bPriya\\b", RegexOption.IGNORE_CASE), "LXR--AI")
-      .replace(Regex("\\bRiya AI\\b", RegexOption.IGNORE_CASE), "LXR--AI")
-      .replace("প্রিয়া", "এল এক্স আর এ আই")
-      .replace("রিয়া এআই", "এল এক্স আর এ আই")
-      .replace("রিয়া", "এল এক্স আর এ আই")
-      .replace("\n", " ")
-      .trim()
+    LxrStructuredMemoryManager.scrubSecrets(
+      line
+        .replace(Regex("\\bPriya\\b", RegexOption.IGNORE_CASE), "LXR--AI")
+        .replace(Regex("\\bRiya AI\\b", RegexOption.IGNORE_CASE), "LXR--AI")
+        .replace("প্রিয়া", "এল এক্স আর এ আই")
+        .replace("রিয়া এআই", "এল এক্স আর এ আই")
+        .replace("রিয়া", "এল এক্স আর এ আই")
+        .replace("\n", " ")
+        .trim()
+    )
 
   @Synchronized
   fun remember(c: Context, line: String) {
@@ -975,6 +979,7 @@ object Store {
     val ts = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(timestampMs))
     val file = f(c)
     file.appendText("[$ts] $clean\n")
+    runCatching { LxrStructuredMemoryManager.appendStructuredEntry(c, clean, timestampMs) }
     writeCountSincePrune++
     if (writeCountSincePrune >= 50) {
       writeCountSincePrune = 0
@@ -1121,8 +1126,16 @@ object Store {
     maxMatchedCenters: Int = 18,
     nowMs: Long = System.currentTimeMillis(),
   ): String {
+    val dateRange = LxrStructuredMemoryManager.parseDhakaDateRangeQuery(query, nowMs)
+    if (dateRange != null) {
+      return LxrStructuredMemoryManager.queryStructuredMemory(c, query, nowMs = nowMs).formattedAnswerBn
+    }
     val file = f(c)
-    if (!file.exists()) return "মেমোরিতে এখনো কোনো তথ্য সংরক্ষিত নেই বস।"
+    if (!file.exists()) {
+      val structFallback = LxrStructuredMemoryManager.queryStructuredMemory(c, query, nowMs = nowMs)
+      return if (structFallback.entries.isNotEmpty()) structFallback.formattedAnswerBn
+      else "মেমোরিতে এখনো কোনো তথ্য সংরক্ষিত নেই বস।"
+    }
     val qClean = query.trim().lowercase()
     val cutoffMs = nowMs - (maxDays.coerceAtLeast(1).toLong() * MILLIS_PER_DAY)
     val allLines =

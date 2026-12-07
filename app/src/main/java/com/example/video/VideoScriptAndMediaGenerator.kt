@@ -150,7 +150,7 @@ object VideoScriptAndMediaGenerator {
           }
           Produce $desiredSceneCount vivid varied scenes. No markdown fences.
         """.trimIndent()
-        val candidateModels = listOf(Store.DEFAULT_CODE_MODEL, "gemini-2.5-flash", "gemini-2.5-flash-lite").distinct()
+        val candidateModels = listOf(Store.DEFAULT_CODE_MODEL, "gemini-4-hydrogen", "gemini-3.5-flash-lite").distinct()
         var resp = ""
         for (modelId in candidateModels) {
           val attempt = runCatching { Firebase.ai.generativeModel(modelName = modelId).generateContent(systemReq).text.orEmpty().trim() }.getOrNull()

@@ -1,5 +1,7 @@
 package com.example.ui
 
+import android.graphics.Matrix
+import android.graphics.SweepGradient
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -13,20 +15,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ShaderBrush
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import kotlin.math.PI
-import kotlin.math.cos
-import kotlin.math.sin
 
 /**
- * Hardware-friendly animated neon border effect with zero software-layer or heavy blur allocations.
- * Uses GPU-accelerated linear gradients whose sweep angle rotates smoothly without triggering
- * per-frame Brush or Path allocations.
+ * Hardware-friendly animated neon border effect with zero per-frame Brush or Shader allocations.
+ * Uses a cached Android SweepGradient Shader whose rotation Matrix updates smoothly in-place.
  */
 fun Modifier.lxrAnimatedGlowBorder(
   cornerRadiusDp: Dp = 16.dp,
@@ -35,17 +33,18 @@ fun Modifier.lxrAnimatedGlowBorder(
   durationMs: Int = 3600,
 ): Modifier = composed {
   val palette = remember(colors) {
-    if (colors.size >= 2) colors else listOf(CYBER_CYAN, CYBER_BLUE)
+    val base = if (colors.size >= 2) colors else listOf(CYBER_CYAN, CYBER_BLUE)
+    (base + base.first()).map { it.toArgb() }.toIntArray()
   }
   val inf = rememberInfiniteTransition(label = "lxr_glow_border")
-  val phase by inf.animateFloat(
+  val angleDeg by inf.animateFloat(
     initialValue = 0f,
-    targetValue = (2.0 * PI).toFloat(),
+    targetValue = 360f,
     animationSpec = infiniteRepeatable(
       animation = tween(durationMillis = durationMs, easing = LinearEasing),
       repeatMode = RepeatMode.Restart,
     ),
-    label = "lxr_glow_phase",
+    label = "lxr_glow_angle",
   )
 
   this.drawWithCache {
@@ -53,27 +52,23 @@ fun Modifier.lxrAnimatedGlowBorder(
     val cornerPx = cornerRadiusDp.toPx()
     val radius = CornerRadius(cornerPx, cornerPx)
     val outerGlowWidth = strokePx * 2.3f
+    val cx = size.width * 0.5f
+    val cy = size.height * 0.5f
+    val shader = SweepGradient(cx, cy, palette, null)
+    val matrix = Matrix()
+    val cachedBrush = ShaderBrush(shader)
     onDrawWithContent {
       drawContent()
-      val cx = size.width * 0.5f
-      val cy = size.height * 0.5f
-      val rx = size.width.coerceAtLeast(1f) * 0.6f
-      val ry = size.height.coerceAtLeast(1f) * 0.6f
-      val dx = cos(phase) * rx
-      val dy = sin(phase) * ry
-      val brush = Brush.linearGradient(
-        colors = palette,
-        start = Offset(cx - dx, cy - dy),
-        end = Offset(cx + dx, cy + dy),
-      )
+      matrix.setRotate(angleDeg, cx, cy)
+      shader.setLocalMatrix(matrix)
       drawRoundRect(
-        brush = brush,
+        brush = cachedBrush,
         cornerRadius = radius,
         alpha = 0.24f,
         style = Stroke(width = outerGlowWidth),
       )
       drawRoundRect(
-        brush = brush,
+        brush = cachedBrush,
         cornerRadius = radius,
         alpha = 0.86f,
         style = Stroke(width = strokePx),

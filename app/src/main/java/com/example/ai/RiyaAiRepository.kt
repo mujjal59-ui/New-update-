@@ -59,9 +59,9 @@ class RiyaAiRepository {
   ): List<String> {
     if (context == null) {
       return if (preferFastLowNet) {
-        listOf("gemini-3.5-flash-lite", "gemini-2.5-flash")
+        listOf("gemini-3.5-flash-lite", "gemini-4-hydrogen")
       } else {
-        listOf("gemini-3.8-flash", "gemini-2.5-flash")
+        listOf("gemini-4-hydrogen", "gemini-3.5-flash-lite")
       }
     }
     val thinking = Store.thinkingModeEnabled(context)
@@ -72,11 +72,11 @@ class RiyaAiRepository {
         thinking -> extra ?: Store.DEFAULT_CODE_MODEL
         else -> extra ?: Store.DEFAULT_EXTRA_CRITICAL_MODEL
       }
-    return listOf(primary, "gemini-2.5-flash", "gemini-2.5-flash-lite").distinct()
+    return listOf(primary, "gemini-4-hydrogen", "gemini-3.5-flash-lite").distinct()
   }
 
   private val fastModel by lazy {
-    generativeModelFor("gemini-2.5-flash")
+    generativeModelFor("gemini-4-hydrogen")
   }
 
   private val completionSchema by lazy {
@@ -98,7 +98,7 @@ class RiyaAiRepository {
 
   private val completionModel by lazy {
     Firebase.ai.generativeModel(
-      modelName = "gemini-2.5-flash",
+      modelName = "gemini-4-hydrogen",
       generationConfig = generationConfig {
         responseMimeType = "application/json"
         responseSchema = completionSchema

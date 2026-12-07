@@ -10,7 +10,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -26,16 +26,17 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Comment
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloudUpload
-import androidx.compose.material.icons.filled.Comment
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Image
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -80,15 +81,18 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.Store
+import com.example.service.AgentTaskStatus
 import com.example.service.ChannelAccessMode
 import com.example.service.ChannelMonitorConfig
 import com.example.service.LxrYoutubeChannelEngine
+import com.example.service.MasterAgentMissionReport
 import com.example.service.MonitorRunState
 import com.example.service.NextVideoPlanDraft
 import com.example.service.OAuthTokenStore
 import com.example.service.OwnerAnalyticsReport
 import com.example.service.PublicChannelAnalysisResult
 import com.example.service.VideoToSeoHandoff
+import com.example.service.YouTubeMasterAgent
 import com.example.video.ThumbnailBatchOutcome
 import com.example.video.ThumbnailConceptResult
 import com.example.video.ThumbnailEngineChoice
@@ -219,13 +223,16 @@ fun ThumbnailsStudioTabContent(
       }
 
       Text("ইঞ্জিন ও ফরম্যাট:", color = Color(0xFFCBD5E1), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-      Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
         ThumbnailEngineChoice.entries.forEach { eng ->
           FilterChip(
             selected = selectedEngine == eng,
             onClick = { selectedEngine = eng },
             modifier = Modifier.testTag("thumb_engine_${eng.name}"),
-            label = { Text(eng.labelBn, fontSize = 10.sp) },
+            label = { Text(eng.labelBn, fontSize = 10.sp, maxLines = 1, softWrap = false) },
             colors = FilterChipDefaults.filterChipColors(
               selectedContainerColor = CYBER_PURPLE,
               selectedLabelColor = Color.White,
@@ -234,13 +241,16 @@ fun ThumbnailsStudioTabContent(
           )
         }
       }
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
+      ) {
         ThumbnailExportFormat.entries.forEach { fmt ->
           FilterChip(
             selected = selectedFormat == fmt,
             onClick = { selectedFormat = fmt },
             modifier = Modifier.testTag("thumb_format_${fmt.name}"),
-            label = { Text(fmt.label, fontSize = 10.5.sp) },
+            label = { Text(fmt.label, fontSize = 10.5.sp, maxLines = 1, softWrap = false) },
             colors = FilterChipDefaults.filterChipColors(
               selectedContainerColor = CYBER_GREEN,
               selectedLabelColor = Color.Black,
@@ -252,12 +262,18 @@ fun ThumbnailsStudioTabContent(
           onClick = {
             photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
           },
-          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-          modifier = Modifier.heightIn(min = 40.dp).testTag("pick_thumb_ref_photo_btn"),
+          contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+          modifier = Modifier.heightIn(min = 48.dp).testTag("pick_thumb_ref_photo_btn"),
         ) {
           Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(4.dp))
-          Text(if (refPhotoUri != null) "ছবি বদলান ✓" else "ফটো দিন", color = CYBER_AMBER, fontSize = 10.5.sp)
+          Spacer(Modifier.width(6.dp))
+          Text(
+            text = if (refPhotoUri != null) "ছবি বদলান ✓" else "ফটো দিন",
+            color = CYBER_AMBER,
+            fontSize = 11.sp,
+            maxLines = 1,
+            softWrap = false,
+          )
         }
       }
 
@@ -361,6 +377,7 @@ private fun ThumbnailConceptCard(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun YoutubeChannelManagerTabContent(
   handoff: VideoToSeoHandoff?,
@@ -371,8 +388,11 @@ fun YoutubeChannelManagerTabContent(
   var channelUrlInput by remember { mutableStateOf("") }
   var publicAnalysis by remember { mutableStateOf<PublicChannelAnalysisResult?>(null) }
   var oauthStatus by remember { mutableStateOf(OAuthTokenStore.getStatus(ctx)) }
+  var cloudAuth by remember { mutableStateOf(com.example.data.LxrCloudAuthManager.currentAuthSnapshot(ctx)) }
   var analyticsReport by remember { mutableStateOf<OwnerAnalyticsReport?>(null) }
   var draftPlan by remember { mutableStateOf<NextVideoPlanDraft?>(null) }
+  var masterReport by remember { mutableStateOf<MasterAgentMissionReport?>(null) }
+  var expandedAgentCode by remember { mutableStateOf<String?>(null) }
   var monitorConfig by remember { mutableStateOf(LxrYoutubeChannelEngine.loadMonitorConfig(ctx)) }
   var actionStatusMsg by remember { mutableStateOf("") }
   var loading by remember { mutableStateOf(false) }
@@ -548,7 +568,7 @@ fun YoutubeChannelManagerTabContent(
       }
     }
 
-    // 2. Owner OAuth Connect + Analytics + AI Draft Plan
+    // 2. 1-Tap Google Sign-In Connect (Zero Technical OAuth Hassle) + Analytics + AI Draft Plan
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -558,43 +578,41 @@ fun YoutubeChannelManagerTabContent(
         .padding(12.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Text("Owner Google OAuth ও চ্যানেল অ্যানালিটিক্স", color = CYBER_PURPLE, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-      val clientIdReady = Store.googleOAuthClientId(ctx).isNotBlank()
+      Text("১-ট্যাপ Google Connect ও চ্যানেল অ্যানালিটিক্স", color = CYBER_PURPLE, fontWeight = FontWeight.Bold, fontSize = 13.sp)
       Text(
-        if (clientIdReady) "OAuth Client ID সেট করা আছে ✓ (Redirect: ${LxrYoutubeChannelEngine.OAUTH_REDIRECT_URI})"
-        else "Google OAuth ব্যবহার করতে Menu > Gemini API Key ও Voice পেজ থেকে 'YouTube OAuth Client ID' দিন।",
-        color = if (clientIdReady) CYBER_GREEN else CYBER_AMBER,
+        text = when {
+          oauthStatus.connected -> "YouTube চ্যানেল অনুমোদিত ✓ (${oauthStatus.channelTitle.ifBlank { oauthStatus.channelId }})"
+          cloudAuth.signedIn -> "Google অ্যাকাউন্ট সংযুক্ত ✓ (${cloudAuth.email.ifBlank { cloudAuth.displayName }}) — ক্লাউড রিপোর্ট সিঙ্ক সক্রিয়; প্রাইভেট YouTube অ্যানালিটিক্স/আপলোডে চ্যানেল স্কোপ অনুমতি প্রয়োজন।"
+          else -> "কোনো জটিল সেটআপ ছাড়াই এক ট্যাপে Google অ্যাকাউন্ট যুক্ত করে আপনার চ্যানেল রিপোর্ট ও এজেন্ট ডেটা নিরাপদে সংরক্ষণ করুন।"
+        },
+        color = if (oauthStatus.connected || cloudAuth.signedIn) CYBER_GREEN else Color(0xFFCBD5E1),
         fontSize = 11.sp,
+        lineHeight = 15.sp,
       )
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        Button(
-          onClick = {
-            val urlRes = LxrYoutubeChannelEngine.buildOAuthAuthorizationUrl(ctx)
-            urlRes.fold(
-              onSuccess = { url ->
-                runCatching {
-                  ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                }.onFailure {
-                  actionStatusMsg = "ব্রাউজার খোলা যায়নি: ${it.message}"
-                }
-              },
-              onFailure = { err ->
-                actionStatusMsg = err.message ?: "OAuth Client ID সেট নেই"
-              },
-            )
-          },
-          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("yt_oauth_connect_btn"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
-        ) {
-          Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(4.dp))
-          Text(if (oauthStatus.connected) "পুনরায় Connect" else "Google Connect", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+        com.example.data.LxrGoogleSignInButton(
+          label = if (cloudAuth.signedIn) "অ্যাকাউন্ট যুক্ত আছে ✓" else "Google Connect",
+          containerColor = CYBER_GREEN,
+          contentColor = Color.Black,
+          modifier = Modifier.weight(1f).testTag("yt_oauth_connect_btn"),
+        ) { res ->
+          res.fold(
+            onSuccess = { snap ->
+              cloudAuth = snap
+              actionStatusMsg = "স্বাগতম বস! ${snap.email.ifBlank { snap.displayName }} সফলভাবে সংযুক্ত হয়েছে ✓"
+            },
+            onFailure = { err ->
+              actionStatusMsg = err.message ?: "Google Sign-In সম্পন্ন হয়নি"
+            },
+          )
         }
         OutlinedButton(
           onClick = {
             scope.launch {
               val res = LxrYoutubeChannelEngine.disconnectAndRevoke(ctx)
+              com.example.data.LxrCloudAuthManager.signOut(ctx)
               oauthStatus = OAuthTokenStore.getStatus(ctx)
+              cloudAuth = com.example.data.LxrCloudAuthManager.currentAuthSnapshot(ctx)
               analyticsReport = null
               actionStatusMsg = res.messageBn
             }
@@ -728,9 +746,123 @@ fun YoutubeChannelManagerTabContent(
         enabled = replyCommentId.isNotBlank() && replyText.isNotBlank() && oauthStatus.connected,
         modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("yt_reply_comment_btn"),
       ) {
-        Icon(Icons.Filled.Comment, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+        Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
         Text("কমেন্ট রিপ্লাই পাঠান (কনফার্মেশনসহ)", color = CYBER_CYAN, fontSize = 11.5.sp)
+      }
+    }
+
+    // 3.5 YouTube Master Agent & 16 Specialist Agents Orchestrator
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .lxrAnimatedGlowBorder(cornerRadiusDp = 16.dp, colors = listOf(CYBER_CYAN, CYBER_PURPLE, CYBER_BLUE))
+        .clip(RoundedCornerShape(16.dp))
+        .background(CYBER_CARD)
+        .padding(12.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(Icons.Filled.Hub, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(
+          "YouTube Master Agent ও ১৬ স্পেশালিস্ট এজেন্ট",
+          color = CYBER_CYAN,
+          fontWeight = FontWeight.Bold,
+          fontSize = 13.sp,
+        )
+      }
+      Text(
+        "অডিট, ট্রেন্ড, কীওয়ার্ড, হুক/থাম্বনেইল, রিটেনশন স্ক্রিপ্ট, শর্টস, ভেলোসিটি/আউটলায়ার ও সেফটি গার্ড একত্রে চালায় (চাইলে বিস্তারিত কার্ড ট্যাপ করে দেখুন)।",
+        color = Color(0xFFB7C4E0),
+        fontSize = 11.sp,
+      )
+      Button(
+        onClick = {
+          loading = true
+          scope.launch {
+            val topicTarget =
+              channelUrlInput.ifBlank { uploadTitle }.ifBlank { handoff?.projectTitle ?: "বাংলা টেক ও এআই চ্যানেল" }
+            val report = YouTubeMasterAgent.runMission(
+              context = ctx,
+              topicOrChannelUrl = topicTarget,
+              requestedAction = "analyze_and_plan",
+              confirmedByBoss = false,
+              useIdempotencyCache = false,
+              includeAll16Agents = true,
+            )
+            masterReport = report
+            if (cloudAuth.signedIn) {
+              runCatching {
+                com.example.data.LxrCloudSyncRepository(ctx).syncYoutubeChannelReport(
+                  channelId = publicAnalysis?.resolvedChannelId?.ifBlank { topicTarget.take(24) } ?: "primary_channel",
+                  channelTitle = publicAnalysis?.channelTitle ?: topicTarget.take(60),
+                  accessMode = if (oauthStatus.connected) "OWNER_OAUTH_AUTHORIZED" else "GOOGLE_SIGNIN_AUTHORIZED",
+                  lastReportSummary = report.mergedSummaryBn,
+                  activeAgentsCount = report.agentTasks.size,
+                )
+              }
+            }
+            loading = false
+            actionStatusMsg = report.mergedSummaryBn
+          }
+        },
+        enabled = !loading,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("yt_run_16_agents_btn"),
+        colors = ButtonDefaults.buttonColors(containerColor = CYBER_PURPLE, contentColor = Color.White),
+      ) {
+        Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("১৬ এজেন্ট মিশন চালান (Master Agent)", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+      }
+
+      masterReport?.let { mr ->
+        Text(mr.mergedSummaryBn, color = CYBER_GREEN, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(mr.disclaimerBn, color = Color(0xFFFBBF24), fontSize = 10.5.sp)
+        mr.agentTasks.forEach { task ->
+          val expanded = expandedAgentCode == task.agent.code
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .clip(RoundedCornerShape(10.dp))
+              .background(Color(0xFF0A1229))
+              .clickable {
+                expandedAgentCode = if (expanded) null else task.agent.code
+              }
+              .padding(8.dp),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(
+                "${task.agent.displayNameEn} • ${task.agent.domainTag}",
+                color = Color.White,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+              )
+              Text(
+                task.status.name,
+                color = if (task.status == AgentTaskStatus.NEEDS_APPROVAL) CYBER_AMBER else CYBER_CYAN,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+              )
+              Icon(
+                if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                contentDescription = "Details",
+                tint = Color(0xFF94A3B8),
+                modifier = Modifier.size(16.dp),
+              )
+            }
+            Text(task.summaryBn, color = Color(0xFFCBD5E1), fontSize = 10.5.sp)
+            if (expanded) {
+              Text(task.technicalDetailBn, color = Color(0xFF94A3B8), fontSize = 10.sp)
+            }
+          }
+        }
       }
     }
 

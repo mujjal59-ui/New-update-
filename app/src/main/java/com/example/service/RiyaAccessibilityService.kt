@@ -80,6 +80,39 @@ class RiyaAccessibilityService : AccessibilityService() {
     }
   }
 
+  enum class ScreenControlRegion {
+    TOP_LEFT,
+    TOP_RIGHT,
+    MID_CANVAS,
+    BOTTOM_LEFT,
+    BOTTOM_RIGHT,
+    BOTTOM_BAR,
+  }
+
+  data class AnalyzedUiControl(
+    val label: String,
+    val bounds: Rect,
+    val region: ScreenControlRegion,
+    val isClickable: Boolean,
+    val isEditable: Boolean,
+  )
+
+  data class ScreenControlAnalysis(
+    val packageName: String,
+    val imeVisible: Boolean,
+    val hasDialogOrSheet: Boolean,
+    val controls: List<AnalyzedUiControl>,
+  ) {
+    fun toCompactControlMapLine(): String {
+      if (controls.isEmpty()) return ""
+      val topControls = controls.filter { it.isClickable || it.isEditable }.take(12).joinToString(" | ") { c ->
+        val kind = if (c.isEditable) "INPUT" else c.region.name
+        "${c.label.take(22)}@$kind"
+      }
+      return "[CONTROL_MAP ime=$imeVisible sheet=$hasDialogOrSheet]: $topControls"
+    }
+  }
+
   private val exceptionHandler = CoroutineExceptionHandler { _, throwable ->
     Log.e(TAG, "Recovered from coroutine error in AccessibilityService", throwable)
   }
@@ -539,6 +572,11 @@ class RiyaAccessibilityService : AccessibilityService() {
           append("\n[কল অ্যালার্ট (বসকে জানাও)]: ")
           append(detectedCalls.joinToString("; ") { it.callSummaryBn })
         }
+        val controlMap = analyzeScreenControls(root, screenW, screenH, detectImeTopPx()).toCompactControlMapLine()
+        if (controlMap.isNotBlank()) {
+          append('\n')
+          append(controlMap)
+        }
       }
     if (lines.isEmpty()) {
       return lockHeader +
@@ -549,6 +587,90 @@ class RiyaAccessibilityService : AccessibilityService() {
         )
     }
     return "$header\n" + lines.joinToString("\n").take(4200)
+  }
+
+  fun analyzeScreenControls(
+    root: AccessibilityNodeInfo?,
+    screenW: Int = runCatching { resources.displayMetrics.widthPixels }.getOrDefault(1080).coerceAtLeast(360),
+    screenH: Int = runCatching { resources.displayMetrics.heightPixels }.getOrDefault(2400).coerceAtLeast(640),
+    imeTopPx: Int? = null,
+  ): ScreenControlAnalysis {
+    if (root == null) return ScreenControlAnalysis("unknown", imeTopPx != null, false, emptyList())
+    val controls = mutableListOf<AnalyzedUiControl>()
+    var hasSheet = false
+    val topCut = (screenH * 0.22f).toInt()
+    val bottomCut = (screenH * 0.65f).toInt()
+    val midX = screenW / 2
+
+    fun classifyRegion(r: Rect): ScreenControlRegion =
+      when {
+        r.top <= topCut && r.centerX() < midX -> ScreenControlRegion.TOP_LEFT
+        r.top <= topCut -> ScreenControlRegion.TOP_RIGHT
+        r.top >= bottomCut && r.centerX() >= (screenW * 0.55f).toInt() -> ScreenControlRegion.BOTTOM_RIGHT
+        r.top >= bottomCut && r.centerX() <= (screenW * 0.45f).toInt() -> ScreenControlRegion.BOTTOM_LEFT
+        r.top >= bottomCut -> ScreenControlRegion.BOTTOM_BAR
+        else -> ScreenControlRegion.MID_CANVAS
+      }
+
+    fun walk(n: AccessibilityNodeInfo?, depth: Int) {
+      if (n == null || depth > 35 || controls.size >= 80) return
+      val cls = n.className?.toString().orEmpty()
+      if (cls.contains("BottomSheet", true) || cls.contains("Dialog", true)) hasSheet = true
+      if (n.isClickable || n.isEditable) {
+        val r = Rect()
+        n.getBoundsInScreen(r)
+        if (r.width() > 0 && r.height() > 0) {
+          val lbl = (n.text?.toString() ?: n.contentDescription?.toString() ?: "").trim()
+            .ifBlank { n.viewIdResourceName?.substringAfterLast('/').orEmpty() }
+          if (lbl.isNotBlank()) {
+            controls.add(
+              AnalyzedUiControl(
+                label = lbl.take(48),
+                bounds = r,
+                region = classifyRegion(r),
+                isClickable = n.isClickable,
+                isEditable = n.isEditable,
+              )
+            )
+          }
+        }
+      }
+      for (i in 0 until n.childCount) walk(n.getChild(i), depth + 1)
+    }
+    walk(root, 0)
+    return ScreenControlAnalysis(
+      packageName = root.packageName?.toString().orEmpty(),
+      imeVisible = imeTopPx != null,
+      hasDialogOrSheet = hasSheet,
+      controls = controls,
+    )
+  }
+
+  fun tapRegionButton(labels: List<String>, region: ScreenControlRegion): String {
+    readEntireScreenTree()
+    val root = rootInActiveWindow ?: return "স্ক্রিন পাওয়া যায়নি"
+    val screenW = resources.displayMetrics.widthPixels.coerceAtLeast(720)
+    val screenH = resources.displayMetrics.heightPixels.coerceAtLeast(1280)
+    val analysis = analyzeScreenControls(root, screenW, screenH, detectImeTopPx())
+    val lowerLabels = labels.map { it.trim().lowercase() }.filter { it.isNotBlank() }
+    val regionMatch = analysis.controls.firstOrNull { ctrl ->
+      ctrl.region == region && lowerLabels.any { k ->
+        ctrl.label.lowercase() == k || ctrl.label.lowercase().contains(k)
+      }
+    }
+    if (regionMatch != null) {
+      val tapped = tapAt(regionMatch.bounds.exactCenterX(), regionMatch.bounds.exactCenterY())
+      if (tapped) {
+        Thread.sleep(260)
+        readEntireScreenTree()
+        return "'${regionMatch.label}' (${region.name}) ক্লিক করা হয়েছে ✓"
+      }
+    }
+    for (lbl in labels) {
+      val fallback = clickText(lbl)
+      if (fallback.contains("ক্লিক করা হয়েছে")) return fallback
+    }
+    return "'${labels.firstOrNull().orEmpty()}' (${region.name}) খুঁজে পাওয়া যায়নি"
   }
 
   // চ্যাট বা লেখার বক্সে মেসেজ লেখা ও সেন্ড (WhatsApp, imo, Messenger, Gemini, ChatGPT)

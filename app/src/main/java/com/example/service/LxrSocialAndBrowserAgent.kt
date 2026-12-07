@@ -18,6 +18,13 @@ data class FormFieldDescriptor(
   val bounds: Rect,
 )
 
+data class SocialPostPlanStep(
+  val stepNumber: Int,
+  val actionKey: String,
+  val targetRegion: RiyaAccessibilityService.ScreenControlRegion,
+  val descriptionBn: String,
+)
+
 data class BrowserScreenContext(
   val isBrowserScreen: Boolean,
   val browserName: String,
@@ -702,6 +709,51 @@ object LxrSocialAndBrowserAgent {
     return true
   }
 
+  fun buildFacebookPostPlan(
+    action: String,
+    hasMediaAttachment: Boolean,
+    caption: String,
+  ): List<SocialPostPlanStep> {
+    val steps = mutableListOf(
+      SocialPostPlanStep(1, "open_composer", RiyaAccessibilityService.ScreenControlRegion.MID_CANVAS, "হোমে '+' বা \"What's on your mind\" ট্যাপ"),
+      SocialPostPlanStep(2, "type_status", RiyaAccessibilityService.ScreenControlRegion.MID_CANVAS, "স্ট্যাটাস বক্সে লেখা (${caption.take(24)})"),
+    )
+    if (hasMediaAttachment || action.contains("photo") || action.contains("reel")) {
+      steps.add(
+        SocialPostPlanStep(3, "dismiss_keyboard_swipe", RiyaAccessibilityService.ScreenControlRegion.MID_CANVAS, "স্ক্রিনের মাঝখানে নিচের দিকে সোয়াইপ করে কিবোর্ড সরানো"),
+      )
+      steps.add(
+        SocialPostPlanStep(4, "pick_gallery", RiyaAccessibilityService.ScreenControlRegion.BOTTOM_BAR, "নিচের Gallery আইকনে ট্যাপ করে মিডিয়া নির্বাচন"),
+      )
+      steps.add(
+        SocialPostPlanStep(5, "media_editor_next", RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT, "মিডিয়া এডিটরের ডান-নিচের নীল 'Next' বাটনে ট্যাপ"),
+      )
+    } else {
+      steps.add(
+        SocialPostPlanStep(3, "composer_next", RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT, "New post-এর ডান-ওপরের 'Next' বাটনে ট্যাপ"),
+      )
+    }
+    steps.add(
+      SocialPostPlanStep(steps.size + 1, "post_settings_share", RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT, "Post settings-এর ডান-ওপরের নীল 'SHARE' বাটনে ট্যাপ"),
+    )
+    steps.add(
+      SocialPostPlanStep(steps.size + 1, "verify_feed_just_now", RiyaAccessibilityService.ScreenControlRegion.MID_CANVAS, "হোম ফিডে 'Just now' যাচাই"),
+    )
+    return steps
+  }
+
+  fun buildInstagramPostPlan(
+    action: String,
+    caption: String,
+  ): List<SocialPostPlanStep> = listOf(
+    SocialPostPlanStep(1, "open_profile_tab", RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT, "নিচের ডান কোণায় Profile ট্যাবে ট্যাপ"),
+    SocialPostPlanStep(2, "tap_top_left_plus", RiyaAccessibilityService.ScreenControlRegion.TOP_LEFT, "প্রোফাইলের ওপরের বাম কোণায় '+' / Create আইকনে ট্যাপ"),
+    SocialPostPlanStep(3, if (action.contains("reel")) "select_reel" else "select_post", RiyaAccessibilityService.ScreenControlRegion.BOTTOM_BAR, "Create শিট থেকে ${if (action.contains("reel")) "Reel" else "Post"} নির্বাচন"),
+    SocialPostPlanStep(4, "media_select_next", RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT, "গ্যালারি স্ক্রিনে Next ট্যাপ"),
+    SocialPostPlanStep(5, "editor_next", RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT, "এডিটর স্ক্রিনে Next ট্যাপ"),
+    SocialPostPlanStep(6, "caption_and_share", RiyaAccessibilityService.ScreenControlRegion.BOTTOM_BAR, "ক্যাপশন (${caption.take(20)}) লিখে Share ট্যাপ"),
+  )
+
   fun performFacebookAction(
     ctx: Context,
     acc: RiyaAccessibilityService?,
@@ -754,7 +806,6 @@ object LxrSocialAndBrowserAgent {
         val opener =
           when {
             act.contains("reel") -> listOf("Reel", "Create reel", "রিল")
-            act.contains("photo") -> listOf("Photo", "Photo/video", "ছবি", "What's on your mind")
             else -> listOf("What's on your mind", "Create a post", "মনে কী চলছে")
           }
         for (lbl in opener) {
@@ -767,28 +818,39 @@ object LxrSocialAndBrowserAgent {
           acc.typeText(text, target = "auto")
           Thread.sleep(360L)
         }
-        // Step 1: Tap bottom "Share" or top-right "Next" (Facebook New post flow)
-        var stepLog = acc.clickText("Share")
-        if (!stepLog.contains("ক্লিক করা হয়েছে")) {
-          stepLog = acc.clickText("Next")
+        // Step 2/3: If photo/reel flow requested, dismiss keyboard via clean mid-screen downward swipe then tap bottom Gallery
+        if (act.contains("photo") || act.contains("reel")) {
+          val w = runCatching { acc.resources.displayMetrics.widthPixels.toFloat() }.getOrDefault(1080f)
+          val h = runCatching { acc.resources.displayMetrics.heightPixels.toFloat() }.getOrDefault(2400f)
+          if (acc.detectImeTopPx() != null) {
+            acc.swipe(w * 0.50f, h * 0.35f, w * 0.50f, h * 0.72f, 260L)
+            Thread.sleep(360L)
+          }
+          acc.tapRegionButton(listOf("Gallery", "Photo", "Photo/video", "গ্যালারি"), RiyaAccessibilityService.ScreenControlRegion.BOTTOM_BAR)
+          Thread.sleep(620L)
+          // Step 5 (Media Editor): tap bottom-right blue Next button
+          acc.tapRegionButton(listOf("Next"), RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT)
+          Thread.sleep(520L)
         }
+
+        // Top-right Next on "New post" if still on composer
+        var stepLog = acc.tapRegionButton(listOf("Next", "Share"), RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT)
         Thread.sleep(520L)
 
-        // Step 2: Handle "Post settings" screen (top-right SHARE / Post button)
+        // Post settings screen: tap strictly TOP_RIGHT blue SHARE (never audience/schedule rows)
         val midScreen = acc.readScreen()
         val finalPublishRes =
           if (midScreen.contains("Post settings", ignoreCase = true) ||
             midScreen.contains("SHARE", ignoreCase = true) ||
             midScreen.contains("Post", ignoreCase = true)
           ) {
-            val s1 = acc.clickText("SHARE")
-            if (s1.contains("ক্লিক করা হয়েছে")) s1 else acc.clickText("Post")
+            acc.tapRegionButton(listOf("SHARE", "Share", "Post"), RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT)
           } else {
             stepLog
           }
         Thread.sleep(850L)
 
-        // Step 3: Verify appearance in Facebook Home feed ("Just now" / caption)
+        // Verify appearance in Facebook Home feed ("Just now" / caption)
         val afterScreen = acc.readScreen()
         val verifiedPublished =
           afterScreen.contains("Just now", ignoreCase = true) ||
@@ -860,24 +922,21 @@ object LxrSocialAndBrowserAgent {
         if (!confirmed) {
           return "বস, Instagram-এ $act পোস্ট করার আগে নিশ্চিত হচ্ছি${if (text.isNotBlank()) " (ক্যাপশন: \"$text\")" else ""}। হ্যাঁ বললে Profile (+) > Create > Next > Share ধাপে এগোবো।"
         }
-        // Step 1: Open Create (+) menu from Home or Profile tab
-        val createClick = acc.clickText("Create")
-        if (!createClick.contains("ক্লিক করা হয়েছে")) {
-          acc.clickText("Profile")
-          Thread.sleep(360L)
-          acc.clickText("Create")
-        }
+        // Step 1: Go to Profile tab then tap top-left '+' / Create icon
+        acc.tapRegionButton(listOf("Profile"), RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT)
+        Thread.sleep(420L)
+        acc.tapRegionButton(listOf("Create", "+"), RiyaAccessibilityService.ScreenControlRegion.TOP_LEFT)
         Thread.sleep(480L)
 
-        // Step 2: Select Reel vs Post in the Create bottom sheet
+        // Step 2: Select Reel vs Post in Create bottom sheet
         val targetMenuItem = if (act.contains("reel")) "Reel" else "Post"
         acc.clickText(targetMenuItem)
         Thread.sleep(560L)
 
-        // Step 3: Tap Next (if media selection screen has Next)
-        val nextRes = acc.clickText("Next")
-        Thread.sleep(460L)
-        acc.clickText("Next")
+        // Step 3: Tap top-right Next on gallery selector, then bottom-right Next on editor
+        val nextRes = acc.tapRegionButton(listOf("Next"), RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT)
+        Thread.sleep(480L)
+        acc.tapRegionButton(listOf("Next"), RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT)
         Thread.sleep(420L)
 
         // Step 4: Write caption & tap Share if ready

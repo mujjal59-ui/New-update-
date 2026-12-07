@@ -637,8 +637,6 @@ fun PermPage(back: () -> Unit, onNavigate: (String) -> Unit) {
 fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   val ctx = LocalContext.current
   var key by remember { mutableStateOf(Store.apiKey(ctx)) }
-  var ytOAuthClientId by remember { mutableStateOf(Store.googleOAuthClientId(ctx)) }
-  var ytDataApiKey by remember { mutableStateOf(Store.youtubeDataApiKey(ctx)) }
   var model by remember { mutableStateOf(Store.model(ctx)) }
   var customLiveModel by remember { mutableStateOf(Store.customLiveModelName(ctx)) }
   var customCodeModel by remember { mutableStateOf(Store.customCodeModelName(ctx)) }
@@ -792,8 +790,6 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
 
   fun applyVoiceSettings() {
     Store.setApiKey(ctx, key)
-    Store.setGoogleOAuthClientId(ctx, ytOAuthClientId)
-    Store.setYoutubeDataApiKey(ctx, ytDataApiKey)
     val effectiveLive = customLiveModel.trim().ifBlank { model.trim() }.ifBlank { Store.DEFAULT_LIVE_MODEL }
     model = effectiveLive
     Store.setCustomLiveModelName(ctx, effectiveLive)
@@ -1954,40 +1950,6 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       }
     }
 
-    // Optional YouTube Channel OAuth Client ID & Data API v3 Key
-    Column(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.dp, Color(0xFFFF179E).copy(alpha = 0.4f), RoundedCornerShape(18.dp))
-          .padding(14.dp),
-      verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-      Text(
-        "LxR YouTube Channel (ঐচ্ছিক OAuth & API)",
-        color = Color(0xFFFF179E),
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.5.sp,
-      )
-      OutlinedTextField(
-        value = ytOAuthClientId,
-        onValueChange = { ytOAuthClientId = it },
-        modifier = Modifier.fillMaxWidth().testTag("youtube_oauth_client_id_input"),
-        label = { Text("Google OAuth Client ID (YouTube Channel Connect)") },
-        singleLine = true,
-        colors = fieldColors,
-      )
-      OutlinedTextField(
-        value = ytDataApiKey,
-        onValueChange = { ytDataApiKey = it },
-        modifier = Modifier.fillMaxWidth().testTag("youtube_api_key_input"),
-        label = { Text("YouTube Data API v3 Key (ঐচ্ছিক)") },
-        singleLine = true,
-        colors = fieldColors,
-      )
-    }
-
     Button(
       onClick = {
         applyVoiceSettings()
@@ -2002,27 +1964,42 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   val ctx = LocalContext.current
   val scope = rememberCoroutineScope()
   var refresh by remember { mutableIntStateOf(0) }
   var searchQuery by remember { mutableStateOf("") }
+  var selectedCategory by remember { mutableStateOf<com.example.data.MemoryCategory?>(null) }
+  var breakdown by remember { mutableStateOf(com.example.data.LxrStructuredMemoryManager.getStorageBreakdown(ctx)) }
   var used by remember { mutableLongStateOf(0L) }
   var text by remember { mutableStateOf("") }
+  var statusNote by remember { mutableStateOf("") }
   var showDeleteConfirm by remember { mutableStateOf(false) }
   var deleteMatchingOnly by remember { mutableStateOf(false) }
 
-  LaunchedEffect(refresh, searchQuery) {
-    val (sz, loaded) =
+  LaunchedEffect(refresh, searchQuery, selectedCategory) {
+    val (sz, bd, loaded) =
       withContext(Dispatchers.IO) {
         val u = Store.size(ctx)
+        val b = com.example.data.LxrStructuredMemoryManager.getStorageBreakdown(ctx)
         val t =
-          if (searchQuery.isBlank()) Store.recent(ctx, 8000)
-          else Store.searchMemory(ctx, searchQuery, maxDays = Store.RETENTION_DAYS)
-        u to t
+          if (selectedCategory != null) {
+            com.example.data.LxrStructuredMemoryManager.queryStructuredMemory(
+              ctx,
+              searchQuery,
+              categoryFilter = selectedCategory,
+            ).formattedAnswerBn
+          } else if (searchQuery.isBlank()) {
+            Store.recent(ctx, 8000)
+          } else {
+            Store.searchMemory(ctx, searchQuery, maxDays = Store.RETENTION_DAYS)
+          }
+        Triple(u, b, t)
       }
     used = sz
+    breakdown = bd
     text = loaded
   }
 
@@ -2090,8 +2067,12 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   }
 
   Column(
-    Modifier.fillMaxSize().background(FULL_BG_GRADIENT).statusBarsPadding().padding(16.dp),
-    verticalArrangement = Arrangement.spacedBy(12.dp),
+    Modifier
+      .fillMaxSize()
+      .background(FULL_BG_GRADIENT)
+      .statusBarsPadding()
+      .padding(16.dp),
+    verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     SubPageTopBar(
       title = "Memory (১৮০ দিন / ৬ মাস)",
@@ -2100,18 +2081,47 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       onBack = back,
       onNavigate = onNavigate,
     )
-    Text("%.2f MB / 64 MB ব্যবহৃত হয়েছে (গত ১৮০ দিনের স্মৃতি সুরক্ষিত)".format(used / 1048576.0), color = Color.White, fontSize = 13.sp)
+    Text(
+      "৬ ক্যাটাগরি • %.2f MB / 64 MB ব্যবহৃত (মোট ${breakdown.totalEntries} রেকর্ড) • Text:${breakdown.textBytes / 1024}KB | Meta:${breakdown.metaBytes / 1024}KB | Idx:${breakdown.indexBytes / 1024}KB".format(used / 1048576.0),
+      color = Color.White,
+      fontSize = 12.sp,
+    )
     LinearProgressIndicator(
-      progress = { (used.toFloat() / Store.CAP).coerceIn(0f, 1f) },
+      progress = { (breakdown.totalBytes.toFloat() / Store.CAP).coerceIn(0f, 1f) },
       modifier = Modifier.fillMaxWidth(),
       color = CYBER_RED,
     )
+    if (!breakdown.storageWarningBn.isNullOrBlank()) {
+      Text(breakdown.storageWarningBn.orEmpty(), color = CYBER_AMBER, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+    }
+    Text(breakdown.capacityDisclaimerBn, color = Color(0xFF94A3B8), fontSize = 10.sp, lineHeight = 13.sp)
+
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
+      modifier = Modifier.testTag("memory_category_chips"),
+    ) {
+      FilterChip(
+        selected = selectedCategory == null,
+        onClick = { selectedCategory = null },
+        label = { Text("সব (${breakdown.totalEntries})", fontSize = 10.5.sp, maxLines = 1, softWrap = false) },
+      )
+      com.example.data.MemoryCategory.entries.forEach { cat ->
+        FilterChip(
+          selected = selectedCategory == cat,
+          onClick = { selectedCategory = cat },
+          modifier = Modifier.testTag("mem_cat_${cat.name}"),
+          label = { Text(cat.labelBn, fontSize = 10.5.sp, maxLines = 1, softWrap = false) },
+        )
+      }
+    }
+
     OutlinedTextField(
       value = searchQuery,
       onValueChange = { searchQuery = it },
       modifier = Modifier.fillMaxWidth().testTag("memory_search_input"),
       singleLine = true,
-      placeholder = { Text("৬ মাসের পুরনো কথার সূত্র দিয়ে খুঁজুন…", color = Color.Gray, fontSize = 13.sp) },
+      placeholder = { Text("সূত্র, YYYY-MM-DD, গতকাল, গত মাসের ১৫ তারিখ বা সপ্তাহ দিয়ে খুঁজুন…", color = Color.Gray, fontSize = 12.sp) },
       colors =
         OutlinedTextFieldDefaults.colors(
           focusedTextColor = Color.White,
@@ -2120,6 +2130,71 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           unfocusedBorderColor = Color(0xFF475073),
         ),
     )
+
+    Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+      OutlinedButton(
+        onClick = {
+          scope.launch(Dispatchers.IO) {
+            val (dups, kept) = com.example.data.LxrStructuredMemoryManager.deduplicateAndArchive(ctx)
+            withContext(Dispatchers.Main) {
+              statusNote = "কম্প্যাক্ট সম্পন্ন: $dups টি ডুপ্লিকেট সরানো হয়েছে, $kept রেকর্ড সুরক্ষিত ✓"
+              refresh++
+            }
+          }
+        },
+        modifier = Modifier.weight(1f).testTag("memory_compact_btn"),
+      ) {
+        Text("Compact", color = CYBER_CYAN, fontSize = 11.sp)
+      }
+      OutlinedButton(
+        onClick = {
+          scope.launch(Dispatchers.IO) {
+            val json = com.example.data.LxrStructuredMemoryManager.exportMemoryBackupJson(ctx)
+            val file = java.io.File(ctx.filesDir, "lxr_memory_backup.json").apply { writeText(json, Charsets.UTF_8) }
+            withContext(Dispatchers.Main) {
+              statusNote = "JSON ব্যাকআপ সেভ: ${file.name} (${json.length} chars) ✓"
+            }
+          }
+        },
+        modifier = Modifier.weight(1f).testTag("memory_export_json_btn"),
+      ) {
+        Text("JSON ব্যাকআপ", color = CYBER_GREEN, fontSize = 11.sp)
+      }
+      OutlinedButton(
+        onClick = {
+          scope.launch {
+            val snap = com.example.data.LxrCloudAuthManager.currentAuthSnapshot(ctx)
+            if (!snap.signedIn) {
+              statusNote = "ক্লাউড সিঙ্কের জন্য YouTube Channel ট্যাব বা প্রোফাইল থেকে Google Connect করুন।"
+            } else {
+              val json = withContext(Dispatchers.IO) { com.example.data.LxrStructuredMemoryManager.exportMemoryBackupJson(ctx) }
+              val dateStr = com.example.data.LxrStructuredMemoryManager.formatDhakaDate(System.currentTimeMillis())
+              val res = com.example.data.LxrCloudSyncRepository(ctx).backupMemoryRecord(
+                docId = "backup_${dateStr.replace("-", "")}",
+                category = "LONG_TERM_USER",
+                title = "LXR Memory Snapshot $dateStr",
+                content = json.take(11800),
+                dhakaDate = dateStr,
+                monthKey = dateStr.take(7),
+                confidence = "VERIFIED",
+                versionName = com.example.BuildConfig.VERSION_NAME,
+              )
+              statusNote = res.fold(
+                onSuccess = { "Firestore ক্লাউডে ব্যাকআপ সেভ হয়েছে ✓ ($it)" },
+                onFailure = { "ক্লাউড ব্যাকআপ ব্যর্থ: ${it.message}" },
+              )
+            }
+          }
+        },
+        modifier = Modifier.weight(1f).testTag("memory_cloud_sync_btn"),
+      ) {
+        Text("Cloud Sync", color = CYBER_AMBER, fontSize = 11.sp)
+      }
+    }
+    if (statusNote.isNotBlank()) {
+      Text(statusNote, color = CYBER_GREEN, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    }
+
     Text(
       if (searchQuery.isBlank()) "সাম্প্রতিক স্মৃতিসমূহ:" else "সূত্র অনুযায়ী পাওয়া স্মৃতি:",
       color = CYBER_CYAN,
@@ -3068,6 +3143,66 @@ fun AboutPage(
             Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
               Text(heading, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
               Text(desc, color = Color(0xFFB7C4E0), fontSize = 12.sp, lineHeight = 17.sp)
+            }
+          }
+        }
+
+        // Dynamic Sections A–H from Central LxrCapabilityRegistry
+        val groupedCapabilities = remember { com.example.data.LxrCapabilityRegistry.groupedSections(ctx) }
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .testTag("about_dynamic_sections_card")
+              .lxrAnimatedGlowBorder(
+                cornerRadiusDp = 16.dp,
+                colors = listOf(CYBER_GREEN, CYBER_CYAN, CYBER_PURPLE),
+                strokeWidthDp = 1.4.dp,
+              )
+              .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
+              .padding(14.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Text(
+            "Dynamic System Matrix (Sections A–H)",
+            color = Color(0xFF34D399),
+            fontSize = 16.sp,
+            fontWeight = FontWeight.Bold,
+          )
+          com.example.data.AboutSectionGroup.entries.forEach { sec ->
+            val itemsInSec = groupedCapabilities[sec].orEmpty()
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF0B1F3A))
+                .padding(10.dp),
+              verticalArrangement = Arrangement.spacedBy(4.dp),
+            ) {
+              Text(
+                "${sec.code}. ${sec.titleEn} • ${sec.titleBn}",
+                color = CYBER_CYAN,
+                fontWeight = FontWeight.Bold,
+                fontSize = 12.5.sp,
+              )
+              itemsInSec.forEach { item ->
+                Text(
+                  "• [${item.availability.badgeBn} | ${item.lifecycle.labelEn}] ${item.titleBn}",
+                  color = Color.White,
+                  fontSize = 11.5.sp,
+                  fontWeight = FontWeight.SemiBold,
+                )
+                Text(
+                  "স্থান: ${item.appLocation} | অনুমতি: ${item.requiredPermission}${if (item.confirmationRequired) " | সম্মতি আবশ্যক" else ""}",
+                  color = Color(0xFF94A3B8),
+                  fontSize = 10.sp,
+                )
+                Text(
+                  "সীমাবদ্ধতা: ${item.limitationsBn}",
+                  color = Color(0xFFFBBF24),
+                  fontSize = 10.sp,
+                )
+              }
             }
           }
         }

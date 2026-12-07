@@ -25,3 +25,4 @@ debug.keystore.base64
 app/debug.keystore
 app/debug.keystore.base64
 app/google-services.json
+*-debug.log
