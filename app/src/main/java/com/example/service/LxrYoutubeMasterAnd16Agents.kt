@@ -175,7 +175,10 @@ enum class YoutubeSpecialistAgent(
     inputSpec = "Requested high-impact action name & confirmation flag",
     outputSpec = "Blocks publish, upload, reply, delete & privacy change without Boss Yes",
     accessBoundary = "Mandatory Safety Gate",
-  ),
+  );
+
+  val canonicalSpecTitle: String
+    get() = displayNameEn
 }
 
 data class ViewVelocityResult(
@@ -378,6 +381,9 @@ object YouTubeMasterAgent {
   fun resetMissionCacheForTest() {
     idempotencyRegistry.clear()
   }
+
+  fun verifySeparationFromGeneralAgents(): Boolean =
+    LxrAgentSeparationRegistry.validateNoCollisionsAndSeparation().valid
 
   fun selectAgentsForMission(
     missionQuery: String,

@@ -84,8 +84,10 @@ import com.example.data.Store
 import com.example.service.AgentTaskStatus
 import com.example.service.ChannelAccessMode
 import com.example.service.ChannelMonitorConfig
+import com.example.service.DiscoveredYoutubeChannel
 import com.example.service.LxrYoutubeChannelEngine
 import com.example.service.MasterAgentMissionReport
+import com.example.service.MonitorMode
 import com.example.service.MonitorRunState
 import com.example.service.NextVideoPlanDraft
 import com.example.service.OAuthTokenStore
@@ -103,6 +105,18 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+internal fun decodeSampledThumbnail(filePath: String, maxDim: Int = 640): android.graphics.Bitmap? =
+  runCatching {
+    val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(filePath, opts)
+    var sampleSize = 1
+    while ((opts.outWidth / sampleSize) > maxDim || (opts.outHeight / sampleSize) > maxDim) {
+      sampleSize *= 2
+    }
+    BitmapFactory.Options().apply { inSampleSize = sampleSize.coerceAtLeast(1) }
+      .let { decodeOpts -> BitmapFactory.decodeFile(filePath, decodeOpts) }
+  }.getOrNull()
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -159,6 +173,7 @@ fun ThumbnailsStudioTabContent(
         exportFormat = selectedFormat,
         videoMp4Path = handoff?.mp4Path.orEmpty(),
         referencePhotoUri = refPhotoUri,
+        nonHumanInfographicMode = handoff?.isNonHumanInfographic == true,
       )
       batchResult = outcome
       loading = false
@@ -295,7 +310,7 @@ fun ThumbnailsStudioTabContent(
 
     val batch = batchResult
     if (batch != null && !batch.succeeded && !batch.errorMessageBn.isNullOrBlank()) {
-      Row(
+      Column(
         modifier = Modifier
           .fillMaxWidth()
           .testTag("thumb_error_banner")
@@ -303,11 +318,33 @@ fun ThumbnailsStudioTabContent(
           .background(CYBER_RED.copy(alpha = 0.16f))
           .border(1.dp, CYBER_RED, RoundedCornerShape(14.dp))
           .padding(12.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Icon(Icons.Filled.Warning, contentDescription = null, tint = CYBER_RED, modifier = Modifier.size(20.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(batch.errorMessageBn, color = Color.White, fontSize = 12.sp, lineHeight = 17.sp)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+          Icon(Icons.Filled.Warning, contentDescription = null, tint = CYBER_RED, modifier = Modifier.size(20.dp))
+          Spacer(Modifier.width(8.dp))
+          Text(batch.errorMessageBn, color = Color.White, fontSize = 12.sp, lineHeight = 17.sp)
+        }
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+          OutlinedButton(
+            onClick = { runGenerateThumbnails() },
+            enabled = !loading,
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("thumb_retry_btn"),
+          ) {
+            Text("পুনরায় চেষ্টা করুন", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+          }
+          Button(
+            onClick = {
+              selectedEngine = ThumbnailEngineChoice.LOCAL_STUDIO_COMPOSER
+              runGenerateThumbnails()
+            },
+            enabled = !loading,
+            modifier = Modifier.weight(1.2f).heightIn(min = 48.dp).testTag("thumb_fallback_local_btn"),
+            colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+          ) {
+            Text("লোকাল স্টুডিওতে বানান", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+          }
+        }
       }
     }
 
@@ -327,9 +364,7 @@ private fun ThumbnailConceptCard(
 ) {
   val previewBitmap by produceState<ImageBitmap?>(initialValue = null, concept.filePath) {
     value = withContext(Dispatchers.IO) {
-      runCatching {
-        BitmapFactory.decodeFile(concept.filePath)?.asImageBitmap()
-      }.getOrNull()
+      decodeSampledThumbnail(concept.filePath, maxDim = 640)?.asImageBitmap()
     }
   }
 
@@ -388,6 +423,7 @@ fun YoutubeChannelManagerTabContent(
   var channelUrlInput by remember { mutableStateOf("") }
   var publicAnalysis by remember { mutableStateOf<PublicChannelAnalysisResult?>(null) }
   var oauthStatus by remember { mutableStateOf(OAuthTokenStore.getStatus(ctx)) }
+  var discoveredChannels by remember { mutableStateOf(OAuthTokenStore.getDiscoveredChannels(ctx)) }
   var cloudAuth by remember { mutableStateOf(com.example.data.LxrCloudAuthManager.currentAuthSnapshot(ctx)) }
   var analyticsReport by remember { mutableStateOf<OwnerAnalyticsReport?>(null) }
   var draftPlan by remember { mutableStateOf<NextVideoPlanDraft?>(null) }
@@ -481,8 +517,14 @@ fun YoutubeChannelManagerTabContent(
     modifier = Modifier.fillMaxWidth().testTag("youtube_channel_tab_content"),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    // Scope Truthfulness Badge
+    // Scope Truthfulness Badge + 9-Line Connection Truth Matrix
     val mode = if (oauthStatus.connected) ChannelAccessMode.OWNER_OAUTH_AUTHORIZED else ChannelAccessMode.PUBLIC_URL_ANALYSIS
+    val truthMatrix = remember(oauthStatus, cloudAuth) {
+      LxrYoutubeChannelEngine.buildConnectionTruthMatrix(ctx)
+    }
+    val disabledReasons = remember(oauthStatus, handoff?.mp4Path) {
+      LxrYoutubeChannelEngine.evaluateActionDisabledReasons(ctx, handoff?.mp4Path.orEmpty())
+    }
     Row(
       modifier = Modifier
         .fillMaxWidth()
@@ -502,6 +544,27 @@ fun YoutubeChannelManagerTabContent(
           else "পাবলিক URL বিশ্লেষণে শুধুমাত্র প্রদর্শিত ডেটা দেখা যায়; প্রাইভেট অ্যানালিটিক্স ও আপলোডের জন্য Owner OAuth প্রয়োজন।",
           color = Color(0xFFCBD5E1),
           fontSize = 10.5.sp,
+          lineHeight = 14.sp,
+        )
+      }
+    }
+
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .testTag("yt_connection_truth_matrix")
+        .clip(RoundedCornerShape(12.dp))
+        .background(Color(0xFF09132B))
+        .border(1.dp, Color(0xFF283A63), RoundedCornerShape(12.dp))
+        .padding(10.dp),
+      verticalArrangement = Arrangement.spacedBy(3.dp),
+    ) {
+      Text("সংযোগ সত্যতা ম্যাট্রিক্স (Connection Truth Matrix)", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+      truthMatrix.rows.forEach { row ->
+        Text(
+          "${if (row.granted) "✓" else "•"} ${row.labelBn}: ${row.statusTextBn}",
+          color = if (row.granted) CYBER_GREEN else Color(0xFFCBD5E1),
+          fontSize = 10.sp,
           lineHeight = 14.sp,
         )
       }
@@ -612,6 +675,7 @@ fun YoutubeChannelManagerTabContent(
               val res = LxrYoutubeChannelEngine.disconnectAndRevoke(ctx)
               com.example.data.LxrCloudAuthManager.signOut(ctx)
               oauthStatus = OAuthTokenStore.getStatus(ctx)
+              discoveredChannels = emptyList()
               cloudAuth = com.example.data.LxrCloudAuthManager.currentAuthSnapshot(ctx)
               analyticsReport = null
               actionStatusMsg = res.messageBn
@@ -620,6 +684,65 @@ fun YoutubeChannelManagerTabContent(
           modifier = Modifier.heightIn(min = 48.dp).testTag("yt_oauth_disconnect_btn"),
         ) {
           Text("Disconnect", color = CYBER_RED, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+        }
+      }
+
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+          onClick = {
+            val authRes = LxrYoutubeChannelEngine.buildOAuthAuthorizationUrl(ctx)
+            authRes.fold(
+              onSuccess = { authUrl ->
+                runCatching {
+                  ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                  actionStatusMsg = "YouTube OAuth Consent পেজ ব্রাউজারে খোলা হয়েছে।"
+                }.onFailure { err ->
+                  actionStatusMsg = "ব্রাউজার চালু হয়নি: ${err.message}"
+                }
+              },
+              onFailure = { err ->
+                actionStatusMsg = err.message ?: "YouTube OAuth Client ID কনফিগার করা নেই।"
+              },
+            )
+          },
+          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("yt_oauth_consent_btn"),
+        ) {
+          Text("YouTube OAuth Consent", color = CYBER_CYAN, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+        }
+        OutlinedButton(
+          onClick = {
+            loading = true
+            scope.launch {
+              val list = LxrYoutubeChannelEngine.discoverAuthorizedChannels(ctx)
+              discoveredChannels = list
+              oauthStatus = OAuthTokenStore.getStatus(ctx)
+              loading = false
+              actionStatusMsg =
+                if (list.isNotEmpty()) "${list.size}টি অনুমোদিত YouTube চ্যানেল পাওয়া গেছে ✓"
+                else "চ্যানেল খুঁজে পাওয়া যায়নি (আগে YouTube OAuth Consent দিন)।"
+            }
+          },
+          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("yt_discover_channels_btn"),
+        ) {
+          Text("চ্যানেল খুঁজুন", color = CYBER_AMBER, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+      }
+
+      if (discoveredChannels.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          discoveredChannels.forEach { ch ->
+            FilterChip(
+              selected = oauthStatus.channelId == ch.channelId,
+              onClick = {
+                OAuthTokenStore.selectActiveChannel(ctx, ch.channelId)
+                oauthStatus = OAuthTokenStore.getStatus(ctx)
+                analyticsReport = LxrYoutubeChannelEngine.cachedOwnerAnalytics
+                actionStatusMsg = "সক্রিয় চ্যানেল নির্বাচিত: ${ch.title} ✓"
+              },
+              modifier = Modifier.testTag("yt_channel_chip_${ch.channelId}"),
+              label = { Text(ch.title, fontSize = 10.5.sp) },
+            )
+          }
         }
       }
 
@@ -714,14 +837,22 @@ fun YoutubeChannelManagerTabContent(
         Spacer(Modifier.weight(1f))
         Button(
           onClick = { pendingConfirmAction = "upload" },
-          enabled = handoff?.mp4Path?.isNotBlank() == true && oauthStatus.connected && !loading,
-          modifier = Modifier.heightIn(min = 42.dp).testTag("yt_upload_video_btn"),
+          enabled = disabledReasons.uploadDisabledReasonBn == null && !loading,
+          modifier = Modifier.heightIn(min = 48.dp).testTag("yt_upload_video_btn"),
           colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF179E)),
         ) {
           Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
           Text("Upload MP4", fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
+      }
+      disabledReasons.uploadDisabledReasonBn?.let { reason ->
+        Text(
+          "বাধা/কারণ: $reason",
+          color = Color(0xFFFBBF24),
+          fontSize = 10.5.sp,
+          modifier = Modifier.testTag("yt_upload_disabled_reason"),
+        )
       }
       Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
         OutlinedTextField(
@@ -866,6 +997,23 @@ fun YoutubeChannelManagerTabContent(
       }
     }
 
+    // 3.8 Honest Disclosure of YouTube Studio-Only Features
+    Column(
+      modifier = Modifier
+        .fillMaxWidth()
+        .testTag("yt_unsupported_api_card")
+        .clip(RoundedCornerShape(14.dp))
+        .background(Color(0xFF141126))
+        .border(1.dp, Color(0xFF4C3A70), RoundedCornerShape(14.dp))
+        .padding(10.dp),
+      verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+      Text("YouTube Studio ওয়েব-অনলি সীমাবদ্ধতা (সৎ তথ্য)", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+      LxrYoutubeChannelEngine.UNSUPPORTED_STUDIO_ONLY_FEATURES_BN.forEach { feat ->
+        Text("• ${feat.titleBn}: ${feat.reasonBn}", color = Color(0xFFCBD5E1), fontSize = 10.sp, lineHeight = 14.sp)
+      }
+    }
+
     // 4. JobScheduler Channel Monitor Controls (Start / Pause / Stop)
     Column(
       modifier = Modifier
@@ -879,6 +1027,18 @@ fun YoutubeChannelManagerTabContent(
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("24h ব্যাকগ্রাউন্ড চ্যানেল মনিটর", color = CYBER_GREEN, fontWeight = FontWeight.Bold, fontSize = 13.sp)
         Text(monitorConfig.runState.labelBn, color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("yt_monitor_state_label"))
+      }
+      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        MonitorMode.entries.forEach { m ->
+          FilterChip(
+            selected = monitorConfig.mode == m,
+            onClick = {
+              monitorConfig = LxrYoutubeChannelEngine.configureChannelMonitor(ctx, monitorConfig.copy(mode = m))
+            },
+            modifier = Modifier.testTag("yt_monitor_mode_${m.name}"),
+            label = { Text(m.labelBn, fontSize = 10.sp) },
+          )
+        }
       }
       Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         listOf(15, 60, 180).forEach { mins ->

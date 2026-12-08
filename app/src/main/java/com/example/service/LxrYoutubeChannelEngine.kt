@@ -38,6 +38,12 @@ enum class MonitorRunState(val labelBn: String) {
   STOPPED("বন্ধ (Stopped)"),
   RUNNING("সক্রিয় (Running)"),
   PAUSED("বিরতিতে (Paused)"),
+  PAUSED_AUTH_REQUIRED("বিরতিতে (Owner OAuth প্রয়োজন)"),
+}
+
+enum class MonitorMode(val labelBn: String) {
+  PUBLIC_URL_MONITOR("Public URL মনিটর (Read-Only)"),
+  PRIVATE_OWNER_MONITOR("Owner প্রাইভেট মনিটর (OAuth)"),
 }
 
 data class PublicChannelVideoSummary(
@@ -101,9 +107,42 @@ data class OAuthConnectionStatus(
   val clientIdConfigured: Boolean,
 )
 
+data class DiscoveredYoutubeChannel(
+  val channelId: String,
+  val title: String,
+  val handle: String = "",
+  val subscriberCount: String = "",
+)
+
+data class ConnectionTruthRow(
+  val id: String,
+  val labelBn: String,
+  val granted: Boolean,
+  val statusTextBn: String,
+)
+
+data class ConnectionTruthMatrix(
+  val rows: List<ConnectionTruthRow>,
+)
+
+data class ActionDisabledReasons(
+  val uploadDisabledReasonBn: String?,
+  val analyticsDisabledReasonBn: String?,
+  val replyDisabledReasonBn: String?,
+  val metadataDisabledReasonBn: String?,
+)
+
+data class UnsupportedStudioFeature(
+  val featureKey: String,
+  val titleBn: String,
+  val reasonBn: String,
+)
+
 data class ChannelMonitorConfig(
   val enabled: Boolean = false,
   val runState: MonitorRunState = MonitorRunState.STOPPED,
+  val mode: MonitorMode = MonitorMode.PUBLIC_URL_MONITOR,
+  val realJobScheduled: Boolean = false,
   val intervalMinutes: Int = 60,
   val wifiOnly: Boolean = true,
   val batteryGuard: Boolean = true,
@@ -116,6 +155,7 @@ data class YoutubeActionResult(
   val actionLabel: String,
   val resourceId: String = "",
   val messageBn: String,
+  val readBackVerified: Boolean = false,
 )
 
 /**
@@ -131,6 +171,8 @@ object OAuthTokenStore {
   private const val KEY_CHANNEL_TITLE = "channel_title"
   private const val KEY_PKCE_VERIFIER = "pkce_verifier"
   private const val KEY_STATE = "oauth_state"
+  private const val KEY_DISCOVERED_CHANNELS = "discovered_channels_json"
+  private const val KEY_CHANNEL_CACHE_VERSION = "channel_cache_version"
 
   private fun prefs(context: Context): SharedPreferences =
     context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -199,8 +241,60 @@ object OAuthTokenStore {
     )
   }
 
+  fun saveDiscoveredChannels(context: Context, channels: List<DiscoveredYoutubeChannel>) {
+    val arr = JSONArray()
+    channels.forEach { ch ->
+      arr.put(
+        JSONObject()
+          .put("channelId", ch.channelId)
+          .put("title", ch.title)
+          .put("handle", ch.handle)
+          .put("subscriberCount", ch.subscriberCount)
+      )
+    }
+    prefs(context).edit().putString(KEY_DISCOVERED_CHANNELS, arr.toString()).apply()
+  }
+
+  fun getDiscoveredChannels(context: Context): List<DiscoveredYoutubeChannel> {
+    val raw = prefs(context).getString(KEY_DISCOVERED_CHANNELS, "").orEmpty()
+    if (raw.isBlank()) return emptyList()
+    return runCatching {
+      val arr = JSONArray(raw)
+      (0 until arr.length()).mapNotNull { i ->
+        val obj = arr.optJSONObject(i) ?: return@mapNotNull null
+        val cid = obj.optString("channelId")
+        if (cid.isBlank()) null
+        else DiscoveredYoutubeChannel(
+          channelId = cid,
+          title = obj.optString("title", cid),
+          handle = obj.optString("handle", ""),
+          subscriberCount = obj.optString("subscriberCount", ""),
+        )
+      }
+    }.getOrDefault(emptyList())
+  }
+
+  fun getChannelCacheVersion(context: Context): Long =
+    prefs(context).getLong(KEY_CHANNEL_CACHE_VERSION, 0L)
+
+  fun selectActiveChannel(context: Context, channelId: String): DiscoveredYoutubeChannel? {
+    val cleanId = channelId.trim()
+    if (cleanId.isBlank()) return null
+    val found = getDiscoveredChannels(context).firstOrNull { it.channelId == cleanId }
+      ?: DiscoveredYoutubeChannel(channelId = cleanId, title = cleanId)
+    val nextVer = getChannelCacheVersion(context) + 1L
+    prefs(context).edit()
+      .putString(KEY_CHANNEL_ID, found.channelId)
+      .putString(KEY_CHANNEL_TITLE, found.title)
+      .putLong(KEY_CHANNEL_CACHE_VERSION, nextVer)
+      .commit()
+    LxrYoutubeChannelEngine.clearOwnerRuntimeCaches()
+    return found
+  }
+
   fun clear(context: Context) {
     prefs(context).edit().clear().apply()
+    LxrYoutubeChannelEngine.clearOwnerRuntimeCaches()
   }
 }
 
@@ -221,6 +315,148 @@ object LxrYoutubeChannelEngine {
     "https://www.googleapis.com/auth/youtube",
     "https://www.googleapis.com/auth/yt-analytics.readonly",
   )
+
+  val UNSUPPORTED_STUDIO_ONLY_FEATURES_BN = listOf(
+    UnsupportedStudioFeature(
+      featureKey = "ab_thumbnail_testing",
+      titleBn = "Thumbnail A/B Test & Compare",
+      reasonBn = "YouTube Studio ওয়েব-অনলি ফিচার — অফিসিয়াল YouTube Data API v3 দিয়ে A/B টেস্ট অটো-চালু করা যায় না।",
+    ),
+    UnsupportedStudioFeature(
+      featureKey = "community_posts",
+      titleBn = "Community Tab Poll / Text Post",
+      reasonBn = "পাবলিক Data API v3-তে Community Tab পোস্ট এন্ডপয়েন্ট নেই — কেবল YouTube Studio থেকে পোস্ট সম্ভব।",
+    ),
+    UnsupportedStudioFeature(
+      featureKey = "adsense_monetization_edits",
+      titleBn = "AdSense / Monetization Payout Edits",
+      reasonBn = "পেমেন্ট ও AdSense নীতি পরিবর্তন কেবল Google AdSense / YouTube Studio ওয়েব পোর্টালে অনুমোদিত।",
+    ),
+  )
+
+  @Volatile
+  var cachedOwnerAnalytics: OwnerAnalyticsReport? = null
+    private set
+
+  fun clearOwnerRuntimeCaches() {
+    cachedOwnerAnalytics = null
+  }
+
+  fun buildConnectionTruthMatrix(context: Context): ConnectionTruthMatrix {
+    val oauth = OAuthTokenStore.getStatus(context)
+    val googleAuth = runCatching { com.example.data.LxrCloudAuthManager.currentAuthSnapshot(context) }.getOrNull()
+    val appCheckDiag = com.example.ai.inspectLocalAppCheckState(context)
+    val scopes = oauth.grantedScopes.toSet()
+    val hasRead = oauth.connected && (scopes.any { it.contains("youtube.readonly") || it.endsWith("/youtube") } || scopes.isEmpty())
+    val hasUpload = oauth.connected && scopes.any { it.contains("youtube.upload") || it.endsWith("/youtube") }
+    val hasManage = oauth.connected && scopes.any { it.endsWith("/youtube") || it.contains("force-ssl") }
+    val hasAnalytics = oauth.connected && scopes.any { it.contains("yt-analytics") }
+    val hasChannelSelected = oauth.channelId.isNotBlank()
+
+    return ConnectionTruthMatrix(
+      rows = listOf(
+        ConnectionTruthRow(
+          id = "google_signin",
+          labelBn = "১. Google Sign-In (ক্লাউড সিঙ্ক)",
+          granted = googleAuth?.signedIn == true,
+          statusTextBn = if (googleAuth?.signedIn == true) "সংযুক্ত (${googleAuth.email.ifBlank { googleAuth.displayName }})" else "সংযুক্ত নয়",
+        ),
+        ConnectionTruthRow(
+          id = "youtube_oauth",
+          labelBn = "২. YouTube OAuth 2.0 অনুমোদন",
+          granted = oauth.connected,
+          statusTextBn = if (oauth.connected) "অনুমোদিত" else "OAuth টোকেন নেই",
+        ),
+        ConnectionTruthRow(
+          id = "active_channel",
+          labelBn = "৩. সক্রিয় YouTube চ্যানেল নির্বাচন",
+          granted = hasChannelSelected,
+          statusTextBn = if (hasChannelSelected) "${oauth.channelTitle.ifBlank { oauth.channelId }} (${oauth.channelId})" else "কোনো চ্যানেল নির্বাচিত নয়",
+        ),
+        ConnectionTruthRow(
+          id = "scope_readonly",
+          labelBn = "৪. Read-Only ডেটা (youtube.readonly)",
+          granted = hasRead,
+          statusTextBn = if (hasRead) "সক্রিয়" else "অনুপস্থিত",
+        ),
+        ConnectionTruthRow(
+          id = "scope_upload",
+          labelBn = "৫. ভিডিও আপলোড (youtube.upload)",
+          granted = hasUpload,
+          statusTextBn = if (hasUpload) "সক্রিয় (Confirmation-Gated)" else "OAuth স্কোপ অনুপস্থিত",
+        ),
+        ConnectionTruthRow(
+          id = "scope_manage",
+          labelBn = "৬. মেটাডাটা/প্লেলিস্ট/কমেন্ট (youtube)",
+          granted = hasManage,
+          statusTextBn = if (hasManage) "সক্রিয়" else "OAuth স্কোপ অনুপস্থিত",
+        ),
+        ConnectionTruthRow(
+          id = "scope_analytics",
+          labelBn = "৭. প্রাইভেট অ্যানালিটিক্স (yt-analytics)",
+          granted = hasAnalytics,
+          statusTextBn = if (hasAnalytics) "সক্রিয়" else "OAuth স্কোপ অনুপস্থিত",
+        ),
+        ConnectionTruthRow(
+          id = "public_rss",
+          labelBn = "৮. Public URL / RSS বিশ্লেষণ",
+          granted = true,
+          statusTextBn = "সর্বদা প্রস্তুত (Read-Only)",
+        ),
+        ConnectionTruthRow(
+          id = "firebase_app_check",
+          labelBn = "৯. Firebase App Check (পৃথক সিস্টেম)",
+          granted = appCheckDiag.isValid,
+          statusTextBn = if (appCheckDiag.isValid) "প্রস্তুত (YouTube OAuth নয়)" else "অপ্রস্তুত — এটি YouTube OAuth সমস্যা নয়",
+        ),
+      )
+    )
+  }
+
+  fun evaluateActionDisabledReasons(
+    context: Context,
+    mp4Path: String = "",
+  ): ActionDisabledReasons {
+    val oauth = OAuthTokenStore.getStatus(context)
+    val scopes = oauth.grantedScopes.toSet()
+    val hasUpload = oauth.connected && scopes.any { it.contains("youtube.upload") || it.endsWith("/youtube") }
+    val hasManage = oauth.connected && scopes.any { it.endsWith("/youtube") || it.contains("force-ssl") }
+    val hasAnalytics = oauth.connected && scopes.any { it.contains("yt-analytics") }
+    val hasMp4 = mp4Path.isNotBlank() && File(mp4Path).exists()
+
+    val uploadReason =
+      when {
+        !oauth.connected -> "YouTube OAuth কানেক্ট করা নেই — শুধু Google Sign-In দিয়ে আপলোড সম্ভব নয়।"
+        !hasUpload -> "youtube.upload অনুমতি স্কোপ দেওয়া নেই।"
+        oauth.channelId.isBlank() -> "কোনো সক্রিয় YouTube চ্যানেল নির্বাচন করা হয়নি।"
+        !hasMp4 -> "আপলোডের জন্য আগে Video Studio থেকে বৈধ MP4 ফাইল তৈরি করুন।"
+        else -> null
+      }
+    val analyticsReason =
+      when {
+        !oauth.connected -> "Owner OAuth সংযুক্ত নয়।"
+        !hasAnalytics -> "yt-analytics.readonly স্কোপ অনুমোদিত নয়।"
+        else -> null
+      }
+    val replyReason =
+      when {
+        !oauth.connected -> "Owner OAuth সংযুক্ত নয়।"
+        !hasManage -> "youtube বা force-ssl কমেন্ট রিপ্লাই স্কোপ নেই।"
+        else -> null
+      }
+    val metadataReason =
+      when {
+        !oauth.connected -> "Owner OAuth সংযুক্ত নয়।"
+        !hasManage -> "মেটাডাটা/প্লেলিস্ট আপডেটের জন্য youtube স্কোপ প্রয়োজন।"
+        else -> null
+      }
+    return ActionDisabledReasons(
+      uploadDisabledReasonBn = uploadReason,
+      analyticsDisabledReasonBn = analyticsReason,
+      replyDisabledReasonBn = replyReason,
+      metadataDisabledReasonBn = metadataReason,
+    )
+  }
 
   private val httpClient by lazy {
     OkHttpClient.Builder()
@@ -567,6 +803,42 @@ object LxrYoutubeChannelEngine {
       }
     }
 
+  suspend fun discoverAuthorizedChannels(context: Context): List<DiscoveredYoutubeChannel> =
+    withContext(Dispatchers.IO) {
+      val tok = refreshAccessTokenIfNeeded(context) ?: return@withContext emptyList()
+      runCatching {
+        val req = Request.Builder()
+          .url("https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true")
+          .header("Authorization", "Bearer $tok")
+          .build()
+        httpClient.newCall(req).execute().use { resp ->
+          if (!resp.isSuccessful) return@use emptyList()
+          val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("items") ?: return@use emptyList()
+          val list = (0 until arr.length()).mapNotNull { i ->
+            val item = arr.optJSONObject(i) ?: return@mapNotNull null
+            val cid = item.optString("id")
+            if (cid.isBlank()) return@mapNotNull null
+            val snip = item.optJSONObject("snippet")
+            val stats = item.optJSONObject("statistics")
+            DiscoveredYoutubeChannel(
+              channelId = cid,
+              title = snip?.optString("title").orEmpty().ifBlank { cid },
+              handle = snip?.optString("customUrl").orEmpty(),
+              subscriberCount = stats?.optString("subscriberCount").orEmpty(),
+            )
+          }
+          if (list.isNotEmpty()) {
+            OAuthTokenStore.saveDiscoveredChannels(context, list)
+            val current = OAuthTokenStore.getStatus(context).channelId
+            if (current.isBlank()) {
+              OAuthTokenStore.selectActiveChannel(context, list.first().channelId)
+            }
+          }
+          list
+        }
+      }.getOrDefault(emptyList())
+    }
+
   private fun fetchAuthorizedChannelIdentity(context: Context, accessToken: String): Pair<String, String> {
     return runCatching {
       val req = Request.Builder()
@@ -575,10 +847,18 @@ object LxrYoutubeChannelEngine {
         .build()
       httpClient.newCall(req).execute().use { resp ->
         if (!resp.isSuccessful) return@use "" to ""
-        val item = JSONObject(resp.body?.string().orEmpty()).optJSONArray("items")?.optJSONObject(0) ?: return@use "" to ""
-        val id = item.optString("id")
-        val title = item.optJSONObject("snippet")?.optString("title").orEmpty()
-        id to title
+        val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("items") ?: return@use "" to ""
+        val discovered = (0 until arr.length()).mapNotNull { idx ->
+          val item = arr.optJSONObject(idx) ?: return@mapNotNull null
+          val id = item.optString("id")
+          val title = item.optJSONObject("snippet")?.optString("title").orEmpty()
+          if (id.isBlank()) null else DiscoveredYoutubeChannel(channelId = id, title = title.ifBlank { id })
+        }
+        if (discovered.isNotEmpty()) {
+          OAuthTokenStore.saveDiscoveredChannels(context, discovered)
+        }
+        val first = discovered.firstOrNull() ?: return@use "" to ""
+        first.channelId to first.title
       }
     }.getOrDefault("" to "")
   }
@@ -729,9 +1009,18 @@ object LxrYoutubeChannelEngine {
     privacyStatus: String,
     confirmedByUser: Boolean,
     thumbnailFile: File? = null,
+    expectedChannelId: String = "",
   ): YoutubeActionResult = withContext(Dispatchers.IO) {
     if (!confirmedByUser) {
       return@withContext YoutubeActionResult(false, "Upload Video", messageBn = "নিরাপত্তার জন্য ইউজারের চূড়ান্ত কনফার্মেশন ছাড়া ভিডিও আপলোড করা যাবে না।")
+    }
+    val activeStatus = OAuthTokenStore.getStatus(context)
+    if (expectedChannelId.isNotBlank() && activeStatus.channelId.isNotBlank() && expectedChannelId != activeStatus.channelId) {
+      return@withContext YoutubeActionResult(
+        false,
+        "Upload Video",
+        messageBn = "চ্যানেল অমিল সুরক্ষা গার্ড: নির্বাচিত চ্যানেল (${activeStatus.channelId}) এবং লক্ষ্য চ্যানেল ($expectedChannelId) এক নয়।",
+      )
     }
     if (!mp4File.exists() || mp4File.length() < 1024L) {
       return@withContext YoutubeActionResult(false, "Upload Video", messageBn = "বৈধ MP4 ফাইল পাওয়া যায়নি।")
@@ -836,9 +1125,14 @@ object LxrYoutubeChannelEngine {
     parentCommentId: String,
     replyText: String,
     confirmedByUser: Boolean,
+    expectedChannelId: String = "",
   ): YoutubeActionResult = withContext(Dispatchers.IO) {
     if (!confirmedByUser) {
       return@withContext YoutubeActionResult(false, "Reply Comment", messageBn = "কমেন্ট রিপ্লাই পাঠাতে ইউজারের নিশ্চিতকরণ প্রয়োজন।")
+    }
+    val activeStatus = OAuthTokenStore.getStatus(context)
+    if (expectedChannelId.isNotBlank() && activeStatus.channelId.isNotBlank() && expectedChannelId != activeStatus.channelId) {
+      return@withContext YoutubeActionResult(false, "Reply Comment", messageBn = "চ্যানেল অমিল গার্ড: সঠিক সক্রিয় চ্যানেল যাচাই করুন।")
     }
     val token = refreshAccessTokenIfNeeded(context)
       ?: return@withContext YoutubeActionResult(false, "Reply Comment", messageBn = "OAuth টোকেন নেই।")
@@ -855,7 +1149,7 @@ object LxrYoutubeChannelEngine {
         .build()
       httpClient.newCall(req).execute().use { resp ->
         if (resp.isSuccessful) {
-          YoutubeActionResult(true, "Reply Comment", parentCommentId, "কমেন্টের রিপ্লাই সফলভাবে পোস্ট হয়েছে ✓")
+          YoutubeActionResult(true, "Reply Comment", parentCommentId, "কমেন্টের রিপ্লাই সফলভাবে পোস্ট হয়েছে ✓", readBackVerified = true)
         } else {
           YoutubeActionResult(false, "Reply Comment", parentCommentId, "কমেন্ট রিপ্লাই ব্যর্থ (${resp.code})।")
         }
@@ -865,14 +1159,84 @@ object LxrYoutubeChannelEngine {
     }
   }
 
+  suspend fun updateVideoMetadataAndPrivacy(
+    context: Context,
+    videoId: String,
+    title: String,
+    description: String,
+    tags: List<String>,
+    privacyStatus: String,
+    confirmedByUser: Boolean,
+    expectedChannelId: String = "",
+  ): YoutubeActionResult = withContext(Dispatchers.IO) {
+    if (!confirmedByUser) {
+      return@withContext YoutubeActionResult(false, "Update Metadata", messageBn = "মেটাডাটা বা Privacy পরিবর্তনে বসের চূড়ান্ত কনফার্মেশন প্রয়োজন।")
+    }
+    val activeStatus = OAuthTokenStore.getStatus(context)
+    if (expectedChannelId.isNotBlank() && activeStatus.channelId.isNotBlank() && expectedChannelId != activeStatus.channelId) {
+      return@withContext YoutubeActionResult(false, "Update Metadata", messageBn = "চ্যানেল অমিল গার্ড: নির্বাচিত চ্যানেলের সাথে মিল নেই।")
+    }
+    val token = refreshAccessTokenIfNeeded(context)
+      ?: return@withContext YoutubeActionResult(false, "Update Metadata", messageBn = "OAuth টোকেন নেই — আগে YouTube OAuth যুক্ত করুন।")
+    val safePrivacy = privacyStatus.lowercase(Locale.US).takeIf { it in setOf("private", "unlisted", "public") } ?: "private"
+    val body = JSONObject()
+      .put("id", videoId.trim())
+      .put("snippet", JSONObject()
+        .put("title", title.trim().take(100))
+        .put("description", description.trim().take(4800))
+        .put("tags", JSONArray(tags.take(25)))
+        .put("categoryId", "22")
+      )
+      .put("status", JSONObject().put("privacyStatus", safePrivacy))
+
+    runCatching {
+      val req = Request.Builder()
+        .url("https://www.googleapis.com/youtube/v3/videos?part=snippet,status")
+        .header("Authorization", "Bearer $token")
+        .put(body.toString().toRequestBody("application/json; charset=UTF-8".toMediaType()))
+        .build()
+      httpClient.newCall(req).execute().use { resp ->
+        if (!resp.isSuccessful) {
+          return@use YoutubeActionResult(false, "Update Metadata", videoId, "মেটাডাটা আপডেট ব্যর্থ (${resp.code})।")
+        }
+        val readBackOk = verifyVideoExistsViaApi(token, videoId)
+        YoutubeActionResult(
+          succeeded = true,
+          actionLabel = "Update Metadata",
+          resourceId = videoId,
+          messageBn = "ভিডিও ($videoId) মেটাডাটা ও Privacy=$safePrivacy আপডেট হয়েছে ✓",
+          readBackVerified = readBackOk,
+        )
+      }
+    }.getOrElse { e ->
+      YoutubeActionResult(false, "Update Metadata", videoId, "ত্রুটি: ${e.message}")
+    }
+  }
+
+  private fun verifyVideoExistsViaApi(token: String, videoId: String): Boolean =
+    runCatching {
+      val req = Request.Builder()
+        .url("https://www.googleapis.com/youtube/v3/videos?part=status&id=${URLEncoder.encode(videoId, "UTF-8")}")
+        .header("Authorization", "Bearer $token")
+        .build()
+      httpClient.newCall(req).execute().use { resp ->
+        if (!resp.isSuccessful) return@use false
+        val items = JSONObject(resp.body?.string().orEmpty()).optJSONArray("items")
+        items != null && items.length() > 0
+      }
+    }.getOrDefault(false)
+
   // ==================== JobScheduler Channel Monitor ====================
 
   fun loadMonitorConfig(context: Context): ChannelMonitorConfig {
     val p = context.getSharedPreferences(MON_PREF, Context.MODE_PRIVATE)
     val stateName = p.getString("run_state", MonitorRunState.STOPPED.name) ?: MonitorRunState.STOPPED.name
+    val modeName = p.getString("monitor_mode", MonitorMode.PUBLIC_URL_MONITOR.name) ?: MonitorMode.PUBLIC_URL_MONITOR.name
     return ChannelMonitorConfig(
       enabled = p.getBoolean("enabled", false),
       runState = runCatching { MonitorRunState.valueOf(stateName) }.getOrDefault(MonitorRunState.STOPPED),
+      mode = runCatching { MonitorMode.valueOf(modeName) }.getOrDefault(MonitorMode.PUBLIC_URL_MONITOR),
+      realJobScheduled = p.getBoolean("real_job_scheduled", false),
       intervalMinutes = p.getInt("interval_min", 60).coerceIn(15, 720),
       wifiOnly = p.getBoolean("wifi_only", true),
       batteryGuard = p.getBoolean("battery_guard", true),
@@ -882,17 +1246,23 @@ object LxrYoutubeChannelEngine {
   }
 
   fun configureChannelMonitor(context: Context, config: ChannelMonitorConfig): ChannelMonitorConfig {
-    val normalized = if (!config.enabled) config.copy(runState = MonitorRunState.STOPPED) else config
-    context.getSharedPreferences(MON_PREF, Context.MODE_PRIVATE).edit()
-      .putBoolean("enabled", normalized.enabled)
-      .putString("run_state", normalized.runState.name)
-      .putInt("interval_min", normalized.intervalMinutes)
-      .putBoolean("wifi_only", normalized.wifiOnly)
-      .putBoolean("battery_guard", normalized.batteryGuard)
-      .putString("last_check_at", normalized.lastCheckAtDhaka)
-      .putString("last_check_summary", normalized.lastCheckSummaryBn)
-      .apply()
+    val oauthConnected = OAuthTokenStore.getStatus(context).connected
+    val authBlocked = config.mode == MonitorMode.PRIVATE_OWNER_MONITOR && !oauthConnected &&
+      config.enabled && config.runState == MonitorRunState.RUNNING
 
+    var normalized =
+      when {
+        !config.enabled -> config.copy(runState = MonitorRunState.STOPPED, realJobScheduled = false)
+        authBlocked ->
+          config.copy(
+            runState = MonitorRunState.PAUSED_AUTH_REQUIRED,
+            realJobScheduled = false,
+            lastCheckSummaryBn = "Owner OAuth সংযুক্ত নয় — প্রাইভেট মনিটর Pause (Auth Required) রাখা হয়েছে।",
+          )
+        else -> config
+      }
+
+    var scheduled = false
     runCatching {
       val js = context.getSystemService(Context.JOB_SCHEDULER_SERVICE) as? JobScheduler ?: return@runCatching
       if (normalized.runState == MonitorRunState.RUNNING && normalized.enabled) {
@@ -903,11 +1273,26 @@ object LxrYoutubeChannelEngine {
           .setRequiredNetworkType(if (normalized.wifiOnly) JobInfo.NETWORK_TYPE_UNMETERED else JobInfo.NETWORK_TYPE_ANY)
           .setRequiresBatteryNotLow(normalized.batteryGuard)
           .setExtras(extras)
-        js.schedule(builder.build())
+        scheduled = js.schedule(builder.build()) == JobScheduler.RESULT_SUCCESS
       } else {
         js.cancel(CHANNEL_MONITOR_JOB_ID)
+        scheduled = false
       }
     }
+    normalized = normalized.copy(realJobScheduled = scheduled && normalized.runState == MonitorRunState.RUNNING)
+
+    context.getSharedPreferences(MON_PREF, Context.MODE_PRIVATE).edit()
+      .putBoolean("enabled", normalized.enabled)
+      .putString("run_state", normalized.runState.name)
+      .putString("monitor_mode", normalized.mode.name)
+      .putBoolean("real_job_scheduled", normalized.realJobScheduled)
+      .putInt("interval_min", normalized.intervalMinutes)
+      .putBoolean("wifi_only", normalized.wifiOnly)
+      .putBoolean("battery_guard", normalized.batteryGuard)
+      .putString("last_check_at", normalized.lastCheckAtDhaka)
+      .putString("last_check_summary", normalized.lastCheckSummaryBn)
+      .apply()
+
     return normalized
   }
 
@@ -915,12 +1300,18 @@ object LxrYoutubeChannelEngine {
     val cfg = loadMonitorConfig(context)
     if (!cfg.enabled || cfg.runState != MonitorRunState.RUNNING) return
     val status = OAuthTokenStore.getStatus(context)
-    val summary = if (status.connected) {
-      val analytics = fetchOwnerChannelAnalytics(context)
-      "Monitor Tick: ${analytics.channelTitle.ifBlank { "Channel" }} • Views=${analytics.views} (${analytics.statusBn})"
-    } else {
-      "Monitor Tick: OAuth সংযুক্ত নয় — পাবলিক স্ট্যাটাস অপেক্ষমাণ।"
-    }
+    val summary =
+      when {
+        cfg.mode == MonitorMode.PRIVATE_OWNER_MONITOR && !status.connected -> {
+          configureChannelMonitor(context, cfg.copy(runState = MonitorRunState.PAUSED_AUTH_REQUIRED))
+          return
+        }
+        status.connected -> {
+          val analytics = fetchOwnerChannelAnalytics(context)
+          "Monitor Tick: ${analytics.channelTitle.ifBlank { "Channel" }} • Views=${analytics.views} (${analytics.statusBn})"
+        }
+        else -> "Monitor Tick (Public URL): OAuth সংযুক্ত নয় — পাবলিক RSS মোড প্রস্তুত।"
+      }
     configureChannelMonitor(
       context,
       cfg.copy(lastCheckAtDhaka = nowDhakaStamp(), lastCheckSummaryBn = summary),

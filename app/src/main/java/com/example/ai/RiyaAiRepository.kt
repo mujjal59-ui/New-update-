@@ -64,7 +64,11 @@ class RiyaAiRepository {
         listOf("gemini-4-hydrogen", "gemini-3.5-flash-lite")
       }
     }
-    val thinking = Store.thinkingModeEnabled(context)
+    val execCfg = Store.resolveExecutionConfig(context, taskType = "reasoning")
+    if (execCfg.jarvisModeActive) {
+      return listOf(execCfg.heavyTaskModelId, "gemini-4-hydrogen", "gemini-3.5-flash-lite").distinct()
+    }
+    val thinking = execCfg.thinkingMode
     val extra = Store.extraCriticalModel(context).takeIf { it.isNotBlank() && !it.equals("auto", true) }
     val primary =
       when {
@@ -165,7 +169,17 @@ class RiyaAiRepository {
         ""
       }
 
+    val execCfg = context?.let { Store.resolveExecutionConfig(it, taskType = "reasoning") }
+    val sysInstruction =
+      if (execCfg?.jarvisModeActive == true && execCfg.activeSystemPrompt.isNotBlank()) {
+        "$SYSTEM_INSTRUCTION\n${execCfg.activeSystemPrompt}"
+      } else {
+        SYSTEM_INSTRUCTION
+      }
     val enrichedPrompt = buildString {
+      if (execCfg?.jarvisModeActive == true && execCfg.activeSystemPrompt.isNotBlank()) {
+        appendLine(execCfg.activeSystemPrompt)
+      }
       if (personalityDirective.isNotBlank()) appendLine(personalityDirective)
       if (activeMode != null) {
         appendLine("[MANDATORY ACTIVE PERSONALITY]: তুমি এখন '${activeMode.titleEn} (${activeMode.titleBn})' মোডে কথা বলছো — পুরো উত্তর এই ব্যক্তিত্বেই দাও।")
@@ -187,7 +201,7 @@ class RiyaAiRepository {
     for (modelName in modelChain) {
       val accumulated = StringBuilder()
       try {
-        val activeModel = generativeModelFor(modelName)
+        val activeModel = generativeModelFor(modelName, sysInstruction)
         withTimeout(30_000L) {
           activeModel.generateContentStream(enrichedPrompt).collect { chunk ->
             val part = chunk.text.orEmpty()
@@ -237,7 +251,17 @@ class RiyaAiRepository {
       } else {
         ""
       }
+    val execCfg = context?.let { Store.resolveExecutionConfig(it, taskType = "reasoning") }
+    val sysInstruction =
+      if (execCfg?.jarvisModeActive == true && execCfg.activeSystemPrompt.isNotBlank()) {
+        "$SYSTEM_INSTRUCTION\n${execCfg.activeSystemPrompt}"
+      } else {
+        SYSTEM_INSTRUCTION
+      }
     val promptText = buildString {
+      if (execCfg?.jarvisModeActive == true && execCfg.activeSystemPrompt.isNotBlank()) {
+        appendLine(execCfg.activeSystemPrompt)
+      }
       if (personalityDirective.isNotBlank()) appendLine(personalityDirective)
       appendLine("বস একটি ছবি পাঠিয়ে জিজ্ঞেস করেছেন: $userPrompt")
       appendLine("অ্যাক্সেসিবিলিটি স্ট্যাটাস: ${if (accessibilityActive) "চালু" else "বন্ধ"}")
@@ -256,7 +280,7 @@ class RiyaAiRepository {
         val accumulated = StringBuilder()
         try {
           withTimeout(35_000L) {
-            generativeModelFor(modelName).generateContentStream(multimodalContent).collect { chunk ->
+            generativeModelFor(modelName, sysInstruction).generateContentStream(multimodalContent).collect { chunk ->
               val part = chunk.text.orEmpty()
               if (part.isNotEmpty()) {
                 accumulated.append(part)

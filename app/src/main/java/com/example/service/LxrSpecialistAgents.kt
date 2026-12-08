@@ -1109,5 +1109,78 @@ object LxrSpecialistRegistry {
       "(বসের কনফিগার করা শেয়ার্ড Gemini/FreeLLMAPI/OmniRoute/BYO মডেল) ব্যবহার করে — প্রতিটি রোলের জন্য আলাদা প্রাইভেট LLM দাবি করা হয় না।"
 }
 
+enum class AgentDomainPool(val labelBn: String) {
+  GENERAL_15("১৫টি জেনারেল স্পেশালিস্ট এজেন্ট"),
+  YOUTUBE_16("১৬টি ইউটিউব চ্যানেল স্পেশালিস্ট এজেন্ট"),
+}
+
+data class SeparatedAgentDescriptor(
+  val agentCode: String,
+  val title: String,
+  val titleBn: String,
+  val pool: AgentDomainPool,
+  val domainDescriptionBn: String,
+)
+
+data class SeparationValidationResult(
+  val valid: Boolean,
+  val generalCount: Int,
+  val youtubeCount: Int,
+  val collidingCodes: List<String>,
+  val summaryBn: String,
+)
+
+object LxrAgentSeparationRegistry {
+  const val REGISTRY_VERSION = "2.56.0"
+
+  fun generalAgents(): List<SeparatedAgentDescriptor> =
+    LxrAgentCode.entries.map { code ->
+      SeparatedAgentDescriptor(
+        agentCode = code.name,
+        title = code.legacyAgentId,
+        titleBn = code.titleBn,
+        pool = AgentDomainPool.GENERAL_15,
+        domainDescriptionBn = code.selectionRuleBn,
+      )
+    }
+
+  fun youtubeAgents(): List<SeparatedAgentDescriptor> =
+    YoutubeSpecialistAgent.entries.map { yt ->
+      SeparatedAgentDescriptor(
+        agentCode = yt.code,
+        title = yt.canonicalSpecTitle,
+        titleBn = yt.displayNameBn,
+        pool = AgentDomainPool.YOUTUBE_16,
+        domainDescriptionBn = yt.outputSpec,
+      )
+    }
+
+  fun allAgents(): List<SeparatedAgentDescriptor> = generalAgents() + youtubeAgents()
+
+  fun validateNoCollisionsAndSeparation(): SeparationValidationResult {
+    val gen = generalAgents()
+    val yt = youtubeAgents()
+    val genCodes = gen.map { it.agentCode.uppercase(Locale.ROOT) }.toSet()
+    val ytCodes = yt.map { it.agentCode.uppercase(Locale.ROOT) }.toSet()
+    val genIds = gen.map { it.title.lowercase(Locale.ROOT) }.toSet()
+    val ytIds = yt.map { it.title.lowercase(Locale.ROOT) }.toSet()
+    val collisions = (genCodes intersect ytCodes).toList() + (genIds intersect ytIds).toList()
+    val valid = gen.size == 15 && yt.size == 16 && collisions.isEmpty()
+    val summary =
+      if (valid) {
+        "সফল যাচাই ($REGISTRY_VERSION): ${gen.size}টি General Agent ও ${yt.size}টি YouTube Agent সম্পূর্ণ পৃথক (০টি সংঘর্ষ) ✓"
+      } else {
+        "সতর্কতা: এজেন্ট সংখ্যা বা কোড সংঘর্ষ (General=${gen.size}, YouTube=${yt.size}, Collisions=${collisions.joinToString()})।"
+      }
+    return SeparationValidationResult(
+      valid = valid,
+      generalCount = gen.size,
+      youtubeCount = yt.size,
+      collidingCodes = collisions,
+      summaryBn = summary,
+    )
+  }
+}
+
 private fun String.containsAny(vararg needles: String): Boolean =
   needles.any { this.contains(it, ignoreCase = true) }

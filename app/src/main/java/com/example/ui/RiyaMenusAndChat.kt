@@ -600,6 +600,7 @@ fun RiyaChatDialog(close: () -> Unit) {
   val isSleeping by RiyaState.isSleeping.collectAsState()
   val liveModelId by RiyaState.liveModelId.collectAsState()
   val thinkingOn by RiyaState.thinkingModeEnabled.collectAsState()
+  val jarvisOn by RiyaState.jarvisModeActive.collectAsState()
   var input by remember { mutableStateOf("") }
   var attachedImageBytes by remember { mutableStateOf<ByteArray?>(null) }
   var attachedImageLabel by remember { mutableStateOf<String?>(null) }
@@ -732,8 +733,12 @@ fun RiyaChatDialog(close: () -> Unit) {
             )
           }
           Text(
-            if (liveRunning) "Live Audio সংযুক্ত" else "Gemini Chat + Photo Q&A প্রস্তুত",
-            color = CYBER_CYAN,
+            when {
+              jarvisOn -> "JARVIS Hybrid ON • 3.8 Live + 3.8 Flash"
+              liveRunning -> "Live Audio সংযুক্ত"
+              else -> "Gemini Chat + Photo Q&A প্রস্তুত"
+            },
+            color = if (jarvisOn) CYBER_AMBER else CYBER_CYAN,
             fontSize = 11.sp,
           )
         }
@@ -751,13 +756,13 @@ fun RiyaChatDialog(close: () -> Unit) {
           modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
           horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-          val is31 = liveModelId == "gemini-3.1-flash-live-preview" && !thinkingOn
-          val is38 = liveModelId == "gemini-3.8-live" && !thinkingOn
+          val is31 = liveModelId == "gemini-3.1-flash-live-preview" && !thinkingOn && !jarvisOn
+          val is38 = liveModelId == "gemini-3.8-live" && !thinkingOn && !jarvisOn
+          val isThinkingOnly = thinkingOn && !jarvisOn
           FilterChip(
             selected = is31,
             onClick = {
-              Store.setThinkingModeEnabled(ctx, false)
-              Store.setModel(ctx, "gemini-3.1-flash-live-preview")
+              Store.setLxRSelection(ctx, "gemini-3.1-flash-live-preview")
               RiyaState.live?.switchModelAndReconnect("gemini-3.1-flash-live-preview")
               Toast.makeText(ctx, "Model: 3.1 Flash Live ✓", Toast.LENGTH_SHORT).show()
             },
@@ -767,8 +772,7 @@ fun RiyaChatDialog(close: () -> Unit) {
           FilterChip(
             selected = is38,
             onClick = {
-              Store.setThinkingModeEnabled(ctx, false)
-              Store.setModel(ctx, "gemini-3.8-live")
+              Store.setLxRSelection(ctx, "gemini-3.8-live")
               RiyaState.live?.switchModelAndReconnect("gemini-3.8-live")
               Toast.makeText(ctx, "Model: 3.8 Live ✓", Toast.LENGTH_SHORT).show()
             },
@@ -776,15 +780,26 @@ fun RiyaChatDialog(close: () -> Unit) {
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_BLUE, selectedLabelColor = Color.White, labelColor = Color.White),
           )
           FilterChip(
-            selected = thinkingOn,
+            selected = isThinkingOnly,
             onClick = {
-              Store.setThinkingModeEnabled(ctx, true)
-              Store.setModel(ctx, "gemini-3.8-live")
-              RiyaState.live?.switchModelAndReconnect("gemini-3.8-live")
-              Toast.makeText(ctx, "Model: 3.8 Thinking ✓", Toast.LENGTH_SHORT).show()
+              val nextTarget = if (isThinkingOnly) "gemini-3.8-live" else "gemini-3.8-flash"
+              val cfg = Store.setLxRSelection(ctx, nextTarget)
+              RiyaState.live?.switchModelAndReconnect(cfg.liveVoiceModelId)
+              Toast.makeText(ctx, "Model: ${cfg.badgeLabel} ✓", Toast.LENGTH_SHORT).show()
             },
             label = { Text("3.8 Thinking", fontSize = 11.sp) },
             colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_GREEN, selectedLabelColor = Color.Black, labelColor = Color.White),
+          )
+          FilterChip(
+            selected = jarvisOn,
+            onClick = {
+              val cfg = Store.setLxRSelection(ctx, Store.JARVIS_OPTION_ID)
+              RiyaState.live?.switchModelAndReconnect(cfg.liveVoiceModelId)
+              Toast.makeText(ctx, "Jarvis Mode: 3.8 Live + 3.8 Flash ✓", Toast.LENGTH_SHORT).show()
+            },
+            modifier = Modifier.testTag("chat_jarvis_mode_chip"),
+            label = { Text("JARVIS", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_AMBER, selectedLabelColor = Color.Black, labelColor = Color.White),
           )
         }
         LazyColumn(Modifier.heightIn(max = 260.dp)) {

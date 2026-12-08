@@ -603,6 +603,7 @@ data class VideoProject(
   val settings: ProductionSettings = ProductionSettings(),
   val artifacts: ExportedVideoArtifacts = ExportedVideoArtifacts(),
   val qualityReport: VideoQualityReport? = null,
+  val videoUnderstanding: VideoUnderstandingResult? = null,
   val pipelineYaml: String = "",
   val remotionTsx: String = "",
   val termuxScript: String = "",
@@ -639,4 +640,5 @@ data class VideoStudioUiState(
   val showSettingsSheet: Boolean = false,
   val showOpenMontageDetails: Boolean = false,
   val lastActionBanner: String? = null,
+  val currentVideoUnderstanding: VideoUnderstandingResult? = null,
 )

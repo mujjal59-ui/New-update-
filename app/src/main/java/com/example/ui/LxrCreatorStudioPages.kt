@@ -625,6 +625,8 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
             languageLabel = languageLabel,
             audienceGoal = audienceGoal.ifBlank { "সাধারণ দর্শক" },
             sourceVideoUrl = cleanUrl,
+            videoAnalysisContext = handoff?.videoAnalysisSummary.orEmpty(),
+            nonHumanInfographic = handoff?.isNonHumanInfographic == true,
           )
         }
       seoResult = pkg
@@ -649,6 +651,8 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
             languageLabel = languageLabel,
             audienceGoal = audienceGoal.ifBlank { "সাধারণ দর্শক" },
             sourceVideoUrl = videoUrl.trim(),
+            videoAnalysisContext = handoff?.videoAnalysisSummary.orEmpty(),
+            nonHumanInfographic = handoff?.isNonHumanInfographic == true,
           )
         }
       if (topic.isBlank()) topic = result.topic

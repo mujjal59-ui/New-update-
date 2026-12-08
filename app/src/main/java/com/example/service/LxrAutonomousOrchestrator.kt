@@ -26,6 +26,20 @@ data class AutonomousTaskReport(
   val totalLatencyMs: Long,
 )
 
+enum class TaskRoutingDomain(val labelBn: String) {
+  GENERAL_ONLY("১৫টি জেনারেল এজেন্ট পুল"),
+  YOUTUBE_ONLY("১৬টি ইউটিউব চ্যানেল এজেন্ট পুল"),
+  AMBIGUOUS_ASK_ONE_QUESTION("দ্বিমুখী অনুরোধ — বসের ১টি স্পষ্টীকরণ প্রয়োজন"),
+}
+
+data class TaskRoutingDecision(
+  val domain: TaskRoutingDomain,
+  val delegatePool: AgentDomainPool?,
+  val youtubeSignals: List<String>,
+  val generalSignals: List<String>,
+  val clarificationQuestionBn: String? = null,
+)
+
 /**
  * Central Autonomous Task Orchestrator.
  * Classifies task complexity, selects matching specialist agents from [LxrSpecialistRegistry],
@@ -33,6 +47,51 @@ data class AutonomousTaskReport(
  * the merged output through [VerificationCritiqueGateAgent] + [DocumentationSummaryAgent].
  */
 object LxrAutonomousOrchestrator {
+  private val YOUTUBE_DOMAIN_KEYWORDS =
+    listOf(
+      "youtube", "ইউটিউব", "channel", "চ্যানেল", "thumbnail", "থাম্বনেইল",
+      "ctr", "outlier", "watch time", "subscriber", "সাবস্ক্রাইব",
+      "playlist", "প্লেলিস্ট", "comment reply", "shorts", "শর্টস", "monetization",
+    )
+
+  private val GENERAL_DOMAIN_KEYWORDS =
+    listOf(
+      "whatsapp", "imo", "messenger", "loan", "হাওলাত", "mess", "মেস", "bazar", "বাজার",
+      "alarm", "অ্যালার্ম", "python", "kotlin", "android", "java", "typescript", "javascript",
+      "osint", "math", "সমীকরণ", "wifi", "bluetooth", "gps", "termux", "hardware", "হার্ডওয়্যার",
+    )
+
+  fun routeTaskDomain(prompt: String): TaskRoutingDecision {
+    val clean = prompt.trim().lowercase(Locale.ROOT)
+    val ytHits = YOUTUBE_DOMAIN_KEYWORDS.filter { matchesKeyword(clean, it) }
+    val genHits = GENERAL_DOMAIN_KEYWORDS.filter { matchesKeyword(clean, it) }
+    return when {
+      ytHits.isNotEmpty() && genHits.isNotEmpty() ->
+        TaskRoutingDecision(
+          domain = TaskRoutingDomain.AMBIGUOUS_ASK_ONE_QUESTION,
+          delegatePool = null,
+          youtubeSignals = ytHits,
+          generalSignals = genHits,
+          clarificationQuestionBn =
+            "বস, এই কাজে সাধারণ ফোন/কোডিং এজেন্ট নাকি ১৬টি YouTube চ্যানেল এজেন্ট আগে চালাবো?",
+        )
+      ytHits.isNotEmpty() ->
+        TaskRoutingDecision(
+          domain = TaskRoutingDomain.YOUTUBE_ONLY,
+          delegatePool = AgentDomainPool.YOUTUBE_16,
+          youtubeSignals = ytHits,
+          generalSignals = emptyList(),
+        )
+      else ->
+        TaskRoutingDecision(
+          domain = TaskRoutingDomain.GENERAL_ONLY,
+          delegatePool = AgentDomainPool.GENERAL_15,
+          youtubeSignals = emptyList(),
+          generalSignals = genHits,
+        )
+    }
+  }
+
   fun classifyComplexity(prompt: String): TaskComplexityTier {
     val clean = prompt.trim().lowercase(Locale.ROOT)
     val words = clean.split(Regex("\\s+")).filter { it.isNotBlank() }

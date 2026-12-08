@@ -28,7 +28,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.Icon
@@ -194,12 +196,19 @@ fun LxrVoiceModelPopupDialog(
   onDismiss: () -> Unit,
   thinkingModeEnabled: Boolean = false,
   onToggleThinkingMode: ((Boolean) -> Unit)? = null,
+  jarvisModeEnabled: Boolean = false,
+  onToggleJarvisMode: ((Boolean) -> Unit)? = null,
 ) {
   val ctx = androidx.compose.ui.platform.LocalContext.current
   val selectedOption = remember(activeModelId) { Store.liveVoiceModelById(activeModelId) }
-  var localThinking by androidx.compose.runtime.remember(thinkingModeEnabled) {
+  var localJarvis by androidx.compose.runtime.remember(jarvisModeEnabled) {
     androidx.compose.runtime.mutableStateOf(
-      thinkingModeEnabled || Store.thinkingModeEnabled(ctx)
+      jarvisModeEnabled || Store.isJarvisModeActive(ctx)
+    )
+  }
+  var localThinking by androidx.compose.runtime.remember(thinkingModeEnabled, jarvisModeEnabled) {
+    androidx.compose.runtime.mutableStateOf(
+      !localJarvis && (thinkingModeEnabled || Store.thinkingModeEnabled(ctx))
     )
   }
   val inf = rememberInfiniteTransition(label = "voice_model_dialog_glow")
@@ -217,6 +226,7 @@ fun LxrVoiceModelPopupDialog(
         Modifier
           .fillMaxWidth()
           .widthIn(max = 380.dp)
+          .heightIn(max = 620.dp)
           .testTag("voice_model_dialog")
           .shadow(22.dp, dialogShape, spotColor = Color(0xFF00B8FF))
           .clip(dialogShape)
@@ -247,9 +257,12 @@ fun LxrVoiceModelPopupDialog(
         modifier = Modifier.padding(bottom = 12.dp),
       )
 
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+      Column(
+        modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
         Store.ALL_VOICE_MODEL_OPTIONS.forEachIndexed { index, option ->
-          val isSelected = selectedOption.id == option.id && !localThinking
+          val isSelected = selectedOption.id == option.id && !localThinking && !localJarvis
           val rowShape = RoundedCornerShape(16.dp)
           val rowInteraction = remember { MutableInteractionSource() }
           val rowPressed by rowInteraction.collectIsPressedAsState()
@@ -294,9 +307,9 @@ fun LxrVoiceModelPopupDialog(
                   rowShape,
                 )
                 .clickable(interactionSource = rowInteraction, indication = null) {
+                  localJarvis = false
                   localThinking = false
-                  Store.setThinkingModeEnabled(ctx, false)
-                  Store.setCustomLiveModelName(ctx, option.modelId)
+                  Store.setLxRSelection(ctx, option.modelId)
                   onSelectModel(option)
                 }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -348,19 +361,23 @@ fun LxrVoiceModelPopupDialog(
               .heightIn(min = 54.dp)
               .testTag("voice_model_thinking_option")
               .clip(thinkingShape)
-              .background(if (localThinking) Color(0xFF113537) else Color(0xFF0A172F), thinkingShape)
+              .background(
+                if (localThinking && !localJarvis) Color(0xFF113537) else Color(0xFF0A172F),
+                thinkingShape,
+              )
               .border(
                 1.dp,
-                if (localThinking) Color(0xFF34D399) else Color(0xFF1D335B),
+                if (localThinking && !localJarvis) Color(0xFF34D399) else Color(0xFF1D335B),
                 thinkingShape,
               )
               .clickable {
-                val next = !localThinking
+                val next = !(localThinking && !localJarvis)
+                localJarvis = false
                 localThinking = next
-                Store.setThinkingModeEnabled(ctx, next)
                 if (next) {
-                  Store.setExtraCriticalModel(ctx, "gemini-3.8-flash")
-                  Store.setCustomCodeModelName(ctx, "gemini-3.8-flash")
+                  Store.setLxRSelection(ctx, "gemini-3.8-flash")
+                } else {
+                  Store.setLxRSelection(ctx, selectedOption.modelId)
                 }
                 onToggleThinkingMode?.invoke(next)
               }
@@ -382,7 +399,7 @@ fun LxrVoiceModelPopupDialog(
           Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(
               text = "3.8 Thinking",
-              color = if (localThinking) Color(0xFF34D399) else Color.White,
+              color = if (localThinking && !localJarvis) Color(0xFF34D399) else Color.White,
               fontSize = 16.sp,
               fontWeight = FontWeight.Bold,
             )
@@ -392,11 +409,71 @@ fun LxrVoiceModelPopupDialog(
               fontSize = 11.5.sp,
             )
           }
-          if (localThinking) {
+          if (localThinking && !localJarvis) {
             Icon(
               imageVector = Icons.Filled.Check,
               contentDescription = "Selected Thinking",
               tint = Color(0xFF34D399),
+              modifier = Modifier.size(20.dp),
+            )
+          }
+        }
+
+        // Jarvis Mode (Hybrid Pro): Dual-Model Routing (3.8 Live Voice + 3.8 Flash Heavy Reasoning/Code)
+        val jarvisShape = RoundedCornerShape(16.dp)
+        Row(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .heightIn(min = 54.dp)
+              .testTag("voice_model_jarvis_option")
+              .clip(jarvisShape)
+              .background(if (localJarvis) Color(0xFF281744) else Color(0xFF0A172F), jarvisShape)
+              .border(
+                1.2.dp,
+                if (localJarvis) Color(0xFFF59E0B) else Color(0xFF3B2C5E),
+                jarvisShape,
+              )
+              .clickable {
+                localJarvis = true
+                localThinking = false
+                Store.setLxRSelection(ctx, Store.JARVIS_OPTION_ID)
+                onToggleJarvisMode?.invoke(true)
+              }
+              .padding(horizontal = 12.dp, vertical = 10.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Box(
+            modifier =
+              Modifier
+                .size(34.dp)
+                .clip(RoundedCornerShape(17.dp))
+                .background(Color(0xFFF59E0B).copy(alpha = 0.18f))
+                .border(1.2.dp, Color(0xFFF59E0B).copy(alpha = 0.85f), RoundedCornerShape(17.dp)),
+            contentAlignment = Alignment.Center,
+          ) {
+            Text("⚡", color = Color(0xFFF59E0B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+          }
+          Spacer(Modifier.size(12.dp))
+          Column(Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(
+              text = "Jarvis Mode (Hybrid Pro)",
+              color = if (localJarvis) Color(0xFFFCD34D) else Color.White,
+              fontSize = 16.sp,
+              fontWeight = FontWeight.Bold,
+            )
+            Text(
+              text = "Gemini 3.8 Live (কথা ও কমান্ড) + 3.8 Flash (কোড ও বিশ্লেষণ)",
+              color = Color(0xFFD6C8F2),
+              fontSize = 11.5.sp,
+              lineHeight = 15.sp,
+            )
+          }
+          if (localJarvis) {
+            Icon(
+              imageVector = Icons.Filled.Check,
+              contentDescription = "Selected Jarvis Mode",
+              tint = Color(0xFFFCD34D),
               modifier = Modifier.size(20.dp),
             )
           }

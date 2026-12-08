@@ -937,6 +937,8 @@ object LxrResearchEngine {
     languageLabel: String = "বাংলা ও ইংরেজি (Bilingual)",
     audienceGoal: String = "সাধারণ দর্শক ও সার্চ ট্রাফিক",
     sourceVideoUrl: String = "",
+    videoAnalysisContext: String = "",
+    nonHumanInfographic: Boolean = false,
   ): YoutubeSeoPackage {
     val cleanUrl = sourceVideoUrl.trim()
     val urlMeta = if (cleanUrl.isNotBlank()) analyzeYoutubeUrlMetadata(cleanUrl) else null
@@ -975,12 +977,21 @@ object LxrResearchEngine {
     val intentSummary =
       buildString {
         append("সার্চ ইন্টেন্ট: ব্যবহারকারীরা '$cleanTopic' বিষয়ে কার্যকর প্র্যাকটিক্যাল সমাধান, স্পষ্ট ধাপ ও আসল প্রমাণ খুঁজছেন ($audienceGoal)।")
+        if (videoAnalysisContext.isNotBlank()) {
+          append(" ভিডিও বিশ্লেষণ: $videoAnalysisContext।")
+        }
+        if (nonHumanInfographic) {
+          append(" ভিজ্যুয়াল ধরন: মানব মুখ ছাড়াই অ্যানিমেটেড ইনফোগ্রাফিক ও চার্ট এক্সপ্লেইনার।")
+        }
         if (urlMeta != null && urlMeta.videoId.isNotBlank()) {
           append(" রেফারেন্স ভিডিও (${urlMeta.videoId}${if (urlMeta.title.isNotBlank()) ": ${urlMeta.title.take(45)}" else ""}) বিশ্লেষণ করা হয়েছে।")
         }
       }
 
     val compInsights = buildList {
+      if (nonHumanInfographic) {
+        add("ভিজ্যুয়াল কৌশল: অ্যানিমেটেড চার্ট, ডেটা কার্ড ও কাইনেটিক টাইপোগ্রাফি — মানব মুখ অনুমান বা জোরপূর্বক যুক্ত করা হয়নি।")
+      }
       if (urlMeta != null && urlMeta.authorName.isNotBlank()) {
         add("বিশ্লেষিত চ্যানেল: ${urlMeta.authorName} — শিরোনামে স্পষ্ট কী-ফ্রেজ ও সরাসরি ভ্যালু প্রোপোজিশন ব্যবহার করা হয়েছে।")
       }
@@ -1010,6 +1021,8 @@ object LxrResearchEngine {
           extractedVideoId = urlMeta?.videoId.orEmpty(),
           defaultSearchIntent = intentSummary,
           defaultCompetitorInsights = compInsights,
+          videoAnalysisContext = videoAnalysisContext,
+          nonHumanInfographic = nonHumanInfographic,
         )
       if (aiPkg != null) {
         val (computedScore, suggestions) = computeSeoQualityScore(aiPkg)
@@ -1137,7 +1150,11 @@ object LxrResearchEngine {
       }
     val thumbIdea = "${words.take(3).joinToString(" ").ifBlank { cleanTopic.take(18) }} | $yearStr"
     val thumbPrompt =
-      "High-contrast 16:9 YouTube thumbnail for '$cleanTopic': expressive foreground subject on right, bold glowing 3-word Bangla/English banner '$thumbIdea' on left, clean dark depth background, crisp rim light, mobile-readable typography."
+      if (nonHumanInfographic) {
+        "High-contrast 16:9 infographic YouTube thumbnail for '$cleanTopic': animated bar chart, glowing vector diagram & metric cards on right, bold glowing 3-word banner '$thumbIdea' on left, clean dark grid depth background, NO human face or portrait."
+      } else {
+        "High-contrast 16:9 YouTube thumbnail for '$cleanTopic': expressive foreground visual on right, bold glowing 3-word Bangla/English banner '$thumbIdea' on left, clean dark depth background, crisp rim light, mobile-readable typography."
+      }
 
     val rawPkg = YoutubeSeoPackage(
       topic = cleanTopic,
@@ -1183,6 +1200,8 @@ object LxrResearchEngine {
     extractedVideoId: String = "",
     defaultSearchIntent: String = "",
     defaultCompetitorInsights: List<String> = emptyList(),
+    videoAnalysisContext: String = "",
+    nonHumanInfographic: Boolean = false,
   ): YoutubeSeoPackage? {
     val trendContext =
       if (trendingTerms.isNotEmpty()) "Live Bangladesh/Topic Trending Angles: ${trendingTerms.joinToString(", ")}"
@@ -1190,6 +1209,12 @@ object LxrResearchEngine {
     val urlContext =
       if (sourceVideoUrl.isNotBlank()) "Reference YouTube URL: $sourceVideoUrl (Video ID: $extractedVideoId)"
       else "No specific URL supplied; generate fresh topic SEO package."
+    val analysisGuidance = buildString {
+      if (videoAnalysisContext.isNotBlank()) append("Grounded Video Visual Analysis: $videoAnalysisContext. ")
+      if (nonHumanInfographic) {
+        append("CRITICAL GROUNDING RULE: This video is a non-human animated infographic / motion-graphics / chart explainer with ZERO human faces. Do NOT hallucinate people, presenters, or faces in thumbnailPrompt or visual descriptions; describe charts, vector icons, timelines, and kinetic text.")
+      }
+    }
     val prompt =
       """
       Create a unique, non-repetitive, trending-aware YouTube Video SEO package for:
@@ -1199,6 +1224,7 @@ object LxrResearchEngine {
       $urlContext
       $specialistHint
       $trendContext
+      $analysisGuidance
       Stamp: $checkedAt
       IMPORTANT: NEVER reuse generic boilerplate titles or hashtags like #BanglaTutorial or #LxRAI. Tailor EVERY title, hashtag, hook, thumbnail prompt, chapters, and description uniquely to this exact topic and current trending context.
       Return ONLY valid JSON with these exact keys:

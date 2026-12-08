@@ -353,12 +353,16 @@ class MainActivity : ComponentActivity() {
   }
 
   private fun handleIncomingOAuthIntent(intent: Intent?) {
-    val data = intent?.data ?: return
-    if (data.scheme == "com.aistudio.riyaai.krmxvp" && data.path == "/oauth2redirect") {
-      kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
-        val res = com.example.service.LxrYoutubeChannelEngine.handleOAuthRedirectUri(applicationContext, data)
-        withContext(Dispatchers.Main) {
-          Toast.makeText(applicationContext, res.messageBn, Toast.LENGTH_LONG).show()
+    runCatching {
+      val data = intent?.data ?: return
+      if (data.scheme == "com.aistudio.riyaai.krmxvp" && data.path == "/oauth2redirect") {
+        kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+          runCatching {
+            val res = com.example.service.LxrYoutubeChannelEngine.handleOAuthRedirectUri(applicationContext, data)
+            withContext(Dispatchers.Main) {
+              Toast.makeText(applicationContext, res.messageBn, Toast.LENGTH_LONG).show()
+            }
+          }
         }
       }
     }
@@ -429,6 +433,8 @@ fun RiyaApp(
     RiyaState.voicePitch.value = Store.voicePitch(ctx)
     RiyaState.customCodeModel.value = Store.customCodeModelName(ctx)
     RiyaState.thinkingModeEnabled.value = Store.thinkingModeEnabled(ctx)
+    RiyaState.jarvisModeActive.value = Store.isJarvisModeActive(ctx)
+    RiyaState.currentSelectionId.value = Store.lxrSelectionId(ctx)
     ReplyPolicyScheduler.syncFromStore(ctx)
     LxrEdgeGlowAndPillOverlay.updateLiveOverlays(ctx)
     runCatching { com.example.data.LxrCloudAuthManager.attemptAutoSignIn(ctx) }
@@ -1454,13 +1460,33 @@ fun RiyaHomeScreen(
     }
 
     if (showVoiceModelDialog) {
+      val thinkingOn by RiyaState.thinkingModeEnabled.collectAsState()
+      val jarvisOn by RiyaState.jarvisModeActive.collectAsState()
       LxrVoiceModelPopupDialog(
         activeModelId = liveModelId,
+        thinkingModeEnabled = thinkingOn,
+        jarvisModeEnabled = jarvisOn,
         onSelectModel = { option ->
           com.example.service.LockVaultManager.markHomeOrAppExitTransition()
-          Store.setModel(ctx, option.modelId)
+          Store.setLxRSelection(ctx, option.modelId)
           Toast.makeText(ctx, "Voice model: ${option.title} ✓", Toast.LENGTH_SHORT).show()
           RiyaState.live?.switchModelAndReconnect(option.modelId)
+          showVoiceModelDialog = false
+        },
+        onToggleThinkingMode = { enabled ->
+          val cfg = Store.setLxRSelection(ctx, if (enabled) "gemini-3.8-flash" else Store.model(ctx))
+          Toast.makeText(ctx, "Model: ${cfg.badgeLabel} ✓", Toast.LENGTH_SHORT).show()
+          RiyaState.live?.switchModelAndReconnect(cfg.liveVoiceModelId)
+          showVoiceModelDialog = false
+        },
+        onToggleJarvisMode = { enabled ->
+          val cfg =
+            Store.setLxRSelection(
+              ctx,
+              if (enabled) Store.JARVIS_OPTION_ID else Store.model(ctx),
+            )
+          Toast.makeText(ctx, "${cfg.badgeLabel} ✓", Toast.LENGTH_SHORT).show()
+          RiyaState.live?.switchModelAndReconnect(cfg.liveVoiceModelId)
           showVoiceModelDialog = false
         },
         onDismiss = { showVoiceModelDialog = false },

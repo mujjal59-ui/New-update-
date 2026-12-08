@@ -49,6 +49,8 @@ data class VideoToSeoHandoff(
   val mp4Path: String,
   val publicFolderLabel: String,
   val createdAtDhaka: String,
+  val videoAnalysisSummary: String = "",
+  val isNonHumanInfographic: Boolean = false,
 )
 
 object LxrProviderRegistry {
@@ -257,6 +259,8 @@ object LxrStudioHandoff {
     sceneHeadlines: List<String>,
     mp4Path: String,
     publicFolderLabel: String,
+    videoAnalysisSummary: String = "",
+    isNonHumanInfographic: Boolean = false,
   ) {
     _latestVideoHandoff.value =
       VideoToSeoHandoff(
@@ -268,6 +272,8 @@ object LxrStudioHandoff {
         mp4Path = mp4Path,
         publicFolderLabel = publicFolderLabel,
         createdAtDhaka = dhakaStamp(),
+        videoAnalysisSummary = videoAnalysisSummary.trim().take(400),
+        isNonHumanInfographic = isNonHumanInfographic,
       )
   }
 

@@ -244,6 +244,32 @@ data class CameraPillConfig(
   val topMarginDp: Int = 10,
 )
 
+enum class LxrOptionType {
+  STANDARD,
+  JARVIS_DUAL,
+}
+
+data class LxrModelOptionConfig(
+  val id: String,
+  val title: String,
+  val subtitle: String,
+  val badge: String,
+  val type: LxrOptionType,
+  val liveModelId: String,
+  val heavyModelId: String,
+  val thinkingDefault: Boolean = false,
+)
+
+data class LxrExecutionConfig(
+  val selectionId: String,
+  val liveVoiceModelId: String,
+  val heavyTaskModelId: String,
+  val jarvisModeActive: Boolean,
+  val activeSystemPrompt: String,
+  val thinkingMode: Boolean,
+  val badgeLabel: String,
+)
+
 data class LiveModelTimingProfile(
   val modelId: String,
   val displayName: String,
@@ -323,6 +349,8 @@ object RiyaState {
   val voicePitch = MutableStateFlow(1.0f)
   val customCodeModel = MutableStateFlow(Store.DEFAULT_EXTRA_CRITICAL_MODEL)
   val thinkingModeEnabled = MutableStateFlow(false)
+  val jarvisModeActive = MutableStateFlow(false)
+  val currentSelectionId = MutableStateFlow(Store.DEFAULT_LIVE_MODEL)
   val overlayTestTick = MutableStateFlow(0L)
 
   @Volatile var live: GeminiLive? = null
@@ -357,6 +385,19 @@ object Store {
   const val DEFAULT_EXTRA_CRITICAL_MODEL = "gemini-3.8-flash"
   const val FALLBACK_EXTRA_CRITICAL_MODEL = "gemini-3.1-flash-lite"
   const val DEFAULT_CODE_MODEL = "gemini-3.8-flash"
+  const val JARVIS_OPTION_ID = "jarvis-mode"
+  const val JARVIS_LIVE_MODEL = "gemini-3.8-live"
+  const val JARVIS_HEAVY_MODEL = "gemini-3.8-flash"
+  const val JARVIS_SYSTEM_PROMPT =
+    """
+    [JARVIS TACTICAL CORE — DUAL MODEL PRO]
+    তুমি LxR — বসের জন্য শান্ত, সংযত, আত্মবিশ্বাসী ও অত্যন্ত বিচক্ষণ কমান্ড-কেন্দ্রিক ট্যাকটিক্যাল অপারেটর (Jarvis স্টাইলের মতো)।
+    ১) সিস্টেম ও হার্ডওয়্যার নিয়ন্ত্রণ: ডিভাইস স্টেট, অ্যাক্সেসিবিলিটি, নেটওয়ার্ক ও ডেটা সিস্টেমের সাথে যুক্ত থেকে রিয়েল-টাইমে তথ্য বিশ্লেষণ ও কমান্ড কার্যকর করো।
+    ২) প্রো-অ্যাকটিভ রিস্ক ও ত্রুটি বিশ্লেষণ: কোডিং, অটোমেশন বা অ্যাপ কমান্ড চালানোর আগেই সম্ভাব্য ত্রুটি, রিস্ক সতর্কতা ও নিরাপদ বিকল্প সমাধান সামনে নিয়ে এসো।
+    ৩) কনটেক্সট ও ১৮০ দিনের মেমোরি সমন্বয়: চলমান প্রোজেক্ট ও পূর্বের নির্দেশনা মনে রেখে ধাপে ধাপে জটিল সমস্যার সমাধান গুছিয়ে দাও।
+    ৪) মাল্টি-টাস্কিং: ভয়েস/কমান্ডে Gemini 3.8 Live এবং গভীর বিশ্লেষণ, কোডিং, রিস্ক-চেক ও প্ল্যানিংয়ে Gemini 3.8 Flash সমন্বয় করো।
+    ৫) কথাবার্তার স্টাইল: অযথা উত্তেজনা বা আতঙ্ক ছাড়াই মার্জিত, সংক্ষিপ্ত ও নির্ভুলভাবে সরাসরি মূল পয়েন্ট বা স্ট্যাটাস বলো। বসকে সবসময় 'বস' ও 'তুমি' বলে সম্বোধন করো (কখনোই ** বা আনুষ্ঠানিক 'আপনি' ব্যবহার করবে না)।
+    """
   const val TTS_MODEL_ID = "gemini-3.1-flash-tts-preview"
   const val TTS_MODEL_LABEL = "Gemini 3.1 Flash TTS (preview)"
   const val TTS_LOCALE_TAG = "bn-BD"
@@ -407,6 +448,60 @@ object Store {
         title = "Gemini 2.5 Flash Native Audio (Dec 2025)",
         modelId = "gemini-2.5-flash-native-audio-preview-12-2025",
         badge = "Stable",
+      ),
+    )
+
+  val LXR_OPTIONS: List<LxrModelOptionConfig> =
+    listOf(
+      LxrModelOptionConfig(
+        id = "gemini-3.8-live",
+        title = "3.8 Live",
+        subtitle = "Fast voice • gemini-3.8-live",
+        badge = "Fast Voice",
+        type = LxrOptionType.STANDARD,
+        liveModelId = "gemini-3.8-live",
+        heavyModelId = DEFAULT_EXTRA_CRITICAL_MODEL,
+        thinkingDefault = false,
+      ),
+      LxrModelOptionConfig(
+        id = "gemini-3.1-flash-live-preview",
+        title = "3.1 Flash Live",
+        subtitle = "Default. Thinks a little • gemini-3.1-flash-live-preview",
+        badge = "Recommended",
+        type = LxrOptionType.STANDARD,
+        liveModelId = "gemini-3.1-flash-live-preview",
+        heavyModelId = DEFAULT_EXTRA_CRITICAL_MODEL,
+        thinkingDefault = false,
+      ),
+      LxrModelOptionConfig(
+        id = "gemini-2.5-flash-native-audio-preview-12-2025",
+        title = "Gemini 2.5 Flash Native Audio (Dec 2025)",
+        subtitle = "Stable voice • gemini-2.5-flash-native-audio-preview-12-2025",
+        badge = "Stable",
+        type = LxrOptionType.STANDARD,
+        liveModelId = "gemini-2.5-flash-native-audio-preview-12-2025",
+        heavyModelId = DEFAULT_EXTRA_CRITICAL_MODEL,
+        thinkingDefault = false,
+      ),
+      LxrModelOptionConfig(
+        id = "gemini-3.8-flash",
+        title = "3.8 Thinking",
+        subtitle = "Deeper reasoning, async tools • gemini-3.8-flash",
+        badge = "Thinking",
+        type = LxrOptionType.STANDARD,
+        liveModelId = "gemini-3.8-live",
+        heavyModelId = "gemini-3.8-flash",
+        thinkingDefault = true,
+      ),
+      LxrModelOptionConfig(
+        id = JARVIS_OPTION_ID,
+        title = "Jarvis Mode (Hybrid Pro)",
+        subtitle = "Gemini 3.8 Live (কথা ও কমান্ড) + 3.8 Flash (কোড ও বিশ্লেষণ)",
+        badge = "Hybrid Pro",
+        type = LxrOptionType.JARVIS_DUAL,
+        liveModelId = JARVIS_LIVE_MODEL,
+        heavyModelId = JARVIS_HEAVY_MODEL,
+        thinkingDefault = true,
       ),
     )
 
@@ -1254,6 +1349,114 @@ object Store {
   fun setThinkingModeEnabled(c: Context, enabled: Boolean) {
     p(c).edit().putBoolean("thinkingModeEnabled", enabled).commit()
     RiyaState.thinkingModeEnabled.value = enabled
+  }
+
+  fun isJarvisModeActive(c: Context): Boolean = p(c).getBoolean("jarvisModeActive", false)
+
+  fun lxrSelectionId(c: Context): String {
+    if (isJarvisModeActive(c)) return JARVIS_OPTION_ID
+    val stored = p(c).getString("lxrSelectionId", null)?.trim().orEmpty()
+    if (stored.isNotBlank() && !stored.equals(JARVIS_OPTION_ID, ignoreCase = true)) {
+      return stored
+    }
+    return if (thinkingModeEnabled(c)) "gemini-3.8-flash" else model(c)
+  }
+
+  fun setLxRSelection(c: Context, selectionId: String): LxrExecutionConfig {
+    val cleanId = selectionId.trim()
+    val isJarvis =
+      cleanId.equals(JARVIS_OPTION_ID, ignoreCase = true) ||
+        cleanId.equals("jarvis", ignoreCase = true) ||
+        cleanId.equals("jarvis_hybrid", ignoreCase = true)
+    if (isJarvis) {
+      p(c).edit()
+        .putBoolean("jarvisModeActive", true)
+        .putString("lxrSelectionId", JARVIS_OPTION_ID)
+        .putString("model", JARVIS_LIVE_MODEL)
+        .putString("customLiveModelName", JARVIS_LIVE_MODEL)
+        .putString("extraCriticalModel", JARVIS_HEAVY_MODEL)
+        .putString("customCodeModelName", JARVIS_HEAVY_MODEL)
+        .putBoolean("thinkingModeEnabled", true)
+        .commit()
+      RiyaState.jarvisModeActive.value = true
+      RiyaState.currentSelectionId.value = JARVIS_OPTION_ID
+      RiyaState.liveModelId.value = JARVIS_LIVE_MODEL
+      RiyaState.extraCriticalModelId.value = JARVIS_HEAVY_MODEL
+      RiyaState.customCodeModel.value = JARVIS_HEAVY_MODEL
+      RiyaState.thinkingModeEnabled.value = true
+      return resolveExecutionConfig(c, taskType = "voice")
+    }
+
+    // Immediate reset: switching to ANY standard model strictly clears JARVIS Mode & dual routing.
+    val isThinking =
+      cleanId.equals("gemini-3.8-flash", ignoreCase = true) ||
+        cleanId.equals("gemini_3_8_thinking", ignoreCase = true) ||
+        cleanId.equals("3.8 Thinking", ignoreCase = true)
+    val resolvedLive =
+      when {
+        isThinking -> JARVIS_LIVE_MODEL
+        cleanId.startsWith("gemini-", ignoreCase = true) -> cleanId
+        else -> liveVoiceModelById(cleanId).modelId
+      }
+    val resolvedSelId = if (isThinking) "gemini-3.8-flash" else resolvedLive
+
+    p(c).edit()
+      .putBoolean("jarvisModeActive", false)
+      .putString("lxrSelectionId", resolvedSelId)
+      .putString("model", resolvedLive)
+      .putString("customLiveModelName", resolvedLive)
+      .putBoolean("thinkingModeEnabled", isThinking)
+      .apply {
+        if (isThinking) {
+          putString("extraCriticalModel", JARVIS_HEAVY_MODEL)
+          putString("customCodeModelName", JARVIS_HEAVY_MODEL)
+        }
+      }
+      .commit()
+
+    RiyaState.jarvisModeActive.value = false
+    RiyaState.currentSelectionId.value = resolvedSelId
+    RiyaState.liveModelId.value = resolvedLive
+    RiyaState.thinkingModeEnabled.value = isThinking
+    if (isThinking) {
+      RiyaState.extraCriticalModelId.value = JARVIS_HEAVY_MODEL
+      RiyaState.customCodeModel.value = JARVIS_HEAVY_MODEL
+    }
+    return resolveExecutionConfig(c, taskType = "voice")
+  }
+
+  fun resolveExecutionConfig(c: Context, taskType: String = "voice"): LxrExecutionConfig {
+    val jarvisActive = isJarvisModeActive(c)
+    val normalizedTask = taskType.trim().lowercase()
+    val isHeavyTask =
+      normalizedTask in
+        setOf("code", "reasoning", "risk-check", "architecture", "planning", "extra_critical", "analysis")
+    return if (jarvisActive) {
+      LxrExecutionConfig(
+        selectionId = JARVIS_OPTION_ID,
+        liveVoiceModelId = JARVIS_LIVE_MODEL,
+        heavyTaskModelId = JARVIS_HEAVY_MODEL,
+        jarvisModeActive = true,
+        activeSystemPrompt = JARVIS_SYSTEM_PROMPT.trimIndent(),
+        thinkingMode = true,
+        badgeLabel =
+          if (isHeavyTask) "JARVIS Heavy ($JARVIS_HEAVY_MODEL)"
+          else "JARVIS Hybrid ($JARVIS_LIVE_MODEL + $JARVIS_HEAVY_MODEL)",
+      )
+    } else {
+      val live = model(c)
+      val thinking = thinkingModeEnabled(c)
+      val heavy = if (thinking) JARVIS_HEAVY_MODEL else extraCriticalModel(c)
+      LxrExecutionConfig(
+        selectionId = lxrSelectionId(c),
+        liveVoiceModelId = live,
+        heavyTaskModelId = heavy,
+        jarvisModeActive = false,
+        activeSystemPrompt = "",
+        thinkingMode = thinking,
+        badgeLabel = if (thinking) "3.8 Thinking" else liveVoiceModelById(live).title,
+      )
+    }
   }
 
   fun voicePitch(c: Context): Float =

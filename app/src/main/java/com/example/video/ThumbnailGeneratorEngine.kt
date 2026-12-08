@@ -15,6 +15,8 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
 import android.os.Environment
+import com.example.ai.isAppCheckErrorMessage
+import com.example.ai.verifyAppCheckTokenOnce
 import com.example.service.LxrDownloadStorage
 import com.example.service.LxrStorageCategory
 import com.google.firebase.Firebase
@@ -161,6 +163,7 @@ object ThumbnailGeneratorEngine {
     referencePhotoPath: String = "",
     referencePhotoUri: Uri? = null,
     videoMp4Path: String = "",
+    nonHumanInfographicMode: Boolean = false,
   ): ThumbnailBatchOutcome = withContext(Dispatchers.IO) {
     val effectiveStyle = resolveEffectiveStyle(stylePreset, videoType)
     val hooks = buildDistinctHookHeadlines(topicOrTitle, customHookHeadline)
@@ -177,7 +180,19 @@ object ThumbnailGeneratorEngine {
             succeeded = false,
             concepts = emptyList(),
             usedEngineLabel = engineChoice.labelBn,
-            errorMessageBn = "Firebase AI Logic চালু নেই (google-services.json পাওয়া যায়নি)। সত্যিকারের AI থাম্বনেইলের জন্য Firebase কনফিগার করুন অথবা 'Local Studio Composer' ব্যবহার করুন।",
+            errorMessageBn = "Firebase App Check / AI Logic কনফিগার নেই (google-services.json অনুপস্থিত — এটি YouTube OAuth সমস্যা নয়)। 'লোকাল স্টুডিওতে বানান' ব্যবহার করো।",
+          )
+        }
+        val appCheckDiag = verifyAppCheckTokenOnce(context)
+        if (!appCheckDiag.isValid) {
+          userBitmap?.recycle()
+          return@withContext ThumbnailBatchOutcome(
+            succeeded = false,
+            concepts = emptyList(),
+            usedEngineLabel = engineChoice.labelBn,
+            errorMessageBn = appCheckDiag.userMessageBn.ifBlank {
+              "Firebase App Check টোকেন যাচাই হয়নি (YouTube OAuth সমস্যা নয়)। লোকাল স্টুডিও কম্পোজার ব্যবহার করো।"
+            },
           )
         }
         val config = generationConfig {
@@ -199,6 +214,7 @@ object ThumbnailGeneratorEngine {
             style = effectiveStyle,
             hook = hooks[idx],
             conceptTag = conceptTags[idx],
+            nonHumanInfographicMode = nonHumanInfographicMode,
           )
           val rawAiBmp = withTimeout(55_000L) {
             val resp = if (userBitmap != null) {
@@ -243,19 +259,31 @@ object ThumbnailGeneratorEngine {
         throw c
       } catch (t: Throwable) {
         userBitmap?.recycle()
+        val msg = t.message.orEmpty()
+        val friendly = if (isAppCheckErrorMessage(msg)) {
+          "Firebase App Check ত্রুটি: $msg (YouTube OAuth সমস্যা নয়)। 'লোকাল স্টুডিওতে বানান' চাপুন।"
+        } else {
+          "Firebase AI থাম্বনেইল ব্যর্থ: ${msg.ifBlank { "অজানা ত্রুটি" }}"
+        }
         ThumbnailBatchOutcome(
           succeeded = false,
           concepts = emptyList(),
           usedEngineLabel = engineChoice.labelBn,
-          errorMessageBn = "Firebase AI থাম্বনেইল ব্যর্থ: ${t.message ?: "অজানা ত্রুটি"}",
+          errorMessageBn = friendly,
         )
       }
     }
 
-    // Local Studio Composer (1280x720 high-craft composition from user image, video frame, or 3D scene)
+    // Local Studio Composer (1280x720 high-craft composition from user image, video frame, infographic scene, or 3D scene)
     val conceptTags = listOf("A", "B", "C")
     val concepts = conceptTags.mapIndexed { idx, tag ->
-      val promptDesc = buildThumbnailAiPrompt(topicOrTitle, effectiveStyle, hooks[idx], tag)
+      val promptDesc = buildThumbnailAiPrompt(
+        topicOrTitle = topicOrTitle,
+        style = effectiveStyle,
+        hook = hooks[idx],
+        conceptTag = tag,
+        nonHumanInfographicMode = nonHumanInfographicMode,
+      )
       val composed = composeLocalThumbnail1280x720(
         context = context,
         topicOrTitle = topicOrTitle,
@@ -264,6 +292,7 @@ object ThumbnailGeneratorEngine {
         conceptTag = tag,
         userBitmap = userBitmap,
         activeScene = activeScene,
+        nonHumanInfographicMode = nonHumanInfographicMode,
       )
       val saved = exportThumbnailBitmap(context, composed, slug, tag, exportFormat)
       composed.recycle()
@@ -295,17 +324,22 @@ object ThumbnailGeneratorEngine {
     style: ThumbnailStylePreset,
     hook: String,
     conceptTag: String,
+    nonHumanInfographicMode: Boolean = false,
   ): String {
-    val styleCue = when (style) {
-      ThumbnailStylePreset.ANIMATED_3D -> "Pixar/Blender stylized 3D animated characters, expressive face, rim lighting, vibrant depth"
-      ThumbnailStylePreset.PHOTOREALISTIC_CINEMATIC -> "Ultra-sharp photorealistic DSLR editorial shot, dramatic key light, shallow depth of field"
-      ThumbnailStylePreset.EDUCATIONAL_CLEAN -> "Clean studio contrast backdrop, clear presenter focal point, crisp visual hierarchy"
-      else -> "High-CTR YouTube hero composition, strong subject separation, bold warm-vs-cool contrast"
+    val styleCue = if (nonHumanInfographicMode) {
+      "Animated infographic & motion graphics visual: crisp geometric charts, glowing data bars, vector explainer icons, dark high-contrast grid backdrop, ZERO human faces or portraits"
+    } else {
+      when (style) {
+        ThumbnailStylePreset.ANIMATED_3D -> "Pixar/Blender stylized 3D animated characters, expressive face, rim lighting, vibrant depth"
+        ThumbnailStylePreset.PHOTOREALISTIC_CINEMATIC -> "Ultra-sharp photorealistic DSLR editorial shot, dramatic key light, shallow depth of field"
+        ThumbnailStylePreset.EDUCATIONAL_CLEAN -> "Clean studio contrast backdrop, clear infographic focal point, crisp visual hierarchy"
+        else -> "High-CTR YouTube hero composition, strong subject separation, bold warm-vs-cool contrast"
+      }
     }
     val layoutCue = when (conceptTag) {
-      "A" -> "Hero subject large on right 45%, strong typography negative space on left"
-      "B" -> "Centered dramatic close-up with radial spotlight and split accent backdrop"
-      else -> "Dynamic diagonal motion framing, secondary action detail, clean corner contrast"
+      "A" -> if (nonHumanInfographicMode) "Animated bar/metric card on right 48%, strong typography negative space on left" else "Hero subject large on right 45%, strong typography negative space on left"
+      "B" -> if (nonHumanInfographicMode) "Centered glowing orbital diagram & milestone chart with split accent backdrop" else "Centered dramatic close-up with radial spotlight and split accent backdrop"
+      else -> "Dynamic diagonal motion framing, secondary chart/diagram callout, clean corner contrast"
     }
     return "YouTube 16:9 thumbnail for '$topicOrTitle'. Style: $styleCue. Layout: $layoutCue. Focal text hook: '$hook'. No clutter, no watermarks."
   }
@@ -343,6 +377,7 @@ object ThumbnailGeneratorEngine {
     conceptTag: String,
     userBitmap: Bitmap? = null,
     activeScene: VideoScenePlan? = null,
+    nonHumanInfographicMode: Boolean = false,
   ): Bitmap {
     val bmp = Bitmap.createBitmap(THUMBNAIL_WIDTH, THUMBNAIL_HEIGHT, Bitmap.Config.ARGB_8888)
     val canvas = Canvas(bmp)
@@ -363,7 +398,7 @@ object ThumbnailGeneratorEngine {
     }
     canvas.drawRect(0f, 0f, THUMBNAIL_WIDTH.toFloat(), THUMBNAIL_HEIGHT.toFloat(), bgPaint)
 
-    // 2. Subject visual: either user reference / video frame OR active 3D scene / hero articulated scene
+    // 2. Subject visual: user reference, non-human infographic graphics, OR active 3D scene
     val subjectX = when (conceptTag) {
       "A" -> THUMBNAIL_WIDTH * 0.67f
       "B" -> THUMBNAIL_WIDTH * 0.50f
@@ -392,6 +427,48 @@ object ThumbnailGeneratorEngine {
         Rect(0, top, userBitmap.width, top + targetH)
       }
       canvas.drawBitmap(userBitmap, srcRect, destRect, Paint(Paint.FILTER_BITMAP_FLAG))
+      canvas.restore()
+    } else if (nonHumanInfographicMode) {
+      val graphicKind = when (conceptTag) {
+        "A" -> MotionGraphicKind.ANIMATED_CHART
+        "B" -> MotionGraphicKind.INFOGRAPHIC_STEPS
+        else -> MotionGraphicKind.ANIMATED_MAP_TIMELINE
+      }
+      val infoScene = (activeScene ?: VideoScenePlan(
+        index = 1,
+        title = topicOrTitle,
+        narrationText = hookHeadline,
+        dialogueLine = "",
+        characterName = "",
+        voiceId = "Iapetus",
+        emotionalTone = "Clear",
+        visualPrompt = topicOrTitle,
+        themeKeyword = "infographic",
+        visualSource = VisualSourceKind.IMAGE_TO_VIDEO_MOTION,
+        effectTag = "Infographic Hero",
+        overlayHeadline = topicOrTitle.take(28),
+        durationSec = 4f,
+      )).copy(
+        overlayHeadline = topicOrTitle.take(28),
+        productionMode = VideoProductionMode.MOTION_GRAPHICS,
+        motionStyle = MotionChoreography.MOTION_GRAPHICS,
+        motionGraphicKind = graphicKind,
+        castNames = emptyList(),
+      )
+      canvas.save()
+      if (conceptTag == "A" || conceptTag == "C") {
+        canvas.translate(THUMBNAIL_WIDTH * 0.14f, 0f)
+      }
+      MotionGraphicsRenderer.drawMotionGraphicsLayer(
+        canvas = canvas,
+        scene = infoScene,
+        w = THUMBNAIL_WIDTH.toFloat(),
+        h = THUMBNAIL_HEIGHT.toFloat(),
+        scale = 1.0f,
+        phase = if (conceptTag == "B") 0.65f else if (conceptTag == "C") 0.80f else 0.55f,
+        globalTimeSec = 2.4f,
+        mouthOpen = 0.45f,
+      )
       canvas.restore()
     } else {
       val scene = activeScene ?: VideoScenePlan(

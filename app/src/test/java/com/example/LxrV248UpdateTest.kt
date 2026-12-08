@@ -72,8 +72,8 @@ class LxrV248UpdateTest {
 
   @Test
   fun versionMetadata_upgradedTo248_preservesApplicationIdAndStrictBossTumi() {
-    assertEquals(73, BuildConfig.VERSION_CODE)
-    assertEquals("2.55.0", BuildConfig.VERSION_NAME)
+    assertEquals(74, BuildConfig.VERSION_CODE)
+    assertEquals("2.56.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("THINK -> ANALYZE -> DECIDE -> EXECUTE -> VERIFY -> RESPOND"))
@@ -98,7 +98,7 @@ class LxrV248UpdateTest {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.55.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.56.0").assertIsDisplayed()
   }
 
   @Test

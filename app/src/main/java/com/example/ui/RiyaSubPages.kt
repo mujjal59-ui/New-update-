@@ -641,6 +641,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   var customLiveModel by remember { mutableStateOf(Store.customLiveModelName(ctx)) }
   var customCodeModel by remember { mutableStateOf(Store.customCodeModelName(ctx)) }
   var thinkingMode by remember { mutableStateOf(Store.thinkingModeEnabled(ctx)) }
+  var jarvisMode by remember { mutableStateOf(Store.isJarvisModeActive(ctx)) }
   var extraModel by remember { mutableStateOf(Store.extraCriticalModel(ctx)) }
   var voice by remember { mutableStateOf(Store.voice(ctx)) }
   var ttsCloud by remember { mutableStateOf(Store.ttsCloudEnabled(ctx)) }
@@ -659,6 +660,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   val voicePrefs = remember { RiyaPreferences(ctx) }
   val voiceScope = rememberCoroutineScope()
   val liveModelFlow by RiyaState.liveModelId.collectAsState()
+  val jarvisModeFlow by RiyaState.jarvisModeActive.collectAsState()
   val delaySecState by RiyaState.replyDelaySeconds.collectAsState()
   val limitMaxState by RiyaState.replyLimitMax.collectAsState()
   val dispatchedCount by ReplyPolicyScheduler.dispatchedCount.collectAsState()
@@ -669,8 +671,11 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     val persistedModel = Store.model(ctx)
     model = persistedModel
     extraModel = Store.extraCriticalModel(ctx)
+    jarvisMode = Store.isJarvisModeActive(ctx)
+    thinkingMode = Store.thinkingModeEnabled(ctx)
     RiyaState.liveModelId.value = persistedModel
     RiyaState.extraCriticalModelId.value = extraModel
+    RiyaState.jarvisModeActive.value = jarvisMode
     RiyaState.replyDelaySeconds.value = Store.replyDelaySeconds(ctx)
     RiyaState.replyLimitMax.value = Store.replyLimitMax(ctx)
     selectedReplyDelay = Store.replyDelayOption(ctx)
@@ -681,6 +686,9 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     if (liveModelFlow.isNotBlank() && liveModelFlow != model) {
       model = liveModelFlow
     }
+  }
+  LaunchedEffect(jarvisModeFlow) {
+    jarvisMode = jarvisModeFlow
   }
   LaunchedEffect(delaySecState) {
     selectedReplyDelay = ReplyDelayOption.fromSeconds(delaySecState)
@@ -792,11 +800,15 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     Store.setApiKey(ctx, key)
     val effectiveLive = customLiveModel.trim().ifBlank { model.trim() }.ifBlank { Store.DEFAULT_LIVE_MODEL }
     model = effectiveLive
-    Store.setCustomLiveModelName(ctx, effectiveLive)
-    Store.setCustomCodeModelName(ctx, customCodeModel)
-    Store.setThinkingModeEnabled(ctx, thinkingMode)
-    Store.setModel(ctx, effectiveLive)
-    Store.setExtraCriticalModel(ctx, extraModel)
+    if (jarvisMode) {
+      Store.setLxRSelection(ctx, Store.JARVIS_OPTION_ID)
+    } else {
+      Store.setCustomLiveModelName(ctx, effectiveLive)
+      Store.setCustomCodeModelName(ctx, customCodeModel)
+      Store.setThinkingModeEnabled(ctx, thinkingMode)
+      Store.setModel(ctx, effectiveLive)
+      Store.setExtraCriticalModel(ctx, extraModel)
+    }
     Store.setVoice(ctx, voice)
     Store.setTtsCloudEnabled(ctx, ttsCloud)
     Store.setTtsStyleInstruction(ctx, ttsStyle)
@@ -923,8 +935,17 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           fontSize = 16.sp,
         )
         Text(
-          if (thinkingMode) "3.8 Thinking ON" else "Ready ⚡",
-          color = if (thinkingMode) CYBER_GREEN else Color(0xFFF5B041),
+          when {
+            jarvisMode -> "JARVIS Hybrid ON"
+            thinkingMode -> "3.8 Thinking ON"
+            else -> "Ready ⚡"
+          },
+          color =
+            when {
+              jarvisMode -> Color(0xFFFCD34D)
+              thinkingMode -> CYBER_GREEN
+              else -> Color(0xFFF5B041)
+            },
           fontSize = 11.5.sp,
           fontWeight = FontWeight.SemiBold,
         )
@@ -946,15 +967,15 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               "gemini_3_8_live" -> "3.8 Live"
               else -> "2.5 Native Audio"
             }
-          val active = model.equals(opt.modelId, ignoreCase = true) && !thinkingMode
+          val active = model.equals(opt.modelId, ignoreCase = true) && !thinkingMode && !jarvisMode
           FilterChip(
             selected = active,
             onClick = {
+              jarvisMode = false
               thinkingMode = false
               model = opt.modelId
               customLiveModel = opt.modelId
-              Store.setThinkingModeEnabled(ctx, false)
-              Store.setCustomLiveModelName(ctx, opt.modelId)
+              Store.setLxRSelection(ctx, opt.modelId)
             },
             label = { Text(shortName, fontSize = 11.sp) },
             colors =
@@ -966,16 +987,14 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           )
         }
         FilterChip(
-          selected = thinkingMode,
+          selected = thinkingMode && !jarvisMode,
           onClick = {
-            thinkingMode = !thinkingMode
-            Store.setThinkingModeEnabled(ctx, thinkingMode)
-            if (thinkingMode) {
-              customCodeModel = "gemini-3.8-flash"
-              extraModel = "gemini-3.8-flash"
-              Store.setCustomCodeModelName(ctx, "gemini-3.8-flash")
-              Store.setExtraCriticalModel(ctx, "gemini-3.8-flash")
-            }
+            val next = !(thinkingMode && !jarvisMode)
+            jarvisMode = false
+            thinkingMode = next
+            val cfg = Store.setLxRSelection(ctx, if (next) "gemini-3.8-flash" else model)
+            customCodeModel = cfg.heavyTaskModelId
+            extraModel = cfg.heavyTaskModelId
           },
           modifier = Modifier.testTag("key_38_thinking_chip"),
           label = { Text("3.8 Thinking", fontSize = 11.sp) },
@@ -984,6 +1003,26 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               selectedContainerColor = CYBER_GREEN,
               selectedLabelColor = Color.Black,
               labelColor = Color(0xFFD5DEF5),
+            ),
+        )
+        FilterChip(
+          selected = jarvisMode,
+          onClick = {
+            val cfg = Store.setLxRSelection(ctx, Store.JARVIS_OPTION_ID)
+            jarvisMode = true
+            thinkingMode = true
+            model = cfg.liveVoiceModelId
+            customLiveModel = cfg.liveVoiceModelId
+            customCodeModel = cfg.heavyTaskModelId
+            extraModel = cfg.heavyTaskModelId
+          },
+          modifier = Modifier.testTag("key_jarvis_mode_chip"),
+          label = { Text("JARVIS Mode", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
+          colors =
+            FilterChipDefaults.filterChipColors(
+              selectedContainerColor = CYBER_AMBER,
+              selectedLabelColor = Color.Black,
+              labelColor = Color(0xFFFCD34D),
             ),
         )
       }
@@ -3088,6 +3127,49 @@ fun AboutPage(
             Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = CYBER_CYAN)
             Spacer(Modifier.width(6.dp))
             Text("পরিচিতি পড়ে শোনাও", color = CYBER_CYAN, fontWeight = FontWeight.Bold)
+          }
+        }
+
+        val crashFile = remember { java.io.File(ctx.filesDir, "last_crash.txt") }
+        var crashReportText by remember {
+          mutableStateOf(
+            runCatching {
+              if (crashFile.exists()) crashFile.readText().trim() else ""
+            }.getOrDefault("")
+          )
+        }
+        if (crashReportText.isNotBlank()) {
+          Column(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .testTag("about_last_crash_card")
+                .border(1.dp, Color(0xFFFF6B6B), RoundedCornerShape(16.dp))
+                .background(Color(0xFF210B14), RoundedCornerShape(16.dp))
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              "সর্বশেষ ক্র্যাশ ডায়াগনস্টিক (Recovery Log)",
+              color = Color(0xFFFF8A8A),
+              fontSize = 15.sp,
+              fontWeight = FontWeight.Bold,
+            )
+            Text(
+              crashReportText.take(1200),
+              color = Color(0xFFFEE2E2),
+              fontSize = 11.sp,
+              lineHeight = 15.sp,
+            )
+            OutlinedButton(
+              onClick = {
+                runCatching { crashFile.delete() }
+                crashReportText = ""
+              },
+              modifier = Modifier.heightIn(min = 48.dp).testTag("about_clear_crash_btn"),
+            ) {
+              Text("ক্র্যাশ লগ পরিষ্কার করো", color = Color(0xFFFFB4B4), fontWeight = FontWeight.SemiBold)
+            }
           }
         }
 

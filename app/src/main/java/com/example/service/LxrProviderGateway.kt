@@ -898,7 +898,10 @@ object LxrProviderGateway {
     sleeper: (Long) -> Unit = { ms -> if (ms > 0L) Thread.sleep(ms) },
   ): GatewayCallResult {
     val geminiKey = Store.apiKey(ctx).trim()
-    val preferred = Store.extraCriticalModel(ctx)
+    val execCfg = Store.resolveExecutionConfig(ctx, taskType = "reasoning")
+    val preferred =
+      if (execCfg.jarvisModeActive) execCfg.heavyTaskModelId
+      else Store.extraCriticalModel(ctx)
     val pplxKey = Store.perplexityApiKey(ctx).trim()
     val compatUrl = Store.openAiCompatBaseUrl(ctx).trim()
     val compatKey = Store.openAiCompatApiKey(ctx).trim()
@@ -940,6 +943,9 @@ object LxrProviderGateway {
       )
     val promptBody =
       buildString {
+        if (execCfg.jarvisModeActive && execCfg.activeSystemPrompt.isNotBlank()) {
+          appendLine(execCfg.activeSystemPrompt)
+        }
         appendLine("তুমি LXR--AI-এর এক্সট্রা ক্রিটিক্যাল রিজনিং ও টাস্ক ইঞ্জিন। বসের কঠিন বা জটিল কাজের জন্য পরিষ্কার, সঠিক এবং কার্যকর বাংলা সমাধান ও ধাপ দাও।")
         if (screenContext.isNotBlank()) {
           appendLine("বর্তমান স্ক্রিন/সিস্টেম তথ্য: $screenContext")

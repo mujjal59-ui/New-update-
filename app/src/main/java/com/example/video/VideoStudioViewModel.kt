@@ -745,13 +745,22 @@ class VideoStudioViewModel(application: Application) : AndroidViewModel(applicat
       )
       completed.add(PipelineStage.MP4_EXPORT)
 
+      val videoUnderstanding = VideoUnderstandingAnalyzer.classifyFromPromptAndSettings(
+        prompt = workingProj.prompt,
+        videoType = workingProj.videoType,
+        settings = workingProj.settings,
+        scenes = workingProj.scenes,
+      )
+
       val termuxPath = File(artifacts.workspaceDirPath, "lxr_openmontage_termux.sh")
       val finalProj = workingProj.copy(
         artifacts = artifacts,
         qualityReport = qualityReport,
+        videoUnderstanding = videoUnderstanding,
         termuxScript = if (termuxPath.exists()) termuxPath.readText(Charsets.UTF_8) else "",
         logs = workingProj.logs +
           "[QualityGate] ${qualityReport.verdictBn}" +
+          "[VideoUnderstanding] ${videoUnderstanding.toDisplaySummaryBn()}" +
           "[Export] Saved MP4 (${artifacts.mp4SizeBytes / 1024} KB) + TXT + WAV + SRT + OpenMontage ZIP to ${artifacts.publicDownloadFolderLabel}",
       )
 
@@ -769,6 +778,8 @@ class VideoStudioViewModel(application: Application) : AndroidViewModel(applicat
         sceneHeadlines = finalProj.scenes.map { it.overlayHeadline },
         mp4Path = artifacts.mp4Path,
         publicFolderLabel = artifacts.publicDownloadFolderLabel,
+        videoAnalysisSummary = videoUnderstanding.toDisplaySummaryBn(),
+        isNonHumanInfographic = videoUnderstanding.isNonHumanInfographic,
       )
 
       _uiState.update { st ->
@@ -796,6 +807,7 @@ class VideoStudioViewModel(application: Application) : AndroidViewModel(applicat
 
         st.copy(
           activeProject = finalProj,
+          currentVideoUnderstanding = videoUnderstanding,
           savedProjects = listOf(finalProj) + st.savedProjects.filterNot { it.id == finalProj.id },
           seriesProjects = updatedSeries,
           totalVideosCreatedCount = st.totalVideosCreatedCount + 1,
@@ -1011,6 +1023,13 @@ class VideoStudioViewModel(application: Application) : AndroidViewModel(applicat
   fun sendActiveVideoToSeoStudio(onNavigate: (String) -> Unit) {
     val st = _uiState.value
     val proj = st.activeProject
+    val understanding = proj?.videoUnderstanding ?: VideoUnderstandingAnalyzer.classifyFromPromptAndSettings(
+      prompt = proj?.prompt ?: st.promptInput,
+      videoType = proj?.videoType ?: st.selectedVideoType,
+      settings = proj?.settings ?: st.settings,
+      scenes = proj?.scenes.orEmpty(),
+    )
+    _uiState.update { it.copy(currentVideoUnderstanding = understanding) }
     if (proj != null) {
       LxrStudioHandoff.publishVideoHandoff(
         projectTitle = proj.title,
@@ -1020,6 +1039,8 @@ class VideoStudioViewModel(application: Application) : AndroidViewModel(applicat
         sceneHeadlines = proj.scenes.map { it.overlayHeadline },
         mp4Path = proj.artifacts.mp4Path,
         publicFolderLabel = proj.artifacts.publicDownloadFolderLabel,
+        videoAnalysisSummary = understanding.toDisplaySummaryBn(),
+        isNonHumanInfographic = understanding.isNonHumanInfographic,
       )
     } else {
       val cleanTopic = st.promptInput.trim().ifBlank { "LXR 3D Cartoon Video" }.take(80)
@@ -1031,6 +1052,8 @@ class VideoStudioViewModel(application: Application) : AndroidViewModel(applicat
         sceneHeadlines = emptyList(),
         mp4Path = "",
         publicFolderLabel = "Download/LxR/Videos",
+        videoAnalysisSummary = understanding.toDisplaySummaryBn(),
+        isNonHumanInfographic = understanding.isNonHumanInfographic,
       )
     }
     onNavigate("seo_studio")

@@ -605,7 +605,8 @@ private fun FinalVideoReadySummaryCard(
 ) {
   val proj = state.activeProject
   val ready = state.progress.status == PipelineRunStatus.COMPLETED && proj != null
-  Row(
+  val understanding = proj?.videoUnderstanding ?: state.currentVideoUnderstanding
+  Column(
     modifier = Modifier
       .fillMaxWidth()
       .testTag("final_video_ready_card")
@@ -618,33 +619,43 @@ private fun FinalVideoReadySummaryCard(
       .background(if (ready) Color(0xFF0E2921) else Color(0xFF0E1530))
       .clickable(enabled = proj != null) { vm.setShowPreviewDialog(true) }
       .padding(horizontal = 12.dp, vertical = 8.dp),
-    verticalAlignment = Alignment.CenterVertically,
+    verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
-    Icon(
-      Icons.Filled.CheckCircle,
-      contentDescription = null,
-      tint = if (ready) CYBER_GREEN else Color(0xFF64748B),
-      modifier = Modifier.size(20.dp),
-    )
-    Spacer(Modifier.width(8.dp))
-    Column(modifier = Modifier.weight(1f)) {
-      Text(
-        if (ready) "Final Video Ready ✓" else "Final Video Ready",
-        color = Color.White,
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
+    Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+      Icon(
+        Icons.Filled.CheckCircle,
+        contentDescription = null,
+        tint = if (ready) CYBER_GREEN else Color(0xFF64748B),
+        modifier = Modifier.size(20.dp),
       )
-      Text("Preview • Save • Export", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+      Spacer(Modifier.width(8.dp))
+      Column(modifier = Modifier.weight(1f)) {
+        Text(
+          if (ready) "Final Video Ready ✓" else "Final Video Ready",
+          color = Color.White,
+          fontWeight = FontWeight.Bold,
+          fontSize = 13.sp,
+        )
+        Text("Preview • Save • Export", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+      }
+      OutlinedButton(
+        onClick = {
+          com.example.service.LxrStudioHandoff.requestSeoTab(1)
+          vm.sendActiveVideoToSeoStudio(onNavigate)
+        },
+        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+        modifier = Modifier.height(34.dp).testTag("video_open_thumbnail_studio_btn"),
+      ) {
+        Text("থাম্বনেইল", color = CYBER_CYAN, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+      }
     }
-    OutlinedButton(
-      onClick = {
-        com.example.service.LxrStudioHandoff.requestSeoTab(1)
-        vm.sendActiveVideoToSeoStudio(onNavigate)
-      },
-      contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-      modifier = Modifier.height(34.dp).testTag("video_open_thumbnail_studio_btn"),
-    ) {
-      Text("থাম্বনেইল", color = CYBER_CYAN, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+    if (understanding != null) {
+      Text(
+        text = "শ্রেণি: ${understanding.category.badgeEn} • ${understanding.keyVisualFocusBn}",
+        color = if (understanding.isNonHumanInfographic) CYBER_CYAN else CYBER_AMBER,
+        fontSize = 10.5.sp,
+        modifier = Modifier.testTag("video_classification_badge"),
+      )
     }
   }
 }
