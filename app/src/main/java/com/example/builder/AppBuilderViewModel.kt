@@ -901,8 +901,8 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
         } else if (acc != null && com.example.service.Keep.accessibilityOn(ctx)) {
           acc.executeTermuxCommandViaUi(ctx, cmd)
         } else {
-          val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-          cm.setPrimaryClip(android.content.ClipData.newPlainText("Termux Cmd", cmd))
+          val cm = ctx.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+          cm?.setPrimaryClip(android.content.ClipData.newPlainText("Termux Cmd", cmd))
           TermuxBuildBridge.openTermuxApp(ctx)
           "✓ কমান্ড ক্লিপবোর্ডে কপি করে Termux খোলা হয়েছে (সরাসরি পেস্ট অটোমেশনের জন্য Accessibility চালু করুন)।"
         }

@@ -127,8 +127,9 @@ fun TasksPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           val insight = aiRepo.generateTaskCompletionInsight(title, summary).getOrNull()
           val msg = insight?.completionAnnouncement ?: "হয়েছে, বস — $title (${elapsed}ms)।"
           val mot = insight?.motivationalPrompt ?: "সব সিস্টেম ঠিক আছে।"
-          if (!insight?.suggestedNextTasks.isNullOrEmpty()) {
-            nextSuggestions = insight!!.suggestedNextTasks
+          val suggested = insight?.suggestedNextTasks
+          if (!suggested.isNullOrEmpty()) {
+            nextSuggestions = suggested
           }
           RiyaState.markTaskCompleted(msg, mot)
           RiyaVoiceManager.speakUrgent(ctx, msg)

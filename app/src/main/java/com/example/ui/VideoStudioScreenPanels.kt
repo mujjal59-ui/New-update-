@@ -121,8 +121,10 @@ fun ToolCardScriptPanel(
       if (project != null && project.artifacts.scriptTxtPath.isNotBlank()) {
         IconButton(onClick = {
           val intent = AndroidVideoRendererAndExporter.createShareIntent(ctx, project.artifacts.scriptTxtPath, "text/plain", "Script TXT")
-          if (intent != null) ctx.startActivity(Intent.createChooser(intent, "Script TXT দেখুন/ডাউনলোড"))
-          else Toast.makeText(ctx, "সেভ করা আছে: ${project.artifacts.scriptTxtPath}", Toast.LENGTH_SHORT).show()
+          if (intent != null) {
+            runCatching { ctx.startActivity(Intent.createChooser(intent, "Script TXT দেখুন/ডাউনলোড")) }
+              .onFailure { Toast.makeText(ctx, "সেভ করা আছে: ${project.artifacts.scriptTxtPath}", Toast.LENGTH_SHORT).show() }
+          } else Toast.makeText(ctx, "সেভ করা আছে: ${project.artifacts.scriptTxtPath}", Toast.LENGTH_SHORT).show()
         }) {
           Icon(Icons.Filled.Download, contentDescription = "Download Script", tint = CYBER_GREEN)
         }
@@ -685,7 +687,10 @@ fun ProgressDashboardCard(
         Button(
           onClick = {
             val intent = AndroidVideoRendererAndExporter.createShareIntent(ctx, art.mp4Path, "video/mp4", project.title)
-            if (intent != null) ctx.startActivity(Intent.createChooser(intent, "MP4 শেয়ার / ওপেন করুন"))
+            if (intent != null) {
+              runCatching { ctx.startActivity(Intent.createChooser(intent, "MP4 শেয়ার / ওপেন করুন")) }
+                .onFailure { Toast.makeText(ctx, "সেভ করা ফাইল: ${art.mp4Path}", Toast.LENGTH_SHORT).show() }
+            }
           },
           modifier = Modifier.weight(1f),
           colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
@@ -738,8 +743,10 @@ private fun ArtifactShareChip(label: String, path: String, mime: String) {
   OutlinedButton(
     onClick = {
       val intent = AndroidVideoRendererAndExporter.createShareIntent(ctx, path, mime, label)
-      if (intent != null) ctx.startActivity(Intent.createChooser(intent, label))
-      else Toast.makeText(ctx, "সেভ করা ফাইল: $path", Toast.LENGTH_SHORT).show()
+      if (intent != null) {
+        runCatching { ctx.startActivity(Intent.createChooser(intent, label)) }
+          .onFailure { Toast.makeText(ctx, "সেভ করা ফাইল: $path", Toast.LENGTH_SHORT).show() }
+      } else Toast.makeText(ctx, "সেভ করা ফাইল: $path", Toast.LENGTH_SHORT).show()
     },
   ) {
     Icon(Icons.Filled.Download, contentDescription = label, tint = CYBER_CYAN, modifier = Modifier.size(14.dp))
@@ -843,7 +850,10 @@ fun VideoPreviewPlayerDialog(
         if (mp4File.exists()) {
           TextButton(onClick = {
             val intent = AndroidVideoRendererAndExporter.createShareIntent(ctx, mp4File.absolutePath, "video/mp4", project.title)
-            if (intent != null) ctx.startActivity(Intent.createChooser(intent, "এক্সটার্নাল প্লেয়ারে চালান"))
+            if (intent != null) {
+              runCatching { ctx.startActivity(Intent.createChooser(intent, "এক্সটার্নাল প্লেয়ারে চালান")) }
+                .onFailure { Toast.makeText(ctx, "প্লেয়ার খোলা যায়নি", Toast.LENGTH_SHORT).show() }
+            }
           }) { Text("প্লেয়ারে ওপেন", color = CYBER_GREEN) }
         }
         TextButton(onClick = onDismiss) { Text("বন্ধ করুন", color = CYBER_CYAN) }

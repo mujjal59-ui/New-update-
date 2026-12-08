@@ -828,8 +828,8 @@ object MessageAgent {
         setText(boxAfterSet, "")
         Thread.sleep(100)
       }
-      val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-      cm.setPrimaryClip(ClipData.newPlainText("lxr_ai", cleanMsg))
+      val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+      cm?.setPrimaryClip(ClipData.newPlainText("lxr_ai", cleanMsg))
       acc.readEntireScreenTree()
       bottomEditable(acc, h)?.let {
         it.performAction(AccessibilityNodeInfo.ACTION_FOCUS)

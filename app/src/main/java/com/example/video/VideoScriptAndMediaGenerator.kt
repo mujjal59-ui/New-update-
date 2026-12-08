@@ -945,7 +945,7 @@ object VideoScriptAndMediaGenerator {
         if (!inputDone) {
           val inIdx = codec.dequeueInputBuffer(5000)
           if (inIdx >= 0) {
-            val inBuf = codec.getInputBuffer(inIdx)!!
+            val inBuf = codec.getInputBuffer(inIdx) ?: continue
             val sampleSize = extractor.readSampleData(inBuf, 0)
             if (sampleSize < 0) {
               codec.queueInputBuffer(inIdx, 0, 0, 0, MediaCodec.BUFFER_FLAG_END_OF_STREAM)

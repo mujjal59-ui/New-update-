@@ -611,8 +611,8 @@ fun IdeBuildAndTermuxTab(
         onClick = {
           val slug = state.activeProject?.slug ?: "amar_calculator"
           val cmd = TermuxBuildBridge.firstTimeTermuxSetupCommand(slug)
-          val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-          cm.setPrimaryClip(ClipData.newPlainText("Termux Setup", cmd))
+          val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+          cm?.setPrimaryClip(ClipData.newPlainText("Termux Setup", cmd))
           Toast.makeText(ctx, "Termux সেটআপ ও বিল্ড কমান্ড কপি হয়েছে!", Toast.LENGTH_SHORT).show()
           TermuxBuildBridge.openTermuxApp(ctx)
         },
