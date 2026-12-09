@@ -761,7 +761,19 @@ object LxrSocialAndBrowserAgent {
     text: String = "",
     query: String = "",
     confirmed: Boolean = false,
+    useSharedMedia: Boolean = false,
+    mediaSelector: String = "",
   ): String {
+    if (useSharedMedia) {
+      return LxrUniversalShareManager.dispatchSharedMediaToApp(
+        context = ctx,
+        acc = acc,
+        targetApp = "facebook",
+        caption = text,
+        itemSelector = mediaSelector,
+        confirmed = confirmed,
+      )
+    }
     if (acc == null) return "Facebook অটোমেশনের জন্য Accessibility চালু নেই বস!"
     val fbPkgs = listOf("com.facebook.katana", "com.facebook.lite")
     if (!launchSocialPackage(ctx, acc, fbPkgs, "Facebook")) {
@@ -883,7 +895,19 @@ object LxrSocialAndBrowserAgent {
     text: String = "",
     query: String = "",
     confirmed: Boolean = false,
+    useSharedMedia: Boolean = false,
+    mediaSelector: String = "",
   ): String {
+    if (useSharedMedia) {
+      return LxrUniversalShareManager.dispatchSharedMediaToApp(
+        context = ctx,
+        acc = acc,
+        targetApp = "instagram",
+        caption = text,
+        itemSelector = mediaSelector,
+        confirmed = confirmed,
+      )
+    }
     if (acc == null) return "Instagram অটোমেশনের জন্য Accessibility চালু নেই বস!"
     val igPkgs = listOf("com.instagram.android")
     if (!launchSocialPackage(ctx, acc, igPkgs, "Instagram")) {

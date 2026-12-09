@@ -1131,7 +1131,7 @@ data class SeparationValidationResult(
 )
 
 object LxrAgentSeparationRegistry {
-  const val REGISTRY_VERSION = "2.56.0"
+  const val REGISTRY_VERSION = "2.57.0"
 
   fun generalAgents(): List<SeparatedAgentDescriptor> =
     LxrAgentCode.entries.map { code ->

@@ -248,6 +248,7 @@ class MainActivity : ComponentActivity() {
     // Configure Firebase App Check before Compose UI or AI usage
     configureAppCheck(this, intent)
     handleIncomingOAuthIntent(intent)
+    handleIncomingShareIntent(intent)
 
     RiyaNotificationHelper.ensureChannels(this)
     val appCtx = applicationContext
@@ -350,6 +351,26 @@ class MainActivity : ComponentActivity() {
     super.onNewIntent(intent)
     setIntent(intent)
     handleIncomingOAuthIntent(intent)
+    handleIncomingShareIntent(intent)
+  }
+
+  private fun handleIncomingShareIntent(intent: Intent?) {
+    val action = intent?.action ?: return
+    if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
+    kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
+      runCatching {
+        val items = com.example.service.LxrUniversalShareManager.ingestIntent(applicationContext, intent)
+        if (items.isNotEmpty()) {
+          withContext(Dispatchers.Main) {
+            Toast.makeText(
+              applicationContext,
+              "${items.size}টি শেয়ার করা ফাইল LXR--AI-এ গৃহীত ✓",
+              Toast.LENGTH_SHORT,
+            ).show()
+          }
+        }
+      }
+    }
   }
 
   private fun handleIncomingOAuthIntent(intent: Intent?) {

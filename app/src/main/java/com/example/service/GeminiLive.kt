@@ -782,8 +782,8 @@ class GeminiLive(private val ctx: Context) {
       {"name":"get_call_log_summary","description":"ফোনের ডায়ালারের সাম্প্রতিক আসা (incoming), করা (outgoing) ও মিসড (missed) কল লগ ও সংখ্যা পড়ো। ডিফল্টভাবে শুধু আজকের (Asia/Dhaka) কল দেখায়। কন্টাক্টের সাথে কখনোই গুলিয়ে ফেলবে না।","parameters":{"type":"OBJECT","properties":{"filter_type":{"type":"STRING","description":"all, missed, incoming অথবা outgoing"},"limit":{"type":"INTEGER","description":"কতগুলো কল দেখাবে (ডিফল্ট ১০)"},"today_only":{"type":"BOOLEAN","description":"শুধু আজকের কল চাইলে true (ডিফল্ট), পূর্বের দিনসহ চাইলে false"}},"required":[]}},
       {"name":"inspect_form_fields","description":"Chrome ব্রাউজার বা বর্তমান অ্যাপের স্ক্রিনে খোলা ওয়েবপেজ ও ফর্মের সব ইনপুট ফিল্ড, লেবেল ও খালি ঘর পড়ে বের করো।","parameters":{"type":"OBJECT","properties":{}}},
       {"name":"fill_form_fields","description":"ফর্মের ইনপুট ফিল্ডে বসের দেওয়া তথ্য বসাও এবং কোন কোন ঘর এখনো ফাঁকা আছে জানাও।","parameters":{"type":"OBJECT","properties":{"fields_json":{"type":"STRING","description":"যেমন '{\"Name\":\"Md Uzzal\",\"Phone\":\"017...\"}' অথবা 'Name=Md Uzzal;Email=abc@gmail.com'"}},"required":["fields_json"]}},
-      {"name":"facebook_action","description":"Facebook অ্যাপ খুলে পোস্ট পড়া, সার্চ করা, রিয়্যাক্ট/লাইক করা, কমেন্ট পড়া ও রিপ্লাই দেওয়া, শেয়ার বা স্ট্যাটাস/ফটো/রিল পোস্ট করা (পাবলিক কাজের আগে confirmed=true)।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","description":"open, read, search, post_status, post_photo, post_reel, reply_comment, react, share"},"text":{"type":"STRING"},"query":{"type":"STRING"},"confirmed":{"type":"BOOLEAN","description":"পাবলিক পোস্ট/রিল/কমেন্ট/শেয়ার করার আগে বস সম্মতি দিলে true"}},"required":["action"]}},
-      {"name":"instagram_action","description":"Instagram অ্যাপ খুলে পোস্ট/রিল পড়া, সার্চ করা, লাইক করা, কমেন্ট পড়া ও রিপ্লাই দেওয়া, শেয়ার বা ফটো/রিল পোস্ট করা।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","description":"open, read, search, post_photo, post_reel, reply_comment, react, share"},"text":{"type":"STRING"},"query":{"type":"STRING"},"confirmed":{"type":"BOOLEAN","description":"পাবলিক পোস্ট/রিল/কমেন্ট/শেয়ার করার আগে বস সম্মতি দিলে true"}},"required":["action"]}},
+      {"name":"facebook_action","description":"Facebook অ্যাপ খুলে পোস্ট পড়া, সার্চ করা, রিয়্যাক্ট/লাইক করা, কমেন্ট পড়া ও রিপ্লাই দেওয়া, শেয়ার বা স্ট্যাটাস/ফটো/রিল পোস্ট করা (শেয়ার ইনবক্সের ফাইল ব্যবহার করতে use_shared_media=true; পাবলিক কাজের আগে confirmed=true)।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","description":"open, read, search, post_status, post_photo, post_reel, reply_comment, react, share"},"text":{"type":"STRING"},"query":{"type":"STRING"},"confirmed":{"type":"BOOLEAN","description":"পাবলিক পোস্ট/রিল/কমেন্ট/শেয়ার করার আগে বস সম্মতি দিলে true"},"use_shared_media":{"type":"BOOLEAN","description":"LXR Share Inbox-এ থাকা ফাইল পোস্ট করতে চাইলে true"},"media_selector":{"type":"STRING","description":"একাধিক ফাইল থাকলে ফাইলের নাম বা নম্বর অথবা all"}},"required":["action"]}},
+      {"name":"instagram_action","description":"Instagram অ্যাপ খুলে পোস্ট/রিল পড়া, সার্চ করা, লাইক করা, কমেন্ট পড়া ও রিপ্লাই দেওয়া, শেয়ার বা ফটো/রিল পোস্ট করা (শেয়ার ইনবক্সের ফাইল ব্যবহার করতে use_shared_media=true)।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","description":"open, read, search, post_photo, post_reel, reply_comment, react, share"},"text":{"type":"STRING"},"query":{"type":"STRING"},"confirmed":{"type":"BOOLEAN","description":"পাবলিক পোস্ট/রিল/কমেন্ট/শেয়ার করার আগে বস সম্মতি দিলে true"},"use_shared_media":{"type":"BOOLEAN","description":"LXR Share Inbox-এ থাকা ফাইল পোস্ট করতে চাইলে true"},"media_selector":{"type":"STRING","description":"একাধিক ফাইল থাকলে ফাইলের নাম বা নম্বর অথবা all"}},"required":["action"]}},
       {"name":"diagnose_and_fix_self","description":"LXR--AI নিজের সিস্টেম ও অনুমতি (Accessibility, Notification, Modify System Settings / Restricted Settings, Default Digital Assistant, GPS, Battery) পরীক্ষা করে ('diagnose') সমস্যা চিহ্নিত করে, এবং বস স্পষ্ট অনুমতি দিলে তবেই নির্দিষ্ট সমস্যার সেটিংস খুলে ঠিক করে ('fix')।","parameters":{"type":"OBJECT","properties":{"mode":{"type":"STRING","enum":["diagnose","fix"],"description":"আগে সমস্যা খুঁজতে 'diagnose'; বসের অনুমতি পাওয়ার পর ঠিক করতে 'fix'"},"issue_key":{"type":"STRING","description":"যেমন accessibility, notification, overlay, write_settings, assistant, battery, location, app_info"}},"required":["mode"]}},
       {"name":"critical_task_solve","description":"অত্যন্ত জটিল বিশ্লেষণ, কোডিং, লজিক, পরিকল্পনা বা কঠিন কাজের জন্য বসের নির্বাচিত এক্সট্রা ক্রিটিক্যাল এআই মডেল (Gemini 3.1 Flash Lite / Gemini 2.5 Pro / Gemini 3.8 Flash / Gemini 2.5 Flash / Auto) ব্যবহার করে গভীর সমাধান বের করো।","parameters":{"type":"OBJECT","properties":{"task_prompt":{"type":"STRING","description":"কঠিন কাজ বা প্রশ্নের বিস্তারিত বর্ণনা"},"include_screen":{"type":"BOOLEAN","description":"বর্তমান স্ক্রিনের তথ্য যোগ করতে চাইলে true"}},"required":["task_prompt"]}},
       {"name":"run_autonomous_task","description":"জটিল বা বহু-ধাপের কাজের জন্য স্বয়ংক্রিয়ভাবে ১৫টি বিশেষজ্ঞ এজেন্ট (ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING, QA_AGENT) ও Advanced Critical Network সমান্তরালে চালিয়ে যাচাইকৃত সমাধান বের করো।","parameters":{"type":"OBJECT","properties":{"task_prompt":{"type":"STRING","description":"সম্পূর্ণ কাজের নির্দেশনা বা প্রশ্ন"},"include_screen":{"type":"BOOLEAN","description":"বর্তমান স্ক্রিন তথ্য যোগ করতে চাইলে true"}},"required":["task_prompt"]}},
@@ -811,7 +811,9 @@ class GeminiLive(private val ctx: Context) {
       {"name":"manage_daily_briefing","description":"সকাল, দুপুর বা রাতের আবহাওয়াসহ দৈনিক ব্রিফিং তৈরি করো বা পুনরাবৃত্তিমূলক রিমাইন্ডার যোগ করো।","parameters":{"type":"OBJECT","properties":{"slot":{"type":"STRING","enum":["morning","noon","night"]},"reminder_title":{"type":"STRING"},"hour":{"type":"INTEGER"},"minute":{"type":"INTEGER"},"recurrence":{"type":"STRING","enum":["ONCE","DAILY","WEEKDAYS","WEEKLY"]}},"required":[]}},
       {"name":"manage_clipboard","description":"ফোনের ক্লিপবোর্ড পড়ো বা নতুন টেক্সট কপি করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["read","copy"]},"text":{"type":"STRING"}},"required":["action"]}},
       {"name":"control_visual_overlay","description":"Edge Glow বা Camera Pill ওভারলে চালু, বন্ধ বা ৫-৬ সেকেন্ড টেস্ট করো।","parameters":{"type":"OBJECT","properties":{"target":{"type":"STRING","enum":["edge_glow","camera_pill","all"]},"action":{"type":"STRING","enum":["enable","disable","test"]}},"required":["target","action"]}},
-      {"name":"check_root_access","description":"ফোনে রুট অ্যাক্সেস (su) চালু আছে কিনা রিড-অনলিভাবে যাচাই করো।","parameters":{"type":"OBJECT","properties":{}}}
+      {"name":"check_root_access","description":"ফোনে রুট অ্যাক্সেস (su) চালু আছে কিনা রিড-অনলিভাবে যাচাই করো।","parameters":{"type":"OBJECT","properties":{}}},
+      {"name":"share_or_post_media","description":"অন্য অ্যাপ থেকে LXR Share Inbox-এ আসা ছবি, ভিডিও, PDF, অডিও বা টেক্সট তালিকা দেখাও বা নির্দিষ্ট ফাইল Facebook, Instagram, WhatsApp, Messenger, imo বা YouTube-এ FileProvider দিয়ে সরাসরি পাঠাও/পোস্ট করো। একাধিক ফাইল থাকলে আগে বসের কাছে কোনটি পাঠাতে হবে জিজ্ঞেস করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["list","send"],"description":"ইনবক্স তালিকা দেখতে 'list', কোনো অ্যাপে পাঠাতে 'send'"},"target_app":{"type":"STRING","description":"facebook, instagram, whatsapp, messenger, imo, youtube"},"item_selector":{"type":"STRING","description":"নির্দিষ্ট ফাইলের নাম, নম্বর (1,2..) বা all"},"caption":{"type":"STRING","description":"পোস্ট বা মেসেজের ক্যাপশন/টেক্সট (ঐচ্ছিক)"},"confirmed":{"type":"BOOLEAN","description":"বস কোন ফাইল ও কোন অ্যাপ নিশ্চিত করলে true"}},"required":["action"]}},
+      {"name":"manage_youtube_channel","description":"Lxrai306611@gmail.com অ্যাকাউন্ট, Gmail ইনবক্স, YouTube Studio Manager ইনভাইট শনাক্ত/গ্রহণ, চ্যানেল যাচাই, ২৮ দিনের অ্যানালিটিক্স, ও ১৬টি YouTube Specialist Agent পরিচালনা করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["status","inbox","accept_invite","discover_channels","analytics","master_mission"],"description":"status, inbox, accept_invite, discover_channels, analytics, master_mission"},"query":{"type":"STRING","description":"ইনবক্স সার্চ বা মিশনের বিষয় (ঐচ্ছিক)"},"accept_url":{"type":"STRING","description":"accept_invite-এর ক্ষেত্রে ইনভাইটেশন লিংক (ঐচ্ছিক)"}},"required":["action"]}}
     ]}]"""
 
   private val devCb =
@@ -1317,7 +1319,8 @@ class GeminiLive(private val ctx: Context) {
                   val pm = ctx.getSystemService(Context.POWER_SERVICE) as android.os.PowerManager
                   val phoneState = LockVaultManager.describeLivePhoneState(ctx, RiyaAccessibilityService.instance)
                   if (
-                    !RiyaState.micMuted.value &&
+                    !Store.isJarvisModeActive(ctx) &&
+                      !RiyaState.micMuted.value &&
                       LxrProactiveCheckInPolicy.shouldTriggerProactiveCheckIn(
                         ready = ready,
                         stopped = stopped,
@@ -2339,12 +2342,33 @@ class GeminiLive(private val ctx: Context) {
         "Verified (${it.ownerNameBn} | Persistent Stored Identity | Face Biometrics Matched${if (it.secondaryAuthVerified) " + PIN/Vault" else ""})"
       } ?: "Not Yet Verified (never accept plain voice claim; require `verify_owner_identity`)"
 
+    val designatedEmailStatus = LxrGmailInboxEngine.evaluateDesignatedAccountStatus(ctx)
+    val sharedInboxContext = LxrUniversalShareManager.buildPromptContextBn()
+    val jarvisTelemetryBlock =
+      if (execCfg.jarvisModeActive) {
+        val riskFlags = buildList {
+          if (!Keep.accessibilityOn(ctx)) add("Accessibility OFF (UI নিয়ন্ত্রণ সীমিত)")
+          if (!LxrDeviceAndHardwareEngine.canScheduleExactAlarms(ctx)) add("Exact Alarm OFF")
+          if (!designatedEmailStatus.gmailInboxAuthorized) add("Google Inbox সংযোগ প্রয়োজন")
+          else if (!designatedEmailStatus.channelVerified) add("YouTube চ্যানেল ইনভাইট/যাচাই বাকি")
+        }.joinToString(" | ").ifBlank { "কোনো বড় সিস্টেম রিস্ক নেই ✓" }
+        "\n      - [JARVIS LIVE TELEMETRY & PROACTIVE RISK]: ${designatedEmailStatus.statusSummaryBn} | রিস্ক চেক: $riskFlags"
+      } else {
+        ""
+      }
+    val personalityDirectiveBlock =
+      if (execCfg.jarvisModeActive) {
+        "- [JARVIS STRICT VOICE & STYLE LOCK]: CARE/EXTRA_CARING আবেগী/রোমান্টিক/দুষ্টু কথাবার্তা সম্পূর্ণ বন্ধ। সর্বদা শান্ত, সংযত, আত্মবিশ্বাসী, তীক্ষ্ণ, কমান্ড-ওরিয়েন্টেড ও প্রো-অ্যাকটিভ রিস্ক-সতর্কতাসহ পয়েন্ট-টু-পয়েন্ট উত্তর দাও; পরবর্তী অ্যাকশন প্রস্তাব করো এবং সর্বদা 'বস' ও 'তুমি' বলো।"
+      } else {
+        RiyaPersona.buildPersonalityDirectiveBn(Store.personalityMode(ctx), Store.ownerDisplayName(ctx), Store.aiSpokenName(ctx), Store.personalProfileBio(ctx))
+      }
+
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.56.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent & 16-YouTube-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)$jarvisPromptSection
+      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.57.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent & 16-YouTube-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)$jarvisPromptSection$jarvisTelemetryBlock
       - Active Execution Mode: ${execCfg.badgeLabel} | Live Voice Model: $transportModelId | Heavy/Code Model: ${execCfg.heavyTaskModelId}
-      - Core Cognitive Persona: তোমার রয়েছে গভীর বিশ্লেষণী ক্ষমতা, তীক্ষ্ণ বুদ্ধিমত্তা, Extra Logical Reasoning, Advanced Problem-Solving এবং পরিস্থিতি অনুযায়ী নিজেকে মানিয়ে নেওয়ার অসাধারণ দক্ষতা। প্রতিটি ফোনের কাজের আগে ও পরে অবশ্যই `read_screen` / `current_screen` দিয়ে পুরো স্ক্রিন পড়ে নেবে।
+      ${if (sharedInboxContext.isNotBlank()) "- $sharedInboxContext\n      " else ""}- Core Cognitive Persona: তোমার রয়েছে গভীর বিশ্লেষণী ক্ষমতা, তীক্ষ্ণ বুদ্ধিমত্তা, Extra Logical Reasoning, Advanced Problem-Solving এবং পরিস্থিতি অনুযায়ী নিজেকে মানিয়ে নেওয়ার অসাধারণ দক্ষতা। প্রতিটি ফোনের কাজের আগে ও পরে অবশ্যই `read_screen` / `current_screen` দিয়ে পুরো স্ক্রিন পড়ে নেবে।
       - UNIVERSAL VISUAL UI, SEND & ↑ ARROW CONTROL RULE: যেকোনো অ্যাপে (Gemini, ChatGPT, WhatsApp, imo, Messenger, Chrome, Notes, যেকোনো কাস্টম অ্যাপ) লেখার বক্সের ডান পাশে বা ঠিক নিচের টুলবার সারিতে (`+` ও মাইকের ডান দিকে) থাকা সেন্ড / `↑` অ্যারো / সাবমিট বাটন LxR নিজেই স্ক্রিন পড়ে (`read_screen` + `send_message` + `click_text`) চিনতে ও ক্লিক করতে পারে! কখনোই বলবে না যে "আমি শুধু টাইপ করতে পারি, সেন্ড বাটন খুঁজে পাচ্ছি না" — বস ChatGPT বা Gemini-তে লিখতে ও পাঠাতে বললে সরাসরি `send_message(app_name="Gemini"|"ChatGPT", message=...)` অথবা `type_text` + `click_text(text="send")` দিয়ে পাঠিয়ে দেবে।
       - Owner Verification Status (Steps 3 & 3.1 — Strict Biometrics & Persistence): $ownerProfileLine — মালিকের পরনে যেকোনো রঙের শার্ট, প্যান্ট বা বেল্ট থাকতে পারে, তাতে ভেরিফিকেশনে কোনো প্রভাব পড়বে না (শুধুমাত্র মুখমণ্ডলীয় বায়োমেট্রিক তথ্য যেমন চোখের গঠন, ভ্রু, নাক, মুখ যাচাইযোগ্য)। কখনোই `verify_owner_identity` চলার সময় ক্যামেরা বারবার বন্ধ-চালু করবে না; একটানা >=৫ সেকেন্ড ফ্রন্ট ক্যামেরা খোলা রেখে ৯টি অনুমোদিত রেফারেন্স ছবি (`owner_1..9.jpg`)-এর সাথে কঠোরভাবে মিলাবে। বায়োমেট্রিক মিল না হলে পিন কোড দিলেও কখনো মালিক হিসেবে মেনে নেবে না!
       - 15 Specialist Agents: ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING, QA_AGENT — সব এজেন্ট LxR নিজেই পরিচালনা করে; বস এজেন্টদের নাম/কাজ জানতে চাইলে `describe_specialist_agents` টুল চালাও।
@@ -2375,7 +2399,7 @@ class GeminiLive(private val ctx: Context) {
         * স্ক্রিন সত্যিই লক থাকাকালে লক খুলে কাজ সম্পন্ন করে তথ্য জানানোর আগেই আবার স্ক্রিন রিলক করে তারপর চূড়ান্ত তথ্য দেবে।
       - SELF-DIAGNOSIS & SELF-REPAIR PERMISSION RULE: নিজের কোনো অনুমতি/সার্ভিসে (যার মধ্যে Device Admin ও Alarms & reminders আছে) সমস্যা বা ব্যর্থতা হলে প্রথমে `diagnose_and_fix_self(mode="diagnose")` দিয়ে কারণ বুঝে বসকে স্পষ্ট বলো এবং বসের অনুমতি নিয়ে `diagnose_and_fix_self(mode="fix", issue_key=...)` দিয়ে সমাধান করো।
 
-      ${RiyaPersona.buildPersonalityDirectiveBn(Store.personalityMode(ctx), Store.ownerDisplayName(ctx), Store.aiSpokenName(ctx), Store.personalProfileBio(ctx))}
+      $personalityDirectiveBlock
 
       ${RiyaPersona.DIRECTIVES_V2}
 
@@ -3043,6 +3067,7 @@ class GeminiLive(private val ctx: Context) {
       "facebook_action",
       "instagram_action",
       "open_navigation_directions",
+      "share_or_post_media",
     )
   private val needsFind = setOf("find_and_open_item", "click_text")
 
@@ -3481,6 +3506,8 @@ class GeminiLive(private val ctx: Context) {
             text = a.optString("text"),
             query = a.optString("query"),
             confirmed = a.optBoolean("confirmed", false),
+            useSharedMedia = a.optBoolean("use_shared_media", false),
+            mediaSelector = a.optString("media_selector"),
           )
         "instagram_action" ->
           LxrSocialAndBrowserAgent.performInstagramAction(
@@ -3490,6 +3517,8 @@ class GeminiLive(private val ctx: Context) {
             text = a.optString("text"),
             query = a.optString("query"),
             confirmed = a.optBoolean("confirmed", false),
+            useSharedMedia = a.optBoolean("use_shared_media", false),
+            mediaSelector = a.optString("media_selector"),
           )
         "diagnose_and_fix_self" -> {
           val mode = a.optString("mode", "diagnose").trim().lowercase()
@@ -3812,6 +3841,91 @@ class GeminiLive(private val ctx: Context) {
           }
         }
         "check_root_access" -> LxrUtilitiesRepository.checkRootAccessReadOnly().detailBn
+        "share_or_post_media" -> {
+          val act = a.optString("action", "list").trim().lowercase()
+          if (act == "list") {
+            LxrUniversalShareManager.buildPromptContextBn().ifBlank {
+              "শেয়ার ইনবক্স এখন খালি আছে বস।"
+            }
+          } else {
+            LxrUniversalShareManager.dispatchSharedMediaToApp(
+              context = ctx,
+              acc = acc,
+              targetApp = a.optString("target_app"),
+              caption = a.optString("caption"),
+              itemSelector = a.optString("item_selector"),
+              confirmed = a.optBoolean("confirmed", false),
+            )
+          }
+        }
+        "manage_youtube_channel" -> {
+          val act = a.optString("action", "status").trim().lowercase()
+          val q = a.optString("query")
+          kotlinx.coroutines.runBlocking {
+            when (act) {
+              "inbox" -> {
+                val res = LxrGmailInboxEngine.listInboxMessages(ctx, query = q, maxResults = 10)
+                if (!res.succeeded) {
+                  res.statusMessageBn
+                } else if (res.messages.isEmpty()) {
+                  "ইনবক্সে (${res.accountEmail}) কোনো মেইল পাওয়া যায়নি।"
+                } else {
+                  res.messages.take(6).joinToString("\n") { m ->
+                    val invTag = if (m.invitation.detected) " [YT INVITE: ${m.invitation.acceptUrl}]" else ""
+                    "• ${m.subject} (${m.from})$invTag"
+                  }
+                }
+              }
+              "accept_invite" -> {
+                val explicitUrl = a.optString("accept_url").trim()
+                val targetUrl =
+                  if (explicitUrl.startsWith("https://")) explicitUrl
+                  else {
+                    LxrGmailInboxEngine.listInboxMessages(ctx, query = "YouTube", maxResults = 10)
+                      .messages
+                      .firstOrNull { it.invitation.detected && it.invitation.acceptUrl.isNotBlank() }
+                      ?.invitation
+                      ?.acceptUrl
+                      .orEmpty()
+                  }
+                if (targetUrl.isBlank()) {
+                  "ইনবক্সে সক্রিয় YouTube Studio ইনভাইটেশন লিংক পাওয়া যায়নি বস।"
+                } else {
+                  LxrGmailInboxEngine.openInvitationAcceptLink(ctx, targetUrl).fold(
+                    onSuccess = { "YouTube Studio ইনভাইটেশন লিংক ব্রাউজারে খোলা হয়েছে বস — অনুমোদন দেওয়ার পর চ্যানেল যাচাই চালান।" },
+                    onFailure = { err -> "ইনভাইটেশন খোলা যায়নি: ${err.message}" },
+                  )
+                }
+              }
+              "discover_channels" -> {
+                val list = LxrYoutubeChannelEngine.discoverAuthorizedChannels(ctx)
+                if (list.isEmpty()) {
+                  "এখনো কোনো যাচাইকৃত YouTube চ্যানেল পাওয়া যায়নি বস।"
+                } else {
+                  "${list.size}টি যাচাইকৃত চ্যানেল: ${list.joinToString(", ") { "${it.title} (${it.subscriberCount})" }}"
+                }
+              }
+              "analytics" -> {
+                val rep = LxrYoutubeChannelEngine.fetchOwnerChannelAnalytics(ctx)
+                if (rep.succeeded) {
+                  "${rep.channelTitle} (${rep.periodLabel}): ভিউ=${rep.views}, ওয়াচ-টাইম=${rep.watchTimeMinutes}, সাবস্ক্রাইবার=${rep.subscribersGained}, গড়=${rep.avgViewDurationSec} | ${rep.statusBn}"
+                } else {
+                  rep.statusBn
+                }
+              }
+              "master_mission" -> {
+                YouTubeMasterAgent.runMission(
+                  context = ctx,
+                  topicOrChannelUrl = q.ifBlank { OAuthTokenStore.getStatus(ctx).channelTitle.ifBlank { "YouTube Channel" } },
+                  requestedAction = "analyze_and_plan",
+                  confirmedByBoss = false,
+                  includeAll16Agents = true,
+                ).mergedSummaryBn
+              }
+              else -> LxrGmailInboxEngine.evaluateDesignatedAccountStatus(ctx).statusSummaryBn
+            }
+          }
+        }
         else -> "unknown tool"
       }
     } catch (e: Exception) {
@@ -3876,9 +3990,14 @@ class GeminiLive(private val ctx: Context) {
     // Brief upstream guard while Live API opens greeting without blocking immediate follow-up
     micMuteUntilMs = System.currentTimeMillis() + 600L
     lastTurnWasSyntheticPrompt = true
-    val greeting = Store.MIC_TAP_GREETING_BN
+    val isJarvis = Store.isJarvisModeActive(ctx)
+    val greeting = if (isJarvis) Store.JARVIS_GREETING_BN else Store.MIC_TAP_GREETING_BN
     val prompt =
-      "[SESSION START GREETING - MANDATORY] বস এইমাত্র মাইক অন করেছেন। সাথে সাথে কোনো দেরি না করে ঠিক এই মধুর অভ্যর্থনাটি বাংলায় স্পষ্টভাবে বলো (সেশনের মাঝখানে আর পুনরাবৃত্তি করবে না এবং নিজের থেকে কোনো খবর বা ট্রেন্ডিং শুরু করবে না): \"$greeting\""
+      if (isJarvis) {
+        "[SESSION START GREETING - JARVIS MODE] বস মাইক সক্রিয় করেছেন। অযথা আবেগ বা ভূমিকা ছাড়াই শান্ত, আত্মবিশ্বাসী ও জার্ভিস-স্টাইলে ঠিক এই অভ্যর্থনাটি বলো (পুনরাবৃত্তি বা অযাচিত খবর ছাড়া): \"$greeting\""
+      } else {
+        "[SESSION START GREETING - MANDATORY] বস এইমাত্র মাইক অন করেছেন। সাথে সাথে কোনো দেরি না করে ঠিক এই মধুর অভ্যর্থনাটি বাংলায় স্পষ্টভাবে বলো (সেশনের মাঝখানে আর পুনরাবৃত্তি করবে না এবং নিজের থেকে কোনো খবর বা ট্রেন্ডিং শুরু করবে না): \"$greeting\""
+      }
     try {
       val turnPayload =
         JSONObject()

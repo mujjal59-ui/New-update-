@@ -601,6 +601,7 @@ fun RiyaChatDialog(close: () -> Unit) {
   val liveModelId by RiyaState.liveModelId.collectAsState()
   val thinkingOn by RiyaState.thinkingModeEnabled.collectAsState()
   val jarvisOn by RiyaState.jarvisModeActive.collectAsState()
+  val sharedInboundItems by com.example.service.LxrUniversalShareManager.items.collectAsState()
   var input by remember { mutableStateOf("") }
   var attachedImageBytes by remember { mutableStateOf<ByteArray?>(null) }
   var attachedImageLabel by remember { mutableStateOf<String?>(null) }
@@ -656,8 +657,10 @@ fun RiyaChatDialog(close: () -> Unit) {
             val st = prefs.currentSettings()
             val matches = Store.searchMemory(ctx, q, maxDays = Store.RETENTION_DAYS)
             val recent = Store.recent(ctx, 2200)
+            val shareCtx = com.example.service.LxrUniversalShareManager.buildPromptContextBn()
             val mem =
               buildString {
+                if (shareCtx.isNotBlank()) appendLine(shareCtx)
                 if (matches.isNotBlank()) appendLine(matches)
                 if (recent.isNotBlank()) appendLine(recent)
               }
@@ -822,6 +825,52 @@ fun RiyaChatDialog(close: () -> Unit) {
             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
             color = CYBER_CYAN,
           )
+        }
+        if (sharedInboundItems.isNotEmpty()) {
+          Row(
+            modifier = Modifier
+              .fillMaxWidth()
+              .padding(bottom = 6.dp)
+              .testTag("chat_shared_inbound_banner")
+              .clip(RoundedCornerShape(10.dp))
+              .background(Color(0xFF0A2438))
+              .border(1.dp, CYBER_CYAN.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+              .padding(horizontal = 8.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Text(
+              text = if (sharedInboundItems.size == 1) {
+                "শেয়ার: ${sharedInboundItems.first().displayName}"
+              } else {
+                "${sharedInboundItems.size}টি শেয়ার করা ফাইল প্রস্তুত"
+              },
+              color = CYBER_CYAN,
+              fontSize = 11.sp,
+              fontWeight = FontWeight.SemiBold,
+              modifier = Modifier.weight(1f),
+            )
+            val firstImage = sharedInboundItems.firstOrNull { it.isImage && !it.localFilePath.isNullOrBlank() }
+            if (firstImage != null) {
+              TextButton(
+                onClick = {
+                  val path = firstImage.localFilePath ?: return@TextButton
+                  val bytes = runCatching { java.io.File(path).readBytes() }.getOrNull()
+                  if (bytes != null && bytes.isNotEmpty()) {
+                    attachedImageBytes = bytes
+                    attachedImageLabel = "শেয়ারকৃত ছবি যুক্ত: ${firstImage.displayName}"
+                  }
+                },
+              ) {
+                Text("ছবি দেখো", color = CYBER_GREEN, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+              }
+            }
+            TextButton(
+              onClick = { com.example.service.LxrUniversalShareManager.clearAll(ctx) },
+              modifier = Modifier.testTag("chat_clear_shared_btn"),
+            ) {
+              Text("Clear", color = CYBER_RED, fontSize = 10.5.sp)
+            }
+          }
         }
         attachedImageLabel?.let { lbl ->
           Text(lbl, color = CYBER_GREEN, fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))

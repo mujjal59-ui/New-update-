@@ -3119,7 +3119,7 @@ fun AboutPage(
               RiyaVoiceManager.initialize(ctx)
               RiyaVoiceManager.speakUrgent(
                 ctx,
-                "আমি এল এক্স আর, তোমার এ টু জেড ব্যক্তিগত এআই অপারেটর। আমার নির্মাতা মোঃ উজ্জল হোসেন। অ্যালার্ম, অ্যাপ বিল্ডার, অটো রিপ্লাই, ব্রিফিং, ক্যামেরা ভিশন, হাওলাত ও মেস হিসাব, ভয়েস মড এবং এজ গ্লোসহ সব কাজে আমি প্রস্তুত বস!",
+                "আমি এল এক্স আর, তোমার এ টু জেড ব্যক্তিগত এআই অপারেটর। আমার নির্মাতা মোঃ উজ্জল হোসেন। অ্যালার্ম, অ্যাপ বিল্ডার, অটো রিপ্লাই, ব্রিফিং, ক্যামেরা ভিশন, শেয়ার ইনবক্স, ইউটিউব চ্যানেল ও জার্ভিস মোডসহ সব কাজে আমি প্রস্তুত বস!",
               )
             },
             modifier = Modifier.height(48.dp).testTag("about_read_aloud_btn"),
@@ -3210,86 +3210,27 @@ fun AboutPage(
               "Edge glow & Camera Pill" to "60fps hardware-accelerated Rainbow or 8 solid glow colours around screen edges plus animated equalizer camera pill with cute blinking eyes (Menu > Edge Glow & Camera Pill).",
               "Extra Logic (15 Agents & 51 APIs)" to "Multi-agent autonomous task runner + 51-category Public API registry + GitHub & OSINT tools.",
               "Loan tracker (হাওলাতের হিসাব)" to "Tracks whom you lent or borrowed money from, partial payments, due dates and one-tap WhatsApp reminders (Menu > Loan Tracker).",
-              "LxR YouTube Channel & SEO" to "Public channel URL/RSS analytics, 100-point YouTube SEO packages, Google OAuth 2.0 PKCE channel analytics, draft plans, confirmation-gated uploads & 24h monitor.",
-              "Mess Bazar (মেসের বাজারের হিসাব)" to "Shared mess grocery ledger: add expenses by voice or UI, auto-compute who pays whom, share or close period (Menu > Mess Bazar).",
-              "Moods & Personality modes" to "Switch live between Care mode, Extra caring partner, Boss mode (FRIDAY-style) or Friend mode keeping conversation memory intact.",
-              "Phone & System settings" to "Controls brightness, volume, Wi-Fi, Bluetooth, DND, flashlight and reads hardware specs only on your command.",
-              "Profile & Wake by voice" to "Customize your name, AI name, personal bio (up to 3000 chars), Sleep LxR / Hey LxR wake trainer (5 voice samples).",
-              "Root tools" to "On a rooted phone runs read-only privilege checks safely when explicitly requested.",
-              "Safety filter" to "Auto-reply never answers OTP, verification PIN, or suspicious link messages — pauses that chat safely for 24 hours.",
-              "Thumbnail Studio (1280×720 A/B/C)" to "Creates 3 YouTube-compliant 16:9 thumbnails (<=2MB JPEG/PNG) via Firebase AI Logic or Local Studio Composer with Bengali hook headlines.",
-              "Video Studio (Cinema / 2D-3D)" to "Creates 16:9 cinema, 9:16 shorts, episodic 3D cartoons & motion graphics with 22 camera moves, real stock media & clean cinema subtitles.",
-              "Voice pack & Pitch" to "Choose from 11 Gemini voices (Aoede, Leda, Achernar, Sulafat, Kore, Zephyr, Callirrhoe, Despina, Iapetus, Orus, Charon), voice speed and 0.65x–1.45x pitch.",
-            )
-          aToZItems.forEach { (heading, desc) ->
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-              Text(heading, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-              Text(desc, color = Color(0xFFB7C4E0), fontSize = 12.sp, lineHeight = 17.sp)
-            }
-          }
-        }
-
-        // Dynamic Sections A–H from Central LxrCapabilityRegistry
-        val groupedCapabilities = remember { com.example.data.LxrCapabilityRegistry.groupedSections(ctx) }
-        Column(
-          modifier =
-            Modifier
-              .fillMaxWidth()
-              .testTag("about_dynamic_sections_card")
-              .lxrAnimatedGlowBorder(
-                cornerRadiusDp = 16.dp,
-                colors = listOf(CYBER_GREEN, CYBER_CYAN, CYBER_PURPLE),
-                strokeWidthDp = 1.4.dp,
+                "LxR YouTube Channel & Inbox" to "1-tap Google Connect, Lxrai306611@gmail.com Gmail Inbox & YouTube Studio invitation acceptance, 16 YouTube Agents, analytics, draft plans, confirmation-gated uploads & 24h monitor.",
+                "Mess Bazar (মেসের বাজারের হিসাব)" to "Shared mess grocery ledger: add expenses by voice or UI, auto-compute who pays whom, share or close period (Menu > Mess Bazar).",
+                "Moods & JARVIS Mode" to "Switch between Care, Extra Caring, Boss, Friend or tactical JARVIS Mode (Gemini 3.8 Live + Flash) with proactive risk analysis and persistent memory.",
+                "Phone & System settings" to "Controls brightness, volume, Wi-Fi, Bluetooth, DND, flashlight and reads hardware specs only on your command.",
+                "Profile & Wake by voice" to "Customize your name, AI name, personal bio (up to 3000 chars), Sleep LxR / Hey LxR wake trainer (5 voice samples).",
+                "Root tools" to "On a rooted phone runs read-only privilege checks safely when explicitly requested.",
+                "Safety filter" to "Auto-reply never answers OTP, verification PIN, or suspicious link messages — pauses that chat safely for 24 hours.",
+                "Thumbnail Studio (1280×720 A/B/C)" to "Creates 3 YouTube-compliant 16:9 thumbnails (<=2MB JPEG/PNG) via Firebase AI Logic or Local Studio Composer with Bengali hook headlines.",
+                "Universal Share Inbox & Dispatch" to "Receive photos, videos, PDFs, audio or links directly from Android Share Sheet and send or post selected files to Facebook, Instagram, WhatsApp, Messenger or imo on your command.",
+                "Video Studio (Cinema / 2D-3D)" to "Creates 16:9 cinema, 9:16 shorts, episodic 3D cartoons & motion graphics with 22 camera moves, real stock media & clean cinema subtitles.",
+                "Voice pack & Pitch" to "Choose from 11 Gemini voices (Aoede, Leda, Achernar, Sulafat, Kore, Zephyr, Callirrhoe, Despina, Iapetus, Orus, Charon), voice speed and 0.65x–1.45x pitch.",
               )
-              .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
-              .padding(14.dp),
-          verticalArrangement = Arrangement.spacedBy(10.dp),
-        ) {
-          Text(
-            "Dynamic System Matrix (Sections A–H)",
-            color = Color(0xFF34D399),
-            fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
-          )
-          com.example.data.AboutSectionGroup.entries.forEach { sec ->
-            val itemsInSec = groupedCapabilities[sec].orEmpty()
-            Column(
-              modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF0B1F3A))
-                .padding(10.dp),
-              verticalArrangement = Arrangement.spacedBy(4.dp),
-            ) {
-              Text(
-                "${sec.code}. ${sec.titleEn} • ${sec.titleBn}",
-                color = CYBER_CYAN,
-                fontWeight = FontWeight.Bold,
-                fontSize = 12.5.sp,
-              )
-              itemsInSec.forEach { item ->
-                Text(
-                  "• [${item.availability.badgeBn} | ${item.lifecycle.labelEn}] ${item.titleBn}",
-                  color = Color.White,
-                  fontSize = 11.5.sp,
-                  fontWeight = FontWeight.SemiBold,
-                )
-                Text(
-                  "স্থান: ${item.appLocation} | অনুমতি: ${item.requiredPermission}${if (item.confirmationRequired) " | সম্মতি আবশ্যক" else ""}",
-                  color = Color(0xFF94A3B8),
-                  fontSize = 10.sp,
-                )
-                Text(
-                  "সীমাবদ্ধতা: ${item.limitationsBn}",
-                  color = Color(0xFFFBBF24),
-                  fontSize = 10.sp,
-                )
+            aToZItems.forEach { (heading, desc) ->
+              Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(heading, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(desc, color = Color(0xFFB7C4E0), fontSize = 12.sp, lineHeight = 17.sp)
               }
             }
           }
         }
       }
-    }
 
     IconButton(
       onClick = back,

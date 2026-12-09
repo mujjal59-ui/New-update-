@@ -156,9 +156,11 @@ class RiyaAiRepository {
       throw IllegalStateException("FirebaseApp সক্রিয় নেই।")
     }
 
-    val activeMode = context?.let { Store.personalityMode(it) }
+    val execCfg = context?.let { Store.resolveExecutionConfig(it, taskType = "reasoning") }
+    val jarvisActive = execCfg?.jarvisModeActive == true
+    val activeMode = if (!jarvisActive) context?.let { Store.personalityMode(it) } else null
     val personalityDirective =
-      if (context != null && activeMode != null) {
+      if (!jarvisActive && context != null && activeMode != null) {
         RiyaPersona.buildPersonalityDirectiveBn(
           mode = activeMode,
           ownerDisplayName = Store.ownerDisplayName(context),
@@ -169,32 +171,25 @@ class RiyaAiRepository {
         ""
       }
 
-    val execCfg = context?.let { Store.resolveExecutionConfig(it, taskType = "reasoning") }
     val sysInstruction =
-      if (execCfg?.jarvisModeActive == true && execCfg.activeSystemPrompt.isNotBlank()) {
+      if (jarvisActive && execCfg?.activeSystemPrompt?.isNotBlank() == true) {
         "$SYSTEM_INSTRUCTION\n${execCfg.activeSystemPrompt}"
       } else {
         SYSTEM_INSTRUCTION
       }
-    val enrichedPrompt = buildString {
-      if (execCfg?.jarvisModeActive == true && execCfg.activeSystemPrompt.isNotBlank()) {
-        appendLine(execCfg.activeSystemPrompt)
-      }
-      if (personalityDirective.isNotBlank()) appendLine(personalityDirective)
-      if (activeMode != null) {
-        appendLine("[MANDATORY ACTIVE PERSONALITY]: তুমি এখন '${activeMode.titleEn} (${activeMode.titleBn})' মোডে কথা বলছো — পুরো উত্তর এই ব্যক্তিত্বেই দাও।")
-      }
-      appendLine("বসের নির্দেশ: $userPrompt")
-      appendLine("অ্যাক্সেসিবিলিটি স্ট্যাটাস: ${if (accessibilityActive) "চালু আছে" else "বন্ধ আছে (বসকে চালু করতে বলো)"}")
-      if (screenSummary.isNotBlank()) {
-        appendLine("বর্তমান স্ক্রিনে যা দেখা যাচ্ছে: $screenSummary")
-      }
-      if (memoryContext.isNotBlank()) {
-        appendLine("গত ১৮০ দিনের স্মৃতি ও প্রাসঙ্গিক তথ্য:")
-        appendLine(memoryContext.take(4000))
-      }
-      appendLine("গভীর বুদ্ধিমত্তা ও স্নেহ-সম্মানের সাথে স্পষ্ট, প্রাকৃতিক 'তুমি' ও 'বস' সম্বোধনে বাংলায় উত্তর দাও (কোনো ** ছাড়া)।")
-    }
+    val sharedContext = com.example.service.LxrUniversalShareManager.buildPromptContextBn()
+    val enrichedPrompt =
+      buildChatPromptText(
+        userPrompt = userPrompt,
+        screenSummary = screenSummary,
+        accessibilityActive = accessibilityActive,
+        memoryContext = memoryContext,
+        sharedInboxContext = sharedContext,
+        jarvisActive = jarvisActive,
+        jarvisSystemPrompt = execCfg?.activeSystemPrompt.orEmpty(),
+        personalityDirective = personalityDirective,
+        activeModeLabel = activeMode?.let { "${it.titleEn} (${it.titleBn})" }.orEmpty(),
+      )
 
     val modelChain = resolveActiveModelChain(context, preferFastLowNet)
     var lastError: Exception? = null
@@ -239,9 +234,11 @@ class RiyaAiRepository {
     val bmp =
       BitmapFactory.decodeByteArray(imageBytes, 0, imageBytes.size)
         ?: throw IllegalArgumentException("ছবিটি পড়া যায়নি বস।")
-    val activeMode = context?.let { Store.personalityMode(it) }
+    val execCfg = context?.let { Store.resolveExecutionConfig(it, taskType = "reasoning") }
+    val jarvisActive = execCfg?.jarvisModeActive == true
+    val activeMode = if (!jarvisActive) context?.let { Store.personalityMode(it) } else null
     val personalityDirective =
-      if (context != null && activeMode != null) {
+      if (!jarvisActive && context != null && activeMode != null) {
         RiyaPersona.buildPersonalityDirectiveBn(
           mode = activeMode,
           ownerDisplayName = Store.ownerDisplayName(context),
@@ -251,23 +248,28 @@ class RiyaAiRepository {
       } else {
         ""
       }
-    val execCfg = context?.let { Store.resolveExecutionConfig(it, taskType = "reasoning") }
     val sysInstruction =
-      if (execCfg?.jarvisModeActive == true && execCfg.activeSystemPrompt.isNotBlank()) {
+      if (jarvisActive && execCfg?.activeSystemPrompt?.isNotBlank() == true) {
         "$SYSTEM_INSTRUCTION\n${execCfg.activeSystemPrompt}"
       } else {
         SYSTEM_INSTRUCTION
       }
+    val sharedContext = com.example.service.LxrUniversalShareManager.buildPromptContextBn()
     val promptText = buildString {
-      if (execCfg?.jarvisModeActive == true && execCfg.activeSystemPrompt.isNotBlank()) {
+      if (jarvisActive && execCfg?.activeSystemPrompt?.isNotBlank() == true) {
         appendLine(execCfg.activeSystemPrompt)
       }
-      if (personalityDirective.isNotBlank()) appendLine(personalityDirective)
+      if (!jarvisActive && personalityDirective.isNotBlank()) appendLine(personalityDirective)
       appendLine("বস একটি ছবি পাঠিয়ে জিজ্ঞেস করেছেন: $userPrompt")
       appendLine("অ্যাক্সেসিবিলিটি স্ট্যাটাস: ${if (accessibilityActive) "চালু" else "বন্ধ"}")
+      if (sharedContext.isNotBlank()) appendLine(sharedContext)
       if (screenSummary.isNotBlank()) appendLine("স্ক্রিন তথ্য: $screenSummary")
       if (memoryContext.isNotBlank()) appendLine("স্মৃতি: ${memoryContext.take(1500)}")
-      appendLine("ছবিটি মনোযোগ দিয়ে দেখে কেবল সত্য ও স্পষ্ট বাংলায় উত্তর দাও (কোনো ** ছাড়া)।")
+      if (jarvisActive) {
+        appendLine("JARVIS প্রোটোকল: শান্ত, সংযত ও নির্ভুলভাবে ছবিটির প্রকৃত বিশ্লেষণ, সম্ভাব্য রিস্ক/সতর্কতা ও পরবর্তী পদক্ষেপ 'বস' ও 'তুমি' সম্বোধনে বাংলায় দাও (কোনো ** বা রোমান্টিক/নাটকীয় কথা ছাড়া)।")
+      } else {
+        appendLine("ছবিটি মনোযোগ দিয়ে দেখে কেবল সত্য ও স্পষ্ট বাংলায় উত্তর দাও (কোনো ** ছাড়া)।")
+      }
     }
     val multimodalContent = content {
       image(bmp)
@@ -380,6 +382,45 @@ class RiyaAiRepository {
     } catch (e: Exception) {
       Log.e(TAG, "Task completion insight generation failed", e)
       Result.failure(e)
+    }
+  }
+
+  internal fun buildChatPromptText(
+    userPrompt: String,
+    screenSummary: String,
+    accessibilityActive: Boolean,
+    memoryContext: String,
+    sharedInboxContext: String,
+    jarvisActive: Boolean,
+    jarvisSystemPrompt: String,
+    personalityDirective: String,
+    activeModeLabel: String,
+  ): String = buildString {
+    if (jarvisActive && jarvisSystemPrompt.isNotBlank()) {
+      appendLine(jarvisSystemPrompt)
+    }
+    if (!jarvisActive && personalityDirective.isNotBlank()) {
+      appendLine(personalityDirective)
+    }
+    if (!jarvisActive && activeModeLabel.isNotBlank()) {
+      appendLine("[MANDATORY ACTIVE PERSONALITY]: তুমি এখন '$activeModeLabel' মোডে কথা বলছো — পুরো উত্তর এই ব্যক্তিত্বেই দাও।")
+    }
+    appendLine("বসের নির্দেশ: $userPrompt")
+    appendLine("অ্যাক্সেসিবিলিটি স্ট্যাটাস: ${if (accessibilityActive) "চালু আছে" else "বন্ধ আছে (বসকে চালু করতে বলো)"}")
+    if (sharedInboxContext.isNotBlank()) {
+      appendLine(sharedInboxContext)
+    }
+    if (screenSummary.isNotBlank()) {
+      appendLine("বর্তমান স্ক্রিনে যা দেখা যাচ্ছে: $screenSummary")
+    }
+    if (memoryContext.isNotBlank()) {
+      appendLine("গত ১৮০ দিনের স্মৃতি ও প্রাসঙ্গিক তথ্য:")
+      appendLine(memoryContext.take(4000))
+    }
+    if (jarvisActive) {
+      appendLine("JARVIS প্রোটোকল: কোনো আবেগী/রোমান্টিক ভণিতা ছাড়াই শান্ত, আত্মবিশ্বাসী, প্রো-অ্যাকটিভ রিস্ক সতর্কতাসহ সংক্ষিপ্ত ও নির্ভুলভাবে 'বস' ও 'তুমি' সম্বোধনে উত্তর দাও এবং প্রয়োজনে পরবর্তী কার্যকর ধাপ প্রস্তাব করো (কোনো ** ছাড়া)।")
+    } else {
+      appendLine("গভীর বুদ্ধিমত্তা ও স্নেহ-সম্মানের সাথে স্পষ্ট, প্রাকৃতিক 'তুমি' ও 'বস' সম্বোধনে বাংলায় উত্তর দাও (কোনো ** ছাড়া)।")
     }
   }
 }

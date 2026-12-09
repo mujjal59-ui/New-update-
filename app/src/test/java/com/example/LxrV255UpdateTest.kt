@@ -68,8 +68,8 @@ class LxrV255UpdateTest {
 
   @Test
   fun version255_andModernGeminiModelChain_and4PersonalityModes() {
-    assertEquals(74, BuildConfig.VERSION_CODE)
-    assertEquals("2.56.0", BuildConfig.VERSION_NAME)
+    assertEquals(75, BuildConfig.VERSION_CODE)
+    assertEquals("2.57.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertTrue(RiyaPersona.TEXT.contains("v2.55.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.55.0"))
@@ -284,8 +284,8 @@ class LxrV255UpdateTest {
         AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
       }
     }
-    composeTestRule.onNodeWithText("Version\n2.56.0").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("about_dynamic_sections_card").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.57.0").assertIsDisplayed()
+    assertEquals(0, composeTestRule.onAllNodesWithTag("about_dynamic_sections_card").fetchSemanticsNodes().size)
   }
 
   @Test
@@ -310,7 +310,7 @@ class LxrV255UpdateTest {
         }
       }
     }
-    composeTestRule.onNodeWithTag("yt_oauth_connect_btn").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("yt_google_connect_btn").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("yt_run_16_agents_btn").performScrollTo().assertIsDisplayed()
   }
 }

@@ -78,8 +78,8 @@ class LxrV254UpdateTest {
 
   @Test
   fun version254_preservesV247AndV253Capabilities_andUpdatesAboutPage() {
-    assertEquals(74, BuildConfig.VERSION_CODE)
-    assertEquals("2.56.0", BuildConfig.VERSION_NAME)
+    assertEquals(75, BuildConfig.VERSION_CODE)
+    assertEquals("2.57.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertTrue(RiyaPersona.TEXT.contains("v2.54.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.54.0"))
@@ -90,10 +90,10 @@ class LxrV254UpdateTest {
         AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
       }
     }
-    composeTestRule.onNodeWithText("Version\n2.56.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.57.0").assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_a_to_z_card").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("Thumbnail Studio (1280×720 A/B/C)").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("LxR YouTube Channel & SEO").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("LxR YouTube Channel & Inbox").performScrollTo().assertIsDisplayed()
   }
 
   @Test

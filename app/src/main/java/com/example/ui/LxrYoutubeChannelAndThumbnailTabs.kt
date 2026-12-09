@@ -1,10 +1,14 @@
 package com.example.ui
 
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -26,17 +30,29 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Comment
+import androidx.compose.material.icons.automirrored.filled.Forward
+import androidx.compose.material.icons.automirrored.filled.Reply
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.Analytics
+import androidx.compose.material.icons.filled.Archive
+import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Hub
 import androidx.compose.material.icons.filled.Image
+import androidx.compose.material.icons.filled.Inbox
+import androidx.compose.material.icons.filled.MarkEmailRead
+import androidx.compose.material.icons.filled.MarkEmailUnread
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -50,6 +66,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -74,17 +91,23 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.data.Store
+import androidx.core.content.FileProvider
+import com.example.BuildConfig
 import com.example.service.AgentTaskStatus
 import com.example.service.ChannelAccessMode
 import com.example.service.ChannelMonitorConfig
-import com.example.service.DiscoveredYoutubeChannel
+import com.example.service.GmailMessageDetail
+import com.example.service.GmailMessageSummary
+import com.example.service.GoogleAccessLaunchOutcome
+import com.example.service.LxrGmailInboxEngine
 import com.example.service.LxrYoutubeChannelEngine
 import com.example.service.MasterAgentMissionReport
 import com.example.service.MonitorMode
@@ -105,6 +128,13 @@ import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+private tailrec fun Context.findHostActivity(): Activity? =
+  when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findHostActivity()
+    else -> null
+  }
 
 internal fun decodeSampledThumbnail(filePath: String, maxDim: Int = 640): android.graphics.Bitmap? =
   runCatching {
@@ -418,13 +448,16 @@ fun YoutubeChannelManagerTabContent(
   handoff: VideoToSeoHandoff?,
 ) {
   val ctx = LocalContext.current
+  val clipboard = LocalClipboardManager.current
   val scope = rememberCoroutineScope()
 
+  var activeSubTab by remember { mutableIntStateOf(0) } // 0 = Studio, 1 = Inbox (Gmail)
   var channelUrlInput by remember { mutableStateOf("") }
   var publicAnalysis by remember { mutableStateOf<PublicChannelAnalysisResult?>(null) }
   var oauthStatus by remember { mutableStateOf(OAuthTokenStore.getStatus(ctx)) }
   var discoveredChannels by remember { mutableStateOf(OAuthTokenStore.getDiscoveredChannels(ctx)) }
   var cloudAuth by remember { mutableStateOf(com.example.data.LxrCloudAuthManager.currentAuthSnapshot(ctx)) }
+  var designatedStatus by remember { mutableStateOf(LxrGmailInboxEngine.evaluateDesignatedAccountStatus(ctx)) }
   var analyticsReport by remember { mutableStateOf<OwnerAnalyticsReport?>(null) }
   var draftPlan by remember { mutableStateOf<NextVideoPlanDraft?>(null) }
   var masterReport by remember { mutableStateOf<MasterAgentMissionReport?>(null) }
@@ -433,12 +466,101 @@ fun YoutubeChannelManagerTabContent(
   var actionStatusMsg by remember { mutableStateOf("") }
   var loading by remember { mutableStateOf(false) }
 
+  // Gmail Inbox states
+  var inboxQuery by remember { mutableStateOf("") }
+  var inboxMessages by remember { mutableStateOf<List<GmailMessageSummary>>(emptyList()) }
+  var inboxStatusMsg by remember { mutableStateOf("") }
+  var selectedEmailDetail by remember { mutableStateOf<GmailMessageDetail?>(null) }
+  var composeMode by remember { mutableStateOf<String?>(null) } // "reply" | "forward"
+  var composeToEmail by remember { mutableStateOf("") }
+  var composeBodyText by remember { mutableStateOf("") }
+
   // Upload & Comment Reply confirmation states
   var uploadTitle by remember { mutableStateOf(handoff?.projectTitle ?: "") }
   var uploadPrivacy by remember { mutableStateOf("private") }
   var replyCommentId by remember { mutableStateOf("") }
   var replyText by remember { mutableStateOf("") }
   var pendingConfirmAction by remember { mutableStateOf<String?>(null) }
+
+  fun refreshLocalAuthAndDesignatedState() {
+    oauthStatus = OAuthTokenStore.getStatus(ctx)
+    discoveredChannels = OAuthTokenStore.getDiscoveredChannels(ctx)
+    cloudAuth = com.example.data.LxrCloudAuthManager.currentAuthSnapshot(ctx)
+    designatedStatus = LxrGmailInboxEngine.evaluateDesignatedAccountStatus(ctx)
+  }
+
+  suspend fun loadRealInbox(query: String = inboxQuery) {
+    loading = true
+    val res = LxrGmailInboxEngine.listInboxMessages(ctx, query = query)
+    loading = false
+    inboxMessages = res.messages
+    inboxStatusMsg = res.statusMessageBn
+    refreshLocalAuthAndDesignatedState()
+  }
+
+  val authConsentLauncher = rememberLauncherForActivityResult(
+    contract = ActivityResultContracts.StartIntentSenderForResult(),
+  ) { result ->
+    val act = ctx.findHostActivity()
+    if (act == null) {
+      actionStatusMsg = "Google অনুমতির ফলাফল পড়তে সক্রিয় স্ক্রিন পাওয়া যায়নি।"
+      return@rememberLauncherForActivityResult
+    }
+    loading = true
+    scope.launch {
+      when (val outcome = LxrGmailInboxEngine.handleConsentActivityResult(act, result.data)) {
+        is GoogleAccessLaunchOutcome.AlreadyAuthorized -> {
+          refreshLocalAuthAndDesignatedState()
+          actionStatusMsg = outcome.messageBn
+          loadRealInbox()
+        }
+        is GoogleAccessLaunchOutcome.Failed -> {
+          loading = false
+          actionStatusMsg = outcome.messageBn
+        }
+        is GoogleAccessLaunchOutcome.NeedsConsentSheet -> {
+          loading = false
+          actionStatusMsg = "পুনরায় Google অনুমতি সম্পন্ন করুন।"
+        }
+      }
+    }
+  }
+
+  fun launchUnifiedGoogleConnect() {
+    val act = ctx.findHostActivity()
+    if (act == null) {
+      actionStatusMsg = "Google Connect চালু করতে সক্রিয় Activity পাওয়া যায়নি।"
+      return
+    }
+    loading = true
+    scope.launch {
+      if (!cloudAuth.signedIn) {
+        com.example.data.LxrCloudAuthManager.signInWithGoogleInteractive(ctx).onSuccess { snap ->
+          cloudAuth = snap
+        }
+      }
+      when (val outcome = LxrGmailInboxEngine.requestUnifiedGoogleAuthorization(act)) {
+        is GoogleAccessLaunchOutcome.NeedsConsentSheet -> {
+          loading = false
+          runCatching {
+            authConsentLauncher.launch(IntentSenderRequest.Builder(outcome.intentSender).build())
+          }.onFailure { err ->
+            actionStatusMsg = "Google অনুমতি শিট খোলা যায়নি: ${err.message}"
+          }
+        }
+        is GoogleAccessLaunchOutcome.AlreadyAuthorized -> {
+          refreshLocalAuthAndDesignatedState()
+          actionStatusMsg = outcome.messageBn
+          loadRealInbox()
+        }
+        is GoogleAccessLaunchOutcome.Failed -> {
+          loading = false
+          refreshLocalAuthAndDesignatedState()
+          actionStatusMsg = outcome.messageBn
+        }
+      }
+    }
+  }
 
   val fieldColors = OutlinedTextFieldDefaults.colors(
     focusedTextColor = Color.White,
@@ -513,64 +635,639 @@ fun YoutubeChannelManagerTabContent(
     )
   }
 
+  // Reply / Forward composer modal for selected real Gmail message
+  val detailForCompose = selectedEmailDetail
+  if (composeMode != null && detailForCompose != null) {
+    val isReply = composeMode == "reply"
+    AlertDialog(
+      onDismissRequest = { composeMode = null },
+      containerColor = Color(0xFF171C30),
+      titleContentColor = Color.White,
+      textContentColor = Color(0xFFD5DCF0),
+      title = { Text(if (isReply) "রিপ্লাই লিখুন" else "ইমেইল ফরওয়ার্ড করুন", fontWeight = FontWeight.Bold) },
+      text = {
+        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+          Text(
+            if (isReply) "প্রাপক: ${detailForCompose.from}" else "বিষয়: Fwd: ${detailForCompose.subject}",
+            fontSize = 11.sp,
+            color = CYBER_CYAN,
+          )
+          if (!isReply) {
+            OutlinedTextField(
+              value = composeToEmail,
+              onValueChange = { composeToEmail = it },
+              label = { Text("প্রাপকের ইমেইল") },
+              singleLine = true,
+              colors = fieldColors,
+              modifier = Modifier.fillMaxWidth().testTag("yt_inbox_forward_to_input"),
+            )
+          }
+          OutlinedTextField(
+            value = composeBodyText,
+            onValueChange = { composeBodyText = it },
+            label = { Text(if (isReply) "উত্তর লিখুন" else "সংক্ষিপ্ত নোট (ঐচ্ছিক)") },
+            minLines = 3,
+            colors = fieldColors,
+            modifier = Modifier.fillMaxWidth().testTag("yt_inbox_compose_body_input"),
+          )
+        }
+      },
+      confirmButton = {
+        Button(
+          onClick = {
+            val modeSnapshot = composeMode
+            composeMode = null
+            loading = true
+            scope.launch {
+              val res = if (modeSnapshot == "reply") {
+                LxrGmailInboxEngine.replyToMessage(ctx, detailForCompose, composeBodyText)
+              } else {
+                LxrGmailInboxEngine.forwardMessage(ctx, detailForCompose, composeToEmail, composeBodyText)
+              }
+              loading = false
+              inboxStatusMsg = res.messageBn
+              composeBodyText = ""
+              composeToEmail = ""
+            }
+          },
+          colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+          modifier = Modifier.testTag("yt_inbox_send_btn"),
+        ) {
+          Text("পাঠান", fontWeight = FontWeight.Bold)
+        }
+      },
+      dismissButton = {
+        TextButton(onClick = { composeMode = null }) {
+          Text("বাতিল", color = Color(0xFF94A3B8))
+        }
+      },
+    )
+  }
+
   Column(
     modifier = Modifier.fillMaxWidth().testTag("youtube_channel_tab_content"),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    // Scope Truthfulness Badge + 9-Line Connection Truth Matrix
-    val mode = if (oauthStatus.connected) ChannelAccessMode.OWNER_OAUTH_AUTHORIZED else ChannelAccessMode.PUBLIC_URL_ANALYSIS
-    val truthMatrix = remember(oauthStatus, cloudAuth) {
-      LxrYoutubeChannelEngine.buildConnectionTruthMatrix(ctx)
-    }
-    val disabledReasons = remember(oauthStatus, handoff?.mp4Path) {
-      LxrYoutubeChannelEngine.evaluateActionDisabledReasons(ctx, handoff?.mp4Path.orEmpty())
-    }
+    // Sub-tab switcher: Studio | Inbox (Gmail)
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .testTag("channel_access_mode_badge")
-        .clip(RoundedCornerShape(12.dp))
-        .background(if (oauthStatus.connected) CYBER_GREEN.copy(alpha = 0.14f) else CYBER_BLUE.copy(alpha = 0.16f))
-        .border(1.dp, if (oauthStatus.connected) CYBER_GREEN else CYBER_CYAN, RoundedCornerShape(12.dp))
-        .padding(10.dp),
-      verticalAlignment = Alignment.CenterVertically,
+        .clip(RoundedCornerShape(14.dp))
+        .background(Color(0xFF0A1328))
+        .border(1.dp, Color(0xFF283A63), RoundedCornerShape(14.dp))
+        .padding(4.dp),
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-      Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = if (oauthStatus.connected) CYBER_GREEN else CYBER_CYAN, modifier = Modifier.size(18.dp))
-      Spacer(Modifier.width(8.dp))
-      Column {
-        Text("মোড: ${mode.labelBn}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-        Text(
-          if (oauthStatus.connected) "সংযুক্ত চ্যানেল: ${oauthStatus.channelTitle.ifBlank { oauthStatus.channelId }}"
-          else "পাবলিক URL বিশ্লেষণে শুধুমাত্র প্রদর্শিত ডেটা দেখা যায়; প্রাইভেট অ্যানালিটিক্স ও আপলোডের জন্য Owner OAuth প্রয়োজন।",
-          color = Color(0xFFCBD5E1),
-          fontSize = 10.5.sp,
-          lineHeight = 14.sp,
-        )
+      Button(
+        onClick = { activeSubTab = 0 },
+        modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("yt_subtab_studio"),
+        colors = ButtonDefaults.buttonColors(
+          containerColor = if (activeSubTab == 0) CYBER_BLUE else Color.Transparent,
+          contentColor = Color.White,
+        ),
+        shape = RoundedCornerShape(10.dp),
+      ) {
+        Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Studio", fontWeight = FontWeight.Bold, fontSize = 12.sp)
       }
+      Button(
+        onClick = {
+          activeSubTab = 1
+          if (oauthStatus.connected && inboxMessages.isEmpty()) {
+            scope.launch { loadRealInbox() }
+          }
+        },
+        modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("yt_subtab_inbox"),
+        colors = ButtonDefaults.buttonColors(
+          containerColor = if (activeSubTab == 1) CYBER_PURPLE else Color.Transparent,
+          contentColor = Color.White,
+        ),
+        shape = RoundedCornerShape(10.dp),
+      ) {
+        Icon(Icons.Filled.Inbox, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Inbox (${inboxMessages.count { it.isUnread }})", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+      }
+    }
+
+    if (activeSubTab == 1) {
+      // ==================== REAL GMAIL INBOX TAB ====================
+      Column(
+        modifier = Modifier
+          .fillMaxWidth()
+          .testTag("yt_gmail_inbox_tab_content")
+          .clip(RoundedCornerShape(16.dp))
+          .background(CYBER_CARD)
+          .border(1.dp, CYBER_PURPLE.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+          .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+            Icon(Icons.Filled.Email, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
+            Spacer(Modifier.width(6.dp))
+            Column {
+              Text("LxR Gmail ইনবক্স", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+              Text(
+                designatedStatus.activeSignedInEmail.ifBlank { LxrGmailInboxEngine.DESIGNATED_GMAIL },
+                color = Color(0xFFCBD5E1),
+                fontSize = 10.5.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+            }
+          }
+          IconButton(
+            onClick = { scope.launch { loadRealInbox() } },
+            modifier = Modifier.size(44.dp).testTag("yt_inbox_refresh_btn"),
+          ) {
+            Icon(Icons.Filled.Refresh, contentDescription = "Refresh Inbox", tint = CYBER_GREEN)
+          }
+        }
+
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+          OutlinedTextField(
+            value = inboxQuery,
+            onValueChange = { inboxQuery = it },
+            modifier = Modifier.weight(1f).testTag("yt_inbox_search_input"),
+            label = { Text("ইমেইল খুঁজুন (YouTube / Studio / Subject)") },
+            singleLine = true,
+            colors = fieldColors,
+          )
+          Button(
+            onClick = { scope.launch { loadRealInbox(inboxQuery) } },
+            enabled = !loading,
+            modifier = Modifier.heightIn(min = 48.dp).testTag("yt_inbox_search_btn"),
+            colors = ButtonDefaults.buttonColors(containerColor = CYBER_BLUE),
+          ) {
+            Icon(Icons.Filled.Search, contentDescription = "Search Inbox", tint = Color.White, modifier = Modifier.size(18.dp))
+          }
+        }
+
+        if (inboxStatusMsg.isNotBlank()) {
+          Text(inboxStatusMsg, color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        }
+
+        val currentDetail = selectedEmailDetail
+        if (currentDetail != null) {
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .testTag("yt_inbox_detail_card")
+              .clip(RoundedCornerShape(14.dp))
+              .background(Color(0xFF0A1229))
+              .border(1.dp, CYBER_CYAN.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+              .padding(12.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Row(
+              modifier = Modifier.fillMaxWidth(),
+              horizontalArrangement = Arrangement.SpaceBetween,
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              Text(currentDetail.subject, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+              TextButton(onClick = { selectedEmailDetail = null }) {
+                Text("তালিকায় ফিরুন", color = CYBER_CYAN, fontSize = 11.sp)
+              }
+            }
+            Text("প্রেরক: ${currentDetail.from}", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+            if (currentDetail.date.isNotBlank()) {
+              Text("তারিখ: ${currentDetail.date}", color = Color(0xFF94A3B8), fontSize = 10.sp)
+            }
+
+            // Highlighted YouTube Studio Channel Invitation Box
+            if (currentDetail.invitation.detected) {
+              val inv = currentDetail.invitation
+              Column(
+                modifier = Modifier
+                  .fillMaxWidth()
+                  .testTag("yt_invitation_card")
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(CYBER_GREEN.copy(alpha = 0.14f))
+                  .border(1.dp, CYBER_GREEN, RoundedCornerShape(12.dp))
+                  .padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                Text("🎬 YouTube Channel Invitation শনাক্ত হয়েছে", color = CYBER_GREEN, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text(
+                  "চ্যানেল: ${inv.channelTitle}\nভূমিকা: ${inv.roleLabel}\nপ্রেরক: ${inv.inviterLabel}\n${inv.summaryBn}",
+                  color = Color.White,
+                  fontSize = 11.sp,
+                  lineHeight = 15.sp,
+                  modifier = Modifier.testTag("yt_invitation_details_text"),
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
+                  Button(
+                    onClick = {
+                      val openRes = LxrGmailInboxEngine.openInvitationAcceptLink(ctx, inv.acceptUrl)
+                      openRes.fold(
+                        onSuccess = {
+                          inboxStatusMsg = "Invitation গ্রহণ লিংক খোলা হয়েছে — ব্রাউজারে Accept করে 'Verify Channel' চাপুন।"
+                        },
+                        onFailure = { e ->
+                          inboxStatusMsg = e.message ?: "Invitation লিংক পাওয়া যায়নি।"
+                        },
+                      )
+                    },
+                    enabled = inv.acceptUrl.isNotBlank(),
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("yt_accept_invitation_btn"),
+                    colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+                  ) {
+                    Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.width(4.dp))
+                    Text("Accept Invitation", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                  }
+                  OutlinedButton(
+                    onClick = {
+                      loading = true
+                      scope.launch {
+                        val list = LxrYoutubeChannelEngine.discoverAuthorizedChannels(ctx)
+                        loading = false
+                        refreshLocalAuthAndDesignatedState()
+                        inboxStatusMsg =
+                          if (list.isNotEmpty()) "${list.size}টি YouTube চ্যানেল যাচাই ও সংযুক্ত ✓"
+                          else "এখনও অনুমোদিত চ্যানেল পাওয়া যায়নি — Studio Invitation Accept সম্পন্ন করে আবার চেষ্টা করুন।"
+                      }
+                    },
+                    modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("yt_verify_invite_channel_btn"),
+                  ) {
+                    Text("চ্যানেল যাচাই করুন", color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                  }
+                }
+              }
+            }
+
+            Text(
+              currentDetail.bodyText.take(3500),
+              color = Color(0xFFE2E8F0),
+              fontSize = 11.5.sp,
+              lineHeight = 17.sp,
+            )
+
+            if (currentDetail.attachments.isNotEmpty()) {
+              Text("সংযুক্ত ফাইল (${currentDetail.attachments.size}):", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+              currentDetail.attachments.forEach { att ->
+                OutlinedButton(
+                  onClick = {
+                    loading = true
+                    scope.launch {
+                      val dl = LxrGmailInboxEngine.downloadAttachment(ctx, currentDetail.id, att)
+                      loading = false
+                      dl.fold(
+                        onSuccess = { file ->
+                          runCatching {
+                            val uri = FileProvider.getUriForFile(ctx, "${BuildConfig.APPLICATION_ID}.fileprovider", file)
+                            val openIntent = Intent(Intent.ACTION_VIEW).apply {
+                              setDataAndType(uri, att.mimeType)
+                              addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                            }
+                            ctx.startActivity(openIntent)
+                          }.onFailure {
+                            inboxStatusMsg = "ফাইল সংরক্ষিত: ${file.name}"
+                          }
+                        },
+                        onFailure = { e -> inboxStatusMsg = e.message ?: "ডাউনলোড ব্যর্থ।" },
+                      )
+                    }
+                  },
+                  modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
+                ) {
+                  Icon(Icons.Filled.AttachFile, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(16.dp))
+                  Spacer(Modifier.width(6.dp))
+                  Text("${att.fileName} (${(att.sizeBytes / 1024L).coerceAtLeast(1)} KB)", color = Color.White, fontSize = 11.sp)
+                }
+              }
+            }
+
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+              OutlinedButton(
+                onClick = {
+                  composeBodyText = ""
+                  composeMode = "reply"
+                },
+                modifier = Modifier.heightIn(min = 42.dp).testTag("yt_inbox_reply_btn"),
+              ) {
+                Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Reply", color = CYBER_CYAN, fontSize = 11.sp)
+              }
+              OutlinedButton(
+                onClick = {
+                  composeToEmail = ""
+                  composeBodyText = ""
+                  composeMode = "forward"
+                },
+                modifier = Modifier.heightIn(min = 42.dp).testTag("yt_inbox_forward_btn"),
+              ) {
+                Icon(Icons.AutoMirrored.Filled.Forward, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Forward", color = CYBER_CYAN, fontSize = 11.sp)
+              }
+              OutlinedButton(
+                onClick = {
+                  scope.launch {
+                    val res = LxrGmailInboxEngine.setReadState(ctx, currentDetail.id, markAsRead = currentDetail.isUnread)
+                    inboxStatusMsg = res.messageBn
+                    if (res.succeeded) {
+                      selectedEmailDetail = currentDetail.copy(isUnread = !currentDetail.isUnread)
+                      loadRealInbox()
+                    }
+                  }
+                },
+                modifier = Modifier.heightIn(min = 42.dp).testTag("yt_inbox_toggle_read_btn"),
+              ) {
+                Icon(
+                  if (currentDetail.isUnread) Icons.Filled.MarkEmailRead else Icons.Filled.MarkEmailUnread,
+                  contentDescription = null,
+                  tint = CYBER_AMBER,
+                  modifier = Modifier.size(15.dp),
+                )
+                Spacer(Modifier.width(4.dp))
+                Text(if (currentDetail.isUnread) "Mark Read" else "Mark Unread", color = CYBER_AMBER, fontSize = 11.sp)
+              }
+              OutlinedButton(
+                onClick = {
+                  scope.launch {
+                    val res = LxrGmailInboxEngine.archiveMessage(ctx, currentDetail.id)
+                    inboxStatusMsg = res.messageBn
+                    if (res.succeeded) {
+                      selectedEmailDetail = null
+                      loadRealInbox()
+                    }
+                  }
+                },
+                modifier = Modifier.heightIn(min = 42.dp).testTag("yt_inbox_archive_btn"),
+              ) {
+                Icon(Icons.Filled.Archive, contentDescription = null, tint = Color(0xFFCBD5E1), modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Archive", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+              }
+              OutlinedButton(
+                onClick = {
+                  scope.launch {
+                    val res = LxrGmailInboxEngine.deleteMessage(ctx, currentDetail.id)
+                    inboxStatusMsg = res.messageBn
+                    if (res.succeeded) {
+                      selectedEmailDetail = null
+                      loadRealInbox()
+                    }
+                  }
+                },
+                modifier = Modifier.heightIn(min = 42.dp).testTag("yt_inbox_delete_btn"),
+              ) {
+                Icon(Icons.Filled.Delete, contentDescription = null, tint = CYBER_RED, modifier = Modifier.size(15.dp))
+                Spacer(Modifier.width(4.dp))
+                Text("Delete", color = CYBER_RED, fontSize = 11.sp)
+              }
+            }
+          }
+        } else if (inboxMessages.isEmpty()) {
+          Column(
+            modifier = Modifier
+              .fillMaxWidth()
+              .testTag("yt_inbox_empty_state")
+              .clip(RoundedCornerShape(12.dp))
+              .background(Color(0xFF0A1229))
+              .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            Text(
+              if (oauthStatus.connected) "ইনবক্সে এখন কোনো প্রদর্শিত মেইল লোড করা নেই বা ইনবক্স ফাঁকা। Refresh চাপুন।"
+              else "প্রকৃত Gmail ইনবক্স (YouTube Studio Manager Invitation সহ) দেখতে ${LxrGmailInboxEngine.DESIGNATED_GMAIL} দিয়ে Google Connect করুন।",
+              color = Color(0xFFCBD5E1),
+              fontSize = 11.5.sp,
+              lineHeight = 16.sp,
+            )
+            if (!oauthStatus.connected) {
+              Button(
+                onClick = { launchUnifiedGoogleConnect() },
+                enabled = !loading,
+                modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp).testTag("yt_inbox_connect_btn"),
+                colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+              ) {
+                Text("Google Connect দিয়ে ইনবক্স খুলুন", fontWeight = FontWeight.Bold)
+              }
+            }
+          }
+        } else {
+          inboxMessages.forEach { msg ->
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("yt_inbox_row_${msg.id}")
+                .clip(RoundedCornerShape(12.dp))
+                .background(if (msg.invitation.detected) Color(0xFF0E2528) else Color(0xFF0A1229))
+                .border(
+                  1.dp,
+                  if (msg.invitation.detected) CYBER_GREEN else Color(0xFF283A63),
+                  RoundedCornerShape(12.dp),
+                )
+                .clickable {
+                  loading = true
+                  scope.launch {
+                    val res = LxrGmailInboxEngine.getMessageDetail(ctx, msg.id)
+                    loading = false
+                    res.fold(
+                      onSuccess = { selectedEmailDetail = it },
+                      onFailure = { e -> inboxStatusMsg = e.message ?: "ইমেইল খোলা যায়নি।" },
+                    )
+                  }
+                }
+                .padding(10.dp),
+              verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+              Row(verticalAlignment = Alignment.CenterVertically) {
+                if (msg.isUnread) {
+                  Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(CYBER_CYAN))
+                  Spacer(Modifier.width(6.dp))
+                }
+                Text(
+                  msg.subject,
+                  color = Color.White,
+                  fontWeight = if (msg.isUnread) FontWeight.Bold else FontWeight.SemiBold,
+                  fontSize = 12.sp,
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier.weight(1f),
+                )
+                if (msg.hasAttachments) {
+                  Icon(Icons.Filled.AttachFile, contentDescription = "Attachment", tint = CYBER_AMBER, modifier = Modifier.size(14.dp))
+                }
+              }
+              Text(msg.from, color = CYBER_CYAN, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              Text(msg.snippet, color = Color(0xFF94A3B8), fontSize = 10.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+              if (msg.invitation.detected) {
+                Text("🎬 YouTube Studio Invitation • ট্যাপ করে Accept করুন", color = CYBER_GREEN, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+              }
+            }
+          }
+        }
+      }
+      if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = CYBER_CYAN)
+      return@Column
+    }
+
+    // ==================== STUDIO TAB ====================
+
+    // 1. Designated LxR Gmail + Channel Verification Card (Zero OAuth jargon)
+    val mode = if (oauthStatus.connected && oauthStatus.channelVerified) {
+      ChannelAccessMode.OWNER_OAUTH_AUTHORIZED
+    } else {
+      ChannelAccessMode.PUBLIC_URL_ANALYSIS
+    }
+    val disabledReasons = remember(oauthStatus, handoff?.mp4Path) {
+      LxrYoutubeChannelEngine.evaluateActionDisabledReasons(ctx, handoff?.mp4Path.orEmpty())
     }
 
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .testTag("yt_connection_truth_matrix")
-        .clip(RoundedCornerShape(12.dp))
-        .background(Color(0xFF09132B))
-        .border(1.dp, Color(0xFF283A63), RoundedCornerShape(12.dp))
-        .padding(10.dp),
-      verticalArrangement = Arrangement.spacedBy(3.dp),
-    ) {
-      Text("সংযোগ সত্যতা ম্যাট্রিক্স (Connection Truth Matrix)", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
-      truthMatrix.rows.forEach { row ->
-        Text(
-          "${if (row.granted) "✓" else "•"} ${row.labelBn}: ${row.statusTextBn}",
-          color = if (row.granted) CYBER_GREEN else Color(0xFFCBD5E1),
-          fontSize = 10.sp,
-          lineHeight = 14.sp,
+        .testTag("yt_designated_account_card")
+        .clip(RoundedCornerShape(16.dp))
+        .background(CYBER_CARD)
+        .border(
+          1.dp,
+          if (oauthStatus.connected && oauthStatus.channelVerified) CYBER_GREEN else CYBER_CYAN.copy(alpha = 0.65f),
+          RoundedCornerShape(16.dp),
         )
+        .padding(12.dp),
+      verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Icon(
+          Icons.Filled.VerifiedUser,
+          contentDescription = null,
+          tint = if (oauthStatus.connected && oauthStatus.channelVerified) CYBER_GREEN else CYBER_CYAN,
+          modifier = Modifier.size(20.dp),
+        )
+        Spacer(Modifier.width(8.dp))
+        Column(modifier = Modifier.weight(1f)) {
+          Text("মোড: ${mode.labelBn}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, modifier = Modifier.testTag("channel_access_mode_badge"))
+          Text(
+            "LxR Gmail: ${LxrGmailInboxEngine.DESIGNATED_GMAIL}",
+            color = CYBER_CYAN,
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
+          )
+        }
+        IconButton(
+          onClick = {
+            clipboard.setText(AnnotatedString(LxrGmailInboxEngine.DESIGNATED_GMAIL))
+            Toast.makeText(ctx, "${LxrGmailInboxEngine.DESIGNATED_GMAIL} কপি হয়েছে ✓", Toast.LENGTH_SHORT).show()
+          },
+          modifier = Modifier.size(44.dp).testTag("yt_copy_lxr_gmail_btn"),
+        ) {
+          Icon(Icons.Filled.ContentCopy, contentDescription = "Copy LxR Gmail", tint = CYBER_AMBER, modifier = Modifier.size(18.dp))
+        }
+      }
+
+      Text(
+        designatedStatus.statusSummaryBn,
+        color = if (designatedStatus.channelVerified) CYBER_GREEN else Color(0xFFD5DEF5),
+        fontSize = 11.sp,
+        lineHeight = 15.sp,
+      )
+      Text(
+        "ইনভাইট ধাপ: YouTube Studio -> Permissions -> Invite-এ '${LxrGmailInboxEngine.DESIGNATED_GMAIL}' বসান -> উপরে Inbox ট্যাব থেকে Invitation Accept করে 'চ্যানেল খুঁজুন' চাপুন।",
+        color = Color(0xFF94A3B8),
+        fontSize = 10.5.sp,
+        lineHeight = 14.sp,
+      )
+
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        Button(
+          onClick = { launchUnifiedGoogleConnect() },
+          enabled = !loading,
+          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("yt_google_connect_btn"),
+          colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+        ) {
+          Text(
+            if (oauthStatus.connected) "অ্যাকাউন্ট যুক্ত ✓" else "Google Connect",
+            fontWeight = FontWeight.Bold,
+            fontSize = 12.sp,
+          )
+        }
+        OutlinedButton(
+          onClick = {
+            scope.launch {
+              val res = LxrYoutubeChannelEngine.disconnectAndRevoke(ctx)
+              com.example.data.LxrCloudAuthManager.signOut(ctx)
+              refreshLocalAuthAndDesignatedState()
+              analyticsReport = null
+              inboxMessages = emptyList()
+              actionStatusMsg = res.messageBn
+            }
+          },
+          modifier = Modifier.heightIn(min = 48.dp).testTag("yt_google_disconnect_btn"),
+        ) {
+          Text("Disconnect", color = CYBER_RED, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+        }
+      }
+
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+          onClick = {
+            loading = true
+            scope.launch {
+              val list = LxrYoutubeChannelEngine.discoverAuthorizedChannels(ctx)
+              loading = false
+              refreshLocalAuthAndDesignatedState()
+              actionStatusMsg =
+                if (list.isNotEmpty()) "${list.size}টি যাচাইকৃত YouTube চ্যানেল পাওয়া গেছে ✓"
+                else "চ্যানেল খুঁজে পাওয়া যায়নি — আগে Google Connect ও YouTube Studio ইনভাইট সম্পন্ন করুন।"
+            }
+          },
+          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("yt_discover_channels_btn"),
+        ) {
+          Text("চ্যানেল খুঁজুন", color = CYBER_AMBER, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        }
+        if (designatedStatus.setupNeeded) {
+          OutlinedButton(
+            onClick = {
+              runCatching {
+                ctx.startActivity(
+                  Intent(Intent.ACTION_VIEW, Uri.parse(LxrGmailInboxEngine.GOOGLE_SIGNUP_URL)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                )
+                actionStatusMsg = "Google অ্যাকাউন্ট তৈরি/লগইন পেজ খোলা হয়েছে — তৈরি করে ${LxrGmailInboxEngine.DESIGNATED_GMAIL} দিয়ে Connect করুন।"
+              }.onFailure { err ->
+                actionStatusMsg = "ব্রাউজার চালু হয়নি: ${err.message}"
+              }
+            },
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("yt_create_gmail_btn"),
+          ) {
+            Text("Gmail তৈরি গাইড", color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+          }
+        }
+      }
+
+      if (discoveredChannels.isNotEmpty()) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          discoveredChannels.forEach { ch ->
+            FilterChip(
+              selected = oauthStatus.channelId == ch.channelId,
+              onClick = {
+                OAuthTokenStore.selectActiveChannel(ctx, ch.channelId)
+                refreshLocalAuthAndDesignatedState()
+                analyticsReport = LxrYoutubeChannelEngine.cachedOwnerAnalytics
+                actionStatusMsg = "সক্রিয় চ্যানেল নির্বাচিত: ${ch.title} ✓"
+              },
+              modifier = Modifier.testTag("yt_channel_chip_${ch.channelId}"),
+              label = { Text(ch.title, fontSize = 10.5.sp) },
+            )
+          }
+        }
       }
     }
 
-    // 1. Public Channel URL Analyzer
+    // 2. Public Channel URL Analyzer
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -631,7 +1328,7 @@ fun YoutubeChannelManagerTabContent(
       }
     }
 
-    // 2. 1-Tap Google Sign-In Connect (Zero Technical OAuth Hassle) + Analytics + AI Draft Plan
+    // 3. 28d Analytics & AI Content Plan
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -641,111 +1338,7 @@ fun YoutubeChannelManagerTabContent(
         .padding(12.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Text("১-ট্যাপ Google Connect ও চ্যানেল অ্যানালিটিক্স", color = CYBER_PURPLE, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-      Text(
-        text = when {
-          oauthStatus.connected -> "YouTube চ্যানেল অনুমোদিত ✓ (${oauthStatus.channelTitle.ifBlank { oauthStatus.channelId }})"
-          cloudAuth.signedIn -> "Google অ্যাকাউন্ট সংযুক্ত ✓ (${cloudAuth.email.ifBlank { cloudAuth.displayName }}) — ক্লাউড রিপোর্ট সিঙ্ক সক্রিয়; প্রাইভেট YouTube অ্যানালিটিক্স/আপলোডে চ্যানেল স্কোপ অনুমতি প্রয়োজন।"
-          else -> "কোনো জটিল সেটআপ ছাড়াই এক ট্যাপে Google অ্যাকাউন্ট যুক্ত করে আপনার চ্যানেল রিপোর্ট ও এজেন্ট ডেটা নিরাপদে সংরক্ষণ করুন।"
-        },
-        color = if (oauthStatus.connected || cloudAuth.signedIn) CYBER_GREEN else Color(0xFFCBD5E1),
-        fontSize = 11.sp,
-        lineHeight = 15.sp,
-      )
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        com.example.data.LxrGoogleSignInButton(
-          label = if (cloudAuth.signedIn) "অ্যাকাউন্ট যুক্ত আছে ✓" else "Google Connect",
-          containerColor = CYBER_GREEN,
-          contentColor = Color.Black,
-          modifier = Modifier.weight(1f).testTag("yt_oauth_connect_btn"),
-        ) { res ->
-          res.fold(
-            onSuccess = { snap ->
-              cloudAuth = snap
-              actionStatusMsg = "স্বাগতম বস! ${snap.email.ifBlank { snap.displayName }} সফলভাবে সংযুক্ত হয়েছে ✓"
-            },
-            onFailure = { err ->
-              actionStatusMsg = err.message ?: "Google Sign-In সম্পন্ন হয়নি"
-            },
-          )
-        }
-        OutlinedButton(
-          onClick = {
-            scope.launch {
-              val res = LxrYoutubeChannelEngine.disconnectAndRevoke(ctx)
-              com.example.data.LxrCloudAuthManager.signOut(ctx)
-              oauthStatus = OAuthTokenStore.getStatus(ctx)
-              discoveredChannels = emptyList()
-              cloudAuth = com.example.data.LxrCloudAuthManager.currentAuthSnapshot(ctx)
-              analyticsReport = null
-              actionStatusMsg = res.messageBn
-            }
-          },
-          modifier = Modifier.heightIn(min = 48.dp).testTag("yt_oauth_disconnect_btn"),
-        ) {
-          Text("Disconnect", color = CYBER_RED, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
-        }
-      }
-
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-        OutlinedButton(
-          onClick = {
-            val authRes = LxrYoutubeChannelEngine.buildOAuthAuthorizationUrl(ctx)
-            authRes.fold(
-              onSuccess = { authUrl ->
-                runCatching {
-                  ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(authUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-                  actionStatusMsg = "YouTube OAuth Consent পেজ ব্রাউজারে খোলা হয়েছে।"
-                }.onFailure { err ->
-                  actionStatusMsg = "ব্রাউজার চালু হয়নি: ${err.message}"
-                }
-              },
-              onFailure = { err ->
-                actionStatusMsg = err.message ?: "YouTube OAuth Client ID কনফিগার করা নেই।"
-              },
-            )
-          },
-          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("yt_oauth_consent_btn"),
-        ) {
-          Text("YouTube OAuth Consent", color = CYBER_CYAN, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
-        }
-        OutlinedButton(
-          onClick = {
-            loading = true
-            scope.launch {
-              val list = LxrYoutubeChannelEngine.discoverAuthorizedChannels(ctx)
-              discoveredChannels = list
-              oauthStatus = OAuthTokenStore.getStatus(ctx)
-              loading = false
-              actionStatusMsg =
-                if (list.isNotEmpty()) "${list.size}টি অনুমোদিত YouTube চ্যানেল পাওয়া গেছে ✓"
-                else "চ্যানেল খুঁজে পাওয়া যায়নি (আগে YouTube OAuth Consent দিন)।"
-            }
-          },
-          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("yt_discover_channels_btn"),
-        ) {
-          Text("চ্যানেল খুঁজুন", color = CYBER_AMBER, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-        }
-      }
-
-      if (discoveredChannels.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-          discoveredChannels.forEach { ch ->
-            FilterChip(
-              selected = oauthStatus.channelId == ch.channelId,
-              onClick = {
-                OAuthTokenStore.selectActiveChannel(ctx, ch.channelId)
-                oauthStatus = OAuthTokenStore.getStatus(ctx)
-                analyticsReport = LxrYoutubeChannelEngine.cachedOwnerAnalytics
-                actionStatusMsg = "সক্রিয় চ্যানেল নির্বাচিত: ${ch.title} ✓"
-              },
-              modifier = Modifier.testTag("yt_channel_chip_${ch.channelId}"),
-              label = { Text(ch.title, fontSize = 10.5.sp) },
-            )
-          }
-        }
-      }
-
+      Text("চ্যানেল অ্যানালিটিক্স ও কন্টেন্ট প্ল্যান", color = CYBER_PURPLE, fontWeight = FontWeight.Bold, fontSize = 13.sp)
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         OutlinedButton(
           onClick = {
@@ -807,7 +1400,7 @@ fun YoutubeChannelManagerTabContent(
       }
     }
 
-    // 3. Confirmation-Gated Video Upload & Comment Reply
+    // 4. Confirmation-Gated Video Upload & Comment Reply
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -883,7 +1476,7 @@ fun YoutubeChannelManagerTabContent(
       }
     }
 
-    // 3.5 YouTube Master Agent & 16 Specialist Agents Orchestrator
+    // 5. YouTube Master Agent & 16 Specialist Agents Orchestrator
     Column(
       modifier = Modifier
         .fillMaxWidth()
@@ -997,24 +1590,7 @@ fun YoutubeChannelManagerTabContent(
       }
     }
 
-    // 3.8 Honest Disclosure of YouTube Studio-Only Features
-    Column(
-      modifier = Modifier
-        .fillMaxWidth()
-        .testTag("yt_unsupported_api_card")
-        .clip(RoundedCornerShape(14.dp))
-        .background(Color(0xFF141126))
-        .border(1.dp, Color(0xFF4C3A70), RoundedCornerShape(14.dp))
-        .padding(10.dp),
-      verticalArrangement = Arrangement.spacedBy(4.dp),
-    ) {
-      Text("YouTube Studio ওয়েব-অনলি সীমাবদ্ধতা (সৎ তথ্য)", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
-      LxrYoutubeChannelEngine.UNSUPPORTED_STUDIO_ONLY_FEATURES_BN.forEach { feat ->
-        Text("• ${feat.titleBn}: ${feat.reasonBn}", color = Color(0xFFCBD5E1), fontSize = 10.sp, lineHeight = 14.sp)
-      }
-    }
-
-    // 4. JobScheduler Channel Monitor Controls (Start / Pause / Stop)
+    // 6. JobScheduler Channel Monitor Controls (Start / Pause / Stop)
     Column(
       modifier = Modifier
         .fillMaxWidth()

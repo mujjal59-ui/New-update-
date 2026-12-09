@@ -1036,6 +1036,22 @@ object MessageAgent {
     }
   }
 
+  fun sendSharedMedia(
+    ctx: Context,
+    acc: RiyaAccessibilityService?,
+    appName: String,
+    caption: String = "",
+    itemSelector: String = "",
+    confirmed: Boolean = false,
+  ): String = LxrUniversalShareManager.dispatchSharedMediaToApp(
+    context = ctx,
+    acc = acc,
+    targetApp = appName,
+    caption = caption,
+    itemSelector = itemSelector,
+    confirmed = confirmed,
+  )
+
   fun inspectContactChat(
     ctx: Context,
     acc: RiyaAccessibilityService,

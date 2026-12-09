@@ -56,8 +56,8 @@ class LxrV253UpdateTest {
 
   @Test
   fun version253_andAll11Voices_stripTtsPerformanceTags_andPersonalityModesDistinct() {
-    assertEquals(74, BuildConfig.VERSION_CODE)
-    assertEquals("2.56.0", BuildConfig.VERSION_NAME)
+    assertEquals(75, BuildConfig.VERSION_CODE)
+    assertEquals("2.57.0", BuildConfig.VERSION_NAME)
     assertTrue(RiyaPersona.TEXT.contains("v2.53.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.53.0"))
 
@@ -186,7 +186,7 @@ class LxrV253UpdateTest {
     composeTestRule.setContent {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
-    composeTestRule.onNodeWithText("Version\n2.56.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.57.0").assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_a_to_z_card").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("What this app can do, A to Z").assertIsDisplayed()
   }

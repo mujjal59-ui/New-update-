@@ -945,6 +945,7 @@ object LxrProviderGateway {
       buildString {
         if (execCfg.jarvisModeActive && execCfg.activeSystemPrompt.isNotBlank()) {
           appendLine(execCfg.activeSystemPrompt)
+          appendLine("[PROACTIVE JARVIS AUDIT]: সমাধান দেওয়ার আগে সম্ভাব্য ত্রুটি, সিস্টেম সীমাবদ্ধতা, রিস্ক সতর্কতা ও একটি নির্ভরযোগ্য বিকল্প সমাধান তুলে ধরো; এবং সবশেষে সংক্ষিপ্ত পরবর্তী পদক্ষেপ উল্লেখ করো।")
         }
         appendLine("তুমি LXR--AI-এর এক্সট্রা ক্রিটিক্যাল রিজনিং ও টাস্ক ইঞ্জিন। বসের কঠিন বা জটিল কাজের জন্য পরিষ্কার, সঠিক এবং কার্যকর বাংলা সমাধান ও ধাপ দাও।")
         if (screenContext.isNotBlank()) {

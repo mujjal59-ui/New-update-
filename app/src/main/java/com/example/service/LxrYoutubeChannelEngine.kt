@@ -31,19 +31,19 @@ import org.json.JSONObject
 
 enum class ChannelAccessMode(val labelBn: String, val badgeEn: String) {
   PUBLIC_URL_ANALYSIS("Public URL বিশ্লেষণ (Read-Only)", "PUBLIC ANALYSIS"),
-  OWNER_OAUTH_AUTHORIZED("Owner-Authorized OAuth (Channel Manage)", "OWNER OAUTH"),
+  OWNER_OAUTH_AUTHORIZED("Google চ্যানেল অনুমোদিত (Studio Manage)", "CHANNEL CONNECTED"),
 }
 
 enum class MonitorRunState(val labelBn: String) {
   STOPPED("বন্ধ (Stopped)"),
   RUNNING("সক্রিয় (Running)"),
   PAUSED("বিরতিতে (Paused)"),
-  PAUSED_AUTH_REQUIRED("বিরতিতে (Owner OAuth প্রয়োজন)"),
+  PAUSED_AUTH_REQUIRED("বিরতিতে (চ্যানেল অনুমতি প্রয়োজন)"),
 }
 
 enum class MonitorMode(val labelBn: String) {
   PUBLIC_URL_MONITOR("Public URL মনিটর (Read-Only)"),
-  PRIVATE_OWNER_MONITOR("Owner প্রাইভেট মনিটর (OAuth)"),
+  PRIVATE_OWNER_MONITOR("প্রাইভেট চ্যানেল মনিটর (Google Connect)"),
 }
 
 data class PublicChannelVideoSummary(
@@ -105,6 +105,8 @@ data class OAuthConnectionStatus(
   val expiresAtMs: Long,
   val hasRefreshToken: Boolean,
   val clientIdConfigured: Boolean,
+  val accountEmail: String = "",
+  val channelVerified: Boolean = false,
 )
 
 data class DiscoveredYoutubeChannel(
@@ -173,6 +175,8 @@ object OAuthTokenStore {
   private const val KEY_STATE = "oauth_state"
   private const val KEY_DISCOVERED_CHANNELS = "discovered_channels_json"
   private const val KEY_CHANNEL_CACHE_VERSION = "channel_cache_version"
+  private const val KEY_ACCOUNT_EMAIL = "authorized_account_email"
+  private const val KEY_CHANNEL_VERIFIED = "channel_verified_flag"
 
   private fun prefs(context: Context): SharedPreferences =
     context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -188,6 +192,13 @@ object OAuthTokenStore {
 
   fun readOAuthState(context: Context): String = prefs(context).getString(KEY_STATE, "").orEmpty()
 
+  fun getAccountEmail(context: Context): String =
+    prefs(context).getString(KEY_ACCOUNT_EMAIL, "").orEmpty()
+
+  fun setChannelVerified(context: Context, verified: Boolean) {
+    prefs(context).edit().putBoolean(KEY_CHANNEL_VERIFIED, verified).apply()
+  }
+
   fun saveTokens(
     context: Context,
     accessToken: String,
@@ -196,6 +207,8 @@ object OAuthTokenStore {
     scopes: List<String>,
     channelId: String = "",
     channelTitle: String = "",
+    accountEmail: String = "",
+    channelVerified: Boolean? = null,
   ) {
     val existingRefresh = prefs(context).getString(KEY_REFRESH, "").orEmpty()
     prefs(context).edit()
@@ -206,6 +219,12 @@ object OAuthTokenStore {
       .apply {
         if (channelId.isNotBlank()) putString(KEY_CHANNEL_ID, channelId)
         if (channelTitle.isNotBlank()) putString(KEY_CHANNEL_TITLE, channelTitle)
+        if (accountEmail.isNotBlank()) putString(KEY_ACCOUNT_EMAIL, accountEmail.trim())
+        if (channelVerified != null) {
+          putBoolean(KEY_CHANNEL_VERIFIED, channelVerified)
+        } else if (channelId.isNotBlank()) {
+          putBoolean(KEY_CHANNEL_VERIFIED, true)
+        }
       }
       .apply()
   }
@@ -227,6 +246,8 @@ object OAuthTokenStore {
     val scopes = p.getString(KEY_SCOPES, "").orEmpty().split(' ').filter { it.isNotBlank() }
     val chId = p.getString(KEY_CHANNEL_ID, "").orEmpty()
     val chTitle = p.getString(KEY_CHANNEL_TITLE, "").orEmpty()
+    val accountEmail = p.getString(KEY_ACCOUNT_EMAIL, "").orEmpty()
+    val verified = p.getBoolean(KEY_CHANNEL_VERIFIED, chId.isNotBlank())
     val clientId = Store.googleOAuthClientId(context).isNotBlank()
     val active = access.isNotBlank() && (System.currentTimeMillis() < exp || refresh.isNotBlank())
     return OAuthConnectionStatus(
@@ -238,6 +259,8 @@ object OAuthTokenStore {
       expiresAtMs = exp,
       hasRefreshToken = refresh.isNotBlank(),
       clientIdConfigured = clientId,
+      accountEmail = accountEmail,
+      channelVerified = verified && chId.isNotBlank(),
     )
   }
 
@@ -363,9 +386,9 @@ object LxrYoutubeChannelEngine {
         ),
         ConnectionTruthRow(
           id = "youtube_oauth",
-          labelBn = "২. YouTube OAuth 2.0 অনুমোদন",
+          labelBn = "২. Google YouTube চ্যানেল অনুমোদন",
           granted = oauth.connected,
-          statusTextBn = if (oauth.connected) "অনুমোদিত" else "OAuth টোকেন নেই",
+          statusTextBn = if (oauth.connected) "অনুমোদিত" else "Google Connect প্রয়োজন",
         ),
         ConnectionTruthRow(
           id = "active_channel",
@@ -383,19 +406,19 @@ object LxrYoutubeChannelEngine {
           id = "scope_upload",
           labelBn = "৫. ভিডিও আপলোড (youtube.upload)",
           granted = hasUpload,
-          statusTextBn = if (hasUpload) "সক্রিয় (Confirmation-Gated)" else "OAuth স্কোপ অনুপস্থিত",
+          statusTextBn = if (hasUpload) "সক্রিয় (Confirmation-Gated)" else "অনুমতি স্কোপ অনুপস্থিত",
         ),
         ConnectionTruthRow(
           id = "scope_manage",
           labelBn = "৬. মেটাডাটা/প্লেলিস্ট/কমেন্ট (youtube)",
           granted = hasManage,
-          statusTextBn = if (hasManage) "সক্রিয়" else "OAuth স্কোপ অনুপস্থিত",
+          statusTextBn = if (hasManage) "সক্রিয়" else "অনুমতি স্কোপ অনুপস্থিত",
         ),
         ConnectionTruthRow(
           id = "scope_analytics",
           labelBn = "৭. প্রাইভেট অ্যানালিটিক্স (yt-analytics)",
           granted = hasAnalytics,
-          statusTextBn = if (hasAnalytics) "সক্রিয়" else "OAuth স্কোপ অনুপস্থিত",
+          statusTextBn = if (hasAnalytics) "সক্রিয়" else "অনুমতি স্কোপ অনুপস্থিত",
         ),
         ConnectionTruthRow(
           id = "public_rss",
@@ -407,7 +430,7 @@ object LxrYoutubeChannelEngine {
           id = "firebase_app_check",
           labelBn = "৯. Firebase App Check (পৃথক সিস্টেম)",
           granted = appCheckDiag.isValid,
-          statusTextBn = if (appCheckDiag.isValid) "প্রস্তুত (YouTube OAuth নয়)" else "অপ্রস্তুত — এটি YouTube OAuth সমস্যা নয়",
+          statusTextBn = if (appCheckDiag.isValid) "প্রস্তুত (YouTube চ্যানেল নয়)" else "অপ্রস্তুত — এটি YouTube সংযোগ সমস্যা নয়",
         ),
       )
     )
@@ -426,27 +449,27 @@ object LxrYoutubeChannelEngine {
 
     val uploadReason =
       when {
-        !oauth.connected -> "YouTube OAuth কানেক্ট করা নেই — শুধু Google Sign-In দিয়ে আপলোড সম্ভব নয়।"
+        !oauth.connected -> "YouTube চ্যানেল অনুমোদিত নয় — আগে Google Connect দিয়ে চ্যানেল অনুমতি দিন।"
         !hasUpload -> "youtube.upload অনুমতি স্কোপ দেওয়া নেই।"
-        oauth.channelId.isBlank() -> "কোনো সক্রিয় YouTube চ্যানেল নির্বাচন করা হয়নি।"
+        oauth.channelId.isBlank() -> "কোনো যাচাইকৃত YouTube চ্যানেল পাওয়া যায়নি।"
         !hasMp4 -> "আপলোডের জন্য আগে Video Studio থেকে বৈধ MP4 ফাইল তৈরি করুন।"
         else -> null
       }
     val analyticsReason =
       when {
-        !oauth.connected -> "Owner OAuth সংযুক্ত নয়।"
+        !oauth.connected -> "YouTube চ্যানেল সংযুক্ত নয়।"
         !hasAnalytics -> "yt-analytics.readonly স্কোপ অনুমোদিত নয়।"
         else -> null
       }
     val replyReason =
       when {
-        !oauth.connected -> "Owner OAuth সংযুক্ত নয়।"
+        !oauth.connected -> "YouTube চ্যানেল সংযুক্ত নয়।"
         !hasManage -> "youtube বা force-ssl কমেন্ট রিপ্লাই স্কোপ নেই।"
         else -> null
       }
     val metadataReason =
       when {
-        !oauth.connected -> "Owner OAuth সংযুক্ত নয়।"
+        !oauth.connected -> "YouTube চ্যানেল সংযুক্ত নয়।"
         !hasManage -> "মেটাডাটা/প্লেলিস্ট আপডেটের জন্য youtube স্কোপ প্রয়োজন।"
         else -> null
       }
@@ -829,10 +852,13 @@ object LxrYoutubeChannelEngine {
           }
           if (list.isNotEmpty()) {
             OAuthTokenStore.saveDiscoveredChannels(context, list)
+            OAuthTokenStore.setChannelVerified(context, true)
             val current = OAuthTokenStore.getStatus(context).channelId
             if (current.isBlank()) {
               OAuthTokenStore.selectActiveChannel(context, list.first().channelId)
             }
+          } else {
+            OAuthTokenStore.setChannelVerified(context, false)
           }
           list
         }
@@ -896,7 +922,7 @@ object LxrYoutubeChannelEngine {
       }
     }
     OAuthTokenStore.clear(context)
-    YoutubeActionResult(true, "OAuth Disconnect", messageBn = "YouTube OAuth সংযোগ বিচ্ছিন্ন ও টোকেন মুছে ফেলা হয়েছে ✓")
+    YoutubeActionResult(true, "Google Disconnect", messageBn = "Google ও YouTube সংযোগ বিচ্ছিন্ন এবং টোকেন মুছে ফেলা হয়েছে ✓")
   }
 
   // ==================== Owner Analytics & Planning ====================
@@ -914,7 +940,7 @@ object LxrYoutubeChannelEngine {
         subscribersGained = "Authorization Required",
         estimatedRevenue = "Authorization Required",
         avgViewDurationSec = "Authorization Required",
-        statusBn = "চ্যানেল অ্যানালিটিক্স দেখতে হলে আগে Owner Google OAuth কানেক্ট করুন।",
+        statusBn = "চ্যানেল অ্যানালিটিক্স দেখতে হলে আগে Google Connect দিয়ে চ্যানেল যুক্ত করুন।",
         succeeded = false,
       )
     }
@@ -1026,7 +1052,7 @@ object LxrYoutubeChannelEngine {
       return@withContext YoutubeActionResult(false, "Upload Video", messageBn = "বৈধ MP4 ফাইল পাওয়া যায়নি।")
     }
     val token = refreshAccessTokenIfNeeded(context)
-      ?: return@withContext YoutubeActionResult(false, "Upload Video", messageBn = "OAuth টোকেন নেই — আগে YouTube চ্যানেল Connect করুন।")
+      ?: return@withContext YoutubeActionResult(false, "Upload Video", messageBn = "অনুমোদিত টোকেন নেই — আগে Google Connect দিয়ে YouTube চ্যানেল যুক্ত করুন।")
 
     val safePrivacy = privacyStatus.lowercase(Locale.US).takeIf { it in setOf("private", "unlisted", "public") } ?: "private"
     val metadata = JSONObject()
@@ -1099,7 +1125,7 @@ object LxrYoutubeChannelEngine {
       return@withContext YoutubeActionResult(false, "Set Thumbnail", messageBn = "থাম্বনেইল ফাইল অনুপস্থিত বা ২MB এর বেশি।")
     }
     val token = refreshAccessTokenIfNeeded(context)
-      ?: return@withContext YoutubeActionResult(false, "Set Thumbnail", messageBn = "OAuth টোকেন নেই।")
+      ?: return@withContext YoutubeActionResult(false, "Set Thumbnail", messageBn = "চ্যানেল অনুমতি টোকেন নেই।")
 
     val mime = if (imageFile.name.endsWith(".png", ignoreCase = true)) "image/png" else "image/jpeg"
     runCatching {
@@ -1135,7 +1161,7 @@ object LxrYoutubeChannelEngine {
       return@withContext YoutubeActionResult(false, "Reply Comment", messageBn = "চ্যানেল অমিল গার্ড: সঠিক সক্রিয় চ্যানেল যাচাই করুন।")
     }
     val token = refreshAccessTokenIfNeeded(context)
-      ?: return@withContext YoutubeActionResult(false, "Reply Comment", messageBn = "OAuth টোকেন নেই।")
+      ?: return@withContext YoutubeActionResult(false, "Reply Comment", messageBn = "চ্যানেল অনুমতি টোকেন নেই।")
     val bodyJson = JSONObject()
       .put("snippet", JSONObject()
         .put("parentId", parentCommentId.trim())
@@ -1177,7 +1203,7 @@ object LxrYoutubeChannelEngine {
       return@withContext YoutubeActionResult(false, "Update Metadata", messageBn = "চ্যানেল অমিল গার্ড: নির্বাচিত চ্যানেলের সাথে মিল নেই।")
     }
     val token = refreshAccessTokenIfNeeded(context)
-      ?: return@withContext YoutubeActionResult(false, "Update Metadata", messageBn = "OAuth টোকেন নেই — আগে YouTube OAuth যুক্ত করুন।")
+      ?: return@withContext YoutubeActionResult(false, "Update Metadata", messageBn = "টোকেন নেই — আগে Google Connect দিয়ে চ্যানেল যুক্ত করুন।")
     val safePrivacy = privacyStatus.lowercase(Locale.US).takeIf { it in setOf("private", "unlisted", "public") } ?: "private"
     val body = JSONObject()
       .put("id", videoId.trim())
@@ -1257,7 +1283,7 @@ object LxrYoutubeChannelEngine {
           config.copy(
             runState = MonitorRunState.PAUSED_AUTH_REQUIRED,
             realJobScheduled = false,
-            lastCheckSummaryBn = "Owner OAuth সংযুক্ত নয় — প্রাইভেট মনিটর Pause (Auth Required) রাখা হয়েছে।",
+            lastCheckSummaryBn = "চ্যানেল অনুমোদন সংযুক্ত নয় — প্রাইভেট মনিটর Pause (Auth Required) রাখা হয়েছে।",
           )
         else -> config
       }
@@ -1310,7 +1336,7 @@ object LxrYoutubeChannelEngine {
           val analytics = fetchOwnerChannelAnalytics(context)
           "Monitor Tick: ${analytics.channelTitle.ifBlank { "Channel" }} • Views=${analytics.views} (${analytics.statusBn})"
         }
-        else -> "Monitor Tick (Public URL): OAuth সংযুক্ত নয় — পাবলিক RSS মোড প্রস্তুত।"
+        else -> "Monitor Tick (Public URL): Google Connect সংযুক্ত নয় — পাবলিক RSS মোড প্রস্তুত।"
       }
     configureChannelMonitor(
       context,

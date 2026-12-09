@@ -449,7 +449,7 @@ object YouTubeMasterAgent {
     val oauthConnected = runCatching { OAuthTokenStore.getStatus(context).connected }.getOrDefault(false)
     val modeLabel =
       when {
-        oauthConnected -> "Owner OAuth Authorized"
+        oauthConnected -> "Google চ্যানেল অনুমোদিত"
         authSnap?.signedIn == true -> "Google Sign-In (${authSnap.email.ifBlank { authSnap.displayName }})"
         else -> "Public Read-Only Mode"
       }
