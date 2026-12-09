@@ -114,6 +114,7 @@ data class DiscoveredYoutubeChannel(
   val title: String,
   val handle: String = "",
   val subscriberCount: String = "",
+  val accessRole: String = "Owner",
 )
 
 data class ConnectionTruthRow(
@@ -229,6 +230,9 @@ object OAuthTokenStore {
       .apply()
   }
 
+  fun getRawAccessToken(context: Context): String =
+    prefs(context).getString(KEY_ACCESS, "").orEmpty()
+
   fun getValidAccessToken(context: Context): String? {
     val p = prefs(context)
     val tok = p.getString(KEY_ACCESS, "").orEmpty()
@@ -237,6 +241,27 @@ object OAuthTokenStore {
   }
 
   fun getRefreshToken(context: Context): String = prefs(context).getString(KEY_REFRESH, "").orEmpty()
+
+  fun invalidateAccessToken(context: Context, keepEmail: Boolean = true) {
+    prefs(context).edit()
+      .remove(KEY_ACCESS)
+      .remove(KEY_EXPIRES_AT)
+      .remove(KEY_REFRESH)
+      .putBoolean(KEY_CHANNEL_VERIFIED, false)
+      .apply {
+        if (!keepEmail) remove(KEY_ACCOUNT_EMAIL)
+      }
+      .commit()
+    LxrYoutubeChannelEngine.clearOwnerRuntimeCaches()
+  }
+
+  fun clearGmsCachedTokenSafely(context: Context, token: String) {
+    val clean = token.trim()
+    if (clean.isBlank()) return
+    runCatching {
+      com.google.android.gms.auth.GoogleAuthUtil.clearToken(context.applicationContext, clean)
+    }
+  }
 
   fun getStatus(context: Context): OAuthConnectionStatus {
     val p = prefs(context)
@@ -273,6 +298,7 @@ object OAuthTokenStore {
           .put("title", ch.title)
           .put("handle", ch.handle)
           .put("subscriberCount", ch.subscriberCount)
+          .put("accessRole", ch.accessRole)
       )
     }
     prefs(context).edit().putString(KEY_DISCOVERED_CHANNELS, arr.toString()).apply()
@@ -292,6 +318,7 @@ object OAuthTokenStore {
           title = obj.optString("title", cid),
           handle = obj.optString("handle", ""),
           subscriberCount = obj.optString("subscriberCount", ""),
+          accessRole = obj.optString("accessRole", "Owner").ifBlank { "Owner" },
         )
       }
     }.getOrDefault(emptyList())
@@ -826,44 +853,176 @@ object LxrYoutubeChannelEngine {
       }
     }
 
-  suspend fun discoverAuthorizedChannels(context: Context): List<DiscoveredYoutubeChannel> =
+  internal fun resolveAnalyticsChannelTarget(channelId: String): String {
+    val clean = channelId.trim()
+    return if (clean.startsWith("UC") && clean.length >= 16) "channel==$clean" else "channel==MINE"
+  }
+
+  suspend fun discoverAuthorizedChannels(
+    context: Context,
+    channelHintInput: String = "",
+  ): List<DiscoveredYoutubeChannel> =
     withContext(Dispatchers.IO) {
-      val tok = refreshAccessTokenIfNeeded(context) ?: return@withContext emptyList()
-      runCatching {
-        val req = Request.Builder()
+      val results = linkedMapOf<String, DiscoveredYoutubeChannel>()
+
+      // 1. Primary: channels?mine=true (Owned & Brand Account channels)
+      val (mineCode, mineRaw, _) = LxrGmailInboxEngine.executeWithAuthRetry(context) { tok ->
+        Request.Builder()
           .url("https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true")
           .header("Authorization", "Bearer $tok")
           .build()
-        httpClient.newCall(req).execute().use { resp ->
-          if (!resp.isSuccessful) return@use emptyList()
-          val arr = JSONObject(resp.body?.string().orEmpty()).optJSONArray("items") ?: return@use emptyList()
-          val list = (0 until arr.length()).mapNotNull { i ->
-            val item = arr.optJSONObject(i) ?: return@mapNotNull null
+      }
+      if (mineCode in 200..299) {
+        val arr = runCatching { JSONObject(mineRaw).optJSONArray("items") }.getOrNull()
+        if (arr != null) {
+          for (i in 0 until arr.length()) {
+            val item = arr.optJSONObject(i) ?: continue
             val cid = item.optString("id")
-            if (cid.isBlank()) return@mapNotNull null
+            if (cid.isBlank()) continue
             val snip = item.optJSONObject("snippet")
             val stats = item.optJSONObject("statistics")
-            DiscoveredYoutubeChannel(
+            results[cid] = DiscoveredYoutubeChannel(
+              channelId = cid,
+              title = snip?.optString("title").orEmpty().ifBlank { cid },
+              handle = snip?.optString("customUrl").orEmpty(),
+              subscriberCount = stats?.optString("subscriberCount").orEmpty(),
+              accessRole = "Owner",
+            )
+          }
+        }
+      }
+
+      // 2. Studio Channel Permissions Recovery:
+      // YouTube Data API `channels?mine=true` returns empty for Studio Permissions Managers.
+      // Recover invited channel IDs / titles from real Gmail invitation messages & user hint,
+      // then probe YouTube Analytics API (`ids=channel==UC...`) to confirm real delegated access!
+      val inviteMessages = runCatching {
+        LxrGmailInboxEngine.searchYoutubeInvitationMessages(context, maxResults = 15)
+      }.getOrDefault(emptyList())
+
+      val candidateDescriptors = mutableListOf<Pair<String, String>>() // channelIdOrQuery to roleLabel
+      inviteMessages.forEach { msg ->
+        val inv = msg.invitation
+        if (inv.channelId.startsWith("UC")) {
+          candidateDescriptors.add(inv.channelId to "${inv.roleLabel} (YouTube Studio)")
+        } else if (inv.channelTitle.isNotBlank() && !inv.channelTitle.equals("YouTube Studio Channel", true)) {
+          candidateDescriptors.add(inv.channelTitle to "${inv.roleLabel} (YouTube Studio)")
+        }
+      }
+      val cleanHint = channelHintInput.trim()
+      if (cleanHint.isNotBlank()) {
+        val ucFromHint = Regex("""(UC[A-Za-z0-9_-]{20,26})""").find(cleanHint)?.groupValues?.getOrNull(1)
+        val handleFromHint = Regex("""@([A-Za-z0-9_.\-]+)""").find(cleanHint)?.groupValues?.getOrNull(1)
+        when {
+          !ucFromHint.isNullOrBlank() -> candidateDescriptors.add(ucFromHint to "Channel Access")
+          !handleFromHint.isNullOrBlank() -> candidateDescriptors.add("@$handleFromHint" to "Channel Access")
+          else -> candidateDescriptors.add(cleanHint to "Channel Access")
+        }
+      }
+
+      for ((descriptor, roleLabel) in candidateDescriptors.distinctBy { it.first.lowercase(Locale.US) }) {
+        val resolved = resolveChannelViaAuthenticatedApi(context, descriptor) ?: continue
+        if (results.containsKey(resolved.channelId)) continue
+        if (verifyAnalyticsAccessForChannel(context, resolved.channelId)) {
+          results[resolved.channelId] = resolved.copy(accessRole = roleLabel)
+        }
+      }
+
+      val list = results.values.toList()
+      if (list.isNotEmpty()) {
+        OAuthTokenStore.saveDiscoveredChannels(context, list)
+        OAuthTokenStore.setChannelVerified(context, true)
+        val current = OAuthTokenStore.getStatus(context).channelId
+        if (current.isBlank() || list.none { it.channelId == current }) {
+          OAuthTokenStore.selectActiveChannel(context, list.first().channelId)
+        }
+      } else {
+        OAuthTokenStore.setChannelVerified(context, false)
+      }
+      list
+    }
+
+  private suspend fun resolveChannelViaAuthenticatedApi(
+    context: Context,
+    descriptor: String,
+  ): DiscoveredYoutubeChannel? {
+    val clean = descriptor.trim()
+    if (clean.isBlank()) return null
+
+    // Direct UC... channelId lookup
+    val directUrl = when {
+      clean.startsWith("UC") && clean.length >= 20 ->
+        "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&id=${URLEncoder.encode(clean, "UTF-8")}"
+      clean.startsWith("@") ->
+        "https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&forHandle=${URLEncoder.encode(clean.removePrefix("@"), "UTF-8")}"
+      else -> null
+    }
+    if (directUrl != null) {
+      val (code, raw, _) = LxrGmailInboxEngine.executeWithAuthRetry(context) { tok ->
+        Request.Builder().url(directUrl).header("Authorization", "Bearer $tok").build()
+      }
+      if (code in 200..299) {
+        val item = runCatching { JSONObject(raw).optJSONArray("items")?.optJSONObject(0) }.getOrNull()
+        if (item != null) {
+          val cid = item.optString("id")
+          if (cid.isNotBlank()) {
+            val snip = item.optJSONObject("snippet")
+            val stats = item.optJSONObject("statistics")
+            return DiscoveredYoutubeChannel(
               channelId = cid,
               title = snip?.optString("title").orEmpty().ifBlank { cid },
               handle = snip?.optString("customUrl").orEmpty(),
               subscriberCount = stats?.optString("subscriberCount").orEmpty(),
             )
           }
-          if (list.isNotEmpty()) {
-            OAuthTokenStore.saveDiscoveredChannels(context, list)
-            OAuthTokenStore.setChannelVerified(context, true)
-            val current = OAuthTokenStore.getStatus(context).channelId
-            if (current.isBlank()) {
-              OAuthTokenStore.selectActiveChannel(context, list.first().channelId)
-            }
-          } else {
-            OAuthTokenStore.setChannelVerified(context, false)
-          }
-          list
         }
-      }.getOrDefault(emptyList())
+      }
     }
+
+    // Authenticated channel search by exact Studio invitation channel name (e.g., "Film Drama Buzz 420")
+    val searchUrl =
+      "https://www.googleapis.com/youtube/v3/search?part=snippet&type=channel&maxResults=5&q=${URLEncoder.encode(clean, "UTF-8")}"
+    val (sCode, sRaw, _) = LxrGmailInboxEngine.executeWithAuthRetry(context) { tok ->
+      Request.Builder().url(searchUrl).header("Authorization", "Bearer $tok").build()
+    }
+    if (sCode !in 200..299) return null
+    val sArr = runCatching { JSONObject(sRaw).optJSONArray("items") }.getOrNull() ?: return null
+    val normTarget = clean.replace(Regex("\\s+"), " ").trim().lowercase(Locale.US)
+    var bestCid = ""
+    for (i in 0 until sArr.length()) {
+      val item = sArr.optJSONObject(i) ?: continue
+      val snip = item.optJSONObject("snippet") ?: continue
+      val chTitle = snip.optString("channelTitle").ifBlank { snip.optString("title") }
+      val normTitle = chTitle.replace(Regex("\\s+"), " ").trim().lowercase(Locale.US)
+      val cid = item.optJSONObject("id")?.optString("channelId").orEmpty()
+      if (cid.isBlank()) continue
+      if (normTitle == normTarget) {
+        bestCid = cid
+        break
+      }
+      if (bestCid.isBlank() && (normTitle.contains(normTarget) || normTarget.contains(normTitle))) {
+        bestCid = cid
+      }
+    }
+    if (bestCid.isBlank()) return null
+    return resolveChannelViaAuthenticatedApi(context, bestCid)
+  }
+
+  private suspend fun verifyAnalyticsAccessForChannel(
+    context: Context,
+    channelId: String,
+  ): Boolean {
+    if (!channelId.startsWith("UC")) return false
+    val df = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val endDate = df.format(Date())
+    val startDate = df.format(Date(System.currentTimeMillis() - 7L * 86_400_000L))
+    val url =
+      "https://youtubeanalytics.googleapis.com/v2/reports?ids=${URLEncoder.encode("channel==$channelId", "UTF-8")}&startDate=$startDate&endDate=$endDate&metrics=views"
+    val (code, _, _) = LxrGmailInboxEngine.executeWithAuthRetry(context) { tok ->
+      Request.Builder().url(url).header("Authorization", "Bearer $tok").build()
+    }
+    return code in 200..299
+  }
 
   private fun fetchAuthorizedChannelIdentity(context: Context, accessToken: String): Pair<String, String> {
     return runCatching {
@@ -889,32 +1048,44 @@ object LxrYoutubeChannelEngine {
     }.getOrDefault("" to "")
   }
 
-  suspend fun refreshAccessTokenIfNeeded(context: Context): String? = withContext(Dispatchers.IO) {
-    OAuthTokenStore.getValidAccessToken(context)?.let { return@withContext it }
+  suspend fun refreshAccessTokenIfNeeded(
+    context: Context,
+    forceRefresh: Boolean = false,
+  ): String? = withContext(Dispatchers.IO) {
+    if (!forceRefresh) {
+      OAuthTokenStore.getValidAccessToken(context)?.let { return@withContext it }
+    }
     val refresh = OAuthTokenStore.getRefreshToken(context)
     val clientId = Store.googleOAuthClientId(context).trim()
-    if (refresh.isBlank() || clientId.isBlank()) return@withContext null
-    val form = FormBody.Builder()
-      .add("client_id", clientId)
-      .add("refresh_token", refresh)
-      .add("grant_type", "refresh_token")
-      .build()
-    runCatching {
-      val req = Request.Builder().url("https://oauth2.googleapis.com/token").post(form).build()
-      httpClient.newCall(req).execute().use { resp ->
-        if (!resp.isSuccessful) return@use null
-        val json = JSONObject(resp.body?.string().orEmpty())
-        val access = json.optString("access_token").takeIf { it.isNotBlank() } ?: return@use null
-        val exp = json.optLong("expires_in", 3600L)
-        val scopes = json.optString("scope").split(' ').filter { it.isNotBlank() }
-        OAuthTokenStore.saveTokens(context, access, refresh, exp, scopes)
-        access
-      }
-    }.getOrNull()
+    if (refresh.isNotBlank() && clientId.isNotBlank()) {
+      val form = FormBody.Builder()
+        .add("client_id", clientId)
+        .add("refresh_token", refresh)
+        .add("grant_type", "refresh_token")
+        .build()
+      val pkceTok = runCatching {
+        val req = Request.Builder().url("https://oauth2.googleapis.com/token").post(form).build()
+        httpClient.newCall(req).execute().use { resp ->
+          if (!resp.isSuccessful) return@use null
+          val json = JSONObject(resp.body?.string().orEmpty())
+          val access = json.optString("access_token").takeIf { it.isNotBlank() } ?: return@use null
+          val exp = json.optLong("expires_in", 3600L)
+          val scopes = json.optString("scope").split(' ').filter { it.isNotBlank() }
+          OAuthTokenStore.saveTokens(context, access, refresh, exp, scopes)
+          access
+        }
+      }.getOrNull()
+      if (!pkceTok.isNullOrBlank()) return@withContext pkceTok
+    }
+    LxrGmailInboxEngine.trySilentRefreshGoogleToken(context)
   }
 
   suspend fun disconnectAndRevoke(context: Context): YoutubeActionResult = withContext(Dispatchers.IO) {
-    val tok = OAuthTokenStore.getValidAccessToken(context) ?: OAuthTokenStore.getRefreshToken(context)
+    val rawAccess = OAuthTokenStore.getRawAccessToken(context)
+    val tok = rawAccess.ifBlank { OAuthTokenStore.getRefreshToken(context) }
+    if (rawAccess.isNotBlank()) {
+      OAuthTokenStore.clearGmsCachedTokenSafely(context, rawAccess)
+    }
     if (tok.isNotBlank()) {
       runCatching {
         val body = FormBody.Builder().add("token", tok).build()
@@ -929,61 +1100,64 @@ object LxrYoutubeChannelEngine {
 
   suspend fun fetchOwnerChannelAnalytics(context: Context): OwnerAnalyticsReport = withContext(Dispatchers.IO) {
     val status = OAuthTokenStore.getStatus(context)
-    val token = refreshAccessTokenIfNeeded(context)
-    if (!status.connected || token.isNullOrBlank()) {
-      return@withContext OwnerAnalyticsReport(
-        channelId = status.channelId,
-        channelTitle = status.channelTitle,
-        periodLabel = "Last 28 Days",
-        views = "Authorization Required",
-        watchTimeMinutes = "Authorization Required",
-        subscribersGained = "Authorization Required",
-        estimatedRevenue = "Authorization Required",
-        avgViewDurationSec = "Authorization Required",
-        statusBn = "চ্যানেল অ্যানালিটিক্স দেখতে হলে আগে Google Connect দিয়ে চ্যানেল যুক্ত করুন।",
-        succeeded = false,
-      )
-    }
     val df = SimpleDateFormat("yyyy-MM-dd", Locale.US)
     val endDate = df.format(Date())
     val startDate = df.format(Date(System.currentTimeMillis() - 28L * 86_400_000L))
-    val url = "https://youtubeanalytics.googleapis.com/v2/reports?ids=channel==MINE&startDate=$startDate&endDate=$endDate&metrics=views,estimatedMinutesWatched,subscribersGained,averageViewDuration"
+    val idsTarget = resolveAnalyticsChannelTarget(status.channelId)
+    val url =
+      "https://youtubeanalytics.googleapis.com/v2/reports?ids=${URLEncoder.encode(idsTarget, "UTF-8")}&startDate=$startDate&endDate=$endDate&metrics=views,estimatedMinutesWatched,subscribersGained,averageViewDuration"
     runCatching {
-      val req = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
-      httpClient.newCall(req).execute().use { resp ->
-        val raw = resp.body?.string().orEmpty()
-        if (!resp.isSuccessful) {
-          return@use OwnerAnalyticsReport(
-            channelId = status.channelId,
-            channelTitle = status.channelTitle,
-            periodLabel = "$startDate .. $endDate",
-            views = "Unavailable (${resp.code})",
-            watchTimeMinutes = "Unavailable",
-            subscribersGained = "Unavailable",
-            estimatedRevenue = "Not Requested",
-            avgViewDurationSec = "Unavailable",
-            statusBn = "YouTube Analytics API উত্তর দেয়নি (${resp.code})।",
-            succeeded = false,
-          )
-        }
-        val rows = JSONObject(raw).optJSONArray("rows")?.optJSONArray(0)
-        val views = rows?.optLong(0)?.toString() ?: "0"
-        val watchMin = rows?.optLong(1)?.toString() ?: "0"
-        val subs = rows?.optLong(2)?.toString() ?: "0"
-        val avgSec = rows?.optInt(3)?.toString() ?: "0"
-        OwnerAnalyticsReport(
+      val (code, raw, activeTok) = LxrGmailInboxEngine.executeWithAuthRetry(context) { tok ->
+        Request.Builder().url(url).header("Authorization", "Bearer $tok").build()
+      }
+      if (activeTok.isNullOrBlank() || code == 401) {
+        return@withContext OwnerAnalyticsReport(
           channelId = status.channelId,
           channelTitle = status.channelTitle,
-          periodLabel = "Last 28 Days ($startDate..$endDate)",
-          views = views,
-          watchTimeMinutes = "$watchMin min",
-          subscribersGained = "+$subs",
-          estimatedRevenue = "Requires yt-analytics-monetary.readonly",
-          avgViewDurationSec = "${avgSec}s",
-          statusBn = "YouTube Analytics (MINE) লাইভ ডেটা আপডেট হয়েছে ✓",
-          succeeded = true,
+          periodLabel = "Last 28 Days",
+          views = "Authorization Required",
+          watchTimeMinutes = "Authorization Required",
+          subscribersGained = "Authorization Required",
+          estimatedRevenue = "Authorization Required",
+          avgViewDurationSec = "Authorization Required",
+          statusBn = "চ্যানেল অ্যানালিটিক্স দেখতে হলে আগে Google Connect দিয়ে চ্যানেল অনুমতি পুনরায় যুক্ত করুন (401)।",
+          succeeded = false,
         )
       }
+      if (code !in 200..299) {
+        val apiErr = LxrGmailInboxEngine.extractGoogleApiError(raw, code)
+        return@withContext OwnerAnalyticsReport(
+          channelId = status.channelId,
+          channelTitle = status.channelTitle,
+          periodLabel = "$startDate .. $endDate",
+          views = "Unavailable ($code)",
+          watchTimeMinutes = "Unavailable",
+          subscribersGained = "Unavailable",
+          estimatedRevenue = "Not Requested",
+          avgViewDurationSec = "Unavailable",
+          statusBn = "YouTube Analytics API উত্তর দেয়নি ($code: $apiErr)।",
+          succeeded = false,
+        )
+      }
+      val rows = JSONObject(raw).optJSONArray("rows")?.optJSONArray(0)
+      val views = rows?.optLong(0)?.toString() ?: "0"
+      val watchMin = rows?.optLong(1)?.toString() ?: "0"
+      val subs = rows?.optLong(2)?.toString() ?: "0"
+      val avgSec = rows?.optInt(3)?.toString() ?: "0"
+      val report = OwnerAnalyticsReport(
+        channelId = status.channelId,
+        channelTitle = status.channelTitle,
+        periodLabel = "Last 28 Days ($startDate..$endDate)",
+        views = views,
+        watchTimeMinutes = "$watchMin min",
+        subscribersGained = "+$subs",
+        estimatedRevenue = "Requires yt-analytics-monetary.readonly",
+        avgViewDurationSec = "${avgSec}s",
+        statusBn = "YouTube Analytics (${status.channelTitle.ifBlank { idsTarget }}) লাইভ ডেটা আপডেট হয়েছে ✓",
+        succeeded = true,
+      )
+      cachedOwnerAnalytics = report
+      report
     }.getOrElse { e ->
       OwnerAnalyticsReport(
         channelId = status.channelId,
@@ -1051,9 +1225,6 @@ object LxrYoutubeChannelEngine {
     if (!mp4File.exists() || mp4File.length() < 1024L) {
       return@withContext YoutubeActionResult(false, "Upload Video", messageBn = "বৈধ MP4 ফাইল পাওয়া যায়নি।")
     }
-    val token = refreshAccessTokenIfNeeded(context)
-      ?: return@withContext YoutubeActionResult(false, "Upload Video", messageBn = "অনুমোদিত টোকেন নেই — আগে Google Connect দিয়ে YouTube চ্যানেল যুক্ত করুন।")
-
     val safePrivacy = privacyStatus.lowercase(Locale.US).takeIf { it in setOf("private", "unlisted", "public") } ?: "private"
     val metadata = JSONObject()
       .put("snippet", JSONObject()
@@ -1065,34 +1236,66 @@ object LxrYoutubeChannelEngine {
       .put("status", JSONObject().put("privacyStatus", safePrivacy))
 
     runCatching {
-      val initReq = Request.Builder()
-        .url("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status")
-        .header("Authorization", "Bearer $token")
-        .header("X-Upload-Content-Length", mp4File.length().toString())
-        .header("X-Upload-Content-Type", "video/mp4")
-        .post(metadata.toString().toRequestBody("application/json; charset=UTF-8".toMediaType()))
-        .build()
+      var uploadUrl = ""
+      var activeTok = refreshAccessTokenIfNeeded(context)
+        ?: return@withContext YoutubeActionResult(false, "Upload Video", messageBn = "অনুমোদিত টোকেন নেই — আগে Google Connect দিয়ে YouTube চ্যানেল যুক্ত করুন।")
 
-      val uploadUrl = httpClient.newCall(initReq).execute().use { resp ->
-        if (!resp.isSuccessful) {
-          return@withContext YoutubeActionResult(false, "Upload Init", messageBn = "YouTube Upload শুরু ব্যর্থ (${resp.code})।")
+      var attempts = 0
+      var lastCode = 0
+      var lastErr = ""
+      while (attempts < 2) {
+        attempts++
+        val initReq = Request.Builder()
+          .url("https://www.googleapis.com/upload/youtube/v3/videos?uploadType=resumable&part=snippet,status")
+          .header("Authorization", "Bearer $activeTok")
+          .header("X-Upload-Content-Length", mp4File.length().toString())
+          .header("X-Upload-Content-Type", "video/mp4")
+          .post(metadata.toString().toRequestBody("application/json; charset=UTF-8".toMediaType()))
+          .build()
+
+        var shouldRetry = false
+        httpClient.newCall(initReq).execute().use { resp ->
+          lastCode = resp.code
+          if (resp.isSuccessful) {
+            uploadUrl = resp.header("Location").orEmpty()
+          } else {
+            lastErr = resp.body?.string().orEmpty()
+            if (resp.code == 401 && attempts == 1) {
+              OAuthTokenStore.clearGmsCachedTokenSafely(context, activeTok)
+              OAuthTokenStore.invalidateAccessToken(context, keepEmail = true)
+              val refreshed = refreshAccessTokenIfNeeded(context, forceRefresh = true)
+              if (!refreshed.isNullOrBlank()) {
+                activeTok = refreshed
+                shouldRetry = true
+              }
+            } else if (resp.code == 401) {
+              OAuthTokenStore.clearGmsCachedTokenSafely(context, activeTok)
+              OAuthTokenStore.invalidateAccessToken(context, keepEmail = true)
+            }
+          }
         }
-        resp.header("Location").orEmpty()
+        if (uploadUrl.isNotBlank() || !shouldRetry) break
       }
+
       if (uploadUrl.isBlank()) {
-        return@withContext YoutubeActionResult(false, "Upload Init", messageBn = "Resumable Upload Location header পাওয়া যায়নি।")
+        val msg = if (lastCode != 0) {
+          "YouTube Upload শুরু ব্যর্থ ($lastCode: ${LxrGmailInboxEngine.extractGoogleApiError(lastErr, lastCode)})।"
+        } else {
+          "Resumable Upload Location header পাওয়া যায়নি।"
+        }
+        return@withContext YoutubeActionResult(false, "Upload Init", messageBn = msg)
       }
 
       val uploadReq = Request.Builder()
         .url(uploadUrl)
-        .header("Authorization", "Bearer $token")
+        .header("Authorization", "Bearer $activeTok")
         .put(mp4File.asRequestBody("video/mp4".toMediaType()))
         .build()
 
       val videoId = httpClient.newCall(uploadReq).execute().use { resp ->
         val raw = resp.body?.string().orEmpty()
         if (!resp.isSuccessful) {
-          return@withContext YoutubeActionResult(false, "Upload Transfer", messageBn = "ভিডিও আপলোড ব্যর্থ (${resp.code}): ${raw.take(120)}")
+          return@withContext YoutubeActionResult(false, "Upload Transfer", messageBn = "ভিডিও আপলোড ব্যর্থ (${resp.code}): ${LxrGmailInboxEngine.extractGoogleApiError(raw, resp.code)}")
         }
         JSONObject(raw).optString("id")
       }
@@ -1124,22 +1327,24 @@ object LxrYoutubeChannelEngine {
     if (!imageFile.exists() || imageFile.length() > 2L * 1024L * 1024L) {
       return@withContext YoutubeActionResult(false, "Set Thumbnail", messageBn = "থাম্বনেইল ফাইল অনুপস্থিত বা ২MB এর বেশি।")
     }
-    val token = refreshAccessTokenIfNeeded(context)
-      ?: return@withContext YoutubeActionResult(false, "Set Thumbnail", messageBn = "চ্যানেল অনুমতি টোকেন নেই।")
 
     val mime = if (imageFile.name.endsWith(".png", ignoreCase = true)) "image/png" else "image/jpeg"
+    val url = "https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${URLEncoder.encode(videoId, "UTF-8")}"
     runCatching {
-      val req = Request.Builder()
-        .url("https://www.googleapis.com/upload/youtube/v3/thumbnails/set?videoId=${URLEncoder.encode(videoId, "UTF-8")}")
-        .header("Authorization", "Bearer $token")
-        .post(imageFile.asRequestBody(mime.toMediaType()))
-        .build()
-      httpClient.newCall(req).execute().use { resp ->
-        if (resp.isSuccessful) {
-          YoutubeActionResult(true, "Set Thumbnail", videoId, "YouTube ভিডিও ($videoId)-তে থাম্বনেইল সেট হয়েছে ✓")
-        } else {
-          YoutubeActionResult(false, "Set Thumbnail", videoId, "থাম্বনেইল সেট ব্যর্থ (${resp.code})।")
-        }
+      val (code, raw, activeTok) = LxrGmailInboxEngine.executeWithAuthRetry(context) { tok ->
+        Request.Builder()
+          .url(url)
+          .header("Authorization", "Bearer $tok")
+          .post(imageFile.asRequestBody(mime.toMediaType()))
+          .build()
+      }
+      if (activeTok.isNullOrBlank()) {
+        return@withContext YoutubeActionResult(false, "Set Thumbnail", messageBn = "চ্যানেল অনুমতি টোকেন নেই বা মেয়াদোত্তীর্ণ।")
+      }
+      if (code in 200..299) {
+        YoutubeActionResult(true, "Set Thumbnail", videoId, "YouTube ভিডিও ($videoId)-তে থাম্বনেইল সেট হয়েছে ✓")
+      } else {
+        YoutubeActionResult(false, "Set Thumbnail", videoId, "থাম্বনেইল সেট ব্যর্থ ($code: ${LxrGmailInboxEngine.extractGoogleApiError(raw, code)})।")
       }
     }.getOrElse { e ->
       YoutubeActionResult(false, "Set Thumbnail", videoId, "ত্রুটি: ${e.message}")
@@ -1160,25 +1365,26 @@ object LxrYoutubeChannelEngine {
     if (expectedChannelId.isNotBlank() && activeStatus.channelId.isNotBlank() && expectedChannelId != activeStatus.channelId) {
       return@withContext YoutubeActionResult(false, "Reply Comment", messageBn = "চ্যানেল অমিল গার্ড: সঠিক সক্রিয় চ্যানেল যাচাই করুন।")
     }
-    val token = refreshAccessTokenIfNeeded(context)
-      ?: return@withContext YoutubeActionResult(false, "Reply Comment", messageBn = "চ্যানেল অনুমতি টোকেন নেই।")
-    val bodyJson = JSONObject()
+    val bodyStr = JSONObject()
       .put("snippet", JSONObject()
         .put("parentId", parentCommentId.trim())
         .put("textOriginal", replyText.trim())
-      )
+      ).toString()
     runCatching {
-      val req = Request.Builder()
-        .url("https://www.googleapis.com/youtube/v3/comments?part=snippet")
-        .header("Authorization", "Bearer $token")
-        .post(bodyJson.toString().toRequestBody("application/json".toMediaType()))
-        .build()
-      httpClient.newCall(req).execute().use { resp ->
-        if (resp.isSuccessful) {
-          YoutubeActionResult(true, "Reply Comment", parentCommentId, "কমেন্টের রিপ্লাই সফলভাবে পোস্ট হয়েছে ✓", readBackVerified = true)
-        } else {
-          YoutubeActionResult(false, "Reply Comment", parentCommentId, "কমেন্ট রিপ্লাই ব্যর্থ (${resp.code})।")
-        }
+      val (code, raw, activeTok) = LxrGmailInboxEngine.executeWithAuthRetry(context) { tok ->
+        Request.Builder()
+          .url("https://www.googleapis.com/youtube/v3/comments?part=snippet")
+          .header("Authorization", "Bearer $tok")
+          .post(bodyStr.toRequestBody("application/json".toMediaType()))
+          .build()
+      }
+      if (activeTok.isNullOrBlank()) {
+        return@withContext YoutubeActionResult(false, "Reply Comment", messageBn = "চ্যানেল অনুমতি টোকেন নেই বা মেয়াদোত্তীর্ণ।")
+      }
+      if (code in 200..299) {
+        YoutubeActionResult(true, "Reply Comment", parentCommentId, "কমেন্টের রিপ্লাই সফলভাবে পোস্ট হয়েছে ✓", readBackVerified = true)
+      } else {
+        YoutubeActionResult(false, "Reply Comment", parentCommentId, "কমেন্ট রিপ্লাই ব্যর্থ ($code: ${LxrGmailInboxEngine.extractGoogleApiError(raw, code)})।")
       }
     }.getOrElse { e ->
       YoutubeActionResult(false, "Reply Comment", parentCommentId, "ত্রুটি: ${e.message}")
@@ -1202,10 +1408,8 @@ object LxrYoutubeChannelEngine {
     if (expectedChannelId.isNotBlank() && activeStatus.channelId.isNotBlank() && expectedChannelId != activeStatus.channelId) {
       return@withContext YoutubeActionResult(false, "Update Metadata", messageBn = "চ্যানেল অমিল গার্ড: নির্বাচিত চ্যানেলের সাথে মিল নেই।")
     }
-    val token = refreshAccessTokenIfNeeded(context)
-      ?: return@withContext YoutubeActionResult(false, "Update Metadata", messageBn = "টোকেন নেই — আগে Google Connect দিয়ে চ্যানেল যুক্ত করুন।")
     val safePrivacy = privacyStatus.lowercase(Locale.US).takeIf { it in setOf("private", "unlisted", "public") } ?: "private"
-    val body = JSONObject()
+    val bodyStr = JSONObject()
       .put("id", videoId.trim())
       .put("snippet", JSONObject()
         .put("title", title.trim().take(100))
@@ -1214,26 +1418,30 @@ object LxrYoutubeChannelEngine {
         .put("categoryId", "22")
       )
       .put("status", JSONObject().put("privacyStatus", safePrivacy))
+      .toString()
 
     runCatching {
-      val req = Request.Builder()
-        .url("https://www.googleapis.com/youtube/v3/videos?part=snippet,status")
-        .header("Authorization", "Bearer $token")
-        .put(body.toString().toRequestBody("application/json; charset=UTF-8".toMediaType()))
-        .build()
-      httpClient.newCall(req).execute().use { resp ->
-        if (!resp.isSuccessful) {
-          return@use YoutubeActionResult(false, "Update Metadata", videoId, "মেটাডাটা আপডেট ব্যর্থ (${resp.code})।")
-        }
-        val readBackOk = verifyVideoExistsViaApi(token, videoId)
-        YoutubeActionResult(
-          succeeded = true,
-          actionLabel = "Update Metadata",
-          resourceId = videoId,
-          messageBn = "ভিডিও ($videoId) মেটাডাটা ও Privacy=$safePrivacy আপডেট হয়েছে ✓",
-          readBackVerified = readBackOk,
-        )
+      val (code, raw, activeTok) = LxrGmailInboxEngine.executeWithAuthRetry(context) { tok ->
+        Request.Builder()
+          .url("https://www.googleapis.com/youtube/v3/videos?part=snippet,status")
+          .header("Authorization", "Bearer $tok")
+          .put(bodyStr.toRequestBody("application/json; charset=UTF-8".toMediaType()))
+          .build()
       }
+      if (activeTok.isNullOrBlank()) {
+        return@withContext YoutubeActionResult(false, "Update Metadata", messageBn = "টোকেন নেই বা মেয়াদোত্তীর্ণ — আগে Google Connect দিয়ে চ্যানেল যুক্ত করুন।")
+      }
+      if (code !in 200..299) {
+        return@withContext YoutubeActionResult(false, "Update Metadata", videoId, "মেটাডাটা আপডেট ব্যর্থ ($code: ${LxrGmailInboxEngine.extractGoogleApiError(raw, code)})।")
+      }
+      val readBackOk = verifyVideoExistsViaApi(activeTok, videoId)
+      YoutubeActionResult(
+        succeeded = true,
+        actionLabel = "Update Metadata",
+        resourceId = videoId,
+        messageBn = "ভিডিও ($videoId) মেটাডাটা ও Privacy=$safePrivacy আপডেট হয়েছে ✓",
+        readBackVerified = readBackOk,
+      )
     }.getOrElse { e ->
       YoutubeActionResult(false, "Update Metadata", videoId, "ত্রুটি: ${e.message}")
     }

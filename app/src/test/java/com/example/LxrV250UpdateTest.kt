@@ -64,8 +64,8 @@ class LxrV250UpdateTest {
 
   @Test
   fun version250_all12AnalyticalPillars_coreWorkflow_andForbiddenWordChecks() {
-    assertEquals(75, BuildConfig.VERSION_CODE)
-    assertEquals("2.57.0", BuildConfig.VERSION_NAME)
+    assertEquals(76, BuildConfig.VERSION_CODE)
+    assertEquals("2.58.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.51.0"))
@@ -110,7 +110,7 @@ class LxrV250UpdateTest {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.57.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.58.0").assertIsDisplayed()
   }
 
   @Test

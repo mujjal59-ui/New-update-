@@ -534,11 +534,6 @@ fun YoutubeChannelManagerTabContent(
     }
     loading = true
     scope.launch {
-      if (!cloudAuth.signedIn) {
-        com.example.data.LxrCloudAuthManager.signInWithGoogleInteractive(ctx).onSuccess { snap ->
-          cloudAuth = snap
-        }
-      }
       when (val outcome = LxrGmailInboxEngine.requestUnifiedGoogleAuthorization(act)) {
         is GoogleAccessLaunchOutcome.NeedsConsentSheet -> {
           loading = false
@@ -1217,12 +1212,13 @@ fun YoutubeChannelManagerTabContent(
           onClick = {
             loading = true
             scope.launch {
-              val list = LxrYoutubeChannelEngine.discoverAuthorizedChannels(ctx)
+              val hint = channelUrlInput.trim().ifBlank { publicAnalysis?.resolvedChannelId.orEmpty() }
+              val list = LxrYoutubeChannelEngine.discoverAuthorizedChannels(ctx, channelHintInput = hint)
               loading = false
               refreshLocalAuthAndDesignatedState()
               actionStatusMsg =
-                if (list.isNotEmpty()) "${list.size}টি যাচাইকৃত YouTube চ্যানেল পাওয়া গেছে ✓"
-                else "চ্যানেল খুঁজে পাওয়া যায়নি — আগে Google Connect ও YouTube Studio ইনভাইট সম্পন্ন করুন।"
+                if (list.isNotEmpty()) "${list.size}টি যাচাইকৃত YouTube চ্যানেল পাওয়া গেছে ✓ (${list.joinToString(", ") { it.title }})"
+                else "চ্যানেল খুঁজে পাওয়া যায়নি — আগে Google Connect ও YouTube Studio ইনভাইট Accept সম্পন্ন করুন (চাইলে নিচে চ্যানেল URL/নাম লিখে আবার খুঁজুন)।"
             }
           },
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("yt_discover_channels_btn"),
@@ -1257,10 +1253,10 @@ fun YoutubeChannelManagerTabContent(
                 OAuthTokenStore.selectActiveChannel(ctx, ch.channelId)
                 refreshLocalAuthAndDesignatedState()
                 analyticsReport = LxrYoutubeChannelEngine.cachedOwnerAnalytics
-                actionStatusMsg = "সক্রিয় চ্যানেল নির্বাচিত: ${ch.title} ✓"
+                actionStatusMsg = "সক্রিয় চ্যানেল নির্বাচিত: ${ch.title} (${ch.accessRole}) ✓"
               },
               modifier = Modifier.testTag("yt_channel_chip_${ch.channelId}"),
-              label = { Text(ch.title, fontSize = 10.5.sp) },
+              label = { Text("${ch.title} • ${ch.accessRole}", fontSize = 10.5.sp) },
             )
           }
         }
@@ -1346,6 +1342,7 @@ fun YoutubeChannelManagerTabContent(
             scope.launch {
               analyticsReport = LxrYoutubeChannelEngine.fetchOwnerChannelAnalytics(ctx)
               loading = false
+              refreshLocalAuthAndDesignatedState()
               actionStatusMsg = analyticsReport?.statusBn.orEmpty()
             }
           },

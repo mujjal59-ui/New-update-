@@ -84,12 +84,12 @@ class LxrV257UpdateTest {
 
   @Test
   fun version257_metadata_agentSeparation_andZeroOAuthStringsInUserMessages() {
-    assertEquals(75, BuildConfig.VERSION_CODE)
-    assertEquals("2.57.0", BuildConfig.VERSION_NAME)
+    assertEquals(76, BuildConfig.VERSION_CODE)
+    assertEquals("2.58.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
-    assertEquals("2.57.0", LxrAgentSeparationRegistry.REGISTRY_VERSION)
-    assertTrue(RiyaPersona.TEXT.contains("v2.57.0"))
-    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.57.0"))
+    assertEquals("2.58.0", LxrAgentSeparationRegistry.REGISTRY_VERSION)
+    assertTrue(RiyaPersona.TEXT.contains("v2.58.0"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.58.0"))
 
     // 15 General + 16 YouTube strict separation intact
     val sep = LxrAgentSeparationRegistry.validateNoCollisionsAndSeparation()
@@ -277,7 +277,7 @@ class LxrV257UpdateTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.57.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.58.0").assertIsDisplayed()
     assertEquals(0, composeTestRule.onAllNodesWithTag("about_dynamic_sections_card").fetchSemanticsNodes().size)
     assertEquals(0, composeTestRule.onAllNodesWithTag("Dynamic System Matrix (Sections A–H)").fetchSemanticsNodes().size)
     composeTestRule.onNodeWithText("LxR YouTube Channel & Inbox").performScrollTo().assertIsDisplayed()

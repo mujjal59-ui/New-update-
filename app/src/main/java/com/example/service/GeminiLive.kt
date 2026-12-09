@@ -2346,19 +2346,22 @@ class GeminiLive(private val ctx: Context) {
     val sharedInboxContext = LxrUniversalShareManager.buildPromptContextBn()
     val jarvisTelemetryBlock =
       if (execCfg.jarvisModeActive) {
+        val notifOn = RiyaRuntimeBridge.isNotificationListenerConnected.value
+        val netLabel = RiyaState.networkSpeedLabel.value
         val riskFlags = buildList {
-          if (!Keep.accessibilityOn(ctx)) add("Accessibility OFF (UI নিয়ন্ত্রণ সীমিত)")
-          if (!LxrDeviceAndHardwareEngine.canScheduleExactAlarms(ctx)) add("Exact Alarm OFF")
-          if (!designatedEmailStatus.gmailInboxAuthorized) add("Google Inbox সংযোগ প্রয়োজন")
+          if (!Keep.accessibilityOn(ctx)) add("Accessibility OFF (UI নিয়ন্ত্রণ সীমিত -> সমাধান: PermPage থেকে চালু)")
+          if (!LxrDeviceAndHardwareEngine.canScheduleExactAlarms(ctx)) add("Exact Alarm OFF -> সমাধান: Alarms & reminders অনুমতি")
+          if (!notifOn) add("Notification Access OFF (ইনকামিং মেসেজ/অটো-রিপ্লাই বন্ধ)")
+          if (!designatedEmailStatus.gmailInboxAuthorized) add("Google Inbox সংযোগ/রিফ্রেশ প্রয়োজন")
           else if (!designatedEmailStatus.channelVerified) add("YouTube চ্যানেল ইনভাইট/যাচাই বাকি")
-        }.joinToString(" | ").ifBlank { "কোনো বড় সিস্টেম রিস্ক নেই ✓" }
-        "\n      - [JARVIS LIVE TELEMETRY & PROACTIVE RISK]: ${designatedEmailStatus.statusSummaryBn} | রিস্ক চেক: $riskFlags"
+        }.joinToString(" | ").ifBlank { "সব কোর সিস্টেম ও হার্ডওয়্যার নরমাল ✓" }
+        "\n      - [JARVIS LIVE TELEMETRY & PROACTIVE RISK]: Net=$netLabel | ${designatedEmailStatus.statusSummaryBn} | রিস্ক ও বিকল্প: $riskFlags"
       } else {
         ""
       }
     val personalityDirectiveBlock =
       if (execCfg.jarvisModeActive) {
-        "- [JARVIS STRICT VOICE & STYLE LOCK]: CARE/EXTRA_CARING আবেগী/রোমান্টিক/দুষ্টু কথাবার্তা সম্পূর্ণ বন্ধ। সর্বদা শান্ত, সংযত, আত্মবিশ্বাসী, তীক্ষ্ণ, কমান্ড-ওরিয়েন্টেড ও প্রো-অ্যাকটিভ রিস্ক-সতর্কতাসহ পয়েন্ট-টু-পয়েন্ট উত্তর দাও; পরবর্তী অ্যাকশন প্রস্তাব করো এবং সর্বদা 'বস' ও 'তুমি' বলো।"
+        "- [JARVIS STRICT VOICE & STYLE LOCK]: CARE/EXTRA_CARING আবেগী/রোমান্টিক/দুষ্টু কথাবার্তা সম্পূর্ণ বন্ধ। সর্বদা শান্ত, সংযত, আত্মবিশ্বাসী, তীক্ষ্ণ, কমান্ড-ওরিয়েন্টেড ও প্রো-অ্যাকটিভ রিস্ক-সতর্কতাসহ পয়েন্ট-টু-পয়েন্ট উত্তর দাও; পরবর্তী কার্যকর অ্যাকশন প্রস্তাব করো এবং সর্বদা 'বস' ও 'তুমি' বলো।"
       } else {
         RiyaPersona.buildPersonalityDirectiveBn(Store.personalityMode(ctx), Store.ownerDisplayName(ctx), Store.aiSpokenName(ctx), Store.personalProfileBio(ctx))
       }
@@ -2366,7 +2369,7 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.57.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent & 16-YouTube-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)$jarvisPromptSection$jarvisTelemetryBlock
+      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.58.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent & 16-YouTube-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)$jarvisPromptSection$jarvisTelemetryBlock
       - Active Execution Mode: ${execCfg.badgeLabel} | Live Voice Model: $transportModelId | Heavy/Code Model: ${execCfg.heavyTaskModelId}
       ${if (sharedInboxContext.isNotBlank()) "- $sharedInboxContext\n      " else ""}- Core Cognitive Persona: তোমার রয়েছে গভীর বিশ্লেষণী ক্ষমতা, তীক্ষ্ণ বুদ্ধিমত্তা, Extra Logical Reasoning, Advanced Problem-Solving এবং পরিস্থিতি অনুযায়ী নিজেকে মানিয়ে নেওয়ার অসাধারণ দক্ষতা। প্রতিটি ফোনের কাজের আগে ও পরে অবশ্যই `read_screen` / `current_screen` দিয়ে পুরো স্ক্রিন পড়ে নেবে।
       - UNIVERSAL VISUAL UI, SEND & ↑ ARROW CONTROL RULE: যেকোনো অ্যাপে (Gemini, ChatGPT, WhatsApp, imo, Messenger, Chrome, Notes, যেকোনো কাস্টম অ্যাপ) লেখার বক্সের ডান পাশে বা ঠিক নিচের টুলবার সারিতে (`+` ও মাইকের ডান দিকে) থাকা সেন্ড / `↑` অ্যারো / সাবমিট বাটন LxR নিজেই স্ক্রিন পড়ে (`read_screen` + `send_message` + `click_text`) চিনতে ও ক্লিক করতে পারে! কখনোই বলবে না যে "আমি শুধু টাইপ করতে পারি, সেন্ড বাটন খুঁজে পাচ্ছি না" — বস ChatGPT বা Gemini-তে লিখতে ও পাঠাতে বললে সরাসরি `send_message(app_name="Gemini"|"ChatGPT", message=...)` অথবা `type_text` + `click_text(text="send")` দিয়ে পাঠিয়ে দেবে।
@@ -3898,11 +3901,11 @@ class GeminiLive(private val ctx: Context) {
                 }
               }
               "discover_channels" -> {
-                val list = LxrYoutubeChannelEngine.discoverAuthorizedChannels(ctx)
+                val list = LxrYoutubeChannelEngine.discoverAuthorizedChannels(ctx, channelHintInput = q)
                 if (list.isEmpty()) {
                   "এখনো কোনো যাচাইকৃত YouTube চ্যানেল পাওয়া যায়নি বস।"
                 } else {
-                  "${list.size}টি যাচাইকৃত চ্যানেল: ${list.joinToString(", ") { "${it.title} (${it.subscriberCount})" }}"
+                  "${list.size}টি যাচাইকৃত চ্যানেল: ${list.joinToString(", ") { "${it.title} (${it.accessRole})" }}"
                 }
               }
               "analytics" -> {

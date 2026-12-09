@@ -282,12 +282,16 @@ fun PermPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   }
   val overlayOk = Settings.canDrawOverlays(ctx)
   val batOk =
-    (ctx.getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(
-      ctx.packageName
-    )
+    runCatching {
+      (ctx.getSystemService(Context.POWER_SERVICE) as? PowerManager)?.isIgnoringBatteryOptimizations(
+        ctx.packageName
+      ) == true
+    }.getOrDefault(false)
   val dndOk =
-    (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager)
-      .isNotificationPolicyAccessGranted
+    runCatching {
+      (ctx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager)
+        ?.isNotificationPolicyAccessGranted == true
+    }.getOrDefault(false)
   val writeOk = remember(stamp) { LxrDeviceAndHardwareEngine.isWriteSettingsGranted(ctx) }
   val assistOk = remember(stamp) { LxrDeviceAndHardwareEngine.isDefaultAssistant(ctx) }
   val devAdminOk = remember(stamp) { LxrDeviceAndHardwareEngine.isDeviceAdminActive(ctx) }
@@ -2278,7 +2282,7 @@ private fun openIntent(c: Context, i: Intent) {
 
 private fun setTorch(c: Context, on: Boolean): String {
   return try {
-    val cam = c.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+    val cam = c.getSystemService(Context.CAMERA_SERVICE) as? CameraManager ?: return "ক্যামেরা সার্ভিস নেই"
     val ids =
       cam.cameraIdList
         .filter { cid ->
@@ -2310,7 +2314,7 @@ private fun setTorch(c: Context, on: Boolean): String {
 }
 
 private fun setRinger(c: Context, mode: String): String {
-  val am = c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+  val am = c.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return "অডিও সার্ভিস অনুপলব্ধ"
   return try {
     am.ringerMode =
       when (mode) {
@@ -2328,7 +2332,7 @@ private fun setRinger(c: Context, mode: String): String {
 private fun wifiState(c: Context): Boolean =
   try {
     @Suppress("DEPRECATION")
-    (c.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).isWifiEnabled
+    (c.applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager)?.isWifiEnabled == true
   } catch (_: Exception) {
     false
   }
@@ -2341,7 +2345,7 @@ private fun btState(c: Context): Boolean =
   }
 
 private fun ringerLabel(c: Context): String {
-  val am = c.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+  val am = c.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return "NORMAL"
   return when (am.ringerMode) {
     AudioManager.RINGER_MODE_SILENT -> "SILENT"
     AudioManager.RINGER_MODE_VIBRATE -> "VIBRATE"
@@ -2536,7 +2540,7 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   val netLabel by RiyaState.networkSpeedLabel.collectAsState()
 
   DisposableEffect(ctx) {
-    val cam = ctx.getSystemService(Context.CAMERA_SERVICE) as CameraManager
+    val cam = ctx.getSystemService(Context.CAMERA_SERVICE) as? CameraManager
     val cb =
       object : CameraManager.TorchCallback() {
         override fun onTorchModeChanged(cameraId: String, enabled: Boolean) {
@@ -2545,11 +2549,11 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         }
       }
     try {
-      cam.registerTorchCallback(cb, null)
+      cam?.registerTorchCallback(cb, null)
     } catch (_: Exception) {}
     onDispose {
       try {
-        cam.unregisterTorchCallback(cb)
+        cam?.unregisterTorchCallback(cb)
       } catch (_: Exception) {}
     }
   }

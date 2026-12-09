@@ -417,8 +417,10 @@ private fun launchPkg(c: Context, vararg pkgs: String) {
   for (pkg in pkgs) {
     val i = c.packageManager.getLaunchIntentForPackage(pkg)
     if (i != null) {
-      c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
-      return
+      val ok = runCatching {
+        c.startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+      }.isSuccess
+      if (ok) return
     }
   }
   Toast.makeText(c, "এই অ্যাপটি ফোনে পাওয়া যায়নি", Toast.LENGTH_SHORT).show()
@@ -1385,10 +1387,15 @@ fun RiyaHomeScreen(
           Triple("dock_messenger", 0.424f) { launchPkg(ctx, "com.facebook.orca", "com.facebook.mlite") },
           Triple("dock_youtube", 0.576f) { launchPkg(ctx, "com.google.android.youtube") },
           Triple("dock_contacts", 0.728f) {
-            ctx.startActivity(
-              Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+            runCatching {
+              ctx.startActivity(
+                Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)
+                  .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              )
+            }.onFailure {
+              Toast.makeText(ctx, "কন্টাক্টস অ্যাপ খোলা যায়নি", Toast.LENGTH_SHORT).show()
+            }
+            Unit
           },
           Triple("dock_settings", 0.880f, onSettings),
         )
@@ -1431,10 +1438,14 @@ fun RiyaHomeScreen(
           onMessenger = { launchPkg(ctx, "com.facebook.orca", "com.facebook.mlite") },
           onYouTube = { launchPkg(ctx, "com.google.android.youtube") },
           onContacts = {
-            ctx.startActivity(
-              Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            )
+            runCatching {
+              ctx.startActivity(
+                Intent(Intent.ACTION_VIEW, ContactsContract.Contacts.CONTENT_URI)
+                  .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+              )
+            }.onFailure {
+              Toast.makeText(ctx, "কন্টাক্টস অ্যাপ খোলা যায়নি", Toast.LENGTH_SHORT).show()
+            }
           },
           onSettings = onSettings,
           modifier = Modifier.widthIn(max = 600.dp),

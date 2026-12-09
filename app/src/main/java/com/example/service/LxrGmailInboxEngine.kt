@@ -1,5 +1,7 @@
 package com.example.service
 
+import android.accounts.Account
+import android.accounts.AccountManager
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -12,6 +14,7 @@ import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
 import com.google.android.gms.common.api.Scope
 import java.io.File
+import java.net.URLDecoder
 import java.net.URLEncoder
 import java.nio.charset.StandardCharsets
 import java.util.Locale
@@ -48,10 +51,19 @@ data class GmailAttachmentMeta(
 data class YoutubeInvitationDetails(
   val detected: Boolean = false,
   val channelTitle: String = "",
+  val channelId: String = "",
   val inviterLabel: String = "",
   val roleLabel: String = "",
   val acceptUrl: String = "",
   val summaryBn: String = "",
+)
+
+data class GoogleTokenInfo(
+  val valid: Boolean = false,
+  val email: String = "",
+  val expiresInSec: Long = 0L,
+  val scopes: List<String> = emptyList(),
+  val errorReason: String = "",
 )
 
 data class GmailMessageSummary(
@@ -140,17 +152,21 @@ object LxrGmailInboxEngine {
     val matches = effectiveEmail.equals(DESIGNATED_GMAIL, ignoreCase = true)
     val hasGmailScope = oauth.grantedScopes.any { it.contains("gmail.") }
     val gmailAuthorized = oauth.connected && (hasGmailScope || oauth.grantedScopes.isEmpty())
-    val verified = oauth.channelVerified && oauth.channelId.isNotBlank()
+    val verified = oauth.connected && oauth.channelVerified && oauth.channelId.isNotBlank()
 
     val summaryBn = when {
       effectiveEmail.isBlank() ->
         "নির্ধারিত LxR Gmail ($DESIGNATED_GMAIL) এখনও ডিভাইসে যুক্ত হয়নি। অ্যাকাউন্ট তৈরি না থাকলে Google-এ তৈরি করে নিচের Google Connect দিয়ে যুক্ত করুন।"
+      !oauth.connected ->
+        "$effectiveEmail সেশনের অনুমতি মেয়াদোত্তীর্ণ বা সংযোগ বিচ্ছিন্ন — 'Google Connect' দিয়ে পুনরায় অনুমতি দিন।"
+      !matches && verified ->
+        "সতর্কতা: বর্তমানে যুক্ত অ্যাকাউন্ট '$effectiveEmail' (নির্ধারিত '$DESIGNATED_GMAIL' নয়), তবে YouTube চ্যানেল (${oauth.channelTitle.ifBlank { oauth.channelId }}) সক্রিয় ✓"
       !matches ->
         "সতর্কতা: বর্তমানে যুক্ত অ্যাকাউন্ট '$effectiveEmail' — নির্ধারিত '$DESIGNATED_GMAIL' নয়। চাইলে এই অ্যাকাউন্ট ব্যবহার করতে পারেন অথবা '$DESIGNATED_GMAIL' দিয়ে Connect করুন।"
       gmailAuthorized && verified ->
         "প্রকৃত যাচাইকৃত: $DESIGNATED_GMAIL সংযুক্ত ও YouTube চ্যানেল (${oauth.channelTitle.ifBlank { oauth.channelId }}) সক্রিয় ✓"
       gmailAuthorized ->
-        "$DESIGNATED_GMAIL ইনবক্স সংযুক্ত ✓ — এখনও কোনো YouTube চ্যানেল অনুমোদিত পাওয়া যায়নি; Boss ইনভাইট পাঠালে Inbox থেকে Accept করুন।"
+        "$DESIGNATED_GMAIL ইনবক্স সংযুক্ত ✓ — এখনও কোনো YouTube চ্যানেল অনুমোদিত পাওয়া যায়নি; Boss ইনভাইট পাঠালে Inbox থেকে Accept করে 'চ্যানেল খুঁজুন' চাপুন।"
       else ->
         "$effectiveEmail সাইন-ইন আছে — Inbox ও YouTube Studio অনুমতি দিতে 'Google Connect' চাপুন।"
     }
@@ -165,22 +181,124 @@ object LxrGmailInboxEngine {
     )
   }
 
-  private fun resolveServerClientId(context: Context): String {
-    val resId = context.resources.getIdentifier("default_web_client_id", "string", context.packageName)
-    if (resId != 0) {
-      val v = runCatching { context.getString(resId) }.getOrNull().orEmpty().trim()
-      if (v.isNotBlank()) return v
+  internal fun resolvePreferredGoogleAccount(context: Context, explicitEmail: String = ""): Account? {
+    val targetEmail = explicitEmail.trim()
+      .ifBlank { OAuthTokenStore.getAccountEmail(context).trim() }
+      .ifBlank { DESIGNATED_GMAIL }
+    val deviceAccounts = runCatching {
+      AccountManager.get(context.applicationContext).getAccountsByType("com.google").toList()
+    }.getOrDefault(emptyList())
+    val matched = deviceAccounts.firstOrNull { it.name.equals(targetEmail, ignoreCase = true) }
+    if (matched != null) return matched
+    val storedOnly = OAuthTokenStore.getAccountEmail(context).trim()
+    return if (storedOnly.contains("@")) Account(storedOnly, "com.google") else null
+  }
+
+  internal fun parseTokenInfoJson(rawJson: String, httpOk: Boolean = true): GoogleTokenInfo {
+    if (rawJson.isBlank()) return GoogleTokenInfo(valid = false, errorReason = "Empty token validation response")
+    return runCatching {
+      val json = JSONObject(rawJson)
+      val err = json.optString("error_description").ifBlank { json.optString("error") }
+      if (!httpOk || err.isNotBlank()) {
+        return@runCatching GoogleTokenInfo(valid = false, errorReason = err.ifBlank { "Invalid token" })
+      }
+      val email = json.optString("email").trim()
+      val exp = json.optString("expires_in").toLongOrNull() ?: json.optLong("expires_in", 3500L)
+      val scopes = json.optString("scope").split(' ').map { it.trim() }.filter { it.isNotBlank() }
+      GoogleTokenInfo(
+        valid = exp > 0L || email.isNotBlank() || scopes.isNotEmpty(),
+        email = email,
+        expiresInSec = exp.coerceAtLeast(60L),
+        scopes = scopes,
+      )
+    }.getOrElse {
+      GoogleTokenInfo(valid = false, errorReason = "Malformed token info")
     }
-    return ""
+  }
+
+  internal fun fetchTokenInfo(accessToken: String): GoogleTokenInfo {
+    if (accessToken.isBlank()) return GoogleTokenInfo(valid = false, errorReason = "Blank access token")
+    return runCatching {
+      val url = "https://oauth2.googleapis.com/tokeninfo?access_token=${URLEncoder.encode(accessToken, "UTF-8")}"
+      val req = Request.Builder().url(url).build()
+      httpClient.newCall(req).execute().use { resp ->
+        parseTokenInfoJson(resp.body?.string().orEmpty(), httpOk = resp.isSuccessful)
+      }
+    }.getOrElse { err ->
+      GoogleTokenInfo(valid = false, errorReason = err.localizedMessage ?: "Token verification network error")
+    }
+  }
+
+  internal fun extractGoogleApiError(rawBody: String, httpCode: Int): String {
+    if (rawBody.isBlank()) return "HTTP $httpCode"
+    return runCatching {
+      val root = JSONObject(rawBody)
+      val errObj = root.optJSONObject("error")
+      if (errObj != null) {
+        val msg = errObj.optString("message").trim()
+        val reason = errObj.optJSONArray("errors")?.optJSONObject(0)?.optString("reason").orEmpty().trim()
+        listOfNotNull(
+          msg.takeIf { it.isNotBlank() },
+          reason.takeIf { it.isNotBlank() }?.let { "[$it]" },
+        ).joinToString(" ").ifBlank { "HTTP $httpCode" }
+      } else {
+        val desc = root.optString("error_description").ifBlank { root.optString("error") }.trim()
+        desc.ifBlank { "HTTP $httpCode" }
+      }
+    }.getOrElse { "HTTP $httpCode" }
+      .replace(Regex("\\bOAuth\\b", RegexOption.IGNORE_CASE), "Google অনুমতি")
+  }
+
+  suspend fun trySilentRefreshGoogleToken(context: Context): String? = withContext(Dispatchers.IO) {
+    val appCtx = context.applicationContext
+    val oldTok = OAuthTokenStore.getRawAccessToken(appCtx)
+    if (oldTok.isNotBlank()) {
+      OAuthTokenStore.clearGmsCachedTokenSafely(appCtx, oldTok)
+    }
+    runCatching {
+      val builder = AuthorizationRequest.builder()
+        .setRequestedScopes(COMBINED_GOOGLE_SCOPES.map { Scope(it) })
+      resolvePreferredGoogleAccount(appCtx)?.let { builder.setAccount(it) }
+      val authResult = Identity.getAuthorizationClient(appCtx)
+        .authorize(builder.build())
+        .await()
+      if (authResult.hasResolution()) return@runCatching null
+      val newToken = authResult.accessToken.orEmpty().trim()
+      if (newToken.isBlank()) return@runCatching null
+      val info = fetchTokenInfo(newToken)
+      if (!info.valid) {
+        OAuthTokenStore.clearGmsCachedTokenSafely(appCtx, newToken)
+        return@runCatching null
+      }
+      val resolvedEmail = info.email.ifBlank { fetchGoogleAccountEmail(newToken) }
+      val resolvedScopes = info.scopes.ifEmpty { authResult.grantedScopes }.ifEmpty { COMBINED_GOOGLE_SCOPES }
+      OAuthTokenStore.saveTokens(
+        context = appCtx,
+        accessToken = newToken,
+        refreshToken = OAuthTokenStore.getRefreshToken(appCtx),
+        expiresInSec = info.expiresInSec,
+        scopes = resolvedScopes,
+        accountEmail = resolvedEmail,
+      )
+      newToken
+    }.getOrNull()
   }
 
   suspend fun requestUnifiedGoogleAuthorization(activity: Activity): GoogleAccessLaunchOutcome {
     return runCatching {
-      val serverClientId = resolveServerClientId(activity)
+      val prevTok = OAuthTokenStore.getRawAccessToken(activity.applicationContext)
+      if (prevTok.isNotBlank()) {
+        withContext(Dispatchers.IO) {
+          OAuthTokenStore.clearGmsCachedTokenSafely(activity.applicationContext, prevTok)
+        }
+      }
       val builder = AuthorizationRequest.builder()
         .setRequestedScopes(COMBINED_GOOGLE_SCOPES.map { Scope(it) })
-      if (serverClientId.isNotBlank()) {
-        builder.requestOfflineAccess(serverClientId)
+      val storedEmail = OAuthTokenStore.getAccountEmail(activity.applicationContext).trim()
+      if (storedEmail.equals(DESIGNATED_GMAIL, ignoreCase = true)) {
+        resolvePreferredGoogleAccount(activity.applicationContext, DESIGNATED_GMAIL)?.let {
+          builder.setAccount(it)
+        }
       }
       val authResult = Identity.getAuthorizationClient(activity)
         .authorize(builder.build())
@@ -225,15 +343,23 @@ object LxrGmailInboxEngine {
     if (accessToken.isBlank()) {
       return@withContext GoogleAccessLaunchOutcome.Failed("Google অনুমতির অ্যাক্সেস টোকেন পাওয়া যায়নি।")
     }
-    val granted = authResult.grantedScopes.ifEmpty { COMBINED_GOOGLE_SCOPES }
-    val userEmail = fetchGoogleAccountEmail(accessToken)
-      .ifBlank { LxrCloudAuthManager.currentAuthSnapshot(context).email }
+    val tokenInfo = fetchTokenInfo(accessToken)
+    if (!tokenInfo.valid) {
+      OAuthTokenStore.clearGmsCachedTokenSafely(context, accessToken)
+      OAuthTokenStore.invalidateAccessToken(context, keepEmail = true)
+      return@withContext GoogleAccessLaunchOutcome.Failed(
+        "Google টোকেন যাচাই হয়নি (${tokenInfo.errorReason.ifBlank { "Expired/Invalid" }}) — পুনরায় Google Connect দিন।",
+      )
+    }
+
+    val userEmail = tokenInfo.email.ifBlank { fetchGoogleAccountEmail(accessToken) }
+    val granted = tokenInfo.scopes.ifEmpty { authResult.grantedScopes }.ifEmpty { COMBINED_GOOGLE_SCOPES }
 
     OAuthTokenStore.saveTokens(
       context = context,
       accessToken = accessToken,
       refreshToken = "",
-      expiresInSec = 3500L,
+      expiresInSec = tokenInfo.expiresInSec,
       scopes = granted,
       accountEmail = userEmail,
       channelVerified = false,
@@ -243,10 +369,11 @@ object LxrGmailInboxEngine {
     val channelVerified = channels.isNotEmpty()
     OAuthTokenStore.setChannelVerified(context, channelVerified)
 
+    val emailLabel = userEmail.ifBlank { "Google Account" }
     val msg = if (channelVerified) {
-      "${userEmail.ifBlank { "Google Account" }} যুক্ত ও ${channels.size}টি YouTube চ্যানেল যাচাই সম্পন্ন ✓"
+      "$emailLabel যুক্ত ও ${channels.size}টি YouTube চ্যানেল যাচাই সম্পন্ন ✓"
     } else {
-      "${userEmail.ifBlank { "Google Account" }} ইনবক্স যুক্ত হয়েছে ✓ — এখনও কোনো অনুমোদিত YouTube চ্যানেল পাওয়া যায়নি।"
+      "$emailLabel ইনবক্স যুক্ত হয়েছে ✓ — এখনও কোনো অনুমোদিত YouTube চ্যানেল পাওয়া যায়নি; Inbox থেকে Studio ইনভাইট Accept করে 'চ্যানেল খুঁজুন' চাপুন।"
     }
     GoogleAccessLaunchOutcome.AlreadyAuthorized(
       email = userEmail,
@@ -268,42 +395,74 @@ object LxrGmailInboxEngine {
     }.getOrDefault("")
   }
 
+  /**
+   * Executes an authenticated HTTP request with automatic 401 token purge + silent GMS refresh + 1 retry.
+   */
+  internal suspend fun executeWithAuthRetry(
+    context: Context,
+    buildRequest: (token: String) -> Request,
+  ): Triple<Int, String, String?> = withContext(Dispatchers.IO) {
+    var tok: String = LxrYoutubeChannelEngine.refreshAccessTokenIfNeeded(context)
+      ?.takeIf { it.isNotBlank() }
+      ?: return@withContext Triple(401, "", null)
+    var attempt = 0
+    while (attempt < 2) {
+      val req = buildRequest(tok)
+      val (code, body) = httpClient.newCall(req).execute().use { resp ->
+        resp.code to resp.body?.string().orEmpty()
+      }
+      if (code != 401) {
+        return@withContext Triple(code, body, tok)
+      }
+      OAuthTokenStore.clearGmsCachedTokenSafely(context, tok)
+      OAuthTokenStore.invalidateAccessToken(context, keepEmail = true)
+      if (attempt == 1) {
+        return@withContext Triple(401, body, null)
+      }
+      val refreshed = LxrYoutubeChannelEngine.refreshAccessTokenIfNeeded(context, forceRefresh = true)
+      if (refreshed.isNullOrBlank()) {
+        return@withContext Triple(401, body, null)
+      }
+      tok = refreshed
+      attempt++
+    }
+    Triple(401, "", null)
+  }
+
   // ==================== Real Gmail REST API v1 ====================
 
   suspend fun listInboxMessages(
     context: Context,
     query: String = "",
     maxResults: Int = 20,
+    includeAllMail: Boolean = false,
   ): GmailInboxLoadResult = withContext(Dispatchers.IO) {
-    val token = LxrYoutubeChannelEngine.refreshAccessTokenIfNeeded(context)
-    val email = OAuthTokenStore.getAccountEmail(context)
-    if (token.isNullOrBlank()) {
-      return@withContext GmailInboxLoadResult(
-        succeeded = false,
-        accountEmail = email,
-        messages = emptyList(),
-        statusMessageBn = "ইনবক্স দেখতে আগে Google Connect দিয়ে $DESIGNATED_GMAIL অনুমতি দিন।",
-      )
-    }
-
     runCatching {
       val encodedQ = if (query.isNotBlank()) "&q=${URLEncoder.encode(query.trim(), "UTF-8")}" else ""
-      val listUrl =
-        "https://gmail.googleapis.com/gmail/v1/users/me/messages?labelIds=INBOX&maxResults=${maxResults.coerceIn(1, 35)}$encodedQ"
-      val listReq = Request.Builder().url(listUrl).header("Authorization", "Bearer $token").build()
-      val ids = httpClient.newCall(listReq).execute().use { resp ->
-        val raw = resp.body?.string().orEmpty()
-        if (!resp.isSuccessful) {
-          val reason = if (resp.code == 401 || resp.code == 403) {
-            "Gmail অনুমতি মেয়াদোত্তীর্ণ বা অপ্রতুল (${resp.code}) — পুনরায় Google Connect দিন।"
-          } else {
-            "Gmail ইনবক্স লোড ব্যর্থ (${resp.code})।"
-          }
-          return@withContext GmailInboxLoadResult(false, email, emptyList(), reason)
-        }
-        val arr = JSONObject(raw).optJSONArray("messages") ?: JSONArray()
-        (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() } }
+      val labelParam = if (includeAllMail || query.contains("youtube", ignoreCase = true) || query.contains("invitation", ignoreCase = true)) {
+        ""
+      } else {
+        "labelIds=INBOX&"
       }
+      val listUrl =
+        "https://gmail.googleapis.com/gmail/v1/users/me/messages?${labelParam}maxResults=${maxResults.coerceIn(1, 35)}$encodedQ"
+
+      val (code, raw, activeTok) = executeWithAuthRetry(context) { tok ->
+        Request.Builder().url(listUrl).header("Authorization", "Bearer $tok").build()
+      }
+      val email = OAuthTokenStore.getAccountEmail(context)
+      if (code !in 200..299 || activeTok.isNullOrBlank()) {
+        val apiErr = extractGoogleApiError(raw, code)
+        val reason = if (code == 401 || code == 403) {
+          "Gmail অনুমতি মেয়াদোত্তীর্ণ বা অপ্রতুল ($code: $apiErr) — পুনরায় Google Connect দিন।"
+        } else {
+          "Gmail ইনবক্স লোড ব্যর্থ ($code: $apiErr)।"
+        }
+        return@withContext GmailInboxLoadResult(false, email, emptyList(), reason)
+      }
+
+      val arr = JSONObject(raw).optJSONArray("messages") ?: JSONArray()
+      val ids = (0 until arr.length()).mapNotNull { i -> arr.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() } }
 
       if (ids.isEmpty()) {
         return@withContext GmailInboxLoadResult(
@@ -315,7 +474,7 @@ object LxrGmailInboxEngine {
       }
 
       val summaries = ids.map { msgId ->
-        async { fetchMessageSummary(token, msgId) }
+        async { fetchMessageSummary(activeTok, msgId) }
       }.awaitAll().filterNotNull()
 
       GmailInboxLoadResult(
@@ -325,8 +484,26 @@ object LxrGmailInboxEngine {
         statusMessageBn = "${summaries.size}টি প্রকৃত ইমেইল লোড হয়েছে ✓",
       )
     }.getOrElse { err ->
+      val email = OAuthTokenStore.getAccountEmail(context)
       GmailInboxLoadResult(false, email, emptyList(), "ইনবক্স নেটওয়ার্ক ত্রুটি: ${err.message}")
     }
+  }
+
+  /**
+   * Searches all Gmail folders (Inbox + Archived/Accepted) for YouTube Studio channel permission invitations.
+   */
+  suspend fun searchYoutubeInvitationMessages(
+    context: Context,
+    maxResults: Int = 15,
+  ): List<GmailMessageSummary> {
+    val q = "(subject:(\"Invitation to access the channel\") OR from:youtube.com OR \"access the channel\")"
+    val res = listInboxMessages(
+      context = context,
+      query = q,
+      maxResults = maxResults,
+      includeAllMail = true,
+    )
+    return res.messages.filter { it.invitation.detected }
   }
 
   private fun fetchMessageSummary(token: String, messageId: String): GmailMessageSummary? {
@@ -356,20 +533,15 @@ object LxrGmailInboxEngine {
 
   suspend fun getMessageDetail(context: Context, messageId: String): Result<GmailMessageDetail> =
     withContext(Dispatchers.IO) {
-      val token = LxrYoutubeChannelEngine.refreshAccessTokenIfNeeded(context)
-        ?: return@withContext Result.failure(IllegalStateException("Google অনুমতি নেই।"))
       runCatching {
-        val req = Request.Builder()
-          .url("https://gmail.googleapis.com/gmail/v1/users/me/messages/${URLEncoder.encode(messageId, "UTF-8")}?format=full")
-          .header("Authorization", "Bearer $token")
-          .build()
-        httpClient.newCall(req).execute().use { resp ->
-          val raw = resp.body?.string().orEmpty()
-          if (!resp.isSuccessful) {
-            error("মেইল পড়া যায়নি (HTTP ${resp.code})")
-          }
-          parseMessageDetailJson(JSONObject(raw))
+        val url = "https://gmail.googleapis.com/gmail/v1/users/me/messages/${URLEncoder.encode(messageId, "UTF-8")}?format=full"
+        val (code, raw, _) = executeWithAuthRetry(context) { tok ->
+          Request.Builder().url(url).header("Authorization", "Bearer $tok").build()
         }
+        if (code !in 200..299) {
+          error("মেইল পড়া যায়নি (HTTP $code: ${extractGoogleApiError(raw, code)})")
+        }
+        parseMessageDetailJson(JSONObject(raw))
       }
     }
 
@@ -480,23 +652,21 @@ object LxrGmailInboxEngine {
     messageId: String,
     attachment: GmailAttachmentMeta,
   ): Result<File> = withContext(Dispatchers.IO) {
-    val token = LxrYoutubeChannelEngine.refreshAccessTokenIfNeeded(context)
-      ?: return@withContext Result.failure(IllegalStateException("Google অনুমতি নেই।"))
     runCatching {
       val url =
         "https://gmail.googleapis.com/gmail/v1/users/me/messages/${URLEncoder.encode(messageId, "UTF-8")}/attachments/${URLEncoder.encode(attachment.attachmentId, "UTF-8")}"
-      val req = Request.Builder().url(url).header("Authorization", "Bearer $token").build()
-      httpClient.newCall(req).execute().use { resp ->
-        if (!resp.isSuccessful) error("Attachment ডাউনলোড ব্যর্থ (${resp.code})")
-        val data = JSONObject(resp.body?.string().orEmpty()).optString("data")
-        val bytes = decodeBase64UrlToBytes(data)
-        if (bytes.isEmpty()) error("ফাইল ডেটা খালি।")
-        val dir = File(context.cacheDir, "lxr_gmail_attachments").apply { mkdirs() }
-        val safeName = attachment.fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "attachment.bin" }
-        val out = File(dir, safeName)
-        out.writeBytes(bytes)
-        out
+      val (code, raw, _) = executeWithAuthRetry(context) { tok ->
+        Request.Builder().url(url).header("Authorization", "Bearer $tok").build()
       }
+      if (code !in 200..299) error("Attachment ডাউনলোড ব্যর্থ ($code: ${extractGoogleApiError(raw, code)})")
+      val data = JSONObject(raw).optString("data")
+      val bytes = decodeBase64UrlToBytes(data)
+      if (bytes.isEmpty()) error("ফাইল ডেটা খালি।")
+      val dir = File(context.cacheDir, "lxr_gmail_attachments").apply { mkdirs() }
+      val safeName = attachment.fileName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "attachment.bin" }
+      val out = File(dir, safeName)
+      out.writeBytes(bytes)
+      out
     }
   }
 
@@ -528,22 +698,22 @@ object LxrGmailInboxEngine {
     actionLabel: String,
     successBn: String,
   ): YoutubeActionResult = withContext(Dispatchers.IO) {
-    val token = LxrYoutubeChannelEngine.refreshAccessTokenIfNeeded(context)
-      ?: return@withContext YoutubeActionResult(false, actionLabel, messageId, "আগে Google Connect দিন।")
     val json = JSONObject().apply {
       if (addLabels.isNotEmpty()) put("addLabelIds", JSONArray(addLabels))
       if (removeLabels.isNotEmpty()) put("removeLabelIds", JSONArray(removeLabels))
     }
+    val payloadStr = json.toString()
+    val url = "https://gmail.googleapis.com/gmail/v1/users/me/messages/${URLEncoder.encode(messageId, "UTF-8")}/modify"
     runCatching {
-      val req = Request.Builder()
-        .url("https://gmail.googleapis.com/gmail/v1/users/me/messages/${URLEncoder.encode(messageId, "UTF-8")}/modify")
-        .header("Authorization", "Bearer $token")
-        .post(json.toString().toRequestBody("application/json; charset=UTF-8".toMediaType()))
-        .build()
-      httpClient.newCall(req).execute().use { resp ->
-        if (resp.isSuccessful) YoutubeActionResult(true, actionLabel, messageId, successBn)
-        else YoutubeActionResult(false, actionLabel, messageId, "অ্যাকশন ব্যর্থ (${resp.code})")
+      val (code, raw, _) = executeWithAuthRetry(context) { tok ->
+        Request.Builder()
+          .url(url)
+          .header("Authorization", "Bearer $tok")
+          .post(payloadStr.toRequestBody("application/json; charset=UTF-8".toMediaType()))
+          .build()
       }
+      if (code in 200..299) YoutubeActionResult(true, actionLabel, messageId, successBn)
+      else YoutubeActionResult(false, actionLabel, messageId, "অ্যাকশন ব্যর্থ ($code: ${extractGoogleApiError(raw, code)})")
     }.getOrElse { e ->
       YoutubeActionResult(false, actionLabel, messageId, "ত্রুটি: ${e.message}")
     }
@@ -551,18 +721,17 @@ object LxrGmailInboxEngine {
 
   suspend fun deleteMessage(context: Context, messageId: String): YoutubeActionResult =
     withContext(Dispatchers.IO) {
-      val token = LxrYoutubeChannelEngine.refreshAccessTokenIfNeeded(context)
-        ?: return@withContext YoutubeActionResult(false, "Delete Mail", messageId, "আগে Google Connect দিন।")
+      val url = "https://gmail.googleapis.com/gmail/v1/users/me/messages/${URLEncoder.encode(messageId, "UTF-8")}/trash"
       runCatching {
-        val req = Request.Builder()
-          .url("https://gmail.googleapis.com/gmail/v1/users/me/messages/${URLEncoder.encode(messageId, "UTF-8")}/trash")
-          .header("Authorization", "Bearer $token")
-          .post("{}".toRequestBody("application/json".toMediaType()))
-          .build()
-        httpClient.newCall(req).execute().use { resp ->
-          if (resp.isSuccessful) YoutubeActionResult(true, "Delete Mail", messageId, "ইমেইল Trash-এ পাঠানো হয়েছে ✓")
-          else YoutubeActionResult(false, "Delete Mail", messageId, "মুছতে ব্যর্থ (${resp.code})")
+        val (code, raw, _) = executeWithAuthRetry(context) { tok ->
+          Request.Builder()
+            .url(url)
+            .header("Authorization", "Bearer $tok")
+            .post("{}".toRequestBody("application/json".toMediaType()))
+            .build()
         }
+        if (code in 200..299) YoutubeActionResult(true, "Delete Mail", messageId, "ইমেইল Trash-এ পাঠানো হয়েছে ✓")
+        else YoutubeActionResult(false, "Delete Mail", messageId, "মুছতে ব্যর্থ ($code: ${extractGoogleApiError(raw, code)})")
       }.getOrElse { e ->
         YoutubeActionResult(false, "Delete Mail", messageId, "ত্রুটি: ${e.message}")
       }
@@ -629,25 +798,23 @@ object LxrGmailInboxEngine {
     actionLabel: String,
     successBn: String,
   ): YoutubeActionResult = withContext(Dispatchers.IO) {
-    val token = LxrYoutubeChannelEngine.refreshAccessTokenIfNeeded(context)
-      ?: return@withContext YoutubeActionResult(false, actionLabel, messageBn = "আগে Google Connect দিন।")
     val encoded = encodeBytesToBase64Url(rawMime.toByteArray(StandardCharsets.UTF_8))
     val payload = JSONObject().put("raw", encoded).apply {
       if (threadId.isNotBlank()) put("threadId", threadId)
-    }
+    }.toString()
     runCatching {
-      val req = Request.Builder()
-        .url("https://gmail.googleapis.com/gmail/v1/users/me/messages/send")
-        .header("Authorization", "Bearer $token")
-        .post(payload.toString().toRequestBody("application/json; charset=UTF-8".toMediaType()))
-        .build()
-      httpClient.newCall(req).execute().use { resp ->
-        if (resp.isSuccessful) {
-          val sentId = JSONObject(resp.body?.string().orEmpty()).optString("id")
-          YoutubeActionResult(true, actionLabel, sentId, successBn)
-        } else {
-          YoutubeActionResult(false, actionLabel, messageBn = "ইমেইল পাঠানো ব্যর্থ (${resp.code})।")
-        }
+      val (code, raw, _) = executeWithAuthRetry(context) { tok ->
+        Request.Builder()
+          .url("https://gmail.googleapis.com/gmail/v1/users/me/messages/send")
+          .header("Authorization", "Bearer $tok")
+          .post(payload.toRequestBody("application/json; charset=UTF-8".toMediaType()))
+          .build()
+      }
+      if (code in 200..299) {
+        val sentId = JSONObject(raw).optString("id")
+        YoutubeActionResult(true, actionLabel, sentId, successBn)
+      } else {
+        YoutubeActionResult(false, actionLabel, messageBn = "ইমেইল পাঠানো ব্যর্থ ($code: ${extractGoogleApiError(raw, code)})।")
       }
     }.getOrElse { e ->
       YoutubeActionResult(false, actionLabel, messageBn = "ত্রুটি: ${e.message}")
@@ -678,11 +845,23 @@ object LxrGmailInboxEngine {
       .map { decodeHtmlEntities(it.value.trimEnd('.', ',', ';', ')', '"', '\'')) }
       .toList()
 
-    val preferredAcceptUrl = urlMatches.firstOrNull { u ->
+    val expandedUrls = urlMatches.flatMap { rawUrl ->
+      val decodedRedirect = if (rawUrl.contains("google.com/url?", ignoreCase = true)) {
+        val qParam = Regex("""[?&](?:q|url)=([^&]+)""").find(rawUrl)?.groupValues?.getOrNull(1)
+        if (!qParam.isNullOrBlank()) runCatching { URLDecoder.decode(qParam, "UTF-8") }.getOrNull() else null
+      } else null
+      listOfNotNull(decodedRedirect, rawUrl)
+    }
+
+    val preferredAcceptUrl = expandedUrls.firstOrNull { u ->
       u.contains("studio.youtube.com", true) && (u.contains("invite", true) || u.contains("permission", true) || u.contains("accept", true) || u.contains("channel", true))
-    } ?: urlMatches.firstOrNull { u ->
+    } ?: expandedUrls.firstOrNull { u ->
       u.contains("studio.youtube.com", true) || u.contains("youtube.com/channel", true) || (u.contains("google.com", true) && u.contains("invite", true))
-    }.orEmpty()
+    } ?: urlMatches.firstOrNull { u -> u.contains("youtube", true) }.orEmpty()
+
+    val extractedChannelId = expandedUrls.firstNotNullOfOrNull { u ->
+      Regex("""(?:channelId=|/channel/)(UC[A-Za-z0-9_-]{20,26})""").find(u)?.groupValues?.getOrNull(1)
+    } ?: Regex("""\b(UC[A-Za-z0-9_-]{20,26})\b""").find(linkSource)?.groupValues?.getOrNull(1).orEmpty()
 
     val roleLabel = when {
       lower.contains("manager") || lower.contains("ম্যানেজার") -> "Manager"
@@ -692,17 +871,26 @@ object LxrGmailInboxEngine {
       else -> "Channel Manager / Access"
     }
 
-    val chMatch = Regex("""(?:channel|চ্যানেল)\s*[:“"']?\s*([A-Za-z0-9\u0980-\u09FF ._-]{2,48})""", RegexOption.IGNORE_CASE)
-      .find(combined)?.groupValues?.getOrNull(1)?.trim().orEmpty()
+    val rawTitleCandidate =
+      Regex("""access\s+(?:the\s+)?channel\s+[“"']?([^\n\r“"']{2,64})""", RegexOption.IGNORE_CASE)
+        .find(combined)?.groupValues?.getOrNull(1)
+        ?: Regex("""(?:channel|চ্যানেল)\s*[:“"']?\s*([^\n\r“"']{2,64})""", RegexOption.IGNORE_CASE)
+          .find(combined)?.groupValues?.getOrNull(1)
+        ?: ""
+    val cleanChannelTitle = rawTitleCandidate
+      .replace(Regex("""\s+(?:on\s+YouTube.*|as\s+(?:a|an)\s+(?:Manager|Editor|Viewer|Owner).*|হিসেবে.*)$""", RegexOption.IGNORE_CASE), "")
+      .trim(' ', '.', ':', '"', '\'', '“', '”', ',')
+
     val inviter = from.ifBlank { "YouTube / Channel Owner" }
 
     return YoutubeInvitationDetails(
       detected = true,
-      channelTitle = chMatch.ifBlank { "YouTube Studio Channel" },
+      channelTitle = cleanChannelTitle.ifBlank { "YouTube Studio Channel" },
+      channelId = extractedChannelId,
       inviterLabel = inviter,
       roleLabel = roleLabel,
       acceptUrl = preferredAcceptUrl,
-      summaryBn = "YouTube Studio ইনভাইট পাওয়া গেছে ($roleLabel) — Accept করার পর 'চ্যানেল খুঁজুন' চাপলে যাচাইকৃত চ্যানেল যুক্ত হবে।",
+      summaryBn = "YouTube Studio ইনভাইট (${cleanChannelTitle.ifBlank { "Channel" }} • $roleLabel) — Accept করার পর 'চ্যানেল খুঁজুন' চাপলে যাচাইকৃত চ্যানেল যুক্ত হবে।",
     )
   }
 

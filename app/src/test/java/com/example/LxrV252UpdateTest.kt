@@ -58,8 +58,8 @@ class LxrV252UpdateTest {
 
   @Test
   fun version252_customModels_pitch_personalityModes_andGeminiOnlyDirective() {
-    assertEquals(75, BuildConfig.VERSION_CODE)
-    assertEquals("2.57.0", BuildConfig.VERSION_NAME)
+    assertEquals(76, BuildConfig.VERSION_CODE)
+    assertEquals("2.58.0", BuildConfig.VERSION_NAME)
     assertTrue(RiyaPersona.TEXT.contains("v2.52.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.52.0"))
 
@@ -148,7 +148,7 @@ class LxrV252UpdateTest {
     composeTestRule.setContent {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
-    composeTestRule.onNodeWithText("Version\n2.57.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.58.0").assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_operator_heading").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_a_to_z_card").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("What this app can do, A to Z").assertIsDisplayed()
