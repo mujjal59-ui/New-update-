@@ -845,22 +845,45 @@ object LxrSocialAndBrowserAgent {
           Thread.sleep(520L)
         }
 
-        // Top-right Next on "New post" if still on composer
-        var stepLog = acc.tapRegionButton(listOf("Next", "Share"), RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT)
-        Thread.sleep(520L)
+        // 4th step: Top-right Next on "New post" if still on composer
+        var stepLog = acc.tapRegionButton(
+          labels = listOf("Next", "Share"),
+          region = RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT,
+          allowGlobalFallback = true,
+        )
 
-        // Post settings screen: tap strictly TOP_RIGHT blue SHARE (never audience/schedule rows)
+        // 5th click fix: Poll up to 4 x 450ms for "Post settings" screen & strict top-right blue "SHARE" pill
+        var postSettingsVisible = false
+        for (attempt in 0 until 4) {
+          Thread.sleep(450L)
+          val probeScreen = acc.readScreen()
+          if (probeScreen.contains("Post settings", ignoreCase = true) ||
+            probeScreen.contains("SHARE", ignoreCase = false)
+          ) {
+            postSettingsVisible = true
+            break
+          }
+        }
+        if (acc.detectImeTopPx() != null) {
+          acc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+          Thread.sleep(280L)
+        }
         val midScreen = acc.readScreen()
         val finalPublishRes =
-          if (midScreen.contains("Post settings", ignoreCase = true) ||
+          if (postSettingsVisible ||
+            midScreen.contains("Post settings", ignoreCase = true) ||
             midScreen.contains("SHARE", ignoreCase = true) ||
             midScreen.contains("Post", ignoreCase = true)
           ) {
-            acc.tapRegionButton(listOf("SHARE", "Share", "Post"), RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT)
+            acc.tapRegionButton(
+              labels = listOf("SHARE", "Share", "Post"),
+              region = RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT,
+              allowGlobalFallback = false,
+            )
           } else {
             stepLog
           }
-        Thread.sleep(850L)
+        Thread.sleep(900L)
 
         // Verify appearance in Facebook Home feed ("Just now" / caption)
         val afterScreen = acc.readScreen()
@@ -869,7 +892,7 @@ object LxrSocialAndBrowserAgent {
             (text.isNotBlank() && afterScreen.contains(text.take(24), ignoreCase = true))
         val verifyNote =
           if (verifiedPublished) "হোম ফিডে 'Just now' পোস্ট যাচাই সম্পন্ন ✓"
-          else "শেয়ার ধাপ চালানো হয়েছে — স্ক্রিনে বর্তমান অবস্থা দেখে নিন"
+          else "শেয়ার ধাপ চালানো হয়েছে ($finalPublishRes)"
         "Facebook অ্যাকশন আপডেট ($verifyNote): $finalPublishRes\n[এখনকার স্ক্রিন]:\n${afterScreen.take(1600)}"
       }
       "reply_comment", "comment" -> {

@@ -132,6 +132,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
@@ -2524,6 +2525,7 @@ private fun StateTile(
   }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   val ctx = LocalContext.current
@@ -2936,6 +2938,135 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       Column(Modifier.weight(1f)) {
         Text("অডিও: $audioDevice", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Text("নেটওয়ার্ক: $netLabel • ভয়েস ও বুস্ট পরিবর্তন করতে ট্যাপ করুন", color = CYBER_CYAN, fontSize = 11.5.sp)
+      }
+    }
+
+    // Universal Screenshot Capture, Preview & Instant Target Sharing Card
+    run {
+      val screenshots by com.example.service.LxrScreenshotAndShareManager.history.collectAsState()
+      val latestShot = screenshots.firstOrNull()
+      LaunchedEffect(Unit) {
+        com.example.service.LxrScreenshotAndShareManager.loadHistory(ctx)
+      }
+      var targetAppChoice by remember { mutableStateOf("WhatsApp") }
+      var shotBusy by remember { mutableStateOf(false) }
+
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .testTag("settings_screenshot_share_card")
+            .lxrAnimatedGlowBorder(
+              cornerRadiusDp = 18.dp,
+              colors = listOf(CYBER_CYAN, CYBER_GREEN, CYBER_BLUE),
+              strokeWidthDp = 1.4.dp,
+            )
+            .background(CYBER_CARD, RoundedCornerShape(18.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+          PremiumIconBadge(
+            Icons.Filled.PhotoCamera,
+            "Universal Screenshot",
+            listOf(CYBER_CYAN, CYBER_GREEN),
+            sizeDp = 38,
+          )
+          Column(Modifier.weight(1f)) {
+            Text("Universal Screenshot & Instant Share", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+            Text(
+              "যেকোনো অ্যাপের স্ক্রিনশট সংরক্ষণ: ${screenshots.size}টি ফাইল",
+              color = Color(0xFFB7C4E0),
+              fontSize = 11.5.sp,
+            )
+          }
+        }
+        if (latestShot != null) {
+          val previewBmp = remember(latestShot.filePath) {
+            runCatching {
+              android.graphics.BitmapFactory.decodeFile(latestShot.filePath)?.asImageBitmap()
+            }.getOrNull()
+          }
+          Row(
+            modifier =
+              Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color(0xFF0A1D36))
+                .padding(8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+          ) {
+            if (previewBmp != null) {
+              Image(
+                bitmap = previewBmp,
+                contentDescription = "সর্বশেষ স্ক্রিনশট প্রিভিউ",
+                modifier = Modifier.size(width = 56.dp, height = 74.dp).clip(RoundedCornerShape(8.dp)),
+                contentScale = ContentScale.Crop,
+              )
+            }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+              Text(latestShot.label, color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+              Text("${latestShot.width}x${latestShot.height} • ${latestShot.formattedTimeBn()}", color = Color(0xFFB7C4E0), fontSize = 11.sp)
+              Text(latestShot.fileName, color = Color(0xFF93C5FD), fontSize = 10.sp, maxLines = 1)
+            }
+          }
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+          listOf("WhatsApp", "Messenger", "imo", "Gmail", "Facebook").forEach { appOpt ->
+            val picked = targetAppChoice == appOpt
+            FilterChip(
+              selected = picked,
+              onClick = { targetAppChoice = appOpt },
+              label = { Text(appOpt, fontSize = 11.5.sp) },
+              colors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = CYBER_CYAN,
+                selectedLabelColor = Color.Black,
+                labelColor = Color.White,
+              ),
+            )
+          }
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Button(
+            onClick = {
+              if (!shotBusy) {
+                shotBusy = true
+                scope.launch(Dispatchers.IO) {
+                  val out = com.example.service.LxrScreenshotAndShareManager.captureCurrentScreen(
+                    context = ctx,
+                    acc = com.example.service.RiyaAccessibilityService.instance,
+                  )
+                  withContext(Dispatchers.Main) {
+                    shotBusy = false
+                    note = out.messageBn
+                    Toast.makeText(ctx, out.messageBn, Toast.LENGTH_SHORT).show()
+                  }
+                }
+              }
+            },
+            modifier = Modifier.weight(1f).height(48.dp).testTag("settings_capture_screenshot_btn"),
+            colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN, contentColor = Color.Black),
+          ) {
+            Text(if (shotBusy) "ক্যাপচার হচ্ছে..." else "Screenshot নিন", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+          }
+          OutlinedButton(
+            onClick = {
+              val res = com.example.service.LxrScreenshotAndShareManager.shareScreenshotToTarget(
+                context = ctx,
+                acc = com.example.service.RiyaAccessibilityService.instance,
+                targetApp = targetAppChoice,
+                confirmed = true,
+              )
+              note = res
+              Toast.makeText(ctx, res.take(90), Toast.LENGTH_SHORT).show()
+            },
+            enabled = latestShot != null,
+            modifier = Modifier.weight(1f).height(48.dp).testTag("settings_share_screenshot_btn"),
+          ) {
+            Text("Share ($targetAppChoice)", color = if (latestShot != null) CYBER_GREEN else Color.Gray, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+          }
+        }
       }
     }
 

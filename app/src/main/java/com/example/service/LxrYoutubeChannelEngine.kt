@@ -161,6 +161,33 @@ data class YoutubeActionResult(
   val readBackVerified: Boolean = false,
 )
 
+enum class UnifiedConnectionStatus(val labelBn: String) {
+  VERIFIED("Verified ✓"),
+  CONNECTED("Connected ✓"),
+  PENDING("Pending"),
+  ACTION_REQUIRED("Action Required"),
+  FAILED("Failed"),
+}
+
+data class ApiServiceCheckResult(
+  val apiId: String,
+  val displayName: String,
+  val status: UnifiedConnectionStatus,
+  val detailBn: String,
+  val enableUrl: String = "",
+  val httpCode: Int = 0,
+)
+
+data class UniversalConnectionAuditReport(
+  val overallStatus: UnifiedConnectionStatus,
+  val summaryBn: String,
+  val designatedEmailStatus: DesignatedAccountStatus,
+  val services: List<ApiServiceCheckResult>,
+  val discoveredChannels: List<DiscoveredYoutubeChannel>,
+  val pendingInvitations: List<YoutubeInvitationDetails>,
+  val checkedAtDhaka: String,
+)
+
 /**
  * Stores OAuth 2.0 PKCE tokens & active channel metadata locally per device.
  */
@@ -388,8 +415,13 @@ object LxrYoutubeChannelEngine {
   var cachedOwnerAnalytics: OwnerAnalyticsReport? = null
     private set
 
+  @Volatile
+  var cachedUniversalAudit: UniversalConnectionAuditReport? = null
+    private set
+
   fun clearOwnerRuntimeCaches() {
     cachedOwnerAnalytics = null
+    cachedUniversalAudit = null
   }
 
   fun buildConnectionTruthMatrix(context: Context): ConnectionTruthMatrix {
@@ -1125,17 +1157,22 @@ object LxrYoutubeChannelEngine {
         )
       }
       if (code !in 200..299) {
-        val apiErr = LxrGmailInboxEngine.extractGoogleApiError(raw, code)
+        val classified = LxrGmailInboxEngine.classifyGoogleApiHttpError(
+          rawBody = raw,
+          httpCode = code,
+          apiDisplayName = "YouTube Analytics API",
+          fallbackConsoleUrl = "https://console.developers.google.com/apis/api/youtubeanalytics.googleapis.com/overview",
+        )
         return@withContext OwnerAnalyticsReport(
           channelId = status.channelId,
           channelTitle = status.channelTitle,
           periodLabel = "$startDate .. $endDate",
-          views = "Unavailable ($code)",
+          views = if (classified.isApiNotEnabled) "Action Required (403)" else "Unavailable ($code)",
           watchTimeMinutes = "Unavailable",
           subscribersGained = "Unavailable",
           estimatedRevenue = "Not Requested",
           avgViewDurationSec = "Unavailable",
-          statusBn = "YouTube Analytics API উত্তর দেয়নি ($code: $apiErr)।",
+          statusBn = classified.userFriendlyBn,
           succeeded = false,
         )
       }
@@ -1550,5 +1587,238 @@ object LxrYoutubeChannelEngine {
       context,
       cfg.copy(lastCheckAtDhaka = nowDhakaStamp(), lastCheckSummaryBn = summary),
     )
+  }
+
+  // ==================== One-Click Universal Connection & 5-API Audit ====================
+
+  fun checkMapsSdkStatus(context: Context): ApiServiceCheckResult {
+    val pm = context.packageManager
+    val metaKey = runCatching {
+      @Suppress("DEPRECATION")
+      val appInfo = pm.getApplicationInfo(context.packageName, android.content.pm.PackageManager.GET_META_DATA)
+      appInfo.metaData?.getString("com.google.android.geo.API_KEY").orEmpty().trim()
+    }.getOrDefault("")
+    val fineLocGranted =
+      androidx.core.content.ContextCompat.checkSelfPermission(
+        context,
+        android.Manifest.permission.ACCESS_FINE_LOCATION,
+      ) == android.content.pm.PackageManager.PERMISSION_GRANTED
+    val mapsAppInstalled = runCatching {
+      @Suppress("DEPRECATION")
+      pm.getPackageInfo("com.google.android.apps.maps", 0)
+      true
+    }.getOrDefault(false)
+    val geocoderPresent = runCatching { android.location.Geocoder.isPresent() }.getOrDefault(false)
+
+    return when {
+      metaKey.isNotBlank() && fineLocGranted -> ApiServiceCheckResult(
+        apiId = "maps_sdk",
+        displayName = "Maps SDK for Android",
+        status = UnifiedConnectionStatus.VERIFIED,
+        detailBn = "Maps API কনফিগার্ড ও Location অনুমতি + Google Maps সক্রিয় ✓",
+      )
+      fineLocGranted && (geocoderPresent || mapsAppInstalled) -> ApiServiceCheckResult(
+        apiId = "maps_sdk",
+        displayName = "Maps SDK for Android",
+        status = UnifiedConnectionStatus.CONNECTED,
+        detailBn = "GPS/Geocoder ও Google Maps Intent প্রস্তুত${if (metaKey.isBlank()) " (Embedded Map Key ম্যানিফেস্টে নেই — Cloud Console থেকে Maps SDK চালু করা যাবে)" else ""}",
+        enableUrl = if (metaKey.isBlank()) "https://console.developers.google.com/apis/api/maps-android-backend.googleapis.com/overview" else "",
+      )
+      else -> ApiServiceCheckResult(
+        apiId = "maps_sdk",
+        displayName = "Maps SDK for Android",
+        status = UnifiedConnectionStatus.ACTION_REQUIRED,
+        detailBn = "Location পারমিশন বা Maps SDK Key সক্রিয় নয় — অনুমতি দিন অথবা Maps SDK চালু করুন।",
+        enableUrl = "https://console.developers.google.com/apis/api/maps-android-backend.googleapis.com/overview",
+      )
+    }
+  }
+
+  internal fun mapHttpCheckToServiceResult(
+    apiId: String,
+    displayName: String,
+    httpCode: Int,
+    rawBody: String,
+    fallbackConsoleUrl: String,
+    successDetailBn: String,
+    verifiedCondition: Boolean = true,
+  ): ApiServiceCheckResult {
+    if (httpCode in 200..299) {
+      return ApiServiceCheckResult(
+        apiId = apiId,
+        displayName = displayName,
+        status = if (verifiedCondition) UnifiedConnectionStatus.VERIFIED else UnifiedConnectionStatus.CONNECTED,
+        detailBn = successDetailBn,
+        httpCode = httpCode,
+      )
+    }
+    val err = LxrGmailInboxEngine.classifyGoogleApiHttpError(
+      rawBody = rawBody,
+      httpCode = httpCode,
+      apiDisplayName = displayName,
+      fallbackConsoleUrl = fallbackConsoleUrl,
+    )
+    return ApiServiceCheckResult(
+      apiId = apiId,
+      displayName = displayName,
+      status = if (err.isApiNotEnabled || err.isAuthExpired || err.isMissingScope) {
+        UnifiedConnectionStatus.ACTION_REQUIRED
+      } else {
+        UnifiedConnectionStatus.FAILED
+      },
+      detailBn = err.userFriendlyBn,
+      enableUrl = err.enableUrl,
+      httpCode = httpCode,
+    )
+  }
+
+  suspend fun runEnableAllConnectionsAndVerify(
+    context: Context,
+    channelHintInput: String = "",
+  ): UniversalConnectionAuditReport = withContext(Dispatchers.IO) {
+    val stamp = nowDhakaStamp()
+    val mapsResult = checkMapsSdkStatus(context)
+
+    // Ensure token is valid (silently refresh via GMS if expired/missing without disrupting active session)
+    val tok = refreshAccessTokenIfNeeded(context)
+    if (tok.isNullOrBlank()) {
+      val designated = LxrGmailInboxEngine.evaluateDesignatedAccountStatus(context)
+      val services = listOf(
+        ApiServiceCheckResult("gmail_api", "Gmail API", UnifiedConnectionStatus.ACTION_REQUIRED, "Google Connect সম্পন্ন নয় — উপরে 'Google Connect' দিয়ে অনুমতি দিন।"),
+        ApiServiceCheckResult("youtube_data", "YouTube Data API v3", UnifiedConnectionStatus.ACTION_REQUIRED, "Google অনুমতি সক্রিয় নেই।"),
+        ApiServiceCheckResult("youtube_analytics", "YouTube Analytics API", UnifiedConnectionStatus.ACTION_REQUIRED, "Google অনুমতি সক্রিয় নেই।"),
+        ApiServiceCheckResult("youtube_reporting", "YouTube Reporting API", UnifiedConnectionStatus.ACTION_REQUIRED, "Google অনুমতি সক্রিয় নেই।"),
+        mapsResult,
+      )
+      return@withContext UniversalConnectionAuditReport(
+        overallStatus = UnifiedConnectionStatus.ACTION_REQUIRED,
+        summaryBn = "Google অ্যাকাউন্ট সংযুক্ত নয় — প্রথমে 'Google Connect' অনুমোদন দিন, তারপর ৫টি সার্ভিস এক ক্লিকে যাচাই হবে।",
+        designatedEmailStatus = designated,
+        services = services,
+        discoveredChannels = emptyList(),
+        pendingInvitations = emptyList(),
+        checkedAtDhaka = stamp,
+      ).also { cachedUniversalAudit = it }
+    }
+
+    // 1. Verify Gmail API + Inbox Invitations
+    val (gmailCode, gmailRaw, _) = LxrGmailInboxEngine.executeWithAuthRetry(context) { t ->
+      Request.Builder().url("https://gmail.googleapis.com/gmail/v1/users/me/profile").header("Authorization", "Bearer $t").build()
+    }
+    val gmailResult = mapHttpCheckToServiceResult(
+      apiId = "gmail_api",
+      displayName = "Gmail API",
+      httpCode = gmailCode,
+      rawBody = gmailRaw,
+      fallbackConsoleUrl = "https://console.developers.google.com/apis/api/gmail.googleapis.com/overview",
+      successDetailBn = runCatching {
+        val email = JSONObject(gmailRaw).optString("emailAddress").ifBlank { OAuthTokenStore.getAccountEmail(context) }
+        "ইনবক্স সক্রিয় ($email) ✓"
+      }.getOrDefault("Gmail ইনবক্স সক্রিয় ✓"),
+    )
+
+    val pendingInvites = if (gmailCode in 200..299) {
+      runCatching {
+        LxrGmailInboxEngine.searchYoutubeInvitationMessages(context, maxResults = 12).map { it.invitation }
+      }.getOrDefault(emptyList())
+    } else emptyList()
+
+    // 2. Discover & verify YouTube Data API v3 channels (owned + invited Studio Manager)
+    val (ytMineCode, ytMineRaw, _) = LxrGmailInboxEngine.executeWithAuthRetry(context) { t ->
+      Request.Builder().url("https://www.googleapis.com/youtube/v3/channels?part=snippet,statistics&mine=true").header("Authorization", "Bearer $t").build()
+    }
+    val channels = if (ytMineCode in 200..299) {
+      discoverAuthorizedChannels(context, channelHintInput = channelHintInput)
+    } else emptyList()
+
+    val ytDataResult = mapHttpCheckToServiceResult(
+      apiId = "youtube_data",
+      displayName = "YouTube Data API v3",
+      httpCode = ytMineCode,
+      rawBody = ytMineRaw,
+      fallbackConsoleUrl = "https://console.developers.google.com/apis/api/youtube.googleapis.com/overview",
+      successDetailBn = when {
+        channels.isNotEmpty() -> "${channels.size}টি চ্যানেল শনাক্ত (${channels.joinToString(", ") { it.title }}) ✓"
+        pendingInvites.isNotEmpty() -> "API সক্রিয় — তবে Studio Invitation (${pendingInvites.first().channelTitle}) Accept করা বাকি আছে।"
+        else -> "API সক্রিয় — YouTube Studio থেকে Manager Invitation পাঠিয়ে Accept করুন।"
+      },
+      verifiedCondition = channels.isNotEmpty(),
+    )
+
+    // 3. Verify YouTube Analytics API
+    val activeCid = channels.firstOrNull()?.channelId ?: OAuthTokenStore.getStatus(context).channelId
+    val df = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+    val endDate = df.format(Date())
+    val startDate = df.format(Date(System.currentTimeMillis() - 7L * 86_400_000L))
+    val targetIds = resolveAnalyticsChannelTarget(activeCid)
+    val analyticsUrl = "https://youtubeanalytics.googleapis.com/v2/reports?ids=${URLEncoder.encode(targetIds, "UTF-8")}&startDate=$startDate&endDate=$endDate&metrics=views"
+    val (anCode, anRaw, _) = LxrGmailInboxEngine.executeWithAuthRetry(context) { t ->
+      Request.Builder().url(analyticsUrl).header("Authorization", "Bearer $t").build()
+    }
+    val analyticsResult = if (anCode == 400 || anCode == 404) {
+      // Request reached API backend cleanly even if no channel selected yet
+      ApiServiceCheckResult(
+        apiId = "youtube_analytics",
+        displayName = "YouTube Analytics API",
+        status = UnifiedConnectionStatus.PENDING,
+        detailBn = "API চালু আছে — চ্যানেল যুক্ত ও যাচাই হলেই ২৮ দিনের রিপোর্ট পাওয়া যাবে।",
+        httpCode = anCode,
+      )
+    } else {
+      mapHttpCheckToServiceResult(
+        apiId = "youtube_analytics",
+        displayName = "YouTube Analytics API",
+        httpCode = anCode,
+        rawBody = anRaw,
+        fallbackConsoleUrl = "https://console.developers.google.com/apis/api/youtubeanalytics.googleapis.com/overview",
+        successDetailBn = "চ্যানেল অ্যানালিটিক্স (${activeCid.ifBlank { "MINE" }}) সক্রিয় ✓",
+      )
+    }
+
+    // 4. Verify YouTube Reporting API
+    val (repCode, repRaw, _) = LxrGmailInboxEngine.executeWithAuthRetry(context) { t ->
+      Request.Builder().url("https://youtubereporting.googleapis.com/v1/reportTypes").header("Authorization", "Bearer $t").build()
+    }
+    val reportingResult = mapHttpCheckToServiceResult(
+      apiId = "youtube_reporting",
+      displayName = "YouTube Reporting API",
+      httpCode = repCode,
+      rawBody = repRaw,
+      fallbackConsoleUrl = "https://console.developers.google.com/apis/api/youtubereporting.googleapis.com/overview",
+      successDetailBn = "বাল্ক রিপোর্টিং এন্ডপয়েন্ট সক্রিয় ✓",
+    )
+
+    val services = listOf(gmailResult, ytDataResult, analyticsResult, reportingResult, mapsResult)
+    val designated = LxrGmailInboxEngine.evaluateDesignatedAccountStatus(context)
+
+    val overall = when {
+      services.any { it.status == UnifiedConnectionStatus.ACTION_REQUIRED } -> UnifiedConnectionStatus.ACTION_REQUIRED
+      services.any { it.status == UnifiedConnectionStatus.FAILED } -> UnifiedConnectionStatus.FAILED
+      channels.isEmpty() || services.any { it.status == UnifiedConnectionStatus.PENDING } -> UnifiedConnectionStatus.PENDING
+      else -> UnifiedConnectionStatus.VERIFIED
+    }
+    val actionCount = services.count { it.status == UnifiedConnectionStatus.ACTION_REQUIRED || it.status == UnifiedConnectionStatus.FAILED }
+    val summaryBn = when (overall) {
+      UnifiedConnectionStatus.VERIFIED ->
+        "সব ৫টি API ও চ্যানেল (${channels.firstOrNull()?.title.orEmpty()}) সম্পূর্ণ যাচাইকৃত ✓ — ১৬টি YouTube এজেন্ট প্রস্তুত!"
+      UnifiedConnectionStatus.PENDING ->
+        "কোর API সক্রিয় — তবে Studio Manager Invitation Accept/চ্যানেল যাচাই বাকি আছে (${pendingInvites.size}টি ইনভাইট শনাক্ত)।"
+      UnifiedConnectionStatus.ACTION_REQUIRED ->
+        "${actionCount}টি সার্ভিসে আপনার পদক্ষেপ প্রয়োজন (নিচের তালিকায় লাল/কমলা আইটেম দেখুন)।"
+      UnifiedConnectionStatus.FAILED ->
+        "নেটওয়ার্ক বা সার্ভার ত্রুটির কারণে কিছু সার্ভিস যাচাই হয়নি — ইন্টারনেট দেখে আবার চাপুন।"
+      UnifiedConnectionStatus.CONNECTED ->
+        "সংযোগ যুক্ত হয়েছে ✓"
+    }
+
+    UniversalConnectionAuditReport(
+      overallStatus = overall,
+      summaryBn = summaryBn,
+      designatedEmailStatus = designated,
+      services = services,
+      discoveredChannels = channels,
+      pendingInvitations = pendingInvites,
+      checkedAtDhaka = stamp,
+    ).also { cachedUniversalAudit = it }
   }
 }

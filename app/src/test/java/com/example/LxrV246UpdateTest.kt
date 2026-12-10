@@ -46,8 +46,8 @@ class LxrV246UpdateTest {
 
   @Test
   fun versionMetadata_upgradedTo246AndPreservesApplicationId() {
-    assertEquals(76, BuildConfig.VERSION_CODE)
-    assertEquals("2.58.0", BuildConfig.VERSION_NAME)
+    assertEquals(77, BuildConfig.VERSION_CODE)
+    assertEquals("2.59.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
 
@@ -55,7 +55,7 @@ class LxrV246UpdateTest {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.58.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.59.0").assertIsDisplayed()
   }
 
   @Test
@@ -68,8 +68,8 @@ class LxrV246UpdateTest {
       )
     models.forEach { modelId ->
       val prof = Store.timingProfileForModel(modelId)
-      assertEquals(1600, prof.micChunkBytes)
-      assertTrue(prof.toSummaryBn().contains("Mic=1600B(0.10s/50ms)"))
+      assertEquals(3200, prof.micChunkBytes)
+      assertTrue(prof.toSummaryBn().contains("Mic=3200B(~100ms)"))
     }
   }
 

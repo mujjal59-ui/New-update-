@@ -63,8 +63,8 @@ class LxrV245UpdateTest {
       )
     models.forEach { id ->
       val prof = Store.timingProfileForModel(id)
-      assertEquals(1600, prof.micChunkBytes)
-      assertTrue(prof.toSummaryBn().contains("Mic=1600B(0.10s/50ms)"))
+      assertEquals(3200, prof.micChunkBytes)
+      assertTrue(prof.toSummaryBn().contains("Mic=3200B(~100ms)"))
     }
     assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
     assertTrue(RiyaPersona.TEXT.contains("৬৪ MB") || RiyaPersona.TEXT.contains("64 MB"))

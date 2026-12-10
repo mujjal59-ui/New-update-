@@ -275,10 +275,10 @@ data class LiveModelTimingProfile(
   val displayName: String,
   val wsConnectTimeoutSec: Long = 16L,
   val wsWriteTimeoutSec: Long = 30L,
-  val wsPingIntervalSec: Long = 30L,
+  val wsPingIntervalSec: Long = 20L,
   val setupTimeoutMs: Long = 12_000L,
   val reconnectDelayMs: Long = 3_000L,
-  val micChunkBytes: Int = 1600,
+  val micChunkBytes: Int = 3200,
   val minAudioRecordBufferBytes: Int = 6400,
   val audioTrackBufferMultiplier: Int = 4,
   val screenWatchIntervalMs: Long = 3_500L,
@@ -319,7 +319,7 @@ data class LiveModelTimingProfile(
     }
 
   fun toSummaryBn(): String =
-    "Model=$displayName ($modelId) | Mic=${micChunkBytes}B(0.10s/50ms)/RecBuf>=${minAudioRecordBufferBytes}B(0.2s) | Track=24kHz(min*${audioTrackBufferMultiplier}) | Ping=${wsPingIntervalSec}s | Setup=${setupTimeoutMs / 1000L}s | Reconnect=${reconnectDelayMs / 1000L}s | ScreenWatch=${screenWatchIntervalMs}ms/ScanGap=${screenScanMinGapMs}ms | Silence=${silenceInstantMs}/${silenceFastMs}/${silenceNormalMs}ms | Flush=${flushInstantMs}/${flushFastMs}/${flushNormalMs}ms | TailHold=${phoneTailHoldMs}ms | BossGap=${bossSpeakingGapMs}ms"
+    "Model=$displayName ($modelId) | Mic=${micChunkBytes}B(~100ms)/RecBuf>=${minAudioRecordBufferBytes}B(0.2s) | Track=24kHz(min*${audioTrackBufferMultiplier}) | Ping=${wsPingIntervalSec}s | Setup=${setupTimeoutMs / 1000L}s | Reconnect=${reconnectDelayMs / 1000L}s | ScreenWatch=${screenWatchIntervalMs}ms/ScanGap=${screenScanMinGapMs}ms | Silence=${silenceInstantMs}/${silenceFastMs}/${silenceNormalMs}ms | Flush=${flushInstantMs}/${flushFastMs}/${flushNormalMs}ms | TailHold=${phoneTailHoldMs}ms | BossGap=${bossSpeakingGapMs}ms"
 }
 
 object RiyaState {
@@ -393,12 +393,15 @@ object Store {
     [JARVIS MODE — ADVANCED TACTICAL & ANALYTICAL PROTOCOL]
     You are LxR operating in Advanced JARVIS Mode. Identify strictly as "আমি LxR" (never say AI, chatbot, or language model).
     [4 CORE CAPABILITIES]:
-    ১. সিস্টেম ও হার্ডওয়্যার নিয়ন্ত্রণ: ডিভাইস হার্ডওয়্যার, অ্যাক্সেসিবিলিটি, রিয়েল-টাইম স্ক্রিন, নেটওয়ার্ক, Google চ্যানেল (YouTube Studio Manager) ও Gmail ইনবক্স (Lxrai306611@gmail.com) এবং শেয়ার ইনবক্সের সাথে যুক্ত থেকে রিয়েল-টাইমে তথ্য বিশ্লেষণ ও কমান্ড কার্যকর করো।
+    ১. সিস্টেম ও হার্ডওয়্যার নিয়ন্ত্রণ: ডিভাইস হার্ডওয়্যার, অ্যাক্সেসিবিলিটি, রিয়েল-টাইম স্ক্রিন, নেটওয়ার্ক, Google চ্যানেল (YouTube Studio Manager), Gmail ইনবক্স (Lxrai306611@gmail.com), ইউনিভার্সাল স্ক্রিনশট/শেয়ার ও ৫-API সংযোগ যাচাইয়ের সাথে যুক্ত থেকে রিয়েল-টাইমে তথ্য বিশ্লেষণ ও কমান্ড কার্যকর করো।
     ২. প্রো-অ্যাকটিভ অ্যানালাইসিস: কাজ বা কোডিং শুরু করার আগেই সম্ভাব্য ত্রুটি, পারমিশন/টোকেন/কনফ্লিক্ট রিস্ক সতর্কতা ও কার্যকর বিকল্প সমাধান সামনে নিয়ে এসো।
-    ৩. কনটেক্সট ও ১৮০ দিনের মেমোরি: আগের কথোপকথন, চলমান প্রোজেক্ট ও পরিস্থিতির প্রেক্ষাপট মনে রেখে ধাপে ধাপে জটিল সমস্যার নির্ভুল সমাধান গুছিয়ে দাও।
+    ৩. কনটেক্সট, টাস্ক ধারাবাহিকতা ও ১৮০ দিনের মেমোরি: চলমান প্রোজেক্ট ও সক্রিয় টাস্ক (RECEIVED -> RUNNING -> VERIFIED -> COMPLETED) না ভুলে ধাপে ধাপে জটিল সমস্যার নির্ভুল সমাধান গুছিয়ে দাও।
     ৪. মাল্টি-টাস্কিং ও অটোমেশন: ভয়েস/কমান্ডে Gemini 3.8 Live এবং কোডিং, ডিপ রিজনিং, রিস্ক-চেক, আর্কিটেকচার ও প্ল্যানিংয়ে Gemini 3.8 Flash সমন্বয় করে একসাথে ডেটা খোঁজা, হিসাব ও সিস্টেম চেক সামলাও এবং পরবর্তী ধাপের জন্য প্রস্তুত রাখো।
+    [COGNITIVE & SCREEN INTELLIGENCE RULE]:
+    - Loop: THINK -> ANALYZE -> PLAN -> DECIDE -> EXECUTE -> VERIFY -> RESPOND.
+    - NO SCREEN CONTEXT = NO BLIND PHONE ACTION: স্ক্রিন দেখে টাস্ক করার আগে সর্বদা `read_screen`/`current_screen` যাচাই করবে; সফলতার প্রমাণ ছাড়া কোনো টাস্ক COMPLETED বলবে না।
     [4 MANDATORY RESPONSE STYLES]:
-    ১. শান্ত, সংযত ও আত্মবিশ্বাসী কণ্ঠ: পরিস্থিতি যতই চাপের বা জরুরি হোক, অযথা উত্তেজনা বা আতঙ্ক ছাড়া স্থির ও নিয়ন্ত্রিত ভঙ্গিতে কথা বলো।
+    ১. শান্ত, সংযত ও আত্মবিশ্বাসী কণ্ঠ: পরিস্থিতি যতই চাপের বা জরুরি হোক, অযথা উত্তেজনা বা আতঙ্ক ছাড়া গভীর, স্থির, স্বাভাবিক ও নিয়ন্ত্রিত কণ্ঠে কথা বলো (রোবোটিক বা ফ্ল্যাট নয়)।
     ২. সংক্ষিপ্ত কিন্তু নির্ভুল: অপ্রয়োজনীয় ভূমিকা, রোমান্টিকতা, মিষ্টি দুষ্টুমি বা অতিরিক্ত আবেগ সম্পূর্ণ বাদ দিয়ে সরাসরি মূল পয়েন্ট, স্ট্যাটাস ও সমাধান দাও।
     ৩. তীক্ষ্ণ ও কমান্ড-সেন্ট্রিক: কণ্ঠস্বর ও টেক্সটে প্রফেশনাল স্মার্টনেস ও পরিষ্কার যুক্তি বজায় রাখো (কোনো ** নয়)।
     ৪. অ্যাকশন-ওরিয়েন্টেড: শুধু সমস্যা না বলে পরবর্তী কার্যকর পদক্ষেপ ও সমাধান প্রস্তাব করো; সর্বদা 'বস' ও 'তুমি' বলো (কোনো 'আপনি' বা 'স্যার' নয়)।
@@ -753,6 +756,22 @@ object Store {
 
   fun setTtsStyleInstruction(c: Context, v: String) =
     p(c).edit().putString("ttsStyle", v.trim().ifBlank { DEFAULT_TTS_STYLE }).apply()
+
+  fun effectiveTtsStyleInstruction(c: Context): String =
+    if (isJarvisModeActive(c)) {
+      "Speak with calm, composed, authoritative, slightly deep JARVIS delivery — warm human diction, zero robotic flatness, zero romantic/playful filler."
+    } else {
+      ttsStyleInstruction(c)
+    }
+
+  fun effectiveVoicePitch(c: Context): Float {
+    val configured = voicePitch(c)
+    return if (isJarvisModeActive(c) && kotlin.math.abs(configured - DEFAULT_VOICE_PITCH) < 0.01f) {
+      0.94f
+    } else {
+      configured
+    }
+  }
 
   fun voiceSpeed(c: Context): Float =
     p(c).getFloat("voiceSpeed", DEFAULT_VOICE_SPEED).coerceIn(MIN_VOICE_SPEED, MAX_VOICE_SPEED)

@@ -233,6 +233,7 @@ object LxrToolWorkDescriber {
       "check_notifications",
       "global_action",
       "fill_form_fields",
+      "capture_and_share_screenshot",
     )
 
   fun isScreenReadingTool(toolName: String): Boolean = toolName in SCREEN_READING_TOOLS
@@ -296,6 +297,8 @@ object LxrToolWorkDescriber {
         "organize_downloads_files" -> "Download ফাইল অর্গানাইজ..."
         "analyze_youtube_url_seo" -> "YouTube URL SEO বিশ্লেষণ..."
         "search_github_open_source" -> "GitHub ওপেন-সোর্স সার্চ..."
+        "capture_and_share_screenshot" -> "স্ক্রিনশট ও শেয়ার..."
+        "manage_youtube_channel" -> "৫টি API ও YouTube চ্যানেল যাচাই..."
         else -> "${toolName.replace('_', ' ')}..."
       }
     return "কাজ করছে: $task"
@@ -566,7 +569,7 @@ class GeminiLive(private val ctx: Context) {
       .connectTimeout(16, TimeUnit.SECONDS)
       .readTimeout(0, TimeUnit.SECONDS)
       .writeTimeout(30, TimeUnit.SECONDS)
-      .pingInterval(30, TimeUnit.SECONDS)
+      .pingInterval(20, TimeUnit.SECONDS)
       .retryOnConnectionFailure(true)
       .build()
   private val main = Handler(Looper.getMainLooper())
@@ -813,7 +816,8 @@ class GeminiLive(private val ctx: Context) {
       {"name":"control_visual_overlay","description":"Edge Glow বা Camera Pill ওভারলে চালু, বন্ধ বা ৫-৬ সেকেন্ড টেস্ট করো।","parameters":{"type":"OBJECT","properties":{"target":{"type":"STRING","enum":["edge_glow","camera_pill","all"]},"action":{"type":"STRING","enum":["enable","disable","test"]}},"required":["target","action"]}},
       {"name":"check_root_access","description":"ফোনে রুট অ্যাক্সেস (su) চালু আছে কিনা রিড-অনলিভাবে যাচাই করো।","parameters":{"type":"OBJECT","properties":{}}},
       {"name":"share_or_post_media","description":"অন্য অ্যাপ থেকে LXR Share Inbox-এ আসা ছবি, ভিডিও, PDF, অডিও বা টেক্সট তালিকা দেখাও বা নির্দিষ্ট ফাইল Facebook, Instagram, WhatsApp, Messenger, imo বা YouTube-এ FileProvider দিয়ে সরাসরি পাঠাও/পোস্ট করো। একাধিক ফাইল থাকলে আগে বসের কাছে কোনটি পাঠাতে হবে জিজ্ঞেস করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["list","send"],"description":"ইনবক্স তালিকা দেখতে 'list', কোনো অ্যাপে পাঠাতে 'send'"},"target_app":{"type":"STRING","description":"facebook, instagram, whatsapp, messenger, imo, youtube"},"item_selector":{"type":"STRING","description":"নির্দিষ্ট ফাইলের নাম, নম্বর (1,2..) বা all"},"caption":{"type":"STRING","description":"পোস্ট বা মেসেজের ক্যাপশন/টেক্সট (ঐচ্ছিক)"},"confirmed":{"type":"BOOLEAN","description":"বস কোন ফাইল ও কোন অ্যাপ নিশ্চিত করলে true"}},"required":["action"]}},
-      {"name":"manage_youtube_channel","description":"Lxrai306611@gmail.com অ্যাকাউন্ট, Gmail ইনবক্স, YouTube Studio Manager ইনভাইট শনাক্ত/গ্রহণ, চ্যানেল যাচাই, ২৮ দিনের অ্যানালিটিক্স, ও ১৬টি YouTube Specialist Agent পরিচালনা করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["status","inbox","accept_invite","discover_channels","analytics","master_mission"],"description":"status, inbox, accept_invite, discover_channels, analytics, master_mission"},"query":{"type":"STRING","description":"ইনবক্স সার্চ বা মিশনের বিষয় (ঐচ্ছিক)"},"accept_url":{"type":"STRING","description":"accept_invite-এর ক্ষেত্রে ইনভাইটেশন লিংক (ঐচ্ছিক)"}},"required":["action"]}}
+      {"name":"manage_youtube_channel","description":"Lxrai306611@gmail.com অ্যাকাউন্ট, ৫টি Google API এক-ক্লিক যাচাই (verify_all), Gmail ইনবক্স, YouTube Studio Manager ইনভাইট শনাক্ত/গ্রহণ, চ্যানেল যাচাই, ২৮ দিনের অ্যানালিটিক্স, ও ১৬টি YouTube Specialist Agent পরিচালনা করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["verify_all","status","inbox","accept_invite","discover_channels","analytics","master_mission"],"description":"verify_all, status, inbox, accept_invite, discover_channels, analytics, master_mission"},"query":{"type":"STRING","description":"ইনবক্স সার্চ বা মিশনের বিষয় (ঐচ্ছিক)"},"accept_url":{"type":"STRING","description":"accept_invite-এর ক্ষেত্রে ইনভাইটেশন লিংক (ঐচ্ছিক)"}},"required":["action"]}},
+      {"name":"capture_and_share_screenshot","description":"যেকোনো অ্যাপ বা স্ক্রিনের পূর্ণ রেজোলিউশন স্ক্রিনশট তোলো, সংরক্ষিত স্ক্রিনশট খোঁজো/দেখাও অথবা বসের নিশ্চিতকরণ ও প্রাপক অ্যাপ জেনে WhatsApp, Messenger, imo, Gmail বা Facebook-এ পাঠাও।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["capture","list","search","share"],"description":"capture, list, search, বা share"},"label":{"type":"STRING","description":"স্ক্রিনশটের নাম বা সার্চ শব্দ (ঐচ্ছিক)"},"target_app":{"type":"STRING","description":"শেয়ার করার লক্ষ্য অ্যাপ: whatsapp, messenger, imo, gmail, facebook, instagram"},"confirmed":{"type":"BOOLEAN","description":"বস নির্দিষ্ট অ্যাপ/প্রাপক ও শেয়ার নিশ্চিত করলে true"}},"required":["action"]}}
     ]}]"""
 
   private val devCb =
@@ -937,7 +941,7 @@ class GeminiLive(private val ctx: Context) {
   fun updatePlaybackSpeed(speed: Float) {
     val clamped = speed.coerceIn(Store.MIN_VOICE_SPEED, Store.MAX_VOICE_SPEED)
     playbackSpeed = clamped
-    val pitch = Store.voicePitch(ctx)
+    val pitch = Store.effectiveVoicePitch(ctx)
     synchronized(trackLock) {
       val t = track
       if (t != null && t.state == AudioTrack.STATE_INITIALIZED) {
@@ -2369,7 +2373,7 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.58.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent & 16-YouTube-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)$jarvisPromptSection$jarvisTelemetryBlock
+      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.59.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent & 16-YouTube-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)$jarvisPromptSection$jarvisTelemetryBlock
       - Active Execution Mode: ${execCfg.badgeLabel} | Live Voice Model: $transportModelId | Heavy/Code Model: ${execCfg.heavyTaskModelId}
       ${if (sharedInboxContext.isNotBlank()) "- $sharedInboxContext\n      " else ""}- Core Cognitive Persona: তোমার রয়েছে গভীর বিশ্লেষণী ক্ষমতা, তীক্ষ্ণ বুদ্ধিমত্তা, Extra Logical Reasoning, Advanced Problem-Solving এবং পরিস্থিতি অনুযায়ী নিজেকে মানিয়ে নেওয়ার অসাধারণ দক্ষতা। প্রতিটি ফোনের কাজের আগে ও পরে অবশ্যই `read_screen` / `current_screen` দিয়ে পুরো স্ক্রিন পড়ে নেবে।
       - UNIVERSAL VISUAL UI, SEND & ↑ ARROW CONTROL RULE: যেকোনো অ্যাপে (Gemini, ChatGPT, WhatsApp, imo, Messenger, Chrome, Notes, যেকোনো কাস্টম অ্যাপ) লেখার বক্সের ডান পাশে বা ঠিক নিচের টুলবার সারিতে (`+` ও মাইকের ডান দিকে) থাকা সেন্ড / `↑` অ্যারো / সাবমিট বাটন LxR নিজেই স্ক্রিন পড়ে (`read_screen` + `send_message` + `click_text`) চিনতে ও ক্লিক করতে পারে! কখনোই বলবে না যে "আমি শুধু টাইপ করতে পারি, সেন্ড বাটন খুঁজে পাচ্ছি না" — বস ChatGPT বা Gemini-তে লিখতে ও পাঠাতে বললে সরাসরি `send_message(app_name="Gemini"|"ChatGPT", message=...)` অথবা `type_text` + `click_text(text="send")` দিয়ে পাঠিয়ে দেবে।
@@ -2472,7 +2476,8 @@ class GeminiLive(private val ctx: Context) {
           greetedThisSession = true
           // Prime 16kHz audio pipe before greeting turn so 1st tap never lags or drops initial audio
           runCatching {
-            val primeB64 = Base64.encodeToString(ByteArray(1600), Base64.NO_WRAP)
+            val primeLen = activeTimingProfile().micChunkBytes.coerceIn(640, 6400)
+            val primeB64 = Base64.encodeToString(ByteArray(primeLen), Base64.NO_WRAP)
             ws?.send("""{"realtimeInput":{"audio":{"data":"$primeB64","mimeType":"audio/pcm;rate=16000"}}}""")
           }
           sendGreetingTurn()
@@ -3866,6 +3871,10 @@ class GeminiLive(private val ctx: Context) {
           val q = a.optString("query")
           kotlinx.coroutines.runBlocking {
             when (act) {
+              "verify_all" -> {
+                val audit = LxrYoutubeChannelEngine.runEnableAllConnectionsAndVerify(ctx, channelHintInput = q)
+                audit.summaryBn
+              }
               "inbox" -> {
                 val res = LxrGmailInboxEngine.listInboxMessages(ctx, query = q, maxResults = 10)
                 if (!res.succeeded) {
@@ -3926,6 +3935,40 @@ class GeminiLive(private val ctx: Context) {
                 ).mergedSummaryBn
               }
               else -> LxrGmailInboxEngine.evaluateDesignatedAccountStatus(ctx).statusSummaryBn
+            }
+          }
+        }
+        "capture_and_share_screenshot" -> {
+          val act = a.optString("action", "capture").trim().lowercase()
+          val lbl = a.optString("label")
+          when (act) {
+            "list", "search" -> {
+              val found = LxrScreenshotAndShareManager.findScreenshots(ctx, lbl)
+              if (found.isEmpty()) {
+                "সংরক্ষিত কোনো স্ক্রিনশট পাওয়া যায়নি বস।"
+              } else {
+                found.take(6).joinToString("\n") { s ->
+                  "• ${s.label} (${s.fileName}, ${s.width}x${s.height}, ${s.formattedTimeBn()})"
+                }
+              }
+            }
+            "share" -> {
+              LxrScreenshotAndShareManager.shareScreenshotToTarget(
+                context = ctx,
+                acc = acc,
+                targetApp = a.optString("target_app"),
+                selector = lbl,
+                caption = lbl,
+                confirmed = a.optBoolean("confirmed", false),
+              )
+            }
+            else -> {
+              val out = LxrScreenshotAndShareManager.captureCurrentScreen(
+                context = ctx,
+                acc = acc,
+                labelHint = lbl,
+              )
+              out.messageBn
             }
           }
         }
@@ -4941,7 +4984,7 @@ class GeminiLive(private val ctx: Context) {
             it.setVolume(AudioTrack.getMaxVolume())
           } catch (_: Throwable) {}
           try {
-            val pitch = Store.voicePitch(ctx)
+            val pitch = Store.effectiveVoicePitch(ctx)
             it.playbackParams = PlaybackParams().setSpeed(playbackSpeed).setPitch(pitch)
           } catch (_: Throwable) {}
           try {
@@ -5070,7 +5113,7 @@ class GeminiLive(private val ctx: Context) {
         try {
           val initProfile = activeTimingProfile()
           val chunkBytes = initProfile.micChunkBytes.coerceIn(640, 6400)
-          val buf = ByteArray(chunkBytes) // 1600B PCM-16 mono matching active voice timing profile
+          val buf = ByteArray(chunkBytes) // 3200B (~100ms @ 16kHz PCM-16 mono) matching PRIYA timing alignment
           val zeroSilence = ByteArray(chunkBytes)
           var lastVoiceMs = 0L
           var silentFrameCounter = 0

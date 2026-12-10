@@ -41,10 +41,13 @@ import androidx.compose.material.icons.filled.Analytics
 import androidx.compose.material.icons.filled.Archive
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
+import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.ErrorOutline
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Hub
@@ -54,6 +57,7 @@ import androidx.compose.material.icons.filled.MarkEmailRead
 import androidx.compose.material.icons.filled.MarkEmailUnread
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.Pending
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
@@ -76,6 +80,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -93,6 +98,9 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
@@ -116,6 +124,7 @@ import com.example.service.NextVideoPlanDraft
 import com.example.service.OAuthTokenStore
 import com.example.service.OwnerAnalyticsReport
 import com.example.service.PublicChannelAnalysisResult
+import com.example.service.UnifiedConnectionStatus
 import com.example.service.VideoToSeoHandoff
 import com.example.service.YouTubeMasterAgent
 import com.example.video.ThumbnailBatchOutcome
@@ -475,6 +484,12 @@ fun YoutubeChannelManagerTabContent(
   var composeToEmail by remember { mutableStateOf("") }
   var composeBodyText by remember { mutableStateOf("") }
 
+  val lifecycleOwner = LocalLifecycleOwner.current
+  var universalAudit by remember { mutableStateOf(LxrYoutubeChannelEngine.cachedUniversalAudit) }
+  var verifyingAll by remember { mutableStateOf(false) }
+  var awaitingExternalReturnSync by remember { mutableStateOf(false) }
+  var pendingAuditAfterConsent by remember { mutableStateOf(false) }
+
   // Upload & Comment Reply confirmation states
   var uploadTitle by remember { mutableStateOf(handoff?.projectTitle ?: "") }
   var uploadPrivacy by remember { mutableStateOf("private") }
@@ -498,11 +513,42 @@ fun YoutubeChannelManagerTabContent(
     refreshLocalAuthAndDesignatedState()
   }
 
+  suspend fun executeUniversalVerifyAll() {
+    if (verifyingAll) return
+    verifyingAll = true
+    loading = true
+    val hint = channelUrlInput.trim().ifBlank { publicAnalysis?.resolvedChannelId.orEmpty() }
+    val audit = LxrYoutubeChannelEngine.runEnableAllConnectionsAndVerify(ctx, channelHintInput = hint)
+    universalAudit = audit
+    refreshLocalAuthAndDesignatedState()
+    if (audit.designatedEmailStatus.gmailInboxAuthorized) {
+      val inboxRes = LxrGmailInboxEngine.listInboxMessages(ctx, query = inboxQuery)
+      inboxMessages = inboxRes.messages
+      inboxStatusMsg = inboxRes.statusMessageBn
+    }
+    actionStatusMsg = audit.summaryBn
+    loading = false
+    verifyingAll = false
+  }
+
+  // Automatic ON_RESUME return sync after accepting YouTube Studio Invite or enabling Cloud API in Chrome
+  DisposableEffect(lifecycleOwner) {
+    val observer = LifecycleEventObserver { _, event ->
+      if (event == Lifecycle.Event.ON_RESUME && awaitingExternalReturnSync && !verifyingAll) {
+        awaitingExternalReturnSync = false
+        scope.launch { executeUniversalVerifyAll() }
+      }
+    }
+    lifecycleOwner.lifecycle.addObserver(observer)
+    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+  }
+
   val authConsentLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.StartIntentSenderForResult(),
   ) { result ->
     val act = ctx.findHostActivity()
     if (act == null) {
+      pendingAuditAfterConsent = false
       actionStatusMsg = "Google অনুমতির ফলাফল পড়তে সক্রিয় স্ক্রিন পাওয়া যায়নি।"
       return@rememberLauncherForActivityResult
     }
@@ -512,13 +558,20 @@ fun YoutubeChannelManagerTabContent(
         is GoogleAccessLaunchOutcome.AlreadyAuthorized -> {
           refreshLocalAuthAndDesignatedState()
           actionStatusMsg = outcome.messageBn
-          loadRealInbox()
+          if (pendingAuditAfterConsent) {
+            pendingAuditAfterConsent = false
+            executeUniversalVerifyAll()
+          } else {
+            loadRealInbox()
+          }
         }
         is GoogleAccessLaunchOutcome.Failed -> {
+          pendingAuditAfterConsent = false
           loading = false
           actionStatusMsg = outcome.messageBn
         }
         is GoogleAccessLaunchOutcome.NeedsConsentSheet -> {
+          pendingAuditAfterConsent = false
           loading = false
           actionStatusMsg = "পুনরায় Google অনুমতি সম্পন্ন করুন।"
         }
@@ -526,12 +579,13 @@ fun YoutubeChannelManagerTabContent(
     }
   }
 
-  fun launchUnifiedGoogleConnect() {
+  fun launchUnifiedGoogleConnect(runFullVerifyAfter: Boolean = false) {
     val act = ctx.findHostActivity()
     if (act == null) {
       actionStatusMsg = "Google Connect চালু করতে সক্রিয় Activity পাওয়া যায়নি।"
       return
     }
+    pendingAuditAfterConsent = runFullVerifyAfter
     loading = true
     scope.launch {
       when (val outcome = LxrGmailInboxEngine.requestUnifiedGoogleAuthorization(act)) {
@@ -540,15 +594,22 @@ fun YoutubeChannelManagerTabContent(
           runCatching {
             authConsentLauncher.launch(IntentSenderRequest.Builder(outcome.intentSender).build())
           }.onFailure { err ->
+            pendingAuditAfterConsent = false
             actionStatusMsg = "Google অনুমতি শিট খোলা যায়নি: ${err.message}"
           }
         }
         is GoogleAccessLaunchOutcome.AlreadyAuthorized -> {
           refreshLocalAuthAndDesignatedState()
           actionStatusMsg = outcome.messageBn
-          loadRealInbox()
+          if (pendingAuditAfterConsent) {
+            pendingAuditAfterConsent = false
+            executeUniversalVerifyAll()
+          } else {
+            loadRealInbox()
+          }
         }
         is GoogleAccessLaunchOutcome.Failed -> {
+          pendingAuditAfterConsent = false
           loading = false
           refreshLocalAuthAndDesignatedState()
           actionStatusMsg = outcome.messageBn
@@ -862,7 +923,8 @@ fun YoutubeChannelManagerTabContent(
                       val openRes = LxrGmailInboxEngine.openInvitationAcceptLink(ctx, inv.acceptUrl)
                       openRes.fold(
                         onSuccess = {
-                          inboxStatusMsg = "Invitation গ্রহণ লিংক খোলা হয়েছে — ব্রাউজারে Accept করে 'Verify Channel' চাপুন।"
+                          awaitingExternalReturnSync = true
+                          inboxStatusMsg = "Invitation গ্রহণ লিংক খোলা হয়েছে — ব্রাউজারে Accept করে অ্যাপে ফিরলেই স্বয়ংক্রিয়ভাবে চ্যানেল যাচাই হবে।"
                         },
                         onFailure = { e ->
                           inboxStatusMsg = e.message ?: "Invitation লিংক পাওয়া যায়নি।"
@@ -1177,9 +1239,123 @@ fun YoutubeChannelManagerTabContent(
         lineHeight = 14.sp,
       )
 
+      // ONE-CLICK UNIVERSAL CONNECTION SYSTEM ("Enable All Connections & Verify")
+      Button(
+        onClick = {
+          if (!oauthStatus.connected) {
+            launchUnifiedGoogleConnect(runFullVerifyAfter = true)
+          } else {
+            scope.launch { executeUniversalVerifyAll() }
+          }
+        },
+        enabled = !loading && !verifyingAll,
+        modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("yt_enable_all_verify_btn"),
+        colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN, contentColor = Color.Black),
+      ) {
+        Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(
+          if (verifyingAll) "যাচাই চলছে..." else "Enable All Connections & Verify",
+          fontWeight = FontWeight.Bold,
+          fontSize = 12.5.sp,
+        )
+      }
+
+      universalAudit?.let { audit ->
+        Column(
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("yt_universal_audit_card")
+            .clip(RoundedCornerShape(12.dp))
+            .background(Color(0xFF0A1229))
+            .border(
+              1.dp,
+              when (audit.overallStatus) {
+                UnifiedConnectionStatus.VERIFIED, UnifiedConnectionStatus.CONNECTED -> CYBER_GREEN
+                UnifiedConnectionStatus.PENDING -> CYBER_AMBER
+                UnifiedConnectionStatus.ACTION_REQUIRED -> Color(0xFFF97316)
+                UnifiedConnectionStatus.FAILED -> CYBER_RED
+              },
+              RoundedCornerShape(12.dp),
+            )
+            .padding(10.dp),
+          verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+          Text(
+            "সিস্টেম সংযোগ অবস্থা: ${audit.overallStatus.labelBn} (${audit.checkedAtDhaka})",
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+            fontSize = 11.5.sp,
+          )
+          Text(audit.summaryBn, color = Color(0xFFCBD5E1), fontSize = 10.5.sp, lineHeight = 14.sp)
+          audit.services.forEach { svc ->
+            val badgeColor = when (svc.status) {
+              UnifiedConnectionStatus.VERIFIED, UnifiedConnectionStatus.CONNECTED -> CYBER_GREEN
+              UnifiedConnectionStatus.PENDING -> CYBER_AMBER
+              UnifiedConnectionStatus.ACTION_REQUIRED -> Color(0xFFF97316)
+              UnifiedConnectionStatus.FAILED -> CYBER_RED
+            }
+            Column(
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("yt_api_status_${svc.apiId}")
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF111A36))
+                .padding(8.dp),
+              verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
+                  Icon(
+                    when (svc.status) {
+                      UnifiedConnectionStatus.VERIFIED, UnifiedConnectionStatus.CONNECTED -> Icons.Filled.CheckCircle
+                      UnifiedConnectionStatus.PENDING -> Icons.Filled.Pending
+                      UnifiedConnectionStatus.ACTION_REQUIRED -> Icons.Filled.Warning
+                      UnifiedConnectionStatus.FAILED -> Icons.Filled.ErrorOutline
+                    },
+                    contentDescription = null,
+                    tint = badgeColor,
+                    modifier = Modifier.size(14.dp),
+                  )
+                  Spacer(Modifier.width(5.dp))
+                  Text(svc.displayName, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                }
+                Text(svc.status.labelBn, color = badgeColor, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
+              }
+              Text(svc.detailBn, color = Color(0xFFAAB4D0), fontSize = 10.sp, lineHeight = 13.5.sp)
+              if (svc.enableUrl.isNotBlank() && svc.status == UnifiedConnectionStatus.ACTION_REQUIRED) {
+                TextButton(
+                  onClick = {
+                    runCatching {
+                      awaitingExternalReturnSync = true
+                      ctx.startActivity(
+                        Intent(Intent.ACTION_VIEW, Uri.parse(svc.enableUrl)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                      )
+                      actionStatusMsg = "${svc.displayName} কনসোল পেজ খোলা হয়েছে — Enable করে ফিরলেই অটো যাচাই হবে।"
+                    }.onFailure { err ->
+                      actionStatusMsg = "ব্রাউজার চালু হয়নি: ${err.message}"
+                    }
+                  },
+                  contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                  modifier = Modifier.testTag("yt_enable_api_link_${svc.apiId}"),
+                ) {
+                  Icon(Icons.Filled.OpenInNew, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(14.dp))
+                  Spacer(Modifier.width(4.dp))
+                  Text("ব্রাউজারে ${svc.displayName} Enable করুন", color = CYBER_CYAN, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                }
+              }
+            }
+          }
+        }
+      }
+
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Button(
-          onClick = { launchUnifiedGoogleConnect() },
+          onClick = { launchUnifiedGoogleConnect(runFullVerifyAfter = true) },
           enabled = !loading,
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("yt_google_connect_btn"),
           colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
@@ -1195,6 +1371,7 @@ fun YoutubeChannelManagerTabContent(
             scope.launch {
               val res = LxrYoutubeChannelEngine.disconnectAndRevoke(ctx)
               com.example.data.LxrCloudAuthManager.signOut(ctx)
+              universalAudit = null
               refreshLocalAuthAndDesignatedState()
               analyticsReport = null
               inboxMessages = emptyList()

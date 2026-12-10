@@ -55,8 +55,8 @@ class LxrV242UpdateTest {
 
   @Test
   fun versionCode60AndVersionName242_andZeroReaAiStringsAnywhere() {
-    assertEquals(76, BuildConfig.VERSION_CODE)
-    assertEquals("2.58.0", BuildConfig.VERSION_NAME)
+    assertEquals(77, BuildConfig.VERSION_CODE)
+    assertEquals("2.59.0", BuildConfig.VERSION_NAME)
 
     val allPersonaStrings =
       listOf(

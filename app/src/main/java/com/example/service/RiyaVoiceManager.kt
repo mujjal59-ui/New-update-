@@ -181,7 +181,7 @@ object RiyaVoiceManager {
 
     currentRate = Store.voiceSpeed(ctx)
     val voiceName = Store.voice(ctx)
-    val stylePrompt = Store.ttsStyleInstruction(ctx)
+    val stylePrompt = Store.effectiveTtsStyleInstruction(ctx)
     cloudExec.execute {
       if (seq != speechSeq.get() || (RiyaState.micMuted.value && !allowWhenMicMuted)) return@execute
       val played = trySpeakWithGeminiFlashTts(apiKey, voiceName, stylePrompt, cleanText, seq, allowWhenMicMuted)
@@ -418,7 +418,7 @@ object RiyaVoiceManager {
         try {
           val speed = (ctx?.let { Store.voiceSpeed(it) } ?: currentRate)
             .coerceIn(Store.MIN_VOICE_SPEED, Store.MAX_VOICE_SPEED)
-          val pitch = ctx?.let { Store.voicePitch(it) } ?: Store.DEFAULT_VOICE_PITCH
+          val pitch = ctx?.let { Store.effectiveVoicePitch(it) } ?: Store.DEFAULT_VOICE_PITCH
           track.playbackParams = PlaybackParams().setSpeed(speed).setPitch(pitch)
         } catch (_: Throwable) {}
         track.play()

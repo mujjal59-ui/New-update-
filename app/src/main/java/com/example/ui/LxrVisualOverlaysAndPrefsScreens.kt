@@ -26,10 +26,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.EmojiEmotions
+import androidx.compose.material.icons.filled.Favorite
 import androidx.compose.material.icons.filled.Nightlight
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -66,6 +71,76 @@ import com.example.data.WakeSensitivity
 import com.example.service.LxrEdgeGlowAndPillOverlay
 import com.example.service.LxrUtilitiesRepository
 import kotlin.math.roundToInt
+
+data class PersonalityModeVisualSpec(
+  val icon: ImageVector,
+  val glowColors: List<Color>,
+  val accentColor: Color,
+)
+
+fun personalityModeVisualSpec(mode: LxrPersonalityMode): PersonalityModeVisualSpec =
+  when (mode) {
+    LxrPersonalityMode.CARE ->
+      PersonalityModeVisualSpec(
+        icon = Icons.Filled.Favorite,
+        glowColors = listOf(Color(0xFF00F0FF), Color(0xFFFF3D8A), Color(0xFF3B82F6)),
+        accentColor = Color(0xFF00F0FF),
+      )
+    LxrPersonalityMode.EXTRA_CARING ->
+      PersonalityModeVisualSpec(
+        icon = Icons.Filled.VolunteerActivism,
+        glowColors = listOf(Color(0xFFFF4D94), Color(0xFFA855F7), Color(0xFF00F0FF)),
+        accentColor = Color(0xFFFF4D94),
+      )
+    LxrPersonalityMode.BOSS ->
+      PersonalityModeVisualSpec(
+        icon = Icons.Filled.Shield,
+        glowColors = listOf(Color(0xFFF59E0B), Color(0xFF00F0FF), Color(0xFFEF4444)),
+        accentColor = Color(0xFFF59E0B),
+      )
+    LxrPersonalityMode.FRIEND ->
+      PersonalityModeVisualSpec(
+        icon = Icons.Filled.EmojiEmotions,
+        glowColors = listOf(Color(0xFF00E676), Color(0xFF00F0FF), Color(0xFF8B5CF6)),
+        accentColor = Color(0xFF00E676),
+      )
+  }
+
+@Composable
+fun PersonalityModeGlowIconBadge(
+  spec: PersonalityModeVisualSpec,
+  selected: Boolean,
+  contentDescription: String,
+  modifier: Modifier = Modifier,
+) {
+  Box(
+    modifier =
+      modifier
+        .size(42.dp)
+        .lxrAnimatedGlowBorder(
+          cornerRadiusDp = 21.dp,
+          colors = spec.glowColors,
+          strokeWidthDp = if (selected) 2.0.dp else 1.1.dp,
+        )
+        .clip(CircleShape)
+        .background(
+          Brush.radialGradient(
+            colors = listOf(
+              spec.accentColor.copy(alpha = if (selected) 0.42f else 0.22f),
+              Color(0xFF061529),
+            )
+          )
+        ),
+    contentAlignment = Alignment.Center,
+  ) {
+    Icon(
+      imageVector = spec.icon,
+      contentDescription = contentDescription,
+      tint = if (selected) Color.White else spec.accentColor,
+      modifier = Modifier.size(21.dp),
+    )
+  }
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -371,37 +446,46 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         )
         LxrPersonalityMode.entries.forEach { mode ->
           val active = selectedMode == mode
+          val spec = personalityModeVisualSpec(mode)
           Row(
             modifier =
               Modifier
                 .fillMaxWidth()
                 .testTag("personality_mode_${mode.id}")
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (active) Color(0xFF102A49) else Color.Transparent)
-                .border(
-                  1.dp,
-                  if (active) CYBER_CYAN.copy(alpha = 0.45f) else Color.Transparent,
-                  RoundedCornerShape(12.dp),
+                .lxrAnimatedGlowBorder(
+                  cornerRadiusDp = 14.dp,
+                  colors = spec.glowColors,
+                  strokeWidthDp = if (active) 2.1.dp else 0.85.dp,
                 )
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (active) Color(0xFF102A49) else Color(0xFF081A33))
                 .clickable {
                   selectedMode = mode
                   Store.setPersonalityMode(ctx, mode)
                   com.example.data.RiyaState.live?.reconnectPreservingMemory("ব্যক্তিত্ব: ${mode.titleEn}")
                   Toast.makeText(ctx, "ব্যক্তিত্ব: ${mode.titleBn} সক্রিয় ✓", Toast.LENGTH_SHORT).show()
                 }
-                .padding(12.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
+            PersonalityModeGlowIconBadge(
+              spec = spec,
+              selected = active,
+              contentDescription = mode.titleEn,
+            )
+            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
               Text(
                 "${mode.titleEn} • ${mode.titleBn}",
-                color = if (active) CYBER_CYAN else Color.White,
+                color = if (active) spec.accentColor else Color.White,
                 fontWeight = FontWeight.Bold,
                 fontSize = 14.sp,
               )
               Text(mode.subtitleBn, color = Color(0xFFB7C4E0), fontSize = 11.sp)
             }
-            if (active) Icon(Icons.Filled.Check, contentDescription = null, tint = CYBER_CYAN)
+            if (active) {
+              Icon(Icons.Filled.Check, contentDescription = "সক্রিয়", tint = spec.accentColor)
+            }
           }
         }
       }

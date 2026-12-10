@@ -66,6 +66,17 @@ data class GoogleTokenInfo(
   val errorReason: String = "",
 )
 
+data class GoogleApiErrorAnalysis(
+  val httpCode: Int,
+  val reasonCode: String,
+  val isApiNotEnabled: Boolean,
+  val isAuthExpired: Boolean,
+  val isMissingScope: Boolean,
+  val projectIdOrNumber: String,
+  val enableUrl: String,
+  val userFriendlyBn: String,
+)
+
 data class GmailMessageSummary(
   val id: String,
   val threadId: String,
@@ -247,6 +258,80 @@ object LxrGmailInboxEngine {
       }
     }.getOrElse { "HTTP $httpCode" }
       .replace(Regex("\\bOAuth\\b", RegexOption.IGNORE_CASE), "Google অনুমতি")
+  }
+
+  internal fun classifyGoogleApiHttpError(
+    rawBody: String,
+    httpCode: Int,
+    apiDisplayName: String,
+    fallbackConsoleUrl: String = "",
+  ): GoogleApiErrorAnalysis {
+    val cleanMsg = extractGoogleApiError(rawBody, httpCode)
+    val lower = rawBody.lowercase(Locale.US)
+    val parsedReason = runCatching {
+      val errObj = JSONObject(rawBody).optJSONObject("error")
+      errObj?.optJSONArray("errors")?.optJSONObject(0)?.optString("reason").orEmpty()
+    }.getOrDefault("")
+
+    val urlMatch = Regex("""https://console\.developers\.google\.com/[^\s"'\\]+""", RegexOption.IGNORE_CASE)
+      .find(rawBody)?.value.orEmpty()
+      .ifBlank {
+        Regex("""https://console\.cloud\.google\.com/[^\s"'\\]+""", RegexOption.IGNORE_CASE)
+          .find(rawBody)?.value.orEmpty()
+      }
+    val projectNum = Regex("""project[=/](\d{6,16})""", RegexOption.IGNORE_CASE)
+      .find(urlMatch.ifBlank { rawBody })?.groupValues?.getOrNull(1)
+      ?: Regex("""project\s+(\d{6,16})""", RegexOption.IGNORE_CASE)
+        .find(rawBody)?.groupValues?.getOrNull(1)
+        .orEmpty()
+
+    val isDisabled = httpCode == 403 && (
+      parsedReason.equals("accessNotConfigured", ignoreCase = true) ||
+        lower.contains("accessnotconfigured") ||
+        lower.contains("has not been used in project") ||
+        lower.contains("it is disabled") ||
+        lower.contains("service_disabled")
+      )
+    val isMissingScope = httpCode == 403 && !isDisabled && (
+      parsedReason.equals("insufficientPermissions", ignoreCase = true) ||
+        lower.contains("insufficient") ||
+        lower.contains("scope")
+      )
+    val isExpired = httpCode == 401 || parsedReason.equals("authError", ignoreCase = true)
+
+    val enableUrl = if (isDisabled) {
+      urlMatch.ifBlank {
+        if (fallbackConsoleUrl.isNotBlank() && projectNum.isNotBlank()) {
+          val sep = if (fallbackConsoleUrl.contains("?")) "&" else "?"
+          "${fallbackConsoleUrl}${sep}project=$projectNum"
+        } else {
+          fallbackConsoleUrl
+        }
+      }
+    } else ""
+
+    val friendlyBn = when {
+      isDisabled -> {
+        val projTag = if (projectNum.isNotBlank()) "প্রজেক্ট $projectNum" else "Google Cloud প্রজেক্ট"
+        "Action Required: $projTag-এ $apiDisplayName চালু করা নেই (403) — ব্রাউজারে Enable করে অ্যাপে ফিরলেই অটো যাচাই হবে।"
+      }
+      isExpired ->
+        "$apiDisplayName অনুমতি মেয়াদোত্তীর্ণ (401) — 'Enable All Connections & Verify' বা 'Google Connect' চাপুন।"
+      isMissingScope ->
+        "$apiDisplayName-এর প্রয়োজনীয় স্কোপ অনুমোদিত নয় (403) — পুনরায় 'Enable All Connections & Verify' দিন।"
+      else -> "$apiDisplayName ত্রুটি ($httpCode: $cleanMsg)।"
+    }
+
+    return GoogleApiErrorAnalysis(
+      httpCode = httpCode,
+      reasonCode = parsedReason.ifBlank { "HTTP_$httpCode" },
+      isApiNotEnabled = isDisabled,
+      isAuthExpired = isExpired,
+      isMissingScope = isMissingScope,
+      projectIdOrNumber = projectNum,
+      enableUrl = enableUrl,
+      userFriendlyBn = friendlyBn,
+    )
   }
 
   suspend fun trySilentRefreshGoogleToken(context: Context): String? = withContext(Dispatchers.IO) {
@@ -452,13 +537,13 @@ object LxrGmailInboxEngine {
       }
       val email = OAuthTokenStore.getAccountEmail(context)
       if (code !in 200..299 || activeTok.isNullOrBlank()) {
-        val apiErr = extractGoogleApiError(raw, code)
-        val reason = if (code == 401 || code == 403) {
-          "Gmail অনুমতি মেয়াদোত্তীর্ণ বা অপ্রতুল ($code: $apiErr) — পুনরায় Google Connect দিন।"
-        } else {
-          "Gmail ইনবক্স লোড ব্যর্থ ($code: $apiErr)।"
-        }
-        return@withContext GmailInboxLoadResult(false, email, emptyList(), reason)
+        val classified = classifyGoogleApiHttpError(
+          rawBody = raw,
+          httpCode = code,
+          apiDisplayName = "Gmail API",
+          fallbackConsoleUrl = "https://console.developers.google.com/apis/api/gmail.googleapis.com/overview",
+        )
+        return@withContext GmailInboxLoadResult(false, email, emptyList(), classified.userFriendlyBn)
       }
 
       val arr = JSONObject(raw).optJSONArray("messages") ?: JSONArray()

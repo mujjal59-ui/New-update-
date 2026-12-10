@@ -272,6 +272,41 @@ object LxrCapabilityInspector {
           availability = LxrCapabilityAvailability.FULLY_OPERATIONAL,
           detailBn = "Download ফোল্ডারের PDF, Docs, APK, Images, Videos আলাদা করে; Scoped Storage সীমাবদ্ধতা থাকলে সৎভাবে BLOCKED জানায়",
         ),
+        LxrCapabilityItem(
+          id = "universal_screenshot_sharing",
+          nameBn = "যেকোনো অ্যাপের পূর্ণ রেজোলিউশন স্ক্রিনশট, ইতিহাস ও প্রাপক-নিশ্চিত শেয়ারিং",
+          category = LxrCapabilityCategory.APPLICATION_CONTROL,
+          availability =
+            if (accOn && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) LxrCapabilityAvailability.FULLY_OPERATIONAL
+            else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) LxrCapabilityAvailability.REQUIRES_EXTERNAL_CONNECTION
+            else LxrCapabilityAvailability.UNAVAILABLE,
+          detailBn =
+            if (accOn) {
+              val cnt = runCatching { LxrScreenshotAndShareManager.loadHistory(appCtx).size }.getOrDefault(0)
+              "Android Accessibility ফুল-রেজোলিউশন স্ক্রিনশট সক্রিয় ($cnt টি সংরক্ষিত); সুরক্ষিত (FLAG_SECURE) উইন্ডো সৎভাবে রিপোর্ট করে"
+            } else {
+              "স্ক্রিনশট নিতে Accessibility সার্ভিস চালু থাকা প্রয়োজন"
+            },
+        ),
+        LxrCapabilityItem(
+          id = "universal_5api_connections",
+          nameBn = "এক-ক্লিক ৫-API সংযোগ যাচাই (Gmail, YouTube Data, Analytics, Reporting, Maps SDK) ও ১৬ YouTube এজেন্ট",
+          category = LxrCapabilityCategory.AI_INTELLIGENCE,
+          availability =
+            run {
+              val audit = LxrYoutubeChannelEngine.cachedUniversalAudit
+              val oauthConnected = runCatching { OAuthTokenStore.getStatus(appCtx).connected }.getOrDefault(false)
+              when {
+                audit != null && (audit.overallStatus == UnifiedConnectionStatus.VERIFIED || audit.overallStatus == UnifiedConnectionStatus.CONNECTED) ->
+                  LxrCapabilityAvailability.FULLY_OPERATIONAL
+                oauthConnected -> LxrCapabilityAvailability.PARTIALLY_SUPPORTED
+                else -> LxrCapabilityAvailability.REQUIRES_EXTERNAL_CONNECTION
+              }
+            },
+          detailBn =
+            LxrYoutubeChannelEngine.cachedUniversalAudit?.summaryBn
+              ?: "YouTube ট্যাবের 'Enable All Connections & Verify' বাটনে চাপ দিয়ে ৫টি API ও চ্যানেল স্ট্যাটাস যাচাই করুন",
+        ),
         // E. Background Operations
         LxrCapabilityItem(
           id = "background_task_queue_and_monitor",

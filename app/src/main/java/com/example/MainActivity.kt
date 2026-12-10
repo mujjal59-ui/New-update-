@@ -144,6 +144,7 @@ import com.example.ui.LxrTopLeftMenuButton
 import com.example.ui.LxrVoiceControlStrip
 import com.example.ui.LxrVoiceModelPopupDialog
 import com.example.ui.LxrVoiceModelTreeButton
+import com.example.ui.lxrAnimatedGlowBorder
 import com.example.ui.MemPage
 import com.example.ui.MessBazarPage
 import com.example.ui.PermPage
@@ -804,56 +805,80 @@ fun RiyaHomeScreen(
     }
 
     if (showPersonalityDialog) {
-      AlertDialog(
-        onDismissRequest = { showPersonalityDialog = false },
-        containerColor = CYBER_SURFACE,
-        title = {
-          Text(
-            "Personality mode",
-            color = Color(0xFF60A5FA),
-            fontWeight = FontWeight.Bold,
-            fontSize = 18.sp,
-          )
-        },
-        text = {
-          Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            LxrPersonalityMode.entries.forEach { mode ->
-              val selected = activePersonality == mode
-              Row(
-                modifier =
-                  Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
-                    .background(if (selected) Color(0xFF102A49) else Color.Transparent)
-                    .clickable {
-                      Store.setPersonalityMode(ctx, mode)
-                      RiyaState.live?.reconnectPreservingMemory("ব্যক্তিত্ব: ${mode.titleEn}")
-                      Toast.makeText(ctx, "ব্যক্তিত্ব মোড: ${mode.titleBn} ✓", Toast.LENGTH_SHORT).show()
-                      showPersonalityDialog = false
-                    }
-                    .padding(10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-              ) {
-                Column(Modifier.weight(1f)) {
-                  Text(
-                    mode.titleEn,
-                    color = if (selected) CYBER_CYAN else Color.White,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+      androidx.compose.ui.window.Dialog(onDismissRequest = { showPersonalityDialog = false }) {
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .testTag("home_personality_dialog")
+              .lxrAnimatedGlowBorder(
+                cornerRadiusDp = 22.dp,
+                colors = listOf(CYBER_CYAN, CYBER_PURPLE, CYBER_BLUE),
+                strokeWidthDp = 1.9.dp,
+              )
+              .clip(RoundedCornerShape(22.dp))
+              .background(CYBER_SURFACE)
+              .padding(18.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Icon(Icons.Filled.AutoAwesome, contentDescription = "Personality mode", tint = CYBER_CYAN)
+            Text(
+              "Personality mode",
+              color = Color(0xFF60A5FA),
+              fontWeight = FontWeight.Bold,
+              fontSize = 18.sp,
+            )
+          }
+          LxrPersonalityMode.entries.forEach { mode ->
+            val selected = activePersonality == mode
+            val spec = com.example.ui.personalityModeVisualSpec(mode)
+            Row(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .testTag("home_personality_mode_${mode.id}")
+                  .lxrAnimatedGlowBorder(
+                    cornerRadiusDp = 14.dp,
+                    colors = spec.glowColors,
+                    strokeWidthDp = if (selected) 2.1.dp else 0.9.dp,
                   )
-                  Text(mode.subtitleBn, color = Color(0xFFB7C4E0), fontSize = 11.sp)
-                }
-                if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = CYBER_CYAN)
+                  .clip(RoundedCornerShape(14.dp))
+                  .background(if (selected) Color(0xFF102A49) else Color(0xFF081A33))
+                  .clickable {
+                    Store.setPersonalityMode(ctx, mode)
+                    RiyaState.live?.reconnectPreservingMemory("ব্যক্তিত্ব: ${mode.titleEn}")
+                    Toast.makeText(ctx, "ব্যক্তিত্ব মোড: ${mode.titleBn} ✓", Toast.LENGTH_SHORT).show()
+                    showPersonalityDialog = false
+                  }
+                  .padding(horizontal = 12.dp, vertical = 10.dp),
+              verticalAlignment = Alignment.CenterVertically,
+            ) {
+              com.example.ui.PersonalityModeGlowIconBadge(
+                spec = spec,
+                selected = selected,
+                contentDescription = mode.titleEn,
+              )
+              Spacer(Modifier.width(12.dp))
+              Column(Modifier.weight(1f)) {
+                Text(
+                  mode.titleEn,
+                  color = if (selected) spec.accentColor else Color.White,
+                  fontWeight = FontWeight.Bold,
+                  fontSize = 14.sp,
+                )
+                Text(mode.subtitleBn, color = Color(0xFFB7C4E0), fontSize = 11.sp)
               }
+              if (selected) Icon(Icons.Filled.Check, contentDescription = "সক্রিয়", tint = spec.accentColor)
             }
           }
-        },
-        confirmButton = {
-          androidx.compose.material3.TextButton(onClick = { showPersonalityDialog = false }) {
-            Text("Close", color = CYBER_CYAN)
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            androidx.compose.material3.TextButton(onClick = { showPersonalityDialog = false }) {
+              Text("Close", color = CYBER_CYAN, fontWeight = FontWeight.Bold)
+            }
           }
-        },
-      )
+        }
+      }
     }
 
     val isCharacterTheme =

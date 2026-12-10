@@ -78,6 +78,51 @@ class RiyaAccessibilityService : AccessibilityService() {
         (left + right) * 0.5f to centerY
       }
     }
+
+    /**
+     * Strict header top-right bounds for publish/next pills (e.g., Facebook "Post settings" -> blue "SHARE"
+     * button at top-right y <= 18% of screen height and x >= 55% of screen width), excluding lower
+     * mid-canvas rows such as "Share to story" or "Share to groups".
+     */
+    fun isStrictTopRightPublishBounds(
+      bounds: Rect,
+      screenW: Int,
+      screenH: Int,
+    ): Boolean {
+      if (bounds.width() <= 0 || bounds.height() <= 0 || screenW <= 0 || screenH <= 0) return false
+      val maxTop = (screenH * 0.18f).toInt()
+      val maxBottom = (screenH * 0.24f).toInt()
+      val minCenterX = (screenW * 0.55f).toInt()
+      return bounds.top in 0..maxTop && bounds.bottom <= maxBottom && bounds.centerX() >= minCenterX
+    }
+
+    fun selectBestStrictTopRightControl(
+      controls: List<AnalyzedUiControl>,
+      labels: List<String>,
+      screenW: Int,
+      screenH: Int,
+    ): AnalyzedUiControl? {
+      val cleanLabels = labels.map { it.trim() }.filter { it.isNotBlank() }
+      if (cleanLabels.isEmpty()) return null
+      val strictCandidates = controls.filter { isStrictTopRightPublishBounds(it.bounds, screenW, screenH) }
+      if (strictCandidates.isEmpty()) return null
+      return strictCandidates
+        .mapNotNull { ctrl ->
+          val lbl = ctrl.label.trim()
+          val lower = lbl.lowercase()
+          val score =
+            when {
+              cleanLabels.any { lbl == it } -> 100
+              cleanLabels.any { lower == it.lowercase() } -> 90
+              cleanLabels.any { lower.startsWith(it.lowercase()) } -> 70
+              cleanLabels.any { lower.contains(it.lowercase()) } -> 50
+              else -> -1
+            }
+          if (score < 0) null else (ctrl to (score * 10000 + ctrl.bounds.centerX() - ctrl.bounds.top))
+        }
+        .maxByOrNull { it.second }
+        ?.first
+    }
   }
 
   enum class ScreenControlRegion {
@@ -646,13 +691,55 @@ class RiyaAccessibilityService : AccessibilityService() {
     )
   }
 
-  fun tapRegionButton(labels: List<String>, region: ScreenControlRegion): String {
+  fun tapRegionButton(
+    labels: List<String>,
+    region: ScreenControlRegion,
+    allowGlobalFallback: Boolean = true,
+  ): String {
     readEntireScreenTree()
     val root = rootInActiveWindow ?: return "স্ক্রিন পাওয়া যায়নি"
     val screenW = resources.displayMetrics.widthPixels.coerceAtLeast(720)
     val screenH = resources.displayMetrics.heightPixels.coerceAtLeast(1280)
     val analysis = analyzeScreenControls(root, screenW, screenH, detectImeTopPx())
     val lowerLabels = labels.map { it.trim().lowercase() }.filter { it.isNotBlank() }
+
+    if (region == ScreenControlRegion.TOP_RIGHT && !allowGlobalFallback) {
+      // Collect both clickable AND raw labeled nodes inside strict header TOP_RIGHT (y <= 18%, x >= 55%)
+      val strictNodes = mutableListOf<Pair<AccessibilityNodeInfo, AnalyzedUiControl>>()
+      fun collectStrict(n: AccessibilityNodeInfo?, depth: Int) {
+        if (n == null || depth > 35 || strictNodes.size >= 40) return
+        val r = Rect()
+        n.getBoundsInScreen(r)
+        val lbl = (n.text?.toString() ?: n.contentDescription?.toString() ?: "").trim()
+        if (lbl.isNotBlank() && isStrictTopRightPublishBounds(r, screenW, screenH)) {
+          strictNodes.add(
+            n to
+              AnalyzedUiControl(
+                label = lbl.take(48),
+                bounds = r,
+                region = ScreenControlRegion.TOP_RIGHT,
+                isClickable = n.isClickable,
+                isEditable = n.isEditable,
+              )
+          )
+        }
+        for (i in 0 until n.childCount) collectStrict(n.getChild(i), depth + 1)
+      }
+      collectStrict(root, 0)
+      val bestStrictCtrl = selectBestStrictTopRightControl(strictNodes.map { it.second }, labels, screenW, screenH)
+      if (bestStrictCtrl != null) {
+        val targetNode = strictNodes.firstOrNull { it.second == bestStrictCtrl }?.first
+        val clicked = (targetNode != null && clickNode(targetNode)) ||
+          tapAt(bestStrictCtrl.bounds.exactCenterX(), bestStrictCtrl.bounds.exactCenterY())
+        if (clicked) {
+          Thread.sleep(280)
+          readEntireScreenTree()
+          return "'${bestStrictCtrl.label}' (STRICT_TOP_RIGHT) ক্লিক করা হয়েছে ✓"
+        }
+      }
+      return "'${labels.firstOrNull().orEmpty()}' (STRICT_TOP_RIGHT) পাওয়া যায়নি — ভুল রো-তে ক্লিক করা হয়নি"
+    }
+
     val regionMatch = analysis.controls.firstOrNull { ctrl ->
       ctrl.region == region && lowerLabels.any { k ->
         ctrl.label.lowercase() == k || ctrl.label.lowercase().contains(k)
@@ -665,6 +752,9 @@ class RiyaAccessibilityService : AccessibilityService() {
         readEntireScreenTree()
         return "'${regionMatch.label}' (${region.name}) ক্লিক করা হয়েছে ✓"
       }
+    }
+    if (!allowGlobalFallback) {
+      return "'${labels.firstOrNull().orEmpty()}' (${region.name}) পাওয়া যায়নি"
     }
     for (lbl in labels) {
       val fallback = clickText(lbl)
@@ -1659,6 +1749,69 @@ class RiyaAccessibilityService : AccessibilityService() {
       )
     } catch (_: Exception) {
       cb(null)
+    }
+  }
+
+  /**
+   * Captures a full-resolution lossless PNG of the active screen into [outFile] using Android 11+
+   * AccessibilityService.takeScreenshot. Never bypasses FLAG_SECURE or OS-protected windows; reports
+   * protected/internal errors honestly in Bengali.
+   */
+  fun captureFullScreenPng(
+    outFile: java.io.File,
+    cb: (succeeded: Boolean, errorCode: Int, width: Int, height: Int, messageBn: String) -> Unit,
+  ) {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+      cb(false, -1, 0, 0, "ফুল-রেজোলিউশন স্ক্রিনশট নেওয়ার জন্য Android 11 (API 30)+ প্রয়োজন বস।")
+      return
+    }
+    try {
+      takeScreenshot(
+        Display.DEFAULT_DISPLAY,
+        shotExec,
+        object : TakeScreenshotCallback {
+          override fun onSuccess(r: ScreenshotResult) {
+            var hw: Bitmap? = null
+            var bmp: Bitmap? = null
+            try {
+              hw = Bitmap.wrapHardwareBuffer(r.hardwareBuffer, r.colorSpace)
+              bmp = hw?.copy(Bitmap.Config.ARGB_8888, false)
+              r.hardwareBuffer.close()
+              if (bmp == null) {
+                cb(false, -2, 0, 0, "স্ক্রিনের বিটম্যাপ পড়া যায়নি বস।")
+                return
+              }
+              outFile.parentFile?.mkdirs()
+              outFile.outputStream().use { out ->
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+                out.flush()
+              }
+              cb(true, 0, bmp.width, bmp.height, "পূর্ণ রেজোলিউশন (${bmp.width}x${bmp.height}) স্ক্রিনশট সংরক্ষণ হয়েছে ✓")
+            } catch (e: Exception) {
+              cb(false, -3, 0, 0, "স্ক্রিনশট সেভ করতে ব্যর্থ: ${e.message ?: "unknown"}")
+            } finally {
+              if (bmp != null) runCatching { bmp.recycle() }
+              if (hw != null) runCatching { hw.recycle() }
+            }
+          }
+
+          override fun onFailure(errorCode: Int) {
+            val reason =
+              when (errorCode) {
+                ERROR_TAKE_SCREENSHOT_SECURE_WINDOW ->
+                  "এই অ্যাপ বা উইন্ডোটি সিকিউর/প্রটেক্টেড (FLAG_SECURE) হওয়ায় Android সিস্টেম স্ক্রিনশট অনুমোদন করেনি বস।"
+                ERROR_TAKE_SCREENSHOT_INTERVAL_TIME_SHORT ->
+                  "খুব দ্রুত পরপর স্ক্রিনশট নেওয়া হয়েছে — ১ সেকেন্ড পরে আবার চেষ্টা করুন বস।"
+                ERROR_TAKE_SCREENSHOT_NO_ACCESSIBILITY_ACCESS ->
+                  "Accessibility স্ক্রিনশট অনুমোদন নেই — Accessibility সার্ভিস যাচাই করুন বস।"
+                else -> "সিস্টেম স্ক্রিনশট ব্যর্থ (কোড=$errorCode) বস।"
+              }
+            cb(false, errorCode, 0, 0, reason)
+          }
+        },
+      )
+    } catch (e: Exception) {
+      cb(false, -4, 0, 0, "স্ক্রিনশট চালু করা যায়নি: ${e.message ?: "error"}")
     }
   }
 
