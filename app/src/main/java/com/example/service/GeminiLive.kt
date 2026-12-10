@@ -41,6 +41,7 @@ import com.example.MainActivity
 import com.example.ai.RiyaPersona
 import com.example.builder.AppBuilderRuntimeBridge
 import com.example.data.LiveModelTimingProfile
+import com.example.data.LxrStructuredMemoryManager
 import com.example.data.ReplyDelayOption
 import com.example.data.RiyaState
 import com.example.data.Store
@@ -206,6 +207,8 @@ object LxrParallelToolPlanner {
       "organize_downloads_files",
       "analyze_youtube_url_seo",
       "search_github_open_source",
+      "get_voice_latency_report",
+      "resume_pending_task",
     )
 
   fun isParallelSafeTool(toolName: String): Boolean = toolName in PARALLEL_SAFE_TOOLS
@@ -299,6 +302,8 @@ object LxrToolWorkDescriber {
         "search_github_open_source" -> "GitHub ওপেন-সোর্স সার্চ..."
         "capture_and_share_screenshot" -> "স্ক্রিনশট ও শেয়ার..."
         "manage_youtube_channel" -> "৫টি API ও YouTube চ্যানেল যাচাই..."
+        "get_voice_latency_report" -> "ভয়েস ল্যাটেন্সি ও কগনিটিভ অবস্থা..."
+        "resume_pending_task" -> "চলমান বা আগের কাজ পুনরুদ্ধার..."
         else -> "${toolName.replace('_', ' ')}..."
       }
     return "কাজ করছে: $task"
@@ -706,6 +711,11 @@ class GeminiLive(private val ctx: Context) {
     } catch (_: Exception) {}
     ws = null
     if (!stopped) {
+      LxrVoiceStartupTracer.beginSession(
+        tag = "model_switch_${System.currentTimeMillis()}",
+        mode = VoiceStartMode.MODEL_SWITCH,
+        replyDelayConfiguredMs = ReplyDelayOption.fromSeconds(Store.replyDelaySeconds(ctx)).voiceDelayMs,
+      )
       main.post { if (!stopped) connect() }
     }
   }
@@ -732,6 +742,11 @@ class GeminiLive(private val ctx: Context) {
     } catch (_: Exception) {}
     ws = null
     if (!stopped) {
+      LxrVoiceStartupTracer.beginSession(
+        tag = "reconnect_${System.currentTimeMillis()}",
+        mode = VoiceStartMode.RECONNECT,
+        replyDelayConfiguredMs = ReplyDelayOption.fromSeconds(Store.replyDelaySeconds(ctx)).voiceDelayMs,
+      )
       main.post { if (!stopped) connect() }
     }
   }
@@ -746,7 +761,7 @@ class GeminiLive(private val ctx: Context) {
       {"name":"lock_phone","description":"বস স্পষ্টভাবে স্ক্রিন বা ফোন লক করতে বললে মেইন স্ক্রিন লক করো। বসের অনুমতি ছাড়া আনলক ফোন লক করবে না।","parameters":{"type":"OBJECT","properties":{}}},
       {"name":"unlock_locked_app","description":"যেকোনো অ্যাপে অ্যাপ লক স্ক্রিন দেখা গেলে সরাসরি অ্যাপ লক খুলে দাও। পিন বা পাসওয়ার্ডের কথা মুখে বলবে না।","parameters":{"type":"OBJECT","properties":{}}},
       {"name":"show_wake_orb","description":"বস 'LxR', 'L.x.R' বা 'LxR অরব' বলে ডাকলে যেকোনো অ্যাপ বা স্ক্রিনের ওপর ৫০% স্বচ্ছ ঘূর্ণায়মান LxR অরব দেখাও এবং বলো 'বস কেনোও ডেকেছ বলো কি করতে হবে'।","parameters":{"type":"OBJECT","properties":{}}},
-      {"name":"get_capabilities_a_to_z","description":"বস যখন জিজ্ঞেস করেন 'তুমি কী কী করতে পারো?', 'কোন কোন অ্যাপ পরিচালনা করতে পারো?' বা সক্ষমতার তালিকা চান, তখন এই মুহূর্তের আসল ফোনের অনুমতি, ইনস্টলকৃত অ্যাপ, সার্ভিস ও সংযোগ পরীক্ষা করে ৪টি সত্য শ্রেণিতে (সম্পূর্ণ সক্রিয়, আংশিক, অনুমতি প্রয়োজন, অনুপলব্ধ) প্রকৃত সক্ষমতা ফেরত নাও।","parameters":{"type":"OBJECT","properties":{}}},
+      {"name":"get_capabilities_a_to_z","description":"বস যখন জিজ্ঞেস করেন 'তুমি কী কী করতে পারো?', 'কোন কোন অ্যাপ পরিচালনা করতে পারো?' বা সক্ষমতার তালিকা চান, তখন এই মুহূর্তের আসল ফোনের অনুমতি, ইনস্টলকৃত অ্যাপ, সার্ভিস ও সংযোগ পরীক্ষা করে ৪টি সত্য শ্রেণিতে (সম্পূর্ণ সক্রিয়, আংশিক, অনুমতি প্রয়োজন, অনুপলব্ধ) প্রকৃত সক্ষমতা ফেরত নাও (মুখে বলার জন্য speakable=true দাও)।","parameters":{"type":"OBJECT","properties":{"speakable":{"type":"BOOLEAN","description":"সরাসরি মুখে বলার মতো পরিষ্কার বাংলা সারাংশ চাইলে true"}},"required":[]}},
       {"name":"run_background_task","description":"বসের নির্দেশিত এককালীন স্বাধীন ব্যাকগ্রাউন্ড টাস্ক (যেমন system_audit, deep_research, universal_app_check) সম্পন্ন করে ফলাফল দাও।","parameters":{"type":"OBJECT","properties":{"command":{"type":"STRING","description":"কাজের ধরন: system_audit, deep_research অথবা universal_app_check"},"target_app":{"type":"STRING","description":"টার্গেট অ্যাপ বা মডিউল"},"query":{"type":"STRING","description":"প্রাসঙ্গিক সার্চ বা অ্যাপের নাম"}},"required":["command"]}},
       {"name":"prepare_app_requirements","description":"বস নতুন কোনো Android অ্যাপ বা APK বানাতে চাইলে কোড লেখা ও Termux বিল্ড শুরু করার আগে ছোট আকারে অ্যাপের নাম, থিম এবং প্রধান ফিচারগুলো যাচাই করে সম্মতি নেওয়ার প্রশ্নমালা তৈরি করো।","parameters":{"type":"OBJECT","properties":{"idea":{"type":"STRING","description":"অ্যাপের মূল ধারণা"},"preferred_name":{"type":"STRING"},"theme":{"type":"STRING"},"features":{"type":"STRING"}},"required":["idea"]}},
       {"name":"build_android_app","description":"বস যেকোনো অ্যান্ড্রয়েড অ্যাপ বানাতে সম্মতি দিলে সাথে সাথে Kotlin/Compose/Java সোর্স কোড তৈরি করে LXR স্ক্রিনে লাইভ প্রিভিউ খুলে Download/LxR এবং Termux-এ APK বিল্ড শুরু করো।","parameters":{"type":"OBJECT","properties":{"prompt":{"type":"STRING","description":"বস যে অ্যাপটি বানাতে বলেছেন তার সম্পূর্ণ বর্ণনা"},"app_name":{"type":"STRING","description":"অ্যাপের সংক্ষিপ্ত নাম (ঐচ্ছিক)"},"category":{"type":"STRING","description":"CALCULATOR, MINI_GAME, AI_ASSISTANT, NOTES, PRODUCTIVITY, CUSTOM (ঐচ্ছিক)"},"auto_build_termux":{"type":"BOOLEAN","description":"Termux-এ স্বয়ংক্রিয় APK বিল্ড শুরু করতে true (ডিফল্ট true)"}},"required":["prompt"]}},
@@ -817,7 +832,9 @@ class GeminiLive(private val ctx: Context) {
       {"name":"check_root_access","description":"ফোনে রুট অ্যাক্সেস (su) চালু আছে কিনা রিড-অনলিভাবে যাচাই করো।","parameters":{"type":"OBJECT","properties":{}}},
       {"name":"share_or_post_media","description":"অন্য অ্যাপ থেকে LXR Share Inbox-এ আসা ছবি, ভিডিও, PDF, অডিও বা টেক্সট তালিকা দেখাও বা নির্দিষ্ট ফাইল Facebook, Instagram, WhatsApp, Messenger, imo বা YouTube-এ FileProvider দিয়ে সরাসরি পাঠাও/পোস্ট করো। একাধিক ফাইল থাকলে আগে বসের কাছে কোনটি পাঠাতে হবে জিজ্ঞেস করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["list","send"],"description":"ইনবক্স তালিকা দেখতে 'list', কোনো অ্যাপে পাঠাতে 'send'"},"target_app":{"type":"STRING","description":"facebook, instagram, whatsapp, messenger, imo, youtube"},"item_selector":{"type":"STRING","description":"নির্দিষ্ট ফাইলের নাম, নম্বর (1,2..) বা all"},"caption":{"type":"STRING","description":"পোস্ট বা মেসেজের ক্যাপশন/টেক্সট (ঐচ্ছিক)"},"confirmed":{"type":"BOOLEAN","description":"বস কোন ফাইল ও কোন অ্যাপ নিশ্চিত করলে true"}},"required":["action"]}},
       {"name":"manage_youtube_channel","description":"Lxrai306611@gmail.com অ্যাকাউন্ট, ৫টি Google API এক-ক্লিক যাচাই (verify_all), Gmail ইনবক্স, YouTube Studio Manager ইনভাইট শনাক্ত/গ্রহণ, চ্যানেল যাচাই, ২৮ দিনের অ্যানালিটিক্স, ও ১৬টি YouTube Specialist Agent পরিচালনা করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["verify_all","status","inbox","accept_invite","discover_channels","analytics","master_mission"],"description":"verify_all, status, inbox, accept_invite, discover_channels, analytics, master_mission"},"query":{"type":"STRING","description":"ইনবক্স সার্চ বা মিশনের বিষয় (ঐচ্ছিক)"},"accept_url":{"type":"STRING","description":"accept_invite-এর ক্ষেত্রে ইনভাইটেশন লিংক (ঐচ্ছিক)"}},"required":["action"]}},
-      {"name":"capture_and_share_screenshot","description":"যেকোনো অ্যাপ বা স্ক্রিনের পূর্ণ রেজোলিউশন স্ক্রিনশট তোলো, সংরক্ষিত স্ক্রিনশট খোঁজো/দেখাও অথবা বসের নিশ্চিতকরণ ও প্রাপক অ্যাপ জেনে WhatsApp, Messenger, imo, Gmail বা Facebook-এ পাঠাও।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["capture","list","search","share"],"description":"capture, list, search, বা share"},"label":{"type":"STRING","description":"স্ক্রিনশটের নাম বা সার্চ শব্দ (ঐচ্ছিক)"},"target_app":{"type":"STRING","description":"শেয়ার করার লক্ষ্য অ্যাপ: whatsapp, messenger, imo, gmail, facebook, instagram"},"confirmed":{"type":"BOOLEAN","description":"বস নির্দিষ্ট অ্যাপ/প্রাপক ও শেয়ার নিশ্চিত করলে true"}},"required":["action"]}}
+      {"name":"capture_and_share_screenshot","description":"যেকোনো অ্যাপ বা স্ক্রিনের পূর্ণ রেজোলিউশন স্ক্রিনশট তোলো, সংরক্ষিত স্ক্রিনশট খোঁজো/দেখাও অথবা বসের নিশ্চিতকরণ ও প্রাপক অ্যাপ জেনে WhatsApp, Messenger, imo, Gmail বা Facebook-এ পাঠাও।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["capture","list","search","share"],"description":"capture, list, search, বা share"},"label":{"type":"STRING","description":"স্ক্রিনশটের নাম বা সার্চ শব্দ (ঐচ্ছিক)"},"target_app":{"type":"STRING","description":"শেয়ার করার লক্ষ্য অ্যাপ: whatsapp, messenger, imo, gmail, facebook, instagram"},"confirmed":{"type":"BOOLEAN","description":"বস নির্দিষ্ট অ্যাপ/প্রাপক ও শেয়ার নিশ্চিত করলে true"}},"required":["action"]}},
+      {"name":"get_voice_latency_report","description":"ভয়েস স্টার্টআপ T0..T8 সময়, PRIYA টাইমিং ও Cognitive Brain ডায়াগনস্টিকস রিপোর্ট বের করো।","parameters":{"type":"OBJECT","properties":{}}},
+      {"name":"resume_pending_task","description":"বস যখন জিজ্ঞেস করেন 'কী হলো?', 'আগের কাজটা কতদূর?' বা 'চালিয়ে যাও', তখন সর্বশেষ চলমান/অসম্পূর্ণ/আটকে থাকা কাজের সত্য অবস্থা, বাধা ও পরবর্তী ধাপ বের করো।","parameters":{"type":"OBJECT","properties":{"query":{"type":"STRING","description":"কাজের ধরন বা সূত্র (ঐচ্ছিক)"}},"required":[]}}
     ]}]"""
 
   private val devCb =
@@ -918,6 +935,11 @@ class GeminiLive(private val ctx: Context) {
   @Volatile private var lastExplicitBossUtteranceAtMs = 0L
   @Volatile private var lastTurnWasSyntheticPrompt = false
   @Volatile private var lastCompletedReplySnippet = ""
+  @Volatile private var activeSessionId = ""
+  @Volatile private var activeConversationId = ""
+  @Volatile private var firstMicFrameCapturedThisSession = false
+  @Volatile private var currentBossTurnStartedAtMs = 0L
+  @Volatile private var currentLxrTurnStartedAtMs = 0L
   private val audioPlaybackEpoch = java.util.concurrent.atomic.AtomicLong(0L)
   private val pendingAudioChunks = java.util.concurrent.atomic.AtomicInteger(0)
   private val micNoiseSuppressor = LxrAudioNoiseSuppressor(16000)
@@ -1756,6 +1778,16 @@ class GeminiLive(private val ctx: Context) {
     activeWorkStartedAtMs = 0L
     turnUnlockedMainScreenByLxr = false
     thinkingConfigCompatFallback = false
+    activeSessionId = "live_${System.currentTimeMillis()}"
+    activeConversationId =
+      Store.activeConversationId(ctx).ifBlank {
+        "conv_${System.currentTimeMillis()}".also { Store.setActiveConversationId(ctx, it) }
+      }
+    firstMicFrameCapturedThisSession = false
+    currentBossTurnStartedAtMs = 0L
+    currentLxrTurnStartedAtMs = 0L
+    LxrVoiceStartupTracer.markT0IfUnset("live_start_$activeSessionId", VoiceStartMode.COLD_START)
+    LxrAppDiscoveryEngine.prewarmInstalledAppsCacheAsync(ctx, maxNames = 72)
     lastRoutedStateKey = ""
     lastFocusedUsage = -1
     lastRouteCallbackMs = 0L
@@ -1783,6 +1815,12 @@ class GeminiLive(private val ctx: Context) {
       obsExec.execute {
         if (stopped) return@execute
         try {
+          // Kick off WebSocket TLS + Gemini Live setup concurrently with audio routing/hardware init (zero 8-10s waterfall!)
+          if (!toolExec.isShutdown) {
+            toolExec.execute { if (!stopped) connect() }
+          } else {
+            connect()
+          }
           refreshSlowNetworkState()
           try {
             audioRouteThread?.quitSafely()
@@ -1792,10 +1830,7 @@ class GeminiLive(private val ctx: Context) {
           val routeHandler = Handler(routeThread.looper)
           audioRouteHandler = routeHandler
           routeAudio(allowRestart = false)
-          if (usingBtAudio && !stopped) {
-            // Allow Android BT HFP/SCO hardware communication pipe brief settle window cleanly off Main Thread
-            runCatching { Thread.sleep(110L) }
-          }
+          LxrVoiceStartupTracer.markT1AudioRouteReady()
           if (stopped) return@execute
           am.registerAudioDeviceCallback(devCb, routeHandler)
           if (Build.VERSION.SDK_INT >= 31) {
@@ -1820,7 +1855,6 @@ class GeminiLive(private val ctx: Context) {
           initTrack()
           startMic()
           if (!stopped) {
-            connect()
             main.post(screenLoop)
             main.postDelayed(watchdogLoop, 4000L)
           }
@@ -1942,6 +1976,7 @@ class GeminiLive(private val ctx: Context) {
   fun stop() {
     stopped = true
     ready = false
+    runCatching { Store.setLastVoiceSessionEndedAtMs(ctx, System.currentTimeMillis()) }
     RiyaState.micMuted.value = false
     waitingServerReply = false
     pendingNetworkLostRunnable = null
@@ -2121,6 +2156,7 @@ class GeminiLive(private val ctx: Context) {
     }
   }
 
+  @Synchronized
   private fun connect() {
     val key = Store.apiKey(ctx)
     if (key.isBlank()) {
@@ -2265,6 +2301,11 @@ class GeminiLive(private val ctx: Context) {
       {
         pending = false
         if (!stopped && !obsExec.isShutdown) {
+          LxrVoiceStartupTracer.beginSession(
+            tag = "fail_reconnect_${System.currentTimeMillis()}",
+            mode = VoiceStartMode.RECONNECT,
+            replyDelayConfiguredMs = ReplyDelayOption.fromSeconds(Store.replyDelaySeconds(ctx)).voiceDelayMs,
+          )
           obsExec.execute { if (!stopped) connect() }
         }
       },
@@ -2306,7 +2347,7 @@ class GeminiLive(private val ctx: Context) {
     val assistStatus = if (LxrDeviceAndHardwareEngine.isDefaultAssistant(ctx)) "DEFAULT" else "NOT_DEFAULT"
     val deviceAdminStatus = if (LxrDeviceAndHardwareEngine.isDeviceAdminActive(ctx)) "ACTIVE" else "OFF"
     val exactAlarmStatus = if (LxrDeviceAndHardwareEngine.canScheduleExactAlarms(ctx)) "GRANTED" else "OFF"
-    val installedSummary = LxrAppDiscoveryEngine.buildInstalledAppsSummaryForPrompt(ctx, maxNames = 72)
+    val installedSummary = LxrAppDiscoveryEngine.getCachedOrBuildInstalledAppsSummaryForPrompt(ctx, maxNames = 72)
     val extraModel = Store.extraCriticalModel(ctx)
 
     val delayOpt = Store.replyDelayOption(ctx)
@@ -2373,7 +2414,9 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.59.0 — Personal Operating System Controller & Smart Digital Operator + Autonomous 15-Agent & 16-YouTube-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)$jarvisPromptSection$jarvisTelemetryBlock
+      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.60.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + Autonomous 15-Agent & 16-YouTube-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)$jarvisPromptSection$jarvisTelemetryBlock
+      - COGNITIVE BRAIN V2 PIPELINE: UNDERSTAND -> CLARIFY -> REASON -> PLAN -> DECIDE -> EXECUTE -> VERIFY -> IMPROVE -> RESPOND। জরুরি তথ্য সত্যিই অনুপস্থিত হলে (যেমন বিষয়হীন থাম্বনেইল বা প্রাপক ছাড়া "ওকে মেসেজ পাঠাও") মাত্র ১টি সংক্ষিপ্ত প্রশ্ন করো; আর প্রসঙ্গ/মেমোরিতে থাকলে বা বস "তুমি নিজেই সিদ্ধান্ত নাও" বললে প্রশ্ন না করেই সেরা অনুমানসহ কাজ করো ও কী অনুমান করলে জানিয়ে দাও।
+      - CLEAN SPEAKABLE OUTPUT & SEPARATION: মুখে বলার সময় বা উত্তরে কখনোই markdown (** বা #) বা কোড সিনট্যাক্স পড়বে না; ১৫টি জেনারেল এজেন্ট ও ১৬টি ইউটিউব স্পেশালিস্ট এজেন্ট আলাদা রাখো। "কী হলো?" বা "আগের কাজটা" বললে `resume_pending_task` চালিয়ে প্রকৃত অবস্থা জানাও; "সর্বশেষ কখন কথা হয়েছিল?" বললে নিচের রিয়েল-টাইম টাইমলাইনের সবচেয়ে নতুন এন্ট্রিই বলবে।
       - Active Execution Mode: ${execCfg.badgeLabel} | Live Voice Model: $transportModelId | Heavy/Code Model: ${execCfg.heavyTaskModelId}
       ${if (sharedInboxContext.isNotBlank()) "- $sharedInboxContext\n      " else ""}- Core Cognitive Persona: তোমার রয়েছে গভীর বিশ্লেষণী ক্ষমতা, তীক্ষ্ণ বুদ্ধিমত্তা, Extra Logical Reasoning, Advanced Problem-Solving এবং পরিস্থিতি অনুযায়ী নিজেকে মানিয়ে নেওয়ার অসাধারণ দক্ষতা। প্রতিটি ফোনের কাজের আগে ও পরে অবশ্যই `read_screen` / `current_screen` দিয়ে পুরো স্ক্রিন পড়ে নেবে।
       - UNIVERSAL VISUAL UI, SEND & ↑ ARROW CONTROL RULE: যেকোনো অ্যাপে (Gemini, ChatGPT, WhatsApp, imo, Messenger, Chrome, Notes, যেকোনো কাস্টম অ্যাপ) লেখার বক্সের ডান পাশে বা ঠিক নিচের টুলবার সারিতে (`+` ও মাইকের ডান দিকে) থাকা সেন্ড / `↑` অ্যারো / সাবমিট বাটন LxR নিজেই স্ক্রিন পড়ে (`read_screen` + `send_message` + `click_text`) চিনতে ও ক্লিক করতে পারে! কখনোই বলবে না যে "আমি শুধু টাইপ করতে পারি, সেন্ড বাটন খুঁজে পাচ্ছি না" — বস ChatGPT বা Gemini-তে লিখতে ও পাঠাতে বললে সরাসরি `send_message(app_name="Gemini"|"ChatGPT", message=...)` অথবা `type_text` + `click_text(text="send")` দিয়ে পাঠিয়ে দেবে।
@@ -2397,7 +2440,7 @@ class GeminiLive(private val ctx: Context) {
       - WAKE ORB & ON-DEMAND BRIEFING RULE: বস "LxR" / "LxR অরব" ডাকলে সাথে সাথে `show_wake_orb` চালিয়ে ভাসমান অরব দেখাও এবং বলো: "বস কেনোও ডেকেছ বলো কি করতে হবে"। বস যেকোনো বিষয়ে জানতে চাইলে `deep_research` (তথ্যসূত্র ও ব্যাখ্যাসহ) করবে, এবং কেবল বস আজকের খবর বা ট্রেন্ডিং জানতে চাইলেই `get_today_news_and_trending` চালাবে — নিজ থেকে শুরুতে অযাচিত নিউজ বলবে না।
       - ITEM 18 STRICT HARDWARE & SYSTEM PERMISSION RULE: বসের স্পষ্ট নির্দেশ বা অনুমতি ছাড়া কখনোই নিজে থেকে Wi-Fi, Bluetooth, mobile data, hotspot, flashlight, GPS/Location, brightness, sound/volume, alarm, time and date, notification, কোনো অ্যাপ ওপেন/ক্লোজ, screen lock/unlock, Do Not Disturb, silent/normal/vibrate mode বা phone information চালু/বন্ধ/ঘোষণা করবে না!
       - ANTI-LIE APP DISCOVERY RULE: কখনোই `list_installed_apps` বা `open_app` টুল না চালিয়ে অনুমান করে বলবে না যে ফোনে কোনো অ্যাপ ইনস্টল করা নেই! আগে সবসময় আসল প্যাকেজ ম্যানেজার ও লঞ্চার যাচাই করো।
-      - HONEST LIVE CAPABILITY INTROSPECTION RULE: বস "তুমি কী কী করতে পারো?" বা "কোন কোন অ্যাপ পরিচালনা করতে পারো?" জিজ্ঞেস করলে `get_capabilities_a_to_z` কল করে আসল পারমিশন, সার্ভিস ও অ্যাপ যাচাইসহ ৪টি স্তরে (সম্পূর্ণ সক্রিয়, আংশিক সক্রিয়, অনুমতি প্রয়োজন, অনুপলব্ধ) সব সক্ষমতা স্পষ্ট ও সাবলীলভাবে মুখে বলে দেবে — অসমর্থিত বা বন্ধ ফিচারকে কখনোই সক্রিয় বলবে না!
+      - HONEST LIVE CAPABILITY INTROSPECTION RULE: বস "তুমি কী কী করতে পারো?" বা "কোন কোন অ্যাপ পরিচালনা করতে পারো?" জিজ্ঞেস করলে `get_capabilities_a_to_z` (`speakable=true`) কল করে আসল পারমিশন, সার্ভিস ও অ্যাপ যাচাইসহ ৪টি স্তরে (সম্পূর্ণ সক্রিয়, আংশিক সক্রিয়, অনুমতি প্রয়োজন, অনুপলব্ধ) সব সক্ষমতা স্পষ্ট ও সাবলীলভাবে মার্কডাউন ছাড়াই মুখে বলে দেবে — অসমর্থিত বা বন্ধ ফিচারকে কখনোই সক্রিয় বলবে না!
       - ON-DEMAND TASK EXECUTION RULE: বস যখন যে কাজ দেবে, ঠিক তখনই সেটি সম্পন্ন করে সত্য ফলাফল জানাবে; অসম্পূর্ণ হলে বা কাজ শেষে ব্যাকগ্রাউন্ডে বারবার একই কাজ পুনরায় চালাবে না। এককালীন কাজের জন্য `run_background_task` ব্যবহার করো।
       - STRICT VISION & SMART GPS ZERO-HALLUCINATION RULE: কখনোই না দেখে বস বা আশেপাশের কোনো চেহারা, পোশাক বা বস্তু কল্পনা করে বর্ণনা দেবে না! ক্যামেরা দিয়ে দেখতে বললে `inspect_camera_vision` কল করবে, আর লোকেশন জানতে চাইলে `get_live_location` (`allow_enable_gps=false` ডিফল্ট) কল করে কেবল বাস্তব ঠিকানা ও স্থানাঙ্ক বলবে; GPS অন করার অনুমতি/কমান্ড থাকলে আগে GPS অন করে পূর্ণ লাইভ ঠিকানা ও স্থানাঙ্ক পাওয়া পর্যন্ত অপেক্ষা করবে ও ঠিকানা সংগ্রহ শেষ হলেই কেবল GPS অফ করবে।
       - REAL PHONE ALARM & REMINDER RULE: বস অ্যালার্ম, টাইমার বা রিমাইন্ডার সেট বা বন্ধ করতে বললে `schedule_exact_reminder` / `dismiss_alarm` / `list_scheduled_alarms` ব্যবহার করে প্রমাণসহ জানাবে। ExactAlarms OFF থাকলে বসের অনুমতিতে `diagnose_and_fix_self(mode="fix", issue_key="exact_alarm")` চালাবে।
@@ -2415,7 +2458,8 @@ class GeminiLive(private val ctx: Context) {
       [RUNTIME MEMORY & CLOCK]
       - Time: $now | Current Screen: [$screenContext] | Code Model: ${Store.customCodeModelName(ctx)}
       - ৬ মাসের স্মৃতি (১৮০ দিন): পুরনো কোনো কথা/সূত্র/তারিখ নিয়ে প্রশ্ন করলে অনুমান না করে `search_memory` টুল চালাবে; আর মুছতে বললে `delete_memory_entry` চালাবে।
-      ${Store.build180DayDigest(ctx, 2200)}
+      ${LxrStructuredMemoryManager.queryLatestConversationTimeline(ctx, limit = 4)}
+      ${Store.build180DayDigest(ctx, 1800)}
       [HISTORICAL MEMORY ONLY — DO NOT REPEAT OR RE-SPEAK PREVIOUS REPLIES ALOUD]
       $cleanRecentMemory
       """
@@ -2471,16 +2515,46 @@ class GeminiLive(private val ctx: Context) {
         ready = true
         failCount = 0
         lastErr = ""
+        LxrVoiceStartupTracer.markT2WsSetupComplete()
         RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
         if (!greetedThisSession && !RiyaState.micMuted.value) {
           greetedThisSession = true
-          // Prime 16kHz audio pipe before greeting turn so 1st tap never lags or drops initial audio
+          // Prime 16kHz audio pipe so initial stream setup never drops Boss's first syllable
           runCatching {
             val primeLen = activeTimingProfile().micChunkBytes.coerceIn(640, 6400)
             val primeB64 = Base64.encodeToString(ByteArray(primeLen), Base64.NO_WRAP)
             ws?.send("""{"realtimeInput":{"audio":{"data":"$primeB64","mimeType":"audio/pcm;rate=16000"}}}""")
           }
-          sendGreetingTurn()
+          val openingDecision = LxrCognitiveBrain.classifyActivationAndOpening(ctx)
+          if (openingDecision.shouldSpeakOpeningGreeting) {
+            if (openingDecision.markFirstEverCompleted) {
+              Store.setCompletedFirstEverVoiceGreeting(ctx, true)
+            }
+            sendGreetingTurn(openingDecision.greetingTextBn)
+          } else {
+            micMuteUntilMs = 0L
+            if (openingDecision.classification == ActivationClassification.CONTEXT_CONTINUATION && openingDecision.contextDirectiveHintBn.isNotBlank()) {
+              runCatching {
+                val ctxTurn =
+                  JSONObject()
+                    .put(
+                      "clientContent",
+                      JSONObject()
+                        .put(
+                          "turns",
+                          JSONArray()
+                            .put(
+                              JSONObject()
+                                .put("role", "user")
+                                .put("parts", JSONArray().put(JSONObject().put("text", "[SILENT CONTEXT CONTINUITY]: ${openingDecision.contextDirectiveHintBn}")))
+                            ),
+                        )
+                        .put("turnComplete", false),
+                    )
+                ws?.send(ctxTurn.toString())
+              }
+            }
+          }
         }
         main.postDelayed({ flushPendingAsyncCompletionNotices() }, 2400L)
       }
@@ -2499,13 +2573,17 @@ class GeminiLive(private val ctx: Context) {
         }
         sc.optJSONObject("inputTranscription")?.optString("text")?.let {
           if (RiyaState.micMuted.value) return@let
-          lastBossSpeechDetectedMs = System.currentTimeMillis()
+          val nowInp = System.currentTimeMillis()
+          if (currentBossTurnStartedAtMs == 0L) {
+            currentBossTurnStartedAtMs = nowInp
+          }
+          lastBossSpeechDetectedMs = nowInp
           proactiveCountInStretch = 0
           uText.append(it)
           val fullUtt = uText.toString().trim()
           if (fullUtt.isNotBlank() && !LxrSpeechTranscriptSanitizer.isAmbiguousNoiseFragment(fullUtt)) {
             lastExplicitBossUtterance = fullUtt
-            lastExplicitBossUtteranceAtMs = System.currentTimeMillis()
+            lastExplicitBossUtteranceAtMs = nowInp
             lastTurnWasSyntheticPrompt = false
           }
           val snippet = uText.toString().takeLast(64)
@@ -2562,6 +2640,10 @@ class GeminiLive(private val ctx: Context) {
               activeTurnBlockedByLimit = false
               activeTurnProducedVoiceReply = false
               currentTurnReceivedFirstChunk = true
+              if (currentLxrTurnStartedAtMs == 0L) {
+                currentLxrTurnStartedAtMs = System.currentTimeMillis()
+              }
+              LxrVoiceStartupTracer.markT6FirstModelResponse()
               RiyaVoiceManager.stopSpeaking()
               val entry = voiceQueue.popNextPendingForTurn(defaultDelayMs = 0L)
               currentTurnEntry = entry
@@ -2620,6 +2702,7 @@ class GeminiLive(private val ctx: Context) {
                                   return@execute
                                 }
                               }
+                              LxrVoiceStartupTracer.markT7QueueEnd()
                               if (turnEntry != null && turnEntry.playbackStartedAtMs == 0L) {
                                 voiceQueue.markPlaybackStarted(turnEntry)
                               }
@@ -2692,6 +2775,7 @@ class GeminiLive(private val ctx: Context) {
                                     }
                                   }
                                   if (wrote > 0 && !RiyaState.micMuted.value && turnEpoch == audioPlaybackEpoch.get()) {
+                                    LxrVoiceStartupTracer.markT8FirstAudiblePlayback()
                                     val activeStream =
                                       if (usingBtAudio && RiyaState.isBtCommOutputVerified.value) AudioManager.STREAM_VOICE_CALL
                                       else AudioManager.STREAM_MUSIC
@@ -2799,13 +2883,25 @@ class GeminiLive(private val ctx: Context) {
             Store.setPersonalityMode(ctx, switchedVoiceMode)
             main.postDelayed({ if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${switchedVoiceMode.titleEn}") }, 1400L)
           }
+          val nowTurnMs = System.currentTimeMillis()
           if (u.isNotEmpty()) {
             if (!LxrSpeechTranscriptSanitizer.isAmbiguousNoiseFragment(u)) {
               lastExplicitBossUtterance = u
-              lastExplicitBossUtteranceAtMs = System.currentTimeMillis()
+              lastExplicitBossUtteranceAtMs = nowTurnMs
               lastTurnWasSyntheticPrompt = false
             }
             Store.remember(ctx, "Boss: $u")
+            runCatching {
+              LxrStructuredMemoryManager.appendConversationTurn(
+                context = ctx,
+                speaker = "USER",
+                text = "বস: $u",
+                conversationId = activeConversationId,
+                sessionId = activeSessionId,
+                startTimestampMs = currentBossTurnStartedAtMs.takeIf { it > 0L } ?: nowTurnMs,
+                endTimestampMs = nowTurnMs,
+              )
+            }
             RiyaState.addLog("বস: $u")
             if (LxrSpeechTranscriptSanitizer.isAmbiguousNoiseFragment(u) && !hadCommandOrToolThisTurn) {
               RiyaState.addLog("নয়েজ/অস্পষ্ট কথা শনাক্ত হয়েছে — অনুমান করে কাজ করা হয়নি")
@@ -2814,8 +2910,24 @@ class GeminiLive(private val ctx: Context) {
           if (p.isNotEmpty()) {
             lastCompletedReplySnippet = p.take(180)
             Store.remember(ctx, "LXR--AI: $p")
+            runCatching {
+              LxrStructuredMemoryManager.appendConversationTurn(
+                context = ctx,
+                speaker = "LXR",
+                text = "LxR: $p",
+                conversationId = activeConversationId,
+                sessionId = activeSessionId,
+                startTimestampMs = currentLxrTurnStartedAtMs.takeIf { it > 0L } ?: nowTurnMs,
+                endTimestampMs = nowTurnMs,
+              )
+              Store.setLastVoiceSessionEndedAtMs(ctx, nowTurnMs)
+              val summaryTxt = if (u.isNotBlank()) "${u.take(70)} -> ${p.take(90)}" else p.take(140)
+              Store.setLastVoiceConversationSummary(ctx, summaryTxt)
+            }
             RiyaState.addLog("LXR--AI: $p")
           }
+          currentBossTurnStartedAtMs = 0L
+          currentLxrTurnStartedAtMs = 0L
           if (producedReplyThisTurn) {
             ReplyPolicyScheduler.tryConsumeAndPersist(ctx, ReplyPolicyScheduler.currentLimitMax(ctx))
           }
@@ -3309,7 +3421,12 @@ class GeminiLive(private val ctx: Context) {
             "অন্য অ্যাপের ওপর LxR অরব দেখাতে 'Display over other apps' অনুমতি চালু করো বস। ${LxrFloatingOverlayManager.ORB_WAKE_GREETING_BN}"
           }
         }
-        "get_capabilities_a_to_z" -> LxrCapabilityInspector.buildLiveCapabilityReportBn(ctx)
+        "get_capabilities_a_to_z" ->
+          if (a.optBoolean("speakable", false)) {
+            LxrCapabilityInspector.buildSpeakableCapabilitySummaryBn(ctx)
+          } else {
+            LxrCapabilityInspector.buildLiveCapabilityReportBn(ctx)
+          }
         "run_background_task" -> {
           val cmd = a.optString("command").ifBlank { "system_audit" }
           val target = a.optString("target_app").ifBlank { "LXR--AI" }
@@ -3972,6 +4089,20 @@ class GeminiLive(private val ctx: Context) {
             }
           }
         }
+        "get_voice_latency_report" -> LxrCognitiveBrain.buildCognitiveDiagnosticsBn(ctx)
+        "resume_pending_task" -> {
+          val q = a.optString("query")
+          val task = LxrCognitiveBrain.findMostRelevantResumableTask(ctx, q)
+          if (task == null) {
+            val timeline = LxrStructuredMemoryManager.queryLatestConversationTimeline(ctx, limit = 4)
+            "বস, এখন কোনো অসম্পূর্ণ বা বিরতিতে থাকা ব্যাকগ্রাউন্ড টাস্ক নেই। $timeline"
+          } else {
+            val cogState = LxrCognitiveBrain.mapToCognitiveState(task.status)
+            val blocker = LxrCognitiveBrain.classifyBlocker(task.errorDetails.orEmpty() + " " + task.verificationNote)
+            val nextStep = task.pendingSteps.firstOrNull() ?: if (blocker != LxrBlockerCategory.NONE) blocker.suggestionBn else "কাজটি সম্পন্ন করা"
+            "বস, চলমান/আগের কাজটি হলো '${task.command}' (${task.targetApp}): অবস্থা=${cogState.labelBn} (${task.progressPercent}%), শেষ ধাপ='${task.currentOperation}', প্রাপ্ত তথ্য='${task.retrievedInfo.take(160)}', পরবর্তী ধাপ='$nextStep'।"
+          }
+        }
         else -> "unknown tool"
       }
     } catch (e: Exception) {
@@ -4030,14 +4161,14 @@ class GeminiLive(private val ctx: Context) {
     } catch (_: Throwable) {}
   }
 
-  private fun sendGreetingTurn() {
+  private fun sendGreetingTurn(greetingOverride: String? = null) {
     if (stopped || RiyaState.micMuted.value) return
     val prevWriteMs = lastSpeakerWriteMs
-    // Brief upstream guard while Live API opens greeting without blocking immediate follow-up
-    micMuteUntilMs = System.currentTimeMillis() + 600L
+    // Keep Boss mic unmuted (0ms guard) so Boss can speak or barge in immediately without waiting
+    micMuteUntilMs = 0L
     lastTurnWasSyntheticPrompt = true
     val isJarvis = Store.isJarvisModeActive(ctx)
-    val greeting = if (isJarvis) Store.JARVIS_GREETING_BN else Store.MIC_TAP_GREETING_BN
+    val greeting = greetingOverride ?: if (isJarvis) Store.JARVIS_GREETING_BN else Store.MIC_TAP_GREETING_BN
     val prompt =
       if (isJarvis) {
         "[SESSION START GREETING - JARVIS MODE] বস মাইক সক্রিয় করেছেন। অযথা আবেগ বা ভূমিকা ছাড়াই শান্ত, আত্মবিশ্বাসী ও জার্ভিস-স্টাইলে ঠিক এই অভ্যর্থনাটি বলো (পুনরাবৃত্তি বা অযাচিত খবর ছাড়া): \"$greeting\""
@@ -4334,7 +4465,18 @@ class GeminiLive(private val ctx: Context) {
     val acc =
       RiyaAccessibilityService.instance
         ?: return "Accessibility সার্ভিস সংযুক্ত নয় বস, দয়া করে চালু করো।"
-    return messageWithAgent(acc, a.optString("app_name"), a.optString("contact_name"), a.optString("message"))
+    val appName = a.optString("app_name")
+    val contactName = a.optString("contact_name")
+    val msgText = a.optString("message")
+    val dedupKey = LxrIdempotencyGuard.buildActionKey("send_message", "$appName|$contactName", msgText)
+    LxrIdempotencyGuard.findRecentDuplicate(dedupKey)?.let { prev ->
+      return "বস, একই মেসেজ একটু আগেই সফলভাবে পাঠানো হয়েছে — পুনরায় ডুপ্লিকেট পাঠানো থামালাম ($prev)।"
+    }
+    val res = messageWithAgent(acc, appName, contactName, msgText)
+    if (!res.contains("ব্যর্থ") && !res.contains("বন্ধ") && !res.contains("সংযুক্ত নয়")) {
+      LxrIdempotencyGuard.recordExecution(dedupKey, res.take(100))
+    }
+    return res
   }
 
   private fun bringRiyaBack() {
@@ -5107,6 +5249,9 @@ class GeminiLive(private val ctx: Context) {
         Thread.sleep(40L)
         r.startRecording()
       }
+      if (r.recordingState == AudioRecord.RECORDSTATE_RECORDING) {
+        LxrVoiceStartupTracer.markT3MicStarted()
+      }
     } catch (_: Throwable) {}
     val t =
       Thread {
@@ -5142,7 +5287,10 @@ class GeminiLive(private val ctx: Context) {
           }
 
           fun sendAudioPcm(chunk: ByteArray, len: Int, countAsSpeech: Boolean = false) {
-            if (countAsSpeech) sentSpeechChunksThisTurn++
+            if (countAsSpeech) {
+              sentSpeechChunksThisTurn++
+              LxrVoiceStartupTracer.markT5FirstWsAudioSent()
+            }
             val d = Base64.encodeToString(chunk, 0, len, Base64.NO_WRAP)
             ws?.send("""{"realtimeInput":{"audio":{"data":"$d","mimeType":"audio/pcm;rate=16000"}}}""")
           }
@@ -5253,6 +5401,10 @@ class GeminiLive(private val ctx: Context) {
               continue
             }
             recReadFailures = 0
+            if (n > 0 && !firstMicFrameCapturedThisSession) {
+              firstMicFrameCapturedThisSession = true
+              LxrVoiceStartupTracer.markT4FirstMicFrame()
+            }
             // Detect silent/dead BT SCO mic or stalled Phone mic input and fall back cleanly without breaking BT speaker audio
             if (!RiyaState.micMuted.value) {
               val probeRms = if (n > 0) computeRms16Bit(buf, n) else 0.0

@@ -94,11 +94,11 @@ class LxrV256UpdateTest {
 
   @Test
   fun version256_metadataAndAppCheckDiagnosticSeparation() {
-    assertEquals(77, BuildConfig.VERSION_CODE)
-    assertEquals("2.59.0", BuildConfig.VERSION_NAME)
+    assertEquals(78, BuildConfig.VERSION_CODE)
+    assertEquals("2.60.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
-    assertTrue(RiyaPersona.TEXT.contains("v2.59.0"))
-    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.59.0"))
+    assertTrue(RiyaPersona.TEXT.contains("v2.60.0"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.60.0"))
 
     // Verify Firebase App Check diagnostics are strictly separated from YouTube OAuth
     assertTrue(isAppCheckErrorMessage("App Check token is invalid (403)"))
@@ -143,7 +143,7 @@ class LxrV256UpdateTest {
         AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
       }
     }
-    composeTestRule.onNodeWithText("Version\n2.59.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.60.0").assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_last_crash_card").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_clear_crash_btn").performScrollTo().performClick()
     composeTestRule.waitForIdle()

@@ -152,6 +152,37 @@ class RiyaAiRepository {
       return@flow
     }
 
+    val cogResult =
+      if (context != null) {
+        com.example.service.LxrCognitiveBrain.analyzeRequest(
+          ctx = context,
+          rawInput = userPrompt,
+          screenSummary = screenSummary,
+          memoryContext = memoryContext,
+        )
+      } else null
+
+    if (context != null) {
+      val convId = Store.activeConversationId(context).ifBlank {
+        "chat_${System.currentTimeMillis()}".also { Store.setActiveConversationId(context, it) }
+      }
+      runCatching {
+        com.example.data.LxrStructuredMemoryManager.appendConversationTurn(
+          context = context,
+          speaker = "USER",
+          text = userPrompt,
+          conversationId = convId,
+          sessionId = "chat_text",
+        )
+      }
+    }
+
+    if (cogResult != null && cogResult.needsClarification && !cogResult.clarificationQuestionBn.isNullOrBlank()) {
+      val cleanQ = com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(cogResult.clarificationQuestionBn)
+      emit(cleanQ)
+      return@flow
+    }
+
     if (context != null && com.google.firebase.FirebaseApp.getApps(context).isEmpty()) {
       throw IllegalStateException("FirebaseApp সক্রিয় নেই।")
     }
@@ -178,9 +209,15 @@ class RiyaAiRepository {
         SYSTEM_INSTRUCTION
       }
     val sharedContext = com.example.service.LxrUniversalShareManager.buildPromptContextBn()
+    val promptWithBrain =
+      if (cogResult != null && cogResult.promptAugmentationBn.isNotBlank()) {
+        "$userPrompt\n\n${cogResult.promptAugmentationBn}"
+      } else {
+        userPrompt
+      }
     val enrichedPrompt =
       buildChatPromptText(
-        userPrompt = userPrompt,
+        userPrompt = promptWithBrain,
         screenSummary = screenSummary,
         accessibilityActive = accessibilityActive,
         memoryContext = memoryContext,
@@ -206,7 +243,23 @@ class RiyaAiRepository {
             }
           }
         }
-        if (accumulated.isNotEmpty()) return@flow
+        if (accumulated.isNotEmpty()) {
+          if (context != null) {
+            val convId = Store.activeConversationId(context).ifBlank { "chat_default" }
+            val cleanReply = com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(accumulated.toString())
+            runCatching {
+              com.example.data.LxrStructuredMemoryManager.appendConversationTurn(
+                context = context,
+                speaker = "LXR",
+                text = cleanReply.take(400),
+                conversationId = convId,
+                sessionId = "chat_text",
+              )
+              Store.setLastVoiceConversationSummary(context, "বস: ${userPrompt.take(80)} -> LxR: ${cleanReply.take(120)}")
+            }
+          }
+          return@flow
+        }
       } catch (e: TimeoutCancellationException) {
         Log.e(TAG, "Gemini stream timed out on $modelName", e)
         lastError = e

@@ -82,6 +82,12 @@ data class StructuredMemoryEntry(
   val weekdayEn: String,
   val weekdayBn: String,
   val confidence: MemoryConfidence = MemoryConfidence.RECORDED,
+  val speaker: String = "SYSTEM",
+  val conversationId: String = "",
+  val sessionId: String = "",
+  val startTimestampMs: Long = timestampMs,
+  val endTimestampMs: Long = timestampMs,
+  val monotonicSeq: Long = 0L,
 )
 
 data class MemoryStorageBreakdown(
@@ -203,6 +209,11 @@ object LxrStructuredMemoryManager {
 
   fun formatDhakaDate(timestampMs: Long): String = dhakaDateFmt().format(Date(timestampMs))
 
+  private val monotonicCounter = java.util.concurrent.atomic.AtomicLong(0L)
+
+  private fun dhakaDateTimeFmt(): SimpleDateFormat =
+    SimpleDateFormat("yyyy-MM-dd hh:mm:ss a", Locale.US).apply { timeZone = DHAKA_TZ }
+
   @Synchronized
   fun appendStructuredEntry(
     context: Context,
@@ -210,16 +221,29 @@ object LxrStructuredMemoryManager {
     timestampMs: Long = System.currentTimeMillis(),
     category: MemoryCategory? = null,
     confidence: MemoryConfidence = MemoryConfidence.RECORDED,
+    speaker: String = "SYSTEM",
+    conversationId: String = "",
+    sessionId: String = "",
+    startTimestampMs: Long = timestampMs,
+    endTimestampMs: Long = timestampMs,
   ): StructuredMemoryEntry? {
     val scrubbed = scrubSecrets(rawContent)
     if (scrubbed.isBlank()) return null
 
+    val seq = monotonicCounter.incrementAndGet()
     val resolvedCategory = classifyCategory(scrubbed, category)
     val cal = Calendar.getInstance(DHAKA_TZ).apply { timeInMillis = timestampMs }
     val dayOfWeek = cal.get(Calendar.DAY_OF_WEEK)
     val dhakaDate = formatDhakaDate(timestampMs)
+    val resolvedSpeaker =
+      when {
+        speaker != "SYSTEM" -> speaker
+        scrubbed.startsWith("Boss", ignoreCase = true) || scrubbed.startsWith("বস:") -> "USER"
+        scrubbed.startsWith("LXR", ignoreCase = true) -> "LXR"
+        else -> "SYSTEM"
+      }
     val entry = StructuredMemoryEntry(
-      id = "mem_${timestampMs}_${Integer.toHexString(scrubbed.hashCode())}",
+      id = "mem_${timestampMs}_${seq}_${Integer.toHexString(scrubbed.hashCode())}",
       category = resolvedCategory,
       title = scrubbed.removePrefix("FACT:").trim().take(72),
       content = scrubbed,
@@ -230,6 +254,12 @@ object LxrStructuredMemoryManager {
       weekdayEn = WEEKDAY_EN[dayOfWeek] ?: "Unknown",
       weekdayBn = WEEKDAY_BN[dayOfWeek] ?: "অজানা",
       confidence = confidence,
+      speaker = resolvedSpeaker,
+      conversationId = conversationId,
+      sessionId = sessionId,
+      startTimestampMs = startTimestampMs,
+      endTimestampMs = endTimestampMs,
+      monotonicSeq = seq,
     )
 
     val jsonlFile = File(context.filesDir, JSONL_FILE)
@@ -245,10 +275,75 @@ object LxrStructuredMemoryManager {
       put("weekdayEn", entry.weekdayEn)
       put("weekdayBn", entry.weekdayBn)
       put("confidence", entry.confidence.name)
+      put("speaker", entry.speaker)
+      put("conversationId", entry.conversationId)
+      put("sessionId", entry.sessionId)
+      put("startTimestampMs", entry.startTimestampMs)
+      put("endTimestampMs", entry.endTimestampMs)
+      put("monotonicSeq", entry.monotonicSeq)
     }
     jsonlFile.appendText(jsonObj.toString() + "\n", Charsets.UTF_8)
     updateIndexAndSummary(context, entry)
     return entry
+  }
+
+  @Synchronized
+  fun appendConversationTurn(
+    context: Context,
+    speaker: String,
+    text: String,
+    conversationId: String,
+    sessionId: String,
+    startTimestampMs: Long = System.currentTimeMillis(),
+    endTimestampMs: Long = startTimestampMs,
+  ): StructuredMemoryEntry? =
+    appendStructuredEntry(
+      context = context,
+      rawContent = text,
+      timestampMs = endTimestampMs,
+      category = MemoryCategory.CONVERSATION,
+      confidence = MemoryConfidence.VERIFIED,
+      speaker = speaker,
+      conversationId = conversationId,
+      sessionId = sessionId,
+      startTimestampMs = startTimestampMs,
+      endTimestampMs = endTimestampMs,
+    )
+
+  /**
+   * Returns strictly newest-first conversation turns with exact Asia/Dhaka & UTC clock times
+   * so questions like "সর্বশেষ কখন কথা হয়েছিল?" or "একটু আগে কী নিয়ে কথা বলছিলাম?" never mix old history.
+   */
+  @Synchronized
+  fun queryLatestConversationTimeline(
+    context: Context,
+    limit: Int = 8,
+    nowMs: Long = System.currentTimeMillis(),
+  ): String {
+    val all = readAllEntries(context, Store.RETENTION_DAYS, nowMs)
+    val convTurns =
+      all.filter {
+        it.category == MemoryCategory.CONVERSATION ||
+          it.speaker == "USER" ||
+          it.speaker == "LXR"
+      }.sortedWith(
+        compareByDescending<StructuredMemoryEntry> { it.timestampMs }
+          .thenByDescending { it.monotonicSeq }
+      ).take(limit.coerceIn(1, 20))
+    if (convTurns.isEmpty()) {
+      return "এখনো সাম্প্রতিক কোনো কথোপকথনের টাইমলাইন রেকর্ড নেই বস।"
+    }
+    val fmtDhaka = dhakaDateTimeFmt()
+    val newest = convTurns.first()
+    val newestTimeDhaka = fmtDhaka.format(Date(newest.timestampMs))
+    return buildString {
+      appendLine("সর্বশেষ কথোপকথন হয়েছিল $newestTimeDhaka (${newest.weekdayBn}, UTC: ${newest.utcTimestampIso}):")
+      convTurns.forEachIndexed { idx, e ->
+        val tStr = fmtDhaka.format(Date(e.timestampMs))
+        val who = if (e.speaker == "USER") "বস" else if (e.speaker == "LXR") "LxR" else "সিস্টেম"
+        appendLine("${idx + 1}. [$tStr] $who: ${e.content.take(180)}")
+      }
+    }.trim()
   }
 
   private fun updateIndexAndSummary(context: Context, entry: StructuredMemoryEntry) {
@@ -309,6 +404,12 @@ object LxrStructuredMemoryManager {
                 weekdayEn = o.optString("weekdayEn"),
                 weekdayBn = o.optString("weekdayBn"),
                 confidence = MemoryConfidence.entries.firstOrNull { it.name == confName } ?: MemoryConfidence.RECORDED,
+                speaker = o.optString("speaker", "SYSTEM").ifBlank { "SYSTEM" },
+                conversationId = o.optString("conversationId", ""),
+                sessionId = o.optString("sessionId", ""),
+                startTimestampMs = o.optLong("startTimestampMs", ts),
+                endTimestampMs = o.optLong("endTimestampMs", ts),
+                monotonicSeq = o.optLong("monotonicSeq", 0L),
               )
             )
           }

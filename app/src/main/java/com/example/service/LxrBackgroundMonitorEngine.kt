@@ -991,6 +991,55 @@ object LxrBackgroundTaskManager {
     }.trim()
   }
 
+  fun findBestResumableTask(ctx: Context, query: String = "", onlyUnfinished: Boolean = false): LxrActivityRecord? {
+    ensureLoaded(ctx)
+    val all = _activities.value
+    if (all.isEmpty()) return null
+    val cleanQ = query.trim().lowercase(Locale.ROOT)
+    val nonTerminal =
+      all.filter {
+        it.status == LxrBackgroundTaskStatus.RUNNING ||
+          it.status == LxrBackgroundTaskStatus.WAITING_FOR_SYSTEM ||
+          it.status == LxrBackgroundTaskStatus.PENDING ||
+          it.status == LxrBackgroundTaskStatus.PARTIALLY_COMPLETED ||
+          it.status == LxrBackgroundTaskStatus.VERIFICATION_REQUIRED
+      }
+    if (onlyUnfinished && nonTerminal.isEmpty()) return null
+    val pool = nonTerminal.ifEmpty { all }
+    if (cleanQ.isNotBlank() && cleanQ.length >= 3) {
+      val tokens = cleanQ.split(Regex("\\s+")).filter { it.length >= 2 }
+      val matched =
+        pool.firstOrNull { rec ->
+          val hay = "${rec.command} ${rec.targetApp} ${rec.currentOperation} ${rec.retrievedInfo}".lowercase(Locale.ROOT)
+          tokens.any { hay.contains(it) }
+        }
+      if (matched != null) return matched
+    }
+    return nonTerminal.firstOrNull() ?: if (onlyUnfinished) null else all.firstOrNull()
+  }
+
+  fun pauseTaskForClarification(
+    ctx: Context,
+    taskId: String,
+    questionBn: String,
+    pendingSteps: List<String> = emptyList(),
+  ): LxrActivityRecord? {
+    ensureLoaded(ctx)
+    synchronized(lock) {
+      val existing = _activities.value.firstOrNull { it.taskId == taskId } ?: return null
+      val updated =
+        existing.copy(
+          status = LxrBackgroundTaskStatus.WAITING_FOR_SYSTEM,
+          currentOperation = "বসের স্পষ্টীকরণের অপেক্ষায়: $questionBn",
+          pendingSteps = if (pendingSteps.isNotEmpty()) pendingSteps else existing.pendingSteps,
+          verificationNote = questionBn,
+        )
+      upsertRecord(ctx, updated)
+      appendMirrorLog(ctx, "CLARIFICATION_REQUIRED [${updated.taskId}]: $questionBn")
+      return updated
+    }
+  }
+
   private fun inferTargetAppFromTool(toolName: String): String =
     when (toolName) {
       "get_live_location", "open_navigation_directions" -> "GPS / Maps"

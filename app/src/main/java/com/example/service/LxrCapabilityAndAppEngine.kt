@@ -361,6 +361,43 @@ object LxrCapabilityInspector {
     val registry = com.example.data.LxrCapabilityRegistry.buildDynamicSummaryForVoiceOrPrompt(ctx)
     return "$base\n\n$registry"
   }
+
+  /**
+   * Produces a clean, natural Bengali spoken A-to-Z summary with zero markdown clutter (** / #)
+   * covering active capabilities, multi-agent pools, studios, memory, and honest OS/permission limits.
+   */
+  fun buildSpeakableCapabilitySummaryBn(ctx: Context): String {
+    val report = inspectLive(ctx)
+    val accOn = runCatching { Keep.accessibilityOn(ctx) }.getOrDefault(false)
+    val notifOn = RiyaRuntimeBridge.isNotificationListenerConnected.value
+    val overlayOn = runCatching { Settings.canDrawOverlays(ctx) }.getOrDefault(false)
+    val hasCam = hasPermission(ctx, Manifest.permission.CAMERA)
+    val hasLoc = hasPermission(ctx, Manifest.permission.ACCESS_FINE_LOCATION) || hasPermission(ctx, Manifest.permission.ACCESS_COARSE_LOCATION)
+    val hasMic = hasPermission(ctx, Manifest.permission.RECORD_AUDIO)
+    val missingPerms =
+      buildList {
+        if (!hasMic) add("মাইক্রোফোন")
+        if (!accOn) add("অ্যাক্সেসিবিলিটি সার্ভিস")
+        if (!notifOn) add("নোটিফিকেশন অ্যাক্সেস")
+        if (!overlayOn) add("ফ্লোটিং ওভারলে")
+        if (!hasCam) add("ক্যামেরা")
+        if (!hasLoc) add("লোকেশন")
+      }
+    return buildString {
+      append("বস, আমি L.X.R, তোমার পার্সোনাল স্মার্ট অপারেটর। ")
+      append("এই মুহূর্তে তোমার ফোনের ${report.installedAppsCount}টি অ্যাপ, ১৮০ দিনের এবং ৬৪ মেগাবাইট স্টোরেজের রিয়েল-টাইম স্মৃতি, ")
+      append("ভয়েস কল ও মেসেজিং (হোয়াটসঅ্যাপ, ইমো, মেসেঞ্জার, টেলিগ্রাম), কন্টাক্ট ও কল লগ, ক্রোম ফর্ম পূরণ, ফেসবুক ও ইনস্টাগ্রাম পরিচালনা, ")
+      append("আর উইফাই, ব্লুটুথ, মোবাইল ডাটা, ফ্ল্যাশলাইট, অ্যালার্ম ও লাইভ জিপিএস লোকেশন তোমার অনুমতি সাপেক্ষে চালাতে পারি। ")
+      append("এর পাশাপাশি আমার ১৫টি জেনারেল স্পেশালিস্ট এজেন্ট রিসার্চ, কোডিং, অসিন্ট, লোন ও মেসের বাজার হিসাব, ডেইলি ব্রিফিং ও টার্মাক্স অ্যাপ বিল্ড সামলায়, ")
+      append("এবং আলাদা ১৬টি ইউটিউব স্পেশালিস্ট এজেন্ট ভিডিও স্টুডিও, থাম্বনেইল, ৫টি গুগল এপিআই সংযোগ, জিমেইল ইনবক্স ইনভাইট ও চ্যানেল অ্যানালিটিক্স পরিচালনা করে। ")
+      if (missingPerms.isEmpty()) {
+        append("এই মুহূর্তে তোমার ফোনের সব প্রধান অনুমতি ও সার্ভিস চালু আছে। ")
+      } else {
+        append("তবে এই মুহূর্তে ${missingPerms.joinToString(", ")} বন্ধ থাকায় ওই অংশগুলো পুরোপুরি চালাতে তোমার অনুমতি লাগবে। ")
+      }
+      append("আর অ্যান্ড্রয়েড নিরাপত্তা নীতিমালার কারণে রুট ছাড়া অন্য অ্যাপের এনক্রিপ্টেড ডেটাবেস বা সুরক্ষিত স্ক্রিন পড়া যায় না।")
+    }.trim()
+  }
 }
 
 /**

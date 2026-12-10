@@ -207,7 +207,9 @@ object LxrSpeechTranscriptSanitizer {
     if (clean in SOUND_NOISE_TAGS) return true
     if (LxrFloatingOverlayManager.containsWakeWord(clean)) return false
     val tokens = clean.split(' ').filter { it.isNotBlank() }
+    if (tokens.isEmpty()) return true
     if (tokens.size == 1 && tokens.first().length <= 1) return true
+    if (tokens.all { it in SOUND_NOISE_TAGS || it.length <= 1 }) return true
     return false
   }
 }

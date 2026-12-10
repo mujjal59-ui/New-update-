@@ -319,48 +319,15 @@ class RiyaService : Service() {
       serviceExec.execute {
         if (serviceDestroyed) return@execute
         try {
+          LxrVoiceStartupTracer.markT0IfUnset("service_onStart", VoiceStartMode.COLD_START)
           Store.setUserStoppedService(appCtx, false)
           pausedForVoiceMatch = false
           ReplyPolicyScheduler.syncFromStore(appCtx, force = true)
           RiyaState.replyDelaySeconds.value = Store.replyDelaySeconds(appCtx)
           RiyaState.replyLimitMax.value = Store.replyLimitMax(appCtx)
+          LxrAppDiscoveryEngine.prewarmInstalledAppsCacheAsync(appCtx)
 
-          LxrCameraVisionEngine.ensureBackgroundCaptureIfActive(appCtx)
-          LxrNetworkHealthMonitor.startMonitoring(appCtx)
-          LxrCompanionAgent.start(appCtx)
-          LxrBackgroundTaskManager.recoverInterruptedTasks(appCtx)
-          AccessibilityStatusMonitor.startListening(appCtx)
-          try {
-            Keep.ensureAccessibility(appCtx)
-            AccessibilityKeepAliveService.sync(appCtx)
-          } catch (_: Exception) {}
-
-          if (wl == null) {
-            try {
-              wl =
-                (getSystemService(POWER_SERVICE) as PowerManager)
-                  .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lxr_ai:live")
-                  .apply {
-                    setReferenceCounted(false)
-                    acquire()
-                  }
-            } catch (_: Exception) {}
-          }
-
-          if (wifiLock == null) {
-            try {
-              val wm = appCtx.getSystemService(Context.WIFI_SERVICE) as WifiManager
-              val mode =
-                if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY
-                else @Suppress("DEPRECATION") WifiManager.WIFI_MODE_FULL_HIGH_PERF
-              wifiLock =
-                wm.createWifiLock(mode, "lxr_ai:wifi_keep_alive").apply {
-                  setReferenceCounted(false)
-                  acquire()
-                }
-            } catch (_: Exception) {}
-          }
-
+          // Start GeminiLive immediately on tap so WebSocket + AudioTrack + Mic open without waiting for disk recovery
           synchronized(liveLock) {
             if (!serviceDestroyed && live == null) {
               live =
@@ -369,6 +336,44 @@ class RiyaService : Service() {
                   RiyaState.running.value = true
                   it.start()
                 }
+            }
+          }
+
+          // Offload secondary startup housekeeping concurrently so they NEVER delay mic readiness
+          serviceScope.launch(Dispatchers.IO) {
+            if (serviceDestroyed) return@launch
+            runCatching {
+              LxrBackgroundTaskManager.recoverInterruptedTasks(appCtx)
+              LxrCameraVisionEngine.ensureBackgroundCaptureIfActive(appCtx)
+              LxrNetworkHealthMonitor.startMonitoring(appCtx)
+              LxrCompanionAgent.start(appCtx)
+              AccessibilityStatusMonitor.startListening(appCtx)
+              Keep.ensureAccessibility(appCtx)
+              AccessibilityKeepAliveService.sync(appCtx)
+            }
+            if (wl == null) {
+              runCatching {
+                wl =
+                  (getSystemService(POWER_SERVICE) as PowerManager)
+                    .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "lxr_ai:live")
+                    .apply {
+                      setReferenceCounted(false)
+                      acquire()
+                    }
+              }
+            }
+            if (wifiLock == null) {
+              runCatching {
+                val wm = appCtx.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                val mode =
+                  if (Build.VERSION.SDK_INT >= 29) WifiManager.WIFI_MODE_FULL_LOW_LATENCY
+                  else @Suppress("DEPRECATION") WifiManager.WIFI_MODE_FULL_HIGH_PERF
+                wifiLock =
+                  wm.createWifiLock(mode, "lxr_ai:wifi_keep_alive").apply {
+                    setReferenceCounted(false)
+                    acquire()
+                  }
+              }
             }
           }
         } catch (_: Throwable) {}

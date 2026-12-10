@@ -749,6 +749,30 @@ object LxrAppDiscoveryEngine {
     }.trim()
   }
 
+  @Volatile private var cachedPromptSummary: String = ""
+  @Volatile private var cachedPromptSummaryAtMs: Long = 0L
+  @Volatile private var cachedPromptMaxNames: Int = -1
+  private const val SUMMARY_CACHE_TTL_MS = 90_000L
+
+  fun prewarmInstalledAppsCacheAsync(ctx: Context, maxNames: Int = 72) {
+    val appCtx = ctx.applicationContext
+    Thread(
+      {
+        runCatching { buildInstalledAppsSummaryForPrompt(appCtx, maxNames) }
+      },
+      "LxrAppCacheWarm",
+    ).apply { isDaemon = true }.start()
+  }
+
+  fun getCachedOrBuildInstalledAppsSummaryForPrompt(ctx: Context, maxNames: Int = 72): String {
+    val now = System.currentTimeMillis()
+    val snap = cachedPromptSummary
+    if (snap.isNotBlank() && cachedPromptMaxNames == maxNames && (now - cachedPromptSummaryAtMs) in 0L..SUMMARY_CACHE_TTL_MS) {
+      return snap
+    }
+    return buildInstalledAppsSummaryForPrompt(ctx, maxNames)
+  }
+
   fun buildInstalledAppsSummaryForPrompt(ctx: Context, maxNames: Int = 72): String {
     val all = queryAllLaunchableApps(ctx)
     if (all.isEmpty()) return "Check with open_app / list_installed_apps"
@@ -781,6 +805,10 @@ object LxrAppDiscoveryEngine {
       }
     val labels = prioritized.map { it.label }.distinct()
     val shown = labels.take(maxNames).joinToString(", ")
-    return "Total ${labels.size} apps installed (key & installed: $shown)"
+    val result = "Total ${labels.size} apps installed (key & installed: $shown)"
+    cachedPromptSummary = result
+    cachedPromptMaxNames = maxNames
+    cachedPromptSummaryAtMs = System.currentTimeMillis()
+    return result
   }
 }

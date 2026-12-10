@@ -407,6 +407,18 @@ private fun startRiya(c: Context) {
     Toast.makeText(c, "প্রথমে Menu > Gemini API Key দিন (অথবা Chat বাটন ব্যবহার করুন)", Toast.LENGTH_LONG).show()
     return
   }
+  val delayOpt = com.example.data.ReplyDelayOption.fromSeconds(Store.replyDelaySeconds(c))
+  val profile = Store.timingProfileForModel(Store.model(c))
+  com.example.service.LxrVoiceStartupTracer.beginSession(
+    tag = "mic_tap_${System.currentTimeMillis()}",
+    mode = com.example.service.VoiceStartMode.COLD_START,
+    replyDelayConfiguredMs = delayOpt.voiceDelayMs,
+    pingIntervalSec = profile.wsPingIntervalSec,
+    chunkBytes = profile.micChunkBytes,
+    recMinBytes = profile.minAudioRecordBufferBytes,
+    trackMultiplier = profile.audioTrackBufferMultiplier,
+    reconnectDelayMs = profile.reconnectDelayMs,
+  )
   ContextCompat.startForegroundService(c, Intent(c, RiyaService::class.java))
 }
 
@@ -461,6 +473,7 @@ fun RiyaApp(
     RiyaState.currentSelectionId.value = Store.lxrSelectionId(ctx)
     ReplyPolicyScheduler.syncFromStore(ctx)
     LxrEdgeGlowAndPillOverlay.updateLiveOverlays(ctx)
+    com.example.service.LxrAppDiscoveryEngine.prewarmInstalledAppsCacheAsync(ctx)
     runCatching { com.example.data.LxrCloudAuthManager.attemptAutoSignIn(ctx) }
   }
 

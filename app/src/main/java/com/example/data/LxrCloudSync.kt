@@ -451,7 +451,7 @@ class LxrCloudSyncRepository(context: Context) {
     dhakaDate: String,
     monthKey: String,
     confidence: String = "RECORDED",
-    versionName: String = "2.59.0",
+    versionName: String = "2.60.0",
   ): Result<String> {
     val uid = runCatching { requireUserId() }.getOrElse { return Result.failure(it) }
     val safeId = sanitizeDocId(docId)

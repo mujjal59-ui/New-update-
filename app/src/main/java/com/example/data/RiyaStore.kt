@@ -1071,9 +1071,20 @@ object Store {
 
     if (removedLines.isNotEmpty()) {
       file.writeText(if (kept.isEmpty()) "" else kept.joinToString("\n") + "\n", Charsets.UTF_8)
+      invalidateDigestCache()
     }
     val structRemoved = runCatching { LxrStructuredMemoryManager.removeMatchingFromStructured(c, query) }.getOrDefault(0)
     return maxOf(removedLines.size, structRemoved) to removedLines
+  }
+
+  @Volatile private var cachedDigestAtMs: Long = 0L
+  @Volatile private var cachedDigestMaxChars: Int = -1
+  @Volatile private var cachedDigestText: String = ""
+
+  fun invalidateDigestCache() {
+    cachedDigestAtMs = 0L
+    cachedDigestMaxChars = -1
+    cachedDigestText = ""
   }
 
   private fun sanitizeLine(line: String): String =
@@ -1100,6 +1111,7 @@ object Store {
     val ts = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(timestampMs))
     val file = f(c)
     file.appendText("[$ts] $clean\n")
+    invalidateDigestCache()
     runCatching { LxrStructuredMemoryManager.appendStructuredEntry(c, clean, timestampMs) }
     writeCountSincePrune++
     if (writeCountSincePrune >= 50) {
@@ -1194,16 +1206,33 @@ object Store {
     days: Int = RETENTION_DAYS,
     nowMs: Long = System.currentTimeMillis(),
   ): String {
+    if (days == RETENTION_DAYS && cachedDigestMaxChars == maxChars && (nowMs - cachedDigestAtMs) in 0L..45_000L && cachedDigestText.isNotEmpty()) {
+      return cachedDigestText
+    }
     val file = f(c)
     if (!file.exists()) return ""
     val cutoffMs = nowMs - (days.toLong() * MILLIS_PER_DAY)
-    val lines = file.readLines(Charsets.UTF_8).filter { line ->
-      if (line.isBlank()) false
-      else {
-        val ts = parseLineTimestampMs(line)
-        ts == null || ts >= cutoffMs
+    // Fast bounded read (max 256 KB tail) so 64MiB logs never stall live WebSocket setup()
+    val tailText =
+      if (file.length() <= 262_144L) {
+        file.readText(Charsets.UTF_8)
+      } else {
+        RandomAccessFile(file, "r").use { r ->
+          val start = maxOf(0L, r.length() - 262_144L)
+          r.seek(start)
+          if (start > 0L) r.readLine()
+          val rem = (r.length() - r.filePointer).coerceAtLeast(0L).toInt()
+          ByteArray(rem).also { r.readFully(it) }.toString(Charsets.UTF_8)
+        }
       }
-    }
+    val lines =
+      tailText.lineSequence().filter { line ->
+        if (line.isBlank()) false
+        else {
+          val ts = parseLineTimestampMs(line)
+          ts == null || ts >= cutoffMs
+        }
+      }.toList()
     if (lines.isEmpty()) return ""
 
     // Pick FACT lines + representative per-day highlights prior to the latest tail
@@ -1232,7 +1261,13 @@ object Store {
       }
       if (sb.length >= maxChars) break
     }
-    return sb.toString().trim()
+    val built = sb.toString().trim()
+    if (days == RETENTION_DAYS) {
+      cachedDigestAtMs = nowMs
+      cachedDigestMaxChars = maxChars
+      cachedDigestText = built
+    }
+    return built
   }
 
   /**
@@ -1648,5 +1683,29 @@ object Store {
 
   fun setYoutubeDataApiKey(c: Context, apiKey: String) =
     p(c).edit().putString("youtubeDataApiKey", apiKey.trim()).commit()
+
+  fun hasCompletedFirstEverVoiceGreeting(c: Context): Boolean =
+    p(c).getBoolean("hasCompletedFirstEverVoiceGreeting", false)
+
+  fun setCompletedFirstEverVoiceGreeting(c: Context, completed: Boolean) =
+    p(c).edit().putBoolean("hasCompletedFirstEverVoiceGreeting", completed).commit()
+
+  fun lastVoiceSessionEndedAtMs(c: Context): Long =
+    p(c).getLong("lastVoiceSessionEndedAtMs", 0L)
+
+  fun setLastVoiceSessionEndedAtMs(c: Context, tsMs: Long) =
+    p(c).edit().putLong("lastVoiceSessionEndedAtMs", tsMs).commit()
+
+  fun lastVoiceConversationSummary(c: Context): String =
+    p(c).getString("lastVoiceConversationSummary", "")?.trim() ?: ""
+
+  fun setLastVoiceConversationSummary(c: Context, summary: String) =
+    p(c).edit().putString("lastVoiceConversationSummary", summary.trim().take(600)).commit()
+
+  fun activeConversationId(c: Context): String =
+    p(c).getString("activeConversationId", "")?.trim() ?: ""
+
+  fun setActiveConversationId(c: Context, convId: String) =
+    p(c).edit().putString("activeConversationId", convId.trim()).commit()
 }
 
