@@ -94,8 +94,8 @@ class LxrV256UpdateTest {
 
   @Test
   fun version256_metadataAndAppCheckDiagnosticSeparation() {
-    assertEquals(78, BuildConfig.VERSION_CODE)
-    assertEquals("2.60.0", BuildConfig.VERSION_NAME)
+    assertEquals(79, BuildConfig.VERSION_CODE)
+    assertEquals("2.61.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertTrue(RiyaPersona.TEXT.contains("v2.60.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.60.0"))
@@ -143,7 +143,7 @@ class LxrV256UpdateTest {
         AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
       }
     }
-    composeTestRule.onNodeWithText("Version\n2.60.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.61.0").assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_last_crash_card").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_clear_crash_btn").performScrollTo().performClick()
     composeTestRule.waitForIdle()

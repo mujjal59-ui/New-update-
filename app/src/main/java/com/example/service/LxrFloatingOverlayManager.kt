@@ -189,7 +189,10 @@ object LxrFloatingOverlayManager {
     idleFailsafeRunnable = null
   }
 
-  fun scheduleAutoHide(context: Context, delayMs: Long = 1200L) {
+  fun scheduleAutoHide(
+    context: Context,
+    delayMs: Long = com.example.data.LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MAX_MS,
+  ) {
     val appCtx = context.applicationContext
     cancelPendingHide()
     val r = Runnable {
@@ -197,17 +200,27 @@ object LxrFloatingOverlayManager {
       hide(appCtx)
     }
     pendingHideRunnable = r
-    mainHandler.postDelayed(r, delayMs.coerceAtLeast(350L))
+    mainHandler.postDelayed(
+      r,
+      delayMs.coerceAtLeast(com.example.data.LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MIN_MS),
+    )
   }
 
-  fun scheduleIdleFailsafeHide(context: Context, delayMs: Long = 4500L) {
+  fun scheduleIdleFailsafeHide(
+    context: Context,
+    delayMs: Long = com.example.data.LxrTimingConfig.FLOATING_ORB_IDLE_MAX_MS,
+  ) {
     val appCtx = context.applicationContext
     idleFailsafeRunnable?.let { mainHandler.removeCallbacks(it) }
     val r = Runnable {
       idleFailsafeRunnable = null
       val cur = orbBadgeState.value
       if (!cur.isReadingScreen && !cur.isSpeaking) {
-        completeTaskAndScheduleHide(appCtx, hideDelayMs = 450L, keepShowingForWake = false)
+        completeTaskAndScheduleHide(
+          appCtx,
+          hideDelayMs = com.example.data.LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MIN_MS,
+          keepShowingForWake = false,
+        )
       }
     }
     idleFailsafeRunnable = r
@@ -225,7 +238,7 @@ object LxrFloatingOverlayManager {
       )
     val shown = show(context, openPermissionIfMissing = false, forceShow = false)
     if (shown && cur.taskLabel == null && !cur.isReadingScreen) {
-      scheduleIdleFailsafeHide(context, delayMs = 4200L)
+      scheduleIdleFailsafeHide(context, delayMs = com.example.data.LxrTimingConfig.FLOATING_ORB_IDLE_MAX_MS)
     }
     return shown
   }
@@ -296,7 +309,9 @@ object LxrFloatingOverlayManager {
         isSpeaking = isSpeakingNow,
       )
     refreshBadgeUi(appCtx)
-    val targetDelay = if (keepShowingForWake) maxOf(hideDelayMs, 4000L) else hideDelayMs
+    val targetDelay =
+      if (keepShowingForWake) maxOf(hideDelayMs, com.example.data.LxrTimingConfig.FLOATING_ORB_IDLE_MAX_MS)
+      else hideDelayMs
     scheduleAutoHide(appCtx, targetDelay)
   }
 

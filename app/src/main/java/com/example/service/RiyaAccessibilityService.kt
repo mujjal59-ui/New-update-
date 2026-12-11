@@ -266,11 +266,13 @@ class RiyaAccessibilityService : AccessibilityService() {
       val activeScanGap = com.example.data.Store.activeTimingProfile(this).screenScanMinGapMs
       val minGap =
         when {
-          isOwnUi && isStateChange -> 420L
+          isOwnUi && isStateChange -> com.example.data.LxrTimingConfig.ACC_OWN_UI_CHANGE_GAP_MS
           isOwnUi -> Long.MAX_VALUE
-          isStateChange && com.example.data.RiyaState.running.value -> 80L
-          isStateChange -> 180L
-          com.example.data.RiyaState.running.value -> 260L
+          isStateChange && com.example.data.RiyaState.running.value ->
+            com.example.data.LxrTimingConfig.ACC_ACTIVE_TASK_STATE_GAP_MS
+          isStateChange -> com.example.data.LxrTimingConfig.ACC_OTHER_STATE_GAP_MS
+          com.example.data.RiyaState.running.value ->
+            com.example.data.LxrTimingConfig.ACC_ACTIVE_TASK_CONTENT_GAP_MS
           else -> activeScanGap
         }
       if ((isStateChange || isContentChange) &&
@@ -298,7 +300,7 @@ class RiyaAccessibilityService : AccessibilityService() {
 
   override fun onInterrupt() {
     Log.w(TAG, "LXR--AI AccessibilityService interrupted")
-    AccessibilityStatusMonitor.refreshNow(this, speakIfTurnedOff = true)
+    AccessibilityStatusMonitor.refreshNow(this, speakIfTurnedOff = false)
   }
 
   override fun onTaskRemoved(rootIntent: Intent?) {

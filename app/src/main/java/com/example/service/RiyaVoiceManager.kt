@@ -11,6 +11,7 @@ import android.media.PlaybackParams
 import android.os.Build
 import android.util.Base64
 import android.util.Log
+import com.example.data.LxrTimingConfig
 import com.example.data.RiyaState
 import com.example.data.Store
 import java.util.concurrent.Executors
@@ -45,10 +46,10 @@ object RiyaVoiceManager {
   private val ttsHttpClient =
     OkHttpClient.Builder()
       .connectionPool(okhttp3.ConnectionPool(4, 2, TimeUnit.MINUTES))
-      .connectTimeout(6000, TimeUnit.MILLISECONDS)
-      .readTimeout(25000, TimeUnit.MILLISECONDS)
-      .writeTimeout(6000, TimeUnit.MILLISECONDS)
-      .callTimeout(35000, TimeUnit.MILLISECONDS)
+      .connectTimeout(LxrTimingConfig.TTS_CONNECT_MS, TimeUnit.MILLISECONDS)
+      .readTimeout(LxrTimingConfig.TTS_READ_MS, TimeUnit.MILLISECONDS)
+      .writeTimeout(LxrTimingConfig.TTS_WRITE_MS, TimeUnit.MILLISECONDS)
+      .callTimeout(LxrTimingConfig.TTS_CALL_MS, TimeUnit.MILLISECONDS)
       .retryOnConnectionFailure(true)
       .build()
 
@@ -60,7 +61,7 @@ object RiyaVoiceManager {
   fun isActivelySpeaking(): Boolean {
     if (!_isSpeaking.value) return false
     val elapsed = System.currentTimeMillis() - speakingStartedAtMs
-    if (speakingStartedAtMs > 0L && elapsed > 30_000L) {
+    if (speakingStartedAtMs > 0L && elapsed > LxrTimingConfig.TTS_CONTINUOUS_SPEECH_LIMIT_MS) {
       _isSpeaking.value = false
       return false
     }
@@ -519,8 +520,8 @@ object RiyaVoiceManager {
     text = text.replace("প্রিয়া", "এল এক্স আর")
     text = text.replace("রিয়া এআই", "এল এক্স আর")
     text = text.replace("রিয়া", "এল এক্স আর")
-    // Strip Gemini TTS / stage performance cues like [thoughtful], [chuckles], [softly], [short pause] before punctuation cleanup
-    text = text.replace(Regex("\\[[a-zA-Z0-9 _\\-:,/]{1,48}]"), " ")
+    // Strip Gemini TTS / stage performance cues like [thoughtful], [chuckles], [softly], [থেমে] before punctuation cleanup
+    text = text.replace(Regex("\\[[\\p{L}\\p{M}0-9 _\\-:,/]{1,64}]"), " ")
     text = text.replace(Regex("[*#_`~>|\\[\\]{}]"), " ")
     return text.replace(Regex("[ \\t]+"), " ").replace(Regex("\\n{3,}"), "\n\n").trim()
   }

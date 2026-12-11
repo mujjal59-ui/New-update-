@@ -120,17 +120,17 @@ enum class ReplyDelayOption(
   val selectedLabel: String,
   val voiceDelayMs: Long,
 ) {
-  INSTANT(0, "Instant — 0 sec (Default)", "Selected: Instant (0 sec)", 0L),
-  FAST(8, "Fast — 8 sec", "Selected: Fast (8 sec)", 8_000L),
-  NORMAL(15, "Normal — 15 sec", "Selected: Normal (15 sec)", 15_000L),
+  INSTANT(0, "Instant — 0 ms (Default)", "Selected: Instant (0 ms)", LxrTimingConfig.REPLY_DELAY_INSTANT_MS),
+  FAST(16, "Fast — 16 ms", "Selected: Fast (16 ms)", LxrTimingConfig.REPLY_DELAY_FAST_MS),
+  NORMAL(30, "Normal — 30 ms", "Selected: Normal (30 ms)", LxrTimingConfig.REPLY_DELAY_NORMAL_MS),
   ;
 
   companion object {
     fun fromSeconds(sec: Int): ReplyDelayOption =
       when (sec) {
         0 -> INSTANT
-        5, 8 -> FAST
-        10, 15 -> NORMAL
+        5, 8, 16 -> FAST
+        10, 15, 30 -> NORMAL
         else -> entries.firstOrNull { it.seconds == sec } ?: INSTANT
       }
   }
@@ -273,28 +273,30 @@ data class LxrExecutionConfig(
 data class LiveModelTimingProfile(
   val modelId: String,
   val displayName: String,
-  val wsConnectTimeoutSec: Long = 16L,
-  val wsWriteTimeoutSec: Long = 30L,
-  val wsPingIntervalSec: Long = 20L,
-  val setupTimeoutMs: Long = 12_000L,
-  val reconnectDelayMs: Long = 3_000L,
-  val micChunkBytes: Int = 3200,
-  val minAudioRecordBufferBytes: Int = 6400,
-  val audioTrackBufferMultiplier: Int = 4,
-  val screenWatchIntervalMs: Long = 3_500L,
-  val screenScanMinGapMs: Long = 1_200L,
-  val bossSpeakingGapMs: Long = 2_000L,
-  val aiSpeakingGapMs: Long = 1_000L,
-  val phoneTailHoldMs: Long = 240L,
-  val silenceInstantMs: Int = 240,
-  val silenceFastMs: Int = 360,
-  val silenceNormalMs: Int = 480,
-  val flushInstantMs: Long = 60L,
-  val flushFastMs: Long = 100L,
-  val flushNormalMs: Long = 140L,
-  val hangoverInstantMs: Long = 180L,
-  val hangoverFastMs: Long = 220L,
-  val hangoverNormalMs: Long = 260L,
+  val wsConnectTimeoutSec: Long = LxrTimingConfig.WS_CONNECT_TIMEOUT_SEC,
+  val wsWriteTimeoutSec: Long = LxrTimingConfig.WS_WRITE_TIMEOUT_SEC,
+  val wsPingIntervalSec: Long = LxrTimingConfig.WS_PING_INTERVAL_SEC,
+  val setupTimeoutMs: Long = LxrTimingConfig.LIVE_SETUP_TIMEOUT_MS,
+  val reconnectDelayMs: Long = LxrTimingConfig.RECONNECT_BASE_DELAY_MS,
+  val reconnectStepMs: Long = LxrTimingConfig.RECONNECT_STEP_INCREMENT_MS,
+  val reconnectMaxDelayMs: Long = LxrTimingConfig.RECONNECT_MAX_DELAY_MS,
+  val micChunkBytes: Int = LxrTimingConfig.MIC_CHUNK_BYTES,
+  val minAudioRecordBufferBytes: Int = LxrTimingConfig.MIN_AUDIO_RECORD_BUFFER_BYTES,
+  val audioTrackBufferMultiplier: Int = LxrTimingConfig.AUDIO_TRACK_BUFFER_MULTIPLIER,
+  val screenWatchIntervalMs: Long = LxrTimingConfig.SCREEN_WATCH_INTERVAL_MS,
+  val screenScanMinGapMs: Long = LxrTimingConfig.SCREEN_SCAN_MIN_GAP_MS,
+  val bossSpeakingGapMs: Long = LxrTimingConfig.BOSS_SPEAKING_GAP_MS,
+  val aiSpeakingGapMs: Long = LxrTimingConfig.AI_SPEAKING_GAP_MS,
+  val phoneTailHoldMs: Long = LxrTimingConfig.PHONE_TAIL_HOLD_MS,
+  val silenceInstantMs: Int = LxrTimingConfig.SILENCE_INSTANT_MS,
+  val silenceFastMs: Int = LxrTimingConfig.SILENCE_FAST_MS,
+  val silenceNormalMs: Int = LxrTimingConfig.SILENCE_NORMAL_MS,
+  val flushInstantMs: Long = LxrTimingConfig.FLUSH_INSTANT_MS,
+  val flushFastMs: Long = LxrTimingConfig.FLUSH_FAST_MS,
+  val flushNormalMs: Long = LxrTimingConfig.FLUSH_NORMAL_MS,
+  val hangoverInstantMs: Long = LxrTimingConfig.HANGOVER_INSTANT_MS,
+  val hangoverFastMs: Long = LxrTimingConfig.HANGOVER_FAST_MS,
+  val hangoverNormalMs: Long = LxrTimingConfig.HANGOVER_NORMAL_MS,
   val supportsMinimalThinking: Boolean = true,
 ) {
   fun silenceDurationMs(delayOption: ReplyDelayOption): Int =
@@ -319,7 +321,7 @@ data class LiveModelTimingProfile(
     }
 
   fun toSummaryBn(): String =
-    "Model=$displayName ($modelId) | Mic=${micChunkBytes}B(~100ms)/RecBuf>=${minAudioRecordBufferBytes}B(0.2s) | Track=24kHz(min*${audioTrackBufferMultiplier}) | Ping=${wsPingIntervalSec}s | Setup=${setupTimeoutMs / 1000L}s | Reconnect=${reconnectDelayMs / 1000L}s | ScreenWatch=${screenWatchIntervalMs}ms/ScanGap=${screenScanMinGapMs}ms | Silence=${silenceInstantMs}/${silenceFastMs}/${silenceNormalMs}ms | Flush=${flushInstantMs}/${flushFastMs}/${flushNormalMs}ms | TailHold=${phoneTailHoldMs}ms | BossGap=${bossSpeakingGapMs}ms"
+    "Model=$displayName ($modelId) | Mic=${micChunkBytes}B(~50ms)/RecBuf>=${minAudioRecordBufferBytes}B | Track=${LxrTimingConfig.AUDIO_PLAYBACK_SAMPLE_RATE_HZ / 1000}kHz(min*${audioTrackBufferMultiplier}) | Ping=${wsPingIntervalSec}s | Setup=${setupTimeoutMs}ms | Reconnect=${reconnectDelayMs}ms(+${reconnectStepMs},max${reconnectMaxDelayMs}) | ScreenWatch=${screenWatchIntervalMs}ms/ScanGap=${screenScanMinGapMs}ms | Silence=${silenceInstantMs}/${silenceFastMs}/${silenceNormalMs}ms | Flush=${flushInstantMs}/${flushFastMs}/${flushNormalMs}ms | TailHold=${phoneTailHoldMs}ms | BossGap=${bossSpeakingGapMs}ms"
 }
 
 object RiyaState {
@@ -355,6 +357,7 @@ object RiyaState {
 
   @Volatile var live: GeminiLive? = null
   @Volatile var cameraOn: Boolean = false
+  @Volatile var isUiForeground: Boolean = false
 
   fun setVisionCameraActive(active: Boolean) {
     cameraOn = active
@@ -544,7 +547,7 @@ object Store {
       "gemini-3.8-live" to
         LiveModelTimingProfile(
           modelId = "gemini-3.8-live",
-          displayName = "3.8 Live (Fast voice)",
+          displayName = "3.8 Live (Ultra-Fast)",
           supportsMinimalThinking = true,
         ),
       "gemini-3.1-flash-live-preview" to
@@ -557,6 +560,30 @@ object Store {
         LiveModelTimingProfile(
           modelId = "gemini-2.5-flash-native-audio-preview-12-2025",
           displayName = "Gemini 2.5 Flash Native Audio (Dec 2025)",
+          supportsMinimalThinking = false,
+        ),
+      "gemini-3.8-flash" to
+        LiveModelTimingProfile(
+          modelId = "gemini-3.8-flash",
+          displayName = "3.8 Thinking (Flash)",
+          supportsMinimalThinking = true,
+        ),
+      JARVIS_OPTION_ID to
+        LiveModelTimingProfile(
+          modelId = JARVIS_OPTION_ID,
+          displayName = "Jarvis Mode (Hybrid Pro)",
+          supportsMinimalThinking = true,
+        ),
+      "gemini-3.1-flash-lite" to
+        LiveModelTimingProfile(
+          modelId = "gemini-3.1-flash-lite",
+          displayName = "Gemini 3.1 Flash Lite",
+          supportsMinimalThinking = true,
+        ),
+      TTS_MODEL_ID to
+        LiveModelTimingProfile(
+          modelId = TTS_MODEL_ID,
+          displayName = TTS_MODEL_LABEL,
           supportsMinimalThinking = false,
         ),
     )
@@ -1707,5 +1734,39 @@ object Store {
 
   fun setActiveConversationId(c: Context, convId: String) =
     p(c).edit().putString("activeConversationId", convId.trim()).commit()
+
+  fun lastInterruptedSpeechText(c: Context): String =
+    p(c).getString("lastInterruptedSpeechText", "")?.trim() ?: ""
+
+  fun lastInterruptedSpeechAtMs(c: Context): Long =
+    p(c).getLong("lastInterruptedSpeechAtMs", 0L)
+
+  fun setLastInterruptedSpeech(c: Context, text: String, tsMs: Long = System.currentTimeMillis()) {
+    val clean = text.trim()
+    if (clean.length < 4) return
+    p(c).edit()
+      .putString("lastInterruptedSpeechText", clean.take(1200))
+      .putLong("lastInterruptedSpeechAtMs", tsMs)
+      .commit()
+  }
+
+  fun clearLastInterruptedSpeech(c: Context) {
+    p(c).edit()
+      .remove("lastInterruptedSpeechText")
+      .remove("lastInterruptedSpeechAtMs")
+      .commit()
+  }
+
+  fun acceptedYoutubeInvitationsJson(c: Context): String =
+    p(c).getString("acceptedYoutubeInvitationsJson", "[]") ?: "[]"
+
+  fun setAcceptedYoutubeInvitationsJson(c: Context, json: String) =
+    p(c).edit().putString("acceptedYoutubeInvitationsJson", json).commit()
+
+  fun youtubeManagerAccountEmail(c: Context): String =
+    p(c).getString("youtubeManagerAccountEmail", "")?.trim() ?: ""
+
+  fun setYoutubeManagerAccountEmail(c: Context, email: String) =
+    p(c).edit().putString("youtubeManagerAccountEmail", email.trim()).commit()
 }
 

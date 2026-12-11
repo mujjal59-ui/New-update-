@@ -543,6 +543,26 @@ fun YoutubeChannelManagerTabContent(
     onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
   }
 
+  // Silent session restoration across app restarts / 1h+ token expiry
+  LaunchedEffect(Unit) {
+    refreshLocalAuthAndDesignatedState()
+    if (oauthStatus.hasPersistentConnection && !oauthStatus.connected) {
+      val refreshed = LxrYoutubeChannelEngine.refreshAccessTokenIfNeeded(ctx)
+      refreshLocalAuthAndDesignatedState()
+      if (!refreshed.isNullOrBlank()) {
+        if (OAuthTokenStore.getDiscoveredChannels(ctx).isEmpty()) {
+          LxrYoutubeChannelEngine.discoverAuthorizedChannels(ctx)
+          refreshLocalAuthAndDesignatedState()
+        }
+        if (activeSubTab == 1 && inboxMessages.isEmpty()) {
+          loadRealInbox()
+        }
+      }
+    } else if (oauthStatus.connected && activeSubTab == 1 && inboxMessages.isEmpty()) {
+      loadRealInbox()
+    }
+  }
+
   val authConsentLauncher = rememberLauncherForActivityResult(
     contract = ActivityResultContracts.StartIntentSenderForResult(),
   ) { result ->
@@ -790,7 +810,7 @@ fun YoutubeChannelManagerTabContent(
       Button(
         onClick = {
           activeSubTab = 1
-          if (oauthStatus.connected && inboxMessages.isEmpty()) {
+          if ((oauthStatus.connected || oauthStatus.hasPersistentConnection) && inboxMessages.isEmpty()) {
             scope.launch { loadRealInbox() }
           }
         },
@@ -920,6 +940,7 @@ fun YoutubeChannelManagerTabContent(
                 Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
                   Button(
                     onClick = {
+                      OAuthTokenStore.recordAcceptedInvitation(ctx, inv)
                       val openRes = LxrGmailInboxEngine.openInvitationAcceptLink(ctx, inv.acceptUrl)
                       openRes.fold(
                         onSuccess = {

@@ -93,8 +93,8 @@ class LxrV259UpdateTest {
 
   @Test
   fun version259_metadata_preservesApplicationId_and15Vs16AgentSeparation() {
-    assertEquals(78, BuildConfig.VERSION_CODE)
-    assertEquals("2.60.0", BuildConfig.VERSION_NAME)
+    assertEquals(79, BuildConfig.VERSION_CODE)
+    assertEquals("2.61.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertEquals("2.60.0", LxrAgentSeparationRegistry.REGISTRY_VERSION)
     assertTrue(RiyaPersona.TEXT.contains("v2.60.0"))
@@ -117,13 +117,13 @@ class LxrV259UpdateTest {
     )
     models.forEach { modelId ->
       val prof = Store.timingProfileForModel(modelId)
-      assertEquals(20L, prof.wsPingIntervalSec)
-      assertEquals(3200, prof.micChunkBytes)
+      assertEquals(10L, prof.wsPingIntervalSec)
+      assertEquals(1600, prof.micChunkBytes)
       assertEquals(6400, prof.minAudioRecordBufferBytes)
       assertEquals(4, prof.audioTrackBufferMultiplier)
-      assertEquals(3_000L, prof.reconnectDelayMs)
-      assertEquals(3_500L, prof.screenWatchIntervalMs)
-      assertTrue(prof.toSummaryBn().contains("Mic=3200B(~100ms)"))
+      assertEquals(1_000L, prof.reconnectDelayMs)
+      assertEquals(2_000L, prof.screenWatchIntervalMs)
+      assertTrue(prof.toSummaryBn().contains("Mic=1600B(~50ms)"))
     }
 
     // JARVIS cognitive pipeline + pitch cadence checks
@@ -345,6 +345,6 @@ class LxrV259UpdateTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.60.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.61.0").assertIsDisplayed()
   }
 }

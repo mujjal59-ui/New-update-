@@ -42,6 +42,7 @@ import com.example.ai.RiyaPersona
 import com.example.builder.AppBuilderRuntimeBridge
 import com.example.data.LiveModelTimingProfile
 import com.example.data.LxrStructuredMemoryManager
+import com.example.data.LxrTimingConfig
 import com.example.data.ReplyDelayOption
 import com.example.data.RiyaState
 import com.example.data.Store
@@ -621,12 +622,22 @@ class GeminiLive(private val ctx: Context) {
   @Volatile private var thinkingConfigCompatFallback = false
   @Volatile private var slowNetworkCached = false
   @Volatile private var summonedOrbToolOnly = false
+  @Volatile private var currentTurnInterruptedByBoss = false
+
+  private fun saveInterruptedSpeechCheckpoint(reasonTag: String = "") {
+    val raw = RiyaVoiceManager.validateAndNormalizeSpeechOutput(pText.toString().trim())
+    if (raw.length >= 4) {
+      Store.setLastInterruptedSpeech(ctx, raw)
+      lastCompletedReplySnippet = raw.take(180)
+    }
+  }
 
   fun isReady(): Boolean = ready && !stopped
 
   fun setMicMuted(muted: Boolean) {
     RiyaState.micMuted.value = muted
     if (muted) {
+      saveInterruptedSpeechCheckpoint("mic_muted")
       turnGeneration.incrementAndGet()
       audioPlaybackEpoch.incrementAndGet()
       waitingServerReply = false
@@ -2269,6 +2280,7 @@ class GeminiLive(private val ctx: Context) {
   }
 
   private fun fail(msg: String) {
+    saveInterruptedSpeechCheckpoint("ws_fail")
     ready = false
     waitingServerReply = false
     activeTurnHasStartedOutput = false
@@ -2276,7 +2288,11 @@ class GeminiLive(private val ctx: Context) {
     activeTurnBlockedByLimit = false
     turnGeneration.incrementAndGet()
     if (LxrFloatingOverlayManager.isShowing || LxrFloatingOverlayManager.orbBadgeState.value.visible) {
-      LxrFloatingOverlayManager.completeTaskAndScheduleHide(ctx, hideDelayMs = 450L, keepShowingForWake = false)
+      LxrFloatingOverlayManager.completeTaskAndScheduleHide(
+        ctx,
+        hideDelayMs = LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MIN_MS,
+        keepShowingForWake = false,
+      )
     }
     if (stopped) return
     lastErr = msg
@@ -2295,8 +2311,7 @@ class GeminiLive(private val ctx: Context) {
     pending = true
     val baseReconnectMs = activeTimingProfile().reconnectDelayMs
     val retryDelayMs =
-      if (failCount <= 1) baseReconnectMs
-      else (baseReconnectMs + (failCount - 1) * 750L).coerceIn(baseReconnectMs, 5_000L)
+      maxOf(baseReconnectMs, LxrTimingConfig.computeReconnectDelayMs(failCount))
     main.postDelayed(
       {
         pending = false
@@ -2316,11 +2331,16 @@ class GeminiLive(private val ctx: Context) {
   private fun setup(): JSONObject {
     val now = nowText()
     val liveSnap = LxrCompanionAgent.sampleNow(ctx)
+    val accLiveNow = Keep.accessibilityOn(ctx) && RiyaAccessibilityService.instance != null
     val screenContext =
-      RiyaAccessibilityService.currentScreenSummary.ifBlank { liveSnap.toCompactContextBn() }
+      if (accLiveNow) {
+        RiyaAccessibilityService.currentScreenSummary.ifBlank { liveSnap.toCompactContextBn() }
+      } else {
+        "Accessibility সার্ভিস বন্ধ আছে — লাইভ স্ক্রিন পড়া যাচ্ছে না (${liveSnap.foregroundPackage.ifBlank { "অজানা অ্যাপ" }})"
+      }
     val accStatus =
-      if (Keep.accessibilityOn(ctx)) "ACTIVE"
-      else "OFF (সত্য বলো ও চালু করতে বলো)"
+      if (accLiveNow) "ACTIVE"
+      else "OFF (সত্য বলো ও চালু করতে বলো; বন্ধ থাকলে স্ক্রিন অনুমান করবে না)"
 
     val latestCamSnap = LxrCameraVisionEngine.latestSnapshot()
     val camUsable = LxrCameraVisionGuard.evaluateFrameUsability(latestCamSnap)
@@ -2353,9 +2373,9 @@ class GeminiLive(private val ctx: Context) {
     val delayOpt = Store.replyDelayOption(ctx)
     val replySpeedDesc =
       when (delayOpt) {
-        ReplyDelayOption.INSTANT -> "Instant (0 sec — শূন্য দেরি! বসের কথা শেষ হওয়া মাত্র ০ সেকেন্ড দেরি ছাড়াই তড়িৎ ও স্পষ্ট বাক্যে উত্তর দাও)"
-        ReplyDelayOption.FAST -> "Fast (8 sec — প্রতিটি কমান্ডের জন্য ৮ সেকেন্ড বিলম্ব নীতি মেনে FIFO কিউতে উত্তর দাও)"
-        ReplyDelayOption.NORMAL -> "Normal (15 sec — প্রতিটি কমান্ডের জন্য ১৫ সেকেন্ড বিলম্ব নীতি মেনে FIFO কিউতে উত্তর দাও)"
+        ReplyDelayOption.INSTANT -> "Instant (0 ms — শূন্য দেরি! বসের কথা শেষ হওয়া মাত্র ০ মিলিসেকেন্ড দেরি ছাড়াই তড়িৎ ও স্পষ্ট বাক্যে উত্তর দাও)"
+        ReplyDelayOption.FAST -> "Fast (16 ms — প্রতিটি কমান্ডের জন্য ১৬ মিলিসেকেন্ড আল্ট্রা-ফাস্ট বিলম্ব নীতি মেনে FIFO কিউতে উত্তর দাও)"
+        ReplyDelayOption.NORMAL -> "Normal (30 ms — প্রতিটি কমান্ডের জন্য ৩০ মিলিসেকেন্ড আল্ট্রা-ফাস্ট বিলম্ব নীতি মেনে FIFO কিউতে উত্তর দাও)"
       }
 
     val voiceName = Store.voice(ctx).ifBlank { "Aoede" }
@@ -2411,10 +2431,11 @@ class GeminiLive(private val ctx: Context) {
         RiyaPersona.buildPersonalityDirectiveBn(Store.personalityMode(ctx), Store.ownerDisplayName(ctx), Store.aiSpokenName(ctx), Store.personalProfileBio(ctx))
       }
 
+    val interruptedSpeechHint = LxrCognitiveBrain.buildInterruptedSpeechRecoveryHintBn(ctx)
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.60.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + Autonomous 15-Agent & 16-YouTube-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)$jarvisPromptSection$jarvisTelemetryBlock
+      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.61.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + Autonomous 15-Agent & 16-YouTube-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)$jarvisPromptSection$jarvisTelemetryBlock
       - COGNITIVE BRAIN V2 PIPELINE: UNDERSTAND -> CLARIFY -> REASON -> PLAN -> DECIDE -> EXECUTE -> VERIFY -> IMPROVE -> RESPOND। জরুরি তথ্য সত্যিই অনুপস্থিত হলে (যেমন বিষয়হীন থাম্বনেইল বা প্রাপক ছাড়া "ওকে মেসেজ পাঠাও") মাত্র ১টি সংক্ষিপ্ত প্রশ্ন করো; আর প্রসঙ্গ/মেমোরিতে থাকলে বা বস "তুমি নিজেই সিদ্ধান্ত নাও" বললে প্রশ্ন না করেই সেরা অনুমানসহ কাজ করো ও কী অনুমান করলে জানিয়ে দাও।
       - CLEAN SPEAKABLE OUTPUT & SEPARATION: মুখে বলার সময় বা উত্তরে কখনোই markdown (** বা #) বা কোড সিনট্যাক্স পড়বে না; ১৫টি জেনারেল এজেন্ট ও ১৬টি ইউটিউব স্পেশালিস্ট এজেন্ট আলাদা রাখো। "কী হলো?" বা "আগের কাজটা" বললে `resume_pending_task` চালিয়ে প্রকৃত অবস্থা জানাও; "সর্বশেষ কখন কথা হয়েছিল?" বললে নিচের রিয়েল-টাইম টাইমলাইনের সবচেয়ে নতুন এন্ট্রিই বলবে।
       - Active Execution Mode: ${execCfg.badgeLabel} | Live Voice Model: $transportModelId | Heavy/Code Model: ${execCfg.heavyTaskModelId}
@@ -2458,7 +2479,7 @@ class GeminiLive(private val ctx: Context) {
       [RUNTIME MEMORY & CLOCK]
       - Time: $now | Current Screen: [$screenContext] | Code Model: ${Store.customCodeModelName(ctx)}
       - ৬ মাসের স্মৃতি (১৮০ দিন): পুরনো কোনো কথা/সূত্র/তারিখ নিয়ে প্রশ্ন করলে অনুমান না করে `search_memory` টুল চালাবে; আর মুছতে বললে `delete_memory_entry` চালাবে।
-      ${LxrStructuredMemoryManager.queryLatestConversationTimeline(ctx, limit = 4)}
+      ${if (interruptedSpeechHint.isNotBlank()) "$interruptedSpeechHint\n      " else ""}${LxrStructuredMemoryManager.queryLatestConversationTimeline(ctx, limit = 4)}
       ${Store.build180DayDigest(ctx, 1800)}
       [HISTORICAL MEMORY ONLY — DO NOT REPEAT OR RE-SPEAK PREVIOUS REPLIES ALOUD]
       $cleanRecentMemory
@@ -2556,10 +2577,12 @@ class GeminiLive(private val ctx: Context) {
             }
           }
         }
-        main.postDelayed({ flushPendingAsyncCompletionNotices() }, 2400L)
+        main.postDelayed({ flushPendingAsyncCompletionNotices() }, 600L)
       }
       j.optJSONObject("serverContent")?.let { sc ->
         if (sc.optBoolean("interrupted")) {
+          saveInterruptedSpeechCheckpoint("server_interrupted")
+          currentTurnInterruptedByBoss = true
           waitingServerReply = false
           suppressStaleUntilMs = 0L
           activeTurnHasStartedOutput = false
@@ -2594,6 +2617,8 @@ class GeminiLive(private val ctx: Context) {
               (LxrSpeechInterruptGuard.containsInterruptCommand(it) ||
                 LxrSpeechInterruptGuard.containsInterruptCommand(snippet))
           ) {
+            saveInterruptedSpeechCheckpoint("boss_keyword_interrupt")
+            currentTurnInterruptedByBoss = true
             suppressStaleUntilMs = System.currentTimeMillis() + 2600L
             activeTurnHasStartedOutput = false
             currentTurnReceivedFirstChunk = false
@@ -2639,6 +2664,7 @@ class GeminiLive(private val ctx: Context) {
               }
               activeTurnBlockedByLimit = false
               activeTurnProducedVoiceReply = false
+              currentTurnInterruptedByBoss = false
               currentTurnReceivedFirstChunk = true
               if (currentLxrTurnStartedAtMs == 0L) {
                 currentLxrTurnStartedAtMs = System.currentTimeMillis()
@@ -2881,7 +2907,10 @@ class GeminiLive(private val ctx: Context) {
           }
           if (switchedVoiceMode != null && switchedVoiceMode != prevPersonality) {
             Store.setPersonalityMode(ctx, switchedVoiceMode)
-            main.postDelayed({ if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${switchedVoiceMode.titleEn}") }, 1400L)
+            main.postDelayed(
+              { if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${switchedVoiceMode.titleEn}") },
+              LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MIN_MS,
+            )
           }
           val nowTurnMs = System.currentTimeMillis()
           if (u.isNotEmpty()) {
@@ -2909,6 +2938,11 @@ class GeminiLive(private val ctx: Context) {
           }
           if (p.isNotEmpty()) {
             lastCompletedReplySnippet = p.take(180)
+            if (currentTurnInterruptedByBoss) {
+              Store.setLastInterruptedSpeech(ctx, p, nowTurnMs)
+            } else if (producedReplyThisTurn && p.length >= 24 && !LxrCognitiveBrain.isMidSpeechResumeQuery(u)) {
+              Store.clearLastInterruptedSpeech(ctx)
+            }
             Store.remember(ctx, "LXR--AI: $p")
             runCatching {
               LxrStructuredMemoryManager.appendConversationTurn(
@@ -2926,6 +2960,7 @@ class GeminiLive(private val ctx: Context) {
             }
             RiyaState.addLog("LXR--AI: $p")
           }
+          currentTurnInterruptedByBoss = false
           currentBossTurnStartedAtMs = 0L
           currentLxrTurnStartedAtMs = 0L
           if (producedReplyThisTurn) {
@@ -3037,7 +3072,7 @@ class GeminiLive(private val ctx: Context) {
                 statusRestoreDelay,
               )
             }
-            main.postDelayed({ flushPendingAsyncCompletionNotices() }, 1200L)
+            main.postDelayed({ flushPendingAsyncCompletionNotices() }, 300L)
           }
         }
       }
@@ -3159,7 +3194,10 @@ class GeminiLive(private val ctx: Context) {
             RiyaState.activeWorkLabel.value = null
             LxrFloatingOverlayManager.setScreenReading(ctx, false, taskLabelOverride = null)
             if (!stopped && !summonedOrbToolOnly) {
-              LxrFloatingOverlayManager.scheduleIdleFailsafeHide(ctx, delayMs = 4500L)
+              LxrFloatingOverlayManager.scheduleIdleFailsafeHide(
+                ctx,
+                delayMs = LxrTimingConfig.FLOATING_ORB_IDLE_MAX_MS,
+              )
             }
             if (!stopped && ready && !activeTurnHasStartedOutput) {
               RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
@@ -3192,7 +3230,11 @@ class GeminiLive(private val ctx: Context) {
   private val needsFind = setOf("find_and_open_item", "click_text")
 
   private fun screenSnapshot(): String {
-    val acc = RiyaAccessibilityService.instance ?: return ""
+    if (!Keep.accessibilityOn(ctx)) {
+      return "Accessibility সার্ভিস বন্ধ আছে বস — লাইভ স্ক্রিন পড়া সম্ভব নয়।"
+    }
+    val acc = RiyaAccessibilityService.instance
+      ?: return "Accessibility সার্ভিস সংযুক্ত নয় বস — লাইভ স্ক্রিন পড়া সম্ভব নয়।"
     LxrFloatingOverlayManager.setScreenReading(ctx, true)
     val s = acc.readScreen()
     val existingSummary = RiyaAccessibilityService.currentScreenSummary
@@ -3203,6 +3245,23 @@ class GeminiLive(private val ctx: Context) {
           s.replace('\n', ',').take(300)
     }
     return s.take(2500)
+  }
+
+  private fun waitForPostActionScreenSettle(
+    acc: RiyaAccessibilityService?,
+    beforeText: String,
+    maxWaitMs: Long,
+  ) {
+    if (acc == null || maxWaitMs <= 0L) return
+    val deadline = System.currentTimeMillis() + maxWaitMs
+    while (System.currentTimeMillis() < deadline) {
+      val step = minOf(80L, (deadline - System.currentTimeMillis()).coerceAtLeast(1L))
+      Thread.sleep(step)
+      val snapNow = acc.readScreen()
+      if (snapNow.isNotBlank() && snapNow != beforeText) {
+        return
+      }
+    }
   }
 
   private fun normalizeToolSignature(name: String, argsObj: JSONObject): String {
@@ -3335,13 +3394,19 @@ class GeminiLive(private val ctx: Context) {
         args = a,
         executionMode = "FOREGROUND",
       ) { runToolRaw(name, a) }
-    Thread.sleep(if (name == "open_app" || name == "play_youtube") 1500L else 800L)
+    val postWaitMax =
+      when (name) {
+        "open_app" -> LxrTimingConfig.TOOL_POST_OPEN_APP_WAIT_MS
+        "play_youtube" -> LxrTimingConfig.TOOL_POST_PLAY_YOUTUBE_WAIT_MS
+        else -> LxrTimingConfig.TOOL_POST_OTHER_WAIT_MS
+      }
+    waitForPostActionScreenSettle(acc, before, postWaitMax)
     if (
       (name == "open_app" || name == "send_message" || name == "inspect_contact_chat" || name == "play_youtube") &&
         LockVaultManager.isAppLockScreenShowing(acc)
     ) {
       LockVaultManager.unlockAppLockIfPresent(ctx, acc)
-      Thread.sleep(220L)
+      Thread.sleep(160L)
     }
     var after = screenSnapshot()
     if (name in needsFind && (r.contains("খুঁজে পাওয়া যায়নি") || r.contains("সার্চ বাটন চাপতে পারিনি"))) {
@@ -3352,7 +3417,7 @@ class GeminiLive(private val ctx: Context) {
           args = a,
           executionMode = "FOREGROUND",
         ) { runToolRaw(name, a) }
-      Thread.sleep(800L)
+      waitForPostActionScreenSettle(acc, after, LxrTimingConfig.TOOL_RETRY_GAP_MS)
       after = screenSnapshot()
       return "$r2\n[আগের স্ক্রিন]:\n${before.take(800)}\n[এখনকার স্ক্রিন]:\n$after"
     }
@@ -3518,12 +3583,11 @@ class GeminiLive(private val ctx: Context) {
             inspectCameraVision(requestedLens = "current", userQuestion = a.optString("question"))
           } else {
             LxrFloatingOverlayManager.setScreenReading(ctx, true)
-            acc?.readScreen()
-              ?: LxrAssistScreenBridge.buildFallbackScreenReport(
-                snapshotLines = emptyList(),
-                currentScreenSummary = RiyaAccessibilityService.currentScreenSummary,
-                activePkgHint = LxrCompanionAgent.sampleNow(ctx).foregroundPackage,
-              )
+            if (!Keep.accessibilityOn(ctx) || acc == null) {
+              noAcc
+            } else {
+              acc.readScreen()
+            }
           }
         }
         "click_text" -> acc?.clickText(a.optString("text")) ?: noAcc
@@ -3864,7 +3928,10 @@ class GeminiLive(private val ctx: Context) {
         "switch_personality_mode" -> {
           val targetMode = com.example.data.LxrPersonalityMode.fromId(a.optString("mode"))
           Store.setPersonalityMode(ctx, targetMode)
-          main.postDelayed({ if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${targetMode.titleEn}") }, 1600L)
+          main.postDelayed(
+            { if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${targetMode.titleEn}") },
+            LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MIN_MS,
+          )
           "হয়েছে বস! এখন আমি ${targetMode.titleBn} মোডে আছি — আগের মেমোরি ও কথোপকথন সব মনে রেখেই উত্তর দেবো।"
         }
         "set_sleep_state" -> {
@@ -5258,7 +5325,7 @@ class GeminiLive(private val ctx: Context) {
         try {
           val initProfile = activeTimingProfile()
           val chunkBytes = initProfile.micChunkBytes.coerceIn(640, 6400)
-          val buf = ByteArray(chunkBytes) // 3200B (~100ms @ 16kHz PCM-16 mono) matching PRIYA timing alignment
+          val buf = ByteArray(chunkBytes) // 1600B (~50ms @ 16kHz PCM-16 mono) matching unified ultra-fast config
           val zeroSilence = ByteArray(chunkBytes)
           var lastVoiceMs = 0L
           var silentFrameCounter = 0
@@ -5590,6 +5657,8 @@ class GeminiLive(private val ctx: Context) {
                   (voiceMatchBargeInNow || directLoudBargeIn)
               ) {
                 // Genuine Boss interruption mid-speech: flush playback cleanly so LxR listens immediately
+                saveInterruptedSpeechCheckpoint("barge_in")
+                currentTurnInterruptedByBoss = true
                 sentSpeechChunksThisTurn = 0
                 suppressStaleUntilMs = now + 2200L
                 activeTurnHasStartedOutput = false

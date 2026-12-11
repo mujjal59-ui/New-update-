@@ -1032,12 +1032,15 @@ object LockVaultManager {
     }
 
     wakeScreenIfNeeded(ctx, acc)
-    // Wait until display is interactive and Smart Lock / Face Unlock keyguard animations settle cleanly on Android 16
-    val wakeWaitDeadline = System.currentTimeMillis() + 850L
+    // Event-driven wake wait bounded by LxrTimingConfig.LOCK_WAKE_SCREEN_WAIT_MS
+    val wakeWaitDeadline =
+      System.currentTimeMillis() + com.example.data.LxrTimingConfig.LOCK_WAKE_SCREEN_WAIT_MS
     while (pm?.isInteractive == false && System.currentTimeMillis() < wakeWaitDeadline) {
-      Thread.sleep(60L)
+      Thread.sleep(50L)
     }
-    Thread.sleep(320L)
+    if (!isScreenUnlockedNow(ctx, acc, lockType)) {
+      Thread.sleep(160L)
+    }
 
     if (isScreenUnlockedNow(ctx, acc, lockType)) {
       return UnlockAttemptResult(UnlockStatus.UNLOCKED_SUCCESSFULLY, "স্ক্রিনের আলো জ্বালিয়ে আনলক করা হয়েছে ✓")
@@ -1134,9 +1137,11 @@ object LockVaultManager {
     }
 
     val finalUnlocked =
-      unlocked || pollUnlocked(550L) { isScreenUnlockedNow(ctx, acc, lockType) }
+      unlocked || pollUnlocked(com.example.data.LxrTimingConfig.LOCK_POST_UNLOCK_WAIT_MS) { isScreenUnlockedNow(ctx, acc, lockType) }
     return if (finalUnlocked) {
-      Thread.sleep(260L)
+      if (!isScreenUnlockedNow(ctx, acc, lockType)) {
+        Thread.sleep(120L)
+      }
       UnlockAttemptResult(UnlockStatus.UNLOCKED_SUCCESSFULLY, "ডাবল-ট্যাপে স্ক্রিনের আলো জ্বালিয়ে মেইন স্ক্রিন আনলক করা হয়েছে ✓")
     } else {
       UnlockAttemptResult(
@@ -1209,7 +1214,7 @@ object LockVaultManager {
         ScreenLockType.NONE -> false
       }
     return if (ok) {
-      Thread.sleep(280L)
+      pollUnlocked(com.example.data.LxrTimingConfig.LOCK_POST_UNLOCK_WAIT_MS) { !isAppLockScreenShowing(acc) }
       UnlockAttemptResult(UnlockStatus.UNLOCKED_SUCCESSFULLY, "অ্যাপ লক সরাসরি খোলা হয়েছে ✓")
     } else {
       UnlockAttemptResult(UnlockStatus.FAILED_TO_UNLOCK, "অ্যাপের লক স্ক্রিন এই মুহূর্তে খোলা যায়নি বস।")

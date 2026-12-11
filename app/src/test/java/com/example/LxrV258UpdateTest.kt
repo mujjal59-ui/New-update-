@@ -79,8 +79,8 @@ class LxrV258UpdateTest {
 
   @Test
   fun version258_metadata_preservesApplicationId_andAgentSeparation() {
-    assertEquals(78, BuildConfig.VERSION_CODE)
-    assertEquals("2.60.0", BuildConfig.VERSION_NAME)
+    assertEquals(79, BuildConfig.VERSION_CODE)
+    assertEquals("2.61.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertEquals("2.60.0", LxrAgentSeparationRegistry.REGISTRY_VERSION)
     assertTrue(RiyaPersona.TEXT.contains("v2.60.0"))
@@ -279,7 +279,7 @@ class LxrV258UpdateTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.60.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.61.0").assertIsDisplayed()
     assertEquals(0, composeTestRule.onAllNodesWithTag("about_dynamic_sections_card").fetchSemanticsNodes().size)
   }
 

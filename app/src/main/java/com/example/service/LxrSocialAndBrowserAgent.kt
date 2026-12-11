@@ -6,6 +6,7 @@ import android.content.pm.ResolveInfo
 import android.graphics.Rect
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
+import com.example.data.LxrTimingConfig
 import com.example.data.RiyaState
 
 data class FormFieldDescriptor(
@@ -693,20 +694,38 @@ object LxrSocialAndBrowserAgent {
     if (!LxrAppDiscoveryEngine.launchActivitySafely(ctx, acc, intent)) {
       return false
     }
-    val deadline = System.currentTimeMillis() + 4500L
+    val deadline = System.currentTimeMillis() + LxrTimingConfig.MSG_OPEN_APP_MAX_MS.coerceAtMost(4500L)
     while (System.currentTimeMillis() < deadline) {
-      Thread.sleep(220L)
+      Thread.sleep(LxrTimingConfig.TOOL_HOME_CHECK_STEP_MS)
       if (LockVaultManager.isAppLockScreenShowing(acc)) {
         LockVaultManager.unlockAppLockIfPresent(ctx, acc)
-        Thread.sleep(360L)
+        Thread.sleep(LxrTimingConfig.LOCK_POST_UNLOCK_WAIT_MS)
       }
       val active = acc?.rootInActiveWindow?.packageName?.toString().orEmpty()
       if (active in packages || RiyaAccessibilityService.currentApp in packages) {
-        Thread.sleep(360L)
+        Thread.sleep(LxrTimingConfig.TOOL_POST_OTHER_WAIT_MS)
         return true
       }
     }
     return true
+  }
+
+  private fun waitForScreenMarkers(
+    acc: RiyaAccessibilityService,
+    markers: List<String>,
+    maxWaitMs: Long = LxrTimingConfig.ACC_VERIFY_MAX_MS,
+  ): String {
+    val start = System.currentTimeMillis()
+    val deadline = start + maxWaitMs.coerceAtLeast(250L)
+    var latest = acc.readScreen()
+    while (System.currentTimeMillis() < deadline) {
+      if (markers.any { m -> latest.contains(m, ignoreCase = true) }) {
+        return latest
+      }
+      Thread.sleep(LxrTimingConfig.MSG_SCREEN_VERIFY_STEP_MS)
+      latest = acc.readScreen()
+    }
+    return latest
   }
 
   fun buildFacebookPostPlan(
@@ -822,51 +841,48 @@ object LxrSocialAndBrowserAgent {
           }
         for (lbl in opener) {
           if (acc.clickText(lbl).contains("ক্লিক করা হয়েছে")) {
-            Thread.sleep(520L)
+            waitForScreenMarkers(acc, listOf("New post", "Next", "Post settings", "Gallery", "What's on your mind"))
             break
           }
         }
         if (text.isNotBlank()) {
           acc.typeText(text, target = "auto")
-          Thread.sleep(360L)
+          Thread.sleep(LxrTimingConfig.MSG_TYPE_BODY_WAIT_MS)
         }
         // Step 2/3: If photo/reel flow requested, dismiss keyboard via clean mid-screen downward swipe then tap bottom Gallery
         if (act.contains("photo") || act.contains("reel")) {
           val w = runCatching { acc.resources.displayMetrics.widthPixels.toFloat() }.getOrDefault(1080f)
           val h = runCatching { acc.resources.displayMetrics.heightPixels.toFloat() }.getOrDefault(2400f)
           if (acc.detectImeTopPx() != null) {
-            acc.swipe(w * 0.50f, h * 0.35f, w * 0.50f, h * 0.72f, 260L)
-            Thread.sleep(360L)
+            acc.swipe(w * 0.50f, h * 0.35f, w * 0.50f, h * 0.72f, 220L)
+            Thread.sleep(LxrTimingConfig.TOOL_POST_OTHER_WAIT_MS)
           }
           acc.tapRegionButton(listOf("Gallery", "Photo", "Photo/video", "গ্যালারি"), RiyaAccessibilityService.ScreenControlRegion.BOTTOM_BAR)
-          Thread.sleep(620L)
+          waitForScreenMarkers(acc, listOf("Next", "Gallery", "Camera", "Recents"))
           // Step 5 (Media Editor): tap bottom-right blue Next button
           acc.tapRegionButton(listOf("Next"), RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT)
-          Thread.sleep(520L)
+          waitForScreenMarkers(acc, listOf("Next", "Post settings", "SHARE"))
         }
 
         // 4th step: Top-right Next on "New post" if still on composer
-        var stepLog = acc.tapRegionButton(
+        val stepLog = acc.tapRegionButton(
           labels = listOf("Next", "Share"),
           region = RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT,
           allowGlobalFallback = true,
         )
 
-        // 5th click fix: Poll up to 4 x 450ms for "Post settings" screen & strict top-right blue "SHARE" pill
-        var postSettingsVisible = false
-        for (attempt in 0 until 4) {
-          Thread.sleep(450L)
-          val probeScreen = acc.readScreen()
-          if (probeScreen.contains("Post settings", ignoreCase = true) ||
+        // 5th click fix: Event-driven wait for "Post settings" screen & strict top-right blue "SHARE" pill
+        val probeScreen = waitForScreenMarkers(
+          acc,
+          listOf("Post settings", "SHARE"),
+          maxWaitMs = LxrTimingConfig.ACC_VERIFY_MAX_MS,
+        )
+        val postSettingsVisible =
+          probeScreen.contains("Post settings", ignoreCase = true) ||
             probeScreen.contains("SHARE", ignoreCase = false)
-          ) {
-            postSettingsVisible = true
-            break
-          }
-        }
         if (acc.detectImeTopPx() != null) {
           acc.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
-          Thread.sleep(280L)
+          Thread.sleep(LxrTimingConfig.MSG_BACK_NAV_WAIT_MS)
         }
         val midScreen = acc.readScreen()
         val finalPublishRes =
@@ -883,10 +899,12 @@ object LxrSocialAndBrowserAgent {
           } else {
             stepLog
           }
-        Thread.sleep(900L)
-
-        // Verify appearance in Facebook Home feed ("Just now" / caption)
-        val afterScreen = acc.readScreen()
+        // Verify appearance in Facebook Home feed ("Just now" / caption) via event-driven poll
+        val afterScreen = waitForScreenMarkers(
+          acc,
+          listOfNotNull("Just now", text.take(24).takeIf { it.isNotBlank() }),
+          maxWaitMs = LxrTimingConfig.ACC_VERIFY_MAX_MS,
+        )
         val verifiedPublished =
           afterScreen.contains("Just now", ignoreCase = true) ||
             (text.isNotBlank() && afterScreen.contains(text.take(24), ignoreCase = true))
@@ -971,32 +989,35 @@ object LxrSocialAndBrowserAgent {
         }
         // Step 1: Go to Profile tab then tap top-left '+' / Create icon
         acc.tapRegionButton(listOf("Profile"), RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT)
-        Thread.sleep(420L)
+        waitForScreenMarkers(acc, listOf("Create", "Edit profile", "+"))
         acc.tapRegionButton(listOf("Create", "+"), RiyaAccessibilityService.ScreenControlRegion.TOP_LEFT)
-        Thread.sleep(480L)
+        waitForScreenMarkers(acc, listOf("Reel", "Post", "Story"))
 
         // Step 2: Select Reel vs Post in Create bottom sheet
         val targetMenuItem = if (act.contains("reel")) "Reel" else "Post"
         acc.clickText(targetMenuItem)
-        Thread.sleep(560L)
+        waitForScreenMarkers(acc, listOf("Next", "New post", "New reel"))
 
         // Step 3: Tap top-right Next on gallery selector, then bottom-right Next on editor
         val nextRes = acc.tapRegionButton(listOf("Next"), RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT)
-        Thread.sleep(480L)
+        waitForScreenMarkers(acc, listOf("Next", "Audio", "Edit", "Filter"))
         acc.tapRegionButton(listOf("Next"), RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT)
-        Thread.sleep(420L)
+        waitForScreenMarkers(acc, listOf("Share", "Write a caption", "Add caption"))
 
         // Step 4: Write caption & tap Share if ready
         if (text.isNotBlank()) {
           acc.typeText(text, target = "auto")
-          Thread.sleep(320L)
+          Thread.sleep(LxrTimingConfig.MSG_TYPE_BODY_WAIT_MS)
         }
         val shareClick =
           if (text.isNotBlank()) acc.clickText("Share") else "গ্যালারি/মিডিয়া স্ক্রিনে আছে"
-        Thread.sleep(750L)
 
-        // Step 5: Verify on Home/Feed screen
-        val afterScreen = acc.readScreen()
+        // Step 5: Event-driven verify on Home/Feed screen
+        val afterScreen = waitForScreenMarkers(
+          acc,
+          listOfNotNull(text.take(20).takeIf { it.isNotBlank() }, "Your post", "Home"),
+          maxWaitMs = LxrTimingConfig.ACC_VERIFY_MAX_MS,
+        )
         val verifiedFeed =
           text.isNotBlank() && afterScreen.contains(text.take(20), ignoreCase = true)
         val statusMsg =

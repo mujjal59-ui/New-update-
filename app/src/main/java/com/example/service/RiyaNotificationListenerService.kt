@@ -237,6 +237,7 @@ class RiyaNotificationListenerService : NotificationListenerService() {
     }
 
     private fun handleVoiceCallDetected(context: Context, call: DetectedChatVoiceCall) {
+      if (!LxrBackgroundExecutionPolicy.canRunBackgroundTasks(context)) return
       val recorded =
         RiyaRuntimeBridge.recordDetectedVoiceCall(
           appLabel = call.appLabel,
@@ -271,6 +272,7 @@ class RiyaNotificationListenerService : NotificationListenerService() {
       notification: Notification?,
       fallbackTexts: List<String>,
     ) {
+      if (!LxrBackgroundExecutionPolicy.canRunBackgroundTasks(context)) return
       val appLabel = resolveAppLabel(pkg) ?: return
       extractIncomingVoiceCall(pkg, notification, fallbackTexts)?.let { voiceCall ->
         handleVoiceCallDetected(context.applicationContext, voiceCall)
@@ -341,6 +343,7 @@ class RiyaNotificationListenerService : NotificationListenerService() {
       aiRepo: RiyaAiRepository,
       scope: CoroutineScope,
     ) {
+      if (!LxrBackgroundExecutionPolicy.canRunBackgroundTasks(ctx)) return
       val nowMs = System.currentTimeMillis()
       val msgTimeStr = RiyaRuntimeBridge.formatDhakaClockTime(nowMs)
       val eventKey = "${pkg}_${nowMs}_${UUID.randomUUID().toString().take(6)}"
@@ -348,6 +351,7 @@ class RiyaNotificationListenerService : NotificationListenerService() {
 
       scope.launch {
         try {
+          if (!LxrBackgroundExecutionPolicy.canRunBackgroundTasks(ctx)) return@launch
           val settings = repo.preferences.currentSettings()
           if (!Store.autoReplyMaster(ctx) && !settings.strictAutoReplyMaster) return@launch
 
@@ -609,6 +613,7 @@ class RiyaNotificationListenerService : NotificationListenerService() {
       senderName: String,
       replyText: String,
     ) {
+      if (!LxrBackgroundExecutionPolicy.canRunBackgroundTasks(context)) return
       RiyaRuntimeBridge.recordOutgoingMessage(appLabel, senderName, replyText)
       Store.remember(context, "[আমার পাঠানো উত্তর / SENT_BY_ME][$appLabel -> $senderName]: $replyText")
       val spokenConfirm =
@@ -659,6 +664,7 @@ class RiyaNotificationListenerService : NotificationListenerService() {
     val pkg = sbn.packageName ?: return
     val appLabel = resolveAppLabel(pkg) ?: return
     RiyaRuntimeBridge.setNotificationListenerConnected(true)
+    if (!LxrBackgroundExecutionPolicy.canRunBackgroundTasks(applicationContext)) return
 
     val notification = sbn.notification ?: return
     extractIncomingVoiceCall(pkg, notification)?.let { voiceCall ->

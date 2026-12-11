@@ -37,8 +37,8 @@ class LxrV231UpdateTest {
   @Test
   fun replyDelayOptionsAndVadProfilesMatchInstantFastNormalSpeeds() {
     assertEquals(0L, ReplyDelayOption.INSTANT.voiceDelayMs)
-    assertEquals(8_000L, ReplyDelayOption.FAST.voiceDelayMs)
-    assertEquals(15_000L, ReplyDelayOption.NORMAL.voiceDelayMs)
+    assertEquals(16L, ReplyDelayOption.FAST.voiceDelayMs)
+    assertEquals(30L, ReplyDelayOption.NORMAL.voiceDelayMs)
 
     assertEquals(240, LiveVadConfig.effectiveSilenceDurationMs(ReplyDelayOption.INSTANT))
     assertEquals(360, LiveVadConfig.effectiveSilenceDurationMs(ReplyDelayOption.FAST))

@@ -8,6 +8,7 @@ import android.graphics.Rect
 import android.os.Build
 import android.os.Bundle
 import android.view.accessibility.AccessibilityNodeInfo
+import com.example.data.LxrTimingConfig
 import com.example.data.RiyaState
 
 /**
@@ -285,11 +286,11 @@ object MessageAgent {
 
     val intent = launchIntentFor(ctx, app) ?: return false
     LxrAppDiscoveryEngine.launchActivitySafely(ctx, acc, intent)
-    val deadline = System.currentTimeMillis() + 5500
+    val deadline = System.currentTimeMillis() + LxrTimingConfig.MSG_OPEN_APP_MAX_MS
     while (System.currentTimeMillis() < deadline) {
-      Thread.sleep(200)
+      Thread.sleep(LxrTimingConfig.MSG_READINESS_CHECK_STEP_MS)
       if (rootPkg(acc) in allowedPkgs || RiyaAccessibilityService.currentApp in allowedPkgs) {
-        Thread.sleep(320)
+        Thread.sleep(LxrTimingConfig.MSG_SCREEN_VERIFY_STEP_MS)
         acc.readEntireScreenTree()
         return true
       }
@@ -708,14 +709,14 @@ object MessageAgent {
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         s.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
       }
-      Thread.sleep(500)
+      Thread.sleep(LxrTimingConfig.MSG_SEARCH_TYPE_WAIT_MS)
       return
     }
     val sRect = bounds(s)
     val clicked = clickableAncestor(s)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true ||
       (sRect.width() > 0 && acc.tapAt(sRect.exactCenterX(), sRect.exactCenterY()))
     if (!clicked) return
-    Thread.sleep(450)
+    Thread.sleep(LxrTimingConfig.MSG_OPEN_SEARCH_WAIT_MS)
     acc.readEntireScreenTree()
     val box = all(acc).firstOrNull { isInput(it) && bounds(it).top < (h * 0.35f).toInt() }
       ?: all(acc).firstOrNull { isInput(it) }
@@ -724,7 +725,7 @@ object MessageAgent {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
       box.performAction(AccessibilityNodeInfo.AccessibilityAction.ACTION_IME_ENTER.id)
     }
-    Thread.sleep(500)
+    Thread.sleep(LxrTimingConfig.MSG_SEARCH_TYPE_WAIT_MS)
   }
 
   fun headerHas(acc: RiyaAccessibilityService, contact: String): Boolean {
@@ -802,7 +803,7 @@ object MessageAgent {
           clickableAncestor(it)?.performAction(AccessibilityNodeInfo.ACTION_CLICK)
             ?: it.performAction(AccessibilityNodeInfo.ACTION_CLICK)
         }
-      Thread.sleep(240)
+      Thread.sleep(LxrTimingConfig.MSG_TYPE_BODY_WAIT_MS)
       acc.readEntireScreenTree()
       box = bottomEditable(acc, h)
     }
@@ -815,7 +816,7 @@ object MessageAgent {
     }
 
     setText(box, cleanMsg)
-    Thread.sleep(240)
+    Thread.sleep(LxrTimingConfig.MSG_TYPE_BODY_WAIT_MS)
     // Refresh accessibility tree BEFORE inspecting text so we never double-paste on stale node text!
     acc.readEntireScreenTree()
     val boxAfterSet = bottomEditable(acc, h)
@@ -826,7 +827,7 @@ object MessageAgent {
     if (nowNorm.isEmpty() || !nowNorm.contains(prefixNorm)) {
       if (boxAfterSet != null && now.isNotEmpty()) {
         setText(boxAfterSet, "")
-        Thread.sleep(100)
+        Thread.sleep(LxrTimingConfig.MSG_SCREEN_VERIFY_STEP_MS)
       }
       val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
       cm?.setPrimaryClip(ClipData.newPlainText("lxr_ai", cleanMsg))
@@ -835,7 +836,7 @@ object MessageAgent {
         it.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
         it.performAction(AccessibilityNodeInfo.ACTION_PASTE)
       }
-      Thread.sleep(260)
+      Thread.sleep(LxrTimingConfig.MSG_PASTE_TEXT_WAIT_MS)
       acc.readEntireScreenTree()
       now = effectiveInputText(bottomEditable(acc, h))
     }
@@ -845,7 +846,7 @@ object MessageAgent {
     if (cleanNorm.length >= 4 && dedupCheckNorm == cleanNorm + cleanNorm) {
       bottomEditable(acc, h)?.let {
         setText(it, cleanMsg)
-        Thread.sleep(160)
+        Thread.sleep(LxrTimingConfig.MSG_TYPE_BODY_WAIT_MS)
       }
     }
     acc.readEntireScreenTree()
@@ -939,8 +940,8 @@ object MessageAgent {
       return false
     }
 
-    for (i in 0 until 6) {
-      Thread.sleep(220)
+    for (i in 0 until LxrTimingConfig.MSG_SEND_VERIFY_MAX_STEPS) {
+      Thread.sleep((LxrTimingConfig.MSG_SEND_VERIFY_WAIT_MS / LxrTimingConfig.MSG_SEND_VERIFY_MAX_STEPS).coerceAtLeast(150L))
       acc.readEntireScreenTree()
       if (hasConfirmedSendNow()) return "পাঠানো হয়েছে"
     }
@@ -950,7 +951,7 @@ object MessageAgent {
       val r2 = bounds(s2)
       acc.tapAt(r2.exactCenterX(), r2.exactCenterY())
     }
-    Thread.sleep(450)
+    Thread.sleep(LxrTimingConfig.MSG_RETRY_GAP_MS)
     acc.readEntireScreenTree()
     return if (hasConfirmedSendNow()) "পাঠানো হয়েছে" else "লেখা বক্সে আছে, পাঠানো যায়নি"
   }
@@ -987,18 +988,17 @@ object MessageAgent {
         if (!openChat(acc, effectiveContact)) {
           return "${app.label}-এ '$effectiveContact' নামের চ্যাট পাইনি বস"
         }
-        val until = System.currentTimeMillis() + 3000
+        val until = System.currentTimeMillis() + LxrTimingConfig.MSG_OPEN_CHAT_TIMEOUT_MS
         while (System.currentTimeMillis() < until && bottomEditable(acc, screenH(acc)) == null) {
-          Thread.sleep(180)
+          Thread.sleep(LxrTimingConfig.MSG_SCREEN_VERIFY_STEP_MS)
           acc.readEntireScreenTree()
         }
-        Thread.sleep(220)
         acc.readEntireScreenTree()
         if (!headerHas(acc, effectiveContact)) {
-          // Wait briefly for chat header text animation to settle before declaring mismatch
-          val headerUntil = System.currentTimeMillis() + 1200L
+          // Event-driven brief settle before declaring mismatch
+          val headerUntil = System.currentTimeMillis() + LxrTimingConfig.MSG_OPEN_CHAT_TIMEOUT_MS
           while (System.currentTimeMillis() < headerUntil && !headerHas(acc, effectiveContact)) {
-            Thread.sleep(180)
+            Thread.sleep(LxrTimingConfig.MSG_SCREEN_VERIFY_STEP_MS)
             acc.readEntireScreenTree()
           }
           if (!headerHas(acc, effectiveContact)) {

@@ -307,7 +307,7 @@ class RiyaService : Service() {
           if (serviceDestroyed) break
           try {
             Keep.ensureAccessibility(appCtx)
-            AccessibilityStatusMonitor.refreshNow(appCtx, speakIfTurnedOff = true)
+            AccessibilityStatusMonitor.refreshNow(appCtx, speakIfTurnedOff = false)
             if (wl?.isHeld != true) wl?.acquire()
             if (wifiLock?.isHeld != true) wifiLock?.acquire()
           } catch (_: Exception) {}

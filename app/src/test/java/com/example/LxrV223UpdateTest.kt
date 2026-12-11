@@ -63,27 +63,29 @@ class LxrV223UpdateTest {
     assertEquals(ReplyDelayOption.INSTANT, Store.replyDelayOption(ctx))
     assertEquals(ReplyLimitOption.UNLIMITED, Store.replyLimitOption(ctx))
 
-    Store.setReplyDelaySeconds(ctx, 8)
+    Store.setReplyDelaySeconds(ctx, 16)
     Store.setReplyLimitMax(ctx, 20)
-    assertEquals(8, Store.replyDelaySeconds(ctx))
+    assertEquals(16, Store.replyDelaySeconds(ctx))
     assertEquals(ReplyDelayOption.FAST, Store.replyDelayOption(ctx))
     assertEquals(20, Store.replyLimitMax(ctx))
     assertEquals(ReplyLimitOption.LIMIT_20, Store.replyLimitOption(ctx))
 
-    Store.setReplyDelaySeconds(ctx, 15)
+    Store.setReplyDelaySeconds(ctx, 30)
     Store.setReplyLimitMax(ctx, 50)
-    assertEquals(15, Store.replyDelaySeconds(ctx))
+    assertEquals(30, Store.replyDelaySeconds(ctx))
     assertEquals(ReplyDelayOption.NORMAL, Store.replyDelayOption(ctx))
     assertEquals(50, Store.replyLimitMax(ctx))
     assertEquals(ReplyLimitOption.LIMIT_50, Store.replyLimitOption(ctx))
 
-    // Legacy 5s / 10s values cleanly migrate to 8s / 15s
+    // Legacy 5/8 and 10/15 values cleanly migrate to 16 / 30 ms
     assertEquals(ReplyDelayOption.FAST, ReplyDelayOption.fromSeconds(5))
+    assertEquals(ReplyDelayOption.FAST, ReplyDelayOption.fromSeconds(8))
     assertEquals(ReplyDelayOption.NORMAL, ReplyDelayOption.fromSeconds(10))
+    assertEquals(ReplyDelayOption.NORMAL, ReplyDelayOption.fromSeconds(15))
     Store.setReplyDelaySeconds(ctx, 5)
-    assertEquals(8, Store.replyDelaySeconds(ctx))
+    assertEquals(16, Store.replyDelaySeconds(ctx))
     Store.setReplyDelaySeconds(ctx, 10)
-    assertEquals(15, Store.replyDelaySeconds(ctx))
+    assertEquals(30, Store.replyDelaySeconds(ctx))
 
     // Invalid values safely fallback to defaults
     Store.setReplyDelaySeconds(ctx, 999)
@@ -94,9 +96,9 @@ class LxrV223UpdateTest {
 
   @Test
   fun replyPolicyScheduler_inFlightWaitKeepsInitialCapturedDelayWhenSettingChangesMidWait() = runTest {
-    Store.setReplyDelaySeconds(ctx, 15)
+    Store.setReplyDelaySeconds(ctx, 30)
     val initialCapturedDelay = ReplyPolicyScheduler.captureDelaySeconds(ctx)
-    assertEquals(15, initialCapturedDelay)
+    assertEquals(30, initialCapturedDelay)
 
     var executed = false
     val job = async {
@@ -108,21 +110,21 @@ class LxrV223UpdateTest {
       }
     }
 
-    advanceTimeBy(6_000L)
+    advanceTimeBy(12_000L)
     runCurrent()
-    assertFalse("15s captured wait must still be waiting at 6s", executed)
+    assertFalse("30s captured wait must still be waiting at 12s", executed)
 
-    // User changes setting to Instant (0 sec) while old wait is already running
+    // User changes setting to Instant (0 ms) while old wait is already running
     Store.setReplyDelaySeconds(ctx, 0)
     assertEquals(0, ReplyPolicyScheduler.captureDelaySeconds(ctx))
 
+    advanceTimeBy(12_000L)
+    runCurrent()
+    assertFalse("Old wait MUST keep its captured 30s time (still not done at 24s)", executed)
+
     advanceTimeBy(6_000L)
     runCurrent()
-    assertFalse("Old wait MUST keep its captured 15s time (still not done at 12s)", executed)
-
-    advanceTimeBy(3_000L)
-    runCurrent()
-    assertTrue("Old wait completes at 15s", executed)
+    assertTrue("Old wait completes at 30s", executed)
     assertEquals(true, job.await())
   }
 
@@ -193,9 +195,9 @@ class LxrV223UpdateTest {
 
     composeTestRule.onNodeWithTag("reply_delay_limit_card").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("Reply Delay and Reply Limit").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Instant — 0 sec (Default)").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("Fast — 8 sec").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("Normal — 15 sec").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Instant — 0 ms (Default)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Fast — 16 ms").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Normal — 30 ms").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("Unlimited — Default").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("20 Replies").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("50 Replies").performScrollTo().assertIsDisplayed()
@@ -204,18 +206,18 @@ class LxrV223UpdateTest {
       .performScrollTo()
       .assertIsDisplayed()
 
-    composeTestRule.onNodeWithTag("reply_delay_option_8").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("reply_delay_selected_text").assertTextEquals("Selected: Fast (8 sec)")
-    assertEquals(8, Store.replyDelaySeconds(ctx))
+    composeTestRule.onNodeWithTag("reply_delay_option_16").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("reply_delay_selected_text").assertTextEquals("Selected: Fast (16 ms)")
+    assertEquals(16, Store.replyDelaySeconds(ctx))
 
     composeTestRule.onNodeWithTag("reply_limit_option_20").performScrollTo().performClick()
     composeTestRule.onNodeWithTag("reply_limit_selected_text").assertTextEquals("Selected: 20 Replies")
     assertEquals(20, Store.replyLimitMax(ctx))
 
-    composeTestRule.onNodeWithTag("reply_delay_option_15").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("reply_delay_selected_text").assertTextEquals("Selected: Normal (15 sec)")
+    composeTestRule.onNodeWithTag("reply_delay_option_30").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("reply_delay_selected_text").assertTextEquals("Selected: Normal (30 ms)")
     composeTestRule.onNodeWithTag("reply_limit_option_50").performScrollTo().performClick()
-    assertEquals(15, Store.replyDelaySeconds(ctx))
+    assertEquals(30, Store.replyDelaySeconds(ctx))
     assertEquals(50, Store.replyLimitMax(ctx))
   }
 

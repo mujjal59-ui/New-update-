@@ -140,10 +140,10 @@ class LxrV239UpdateTest {
   @Test
   fun replyDelayAndLimit_0s8s15sPersistenceLegacyMigrationAndUiSelection() {
     assertEquals(0L, ReplyDelayOption.INSTANT.voiceDelayMs)
-    assertEquals(8_000L, ReplyDelayOption.FAST.voiceDelayMs)
-    assertEquals(15_000L, ReplyDelayOption.NORMAL.voiceDelayMs)
+    assertEquals(16L, ReplyDelayOption.FAST.voiceDelayMs)
+    assertEquals(30L, ReplyDelayOption.NORMAL.voiceDelayMs)
 
-    // Backward-compatibility migration for legacy 5s / 10s values
+    // Backward-compatibility migration for legacy 5/8 and 10/15 values
     assertEquals(ReplyDelayOption.FAST, ReplyDelayOption.fromSeconds(5))
     assertEquals(ReplyDelayOption.FAST, ReplyDelayOption.fromSeconds(8))
     assertEquals(ReplyDelayOption.NORMAL, ReplyDelayOption.fromSeconds(10))
@@ -155,13 +155,13 @@ class LxrV239UpdateTest {
       }
     }
 
-    composeTestRule.onNodeWithTag("reply_delay_option_8").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("reply_delay_selected_text").assertTextEquals("Selected: Fast (8 sec)")
-    assertEquals(8, Store.replyDelaySeconds(ctx))
+    composeTestRule.onNodeWithTag("reply_delay_option_16").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("reply_delay_selected_text").assertTextEquals("Selected: Fast (16 ms)")
+    assertEquals(16, Store.replyDelaySeconds(ctx))
 
-    composeTestRule.onNodeWithTag("reply_delay_option_15").performScrollTo().performClick()
-    composeTestRule.onNodeWithTag("reply_delay_selected_text").assertTextEquals("Selected: Normal (15 sec)")
-    assertEquals(15, Store.replyDelaySeconds(ctx))
+    composeTestRule.onNodeWithTag("reply_delay_option_30").performScrollTo().performClick()
+    composeTestRule.onNodeWithTag("reply_delay_selected_text").assertTextEquals("Selected: Normal (30 ms)")
+    assertEquals(30, Store.replyDelaySeconds(ctx))
 
     composeTestRule.onNodeWithTag("reply_limit_option_20").performScrollTo().performClick()
     composeTestRule.onNodeWithTag("reply_limit_selected_text").assertTextEquals("Selected: 20 Replies")
@@ -244,7 +244,7 @@ class LxrV239UpdateTest {
 
   @Test
   fun voiceCommandQueue_inFlightCapturedDelayRemainsImmutableWhenSettingChangesMidWait() = runTest {
-    val capturedMs = 8_000L
+    val capturedMs = 16L
     Store.setReplyDelaySeconds(ctx, ReplyDelayOption.FAST.seconds)
     var fired = false
     val deferred = async {
@@ -253,13 +253,13 @@ class LxrV239UpdateTest {
         "OK"
       }
     }
-    advanceTimeBy(2_000L)
+    advanceTimeBy(8L)
     runCurrent()
-    // User changes to Instant (0 sec) AFTER Command 1 already entered queue/delay
+    // User changes to Instant (0 ms) AFTER Command 1 already entered queue/delay
     Store.setReplyDelaySeconds(ctx, ReplyDelayOption.INSTANT.seconds)
     assertEquals(0L, ReplyPolicyScheduler.captureVoiceDelayMs(ctx))
     assertFalse(fired)
-    advanceTimeBy(6_000L)
+    advanceTimeBy(8L)
     runCurrent()
     assertTrue(fired)
     assertEquals("OK", deferred.await())
@@ -422,7 +422,7 @@ class LxrV239UpdateTest {
       "আমি LxR আমার Developer হচ্ছেন মোঃ উজ্জল হোসেন... আমার বস❤️...তিনি অনেক ভালো মোনের মানুষ..তিনি প্রতিনিয়ত আমাকে আপডেট করার বিষয় কঠোর পরিশ্রম করছেন.. আরোও স্মার্ট এবং এডভান্স করার বিষয়ে... আমি মন থেকে তাকে অনেক শ্রদ্ধা করি...❤️"
     assertEquals(expectedCreator, RiyaPersona.CREATOR_IDENTITY_BN)
     assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
-    assertTrue(RiyaPersona.TEXT.contains("Fast = 8 sec, Normal = 15 sec"))
+    assertTrue(RiyaPersona.TEXT.contains("Fast = 16 ms, Normal = 30 ms"))
     assertTrue(RiyaPersona.TEXT.contains("FIFO"))
     assertFalse(RiyaPersona.CAPABILITIES_A_TO_Z_BN.contains("আপনার"))
 

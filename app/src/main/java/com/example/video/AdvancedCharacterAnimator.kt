@@ -811,20 +811,6 @@ object AdvancedCharacterAnimator {
     mouthOpen: Float,
     showSubtitles: Boolean,
   ) {
-    // Subtle corner badge only for episodic series (no oversized blocking banner over the top of the frame)
-    if (scene.episodeNumber > 1) {
-      val badgePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.argb(120, 6, 12, 28) }
-      val cornerRect = RectF(w * 0.035f, h * 0.04f, w * 0.24f, h * 0.10f)
-      canvas.drawRoundRect(cornerRect, 14f * scale, 14f * scale, badgePaint)
-      val epPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.argb(230, 186, 230, 253)
-        textSize = 15f * scale
-        typeface = Typeface.DEFAULT_BOLD
-        textAlign = Paint.Align.CENTER
-      }
-      canvas.drawText("EP %02d • Scene %d".format(scene.episodeNumber, scene.index), cornerRect.centerX(), cornerRect.centerY() + 5f * scale, epPaint)
-    }
-
     val hasDialogue = scene.characterName.isNotBlank() && scene.dialogueLine.isNotBlank()
     val hasNarration = showSubtitles && scene.narrationText.isNotBlank()
     if (!hasDialogue && !hasNarration) return

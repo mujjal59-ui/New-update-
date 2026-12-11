@@ -88,8 +88,8 @@ class LxrV260UpdateTest {
 
   @Test
   fun version260_metadata_preservesApplicationId_andAgentSeparation() {
-    assertEquals(78, BuildConfig.VERSION_CODE)
-    assertEquals("2.60.0", BuildConfig.VERSION_NAME)
+    assertEquals(79, BuildConfig.VERSION_CODE)
+    assertEquals("2.61.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertEquals("2.60.0", LxrAgentSeparationRegistry.REGISTRY_VERSION)
     assertTrue(RiyaPersona.TEXT.contains("v2.60.0"))
@@ -116,11 +116,11 @@ class LxrV260UpdateTest {
         tag = "test_${mode.name}",
         mode = mode,
         replyDelayConfiguredMs = ReplyDelayOption.INSTANT.voiceDelayMs,
-        pingIntervalSec = 20L,
-        chunkBytes = 3200,
+        pingIntervalSec = 10L,
+        chunkBytes = 1600,
         recMinBytes = 6400,
         trackMultiplier = 4,
-        reconnectDelayMs = 3_000L,
+        reconnectDelayMs = 1_000L,
       )
       fakeClock += 35L
       LxrVoiceStartupTracer.markT1AudioRouteReady()
@@ -325,12 +325,12 @@ class LxrV260UpdateTest {
     assertEquals(LxrBlockerCategory.PERMISSION, LxrCognitiveBrain.classifyBlocker("Accessibility permission missing"))
     assertEquals(LxrCognitiveTaskState.COMPLETED, LxrCognitiveBrain.mapToCognitiveState(LxrBackgroundTaskStatus.COMPLETED))
 
-    // 8. Idempotency guard prevents duplicate WhatsApp send within 20s window
+    // 8. Idempotency guard prevents duplicate WhatsApp send within ultra-fast 1.5s window
     val k1 = LxrIdempotencyGuard.buildActionKey("send_message", "WhatsApp|Rahim", "আসসালামু আলাইকুম")
     assertNull(LxrIdempotencyGuard.findRecentDuplicate(k1, nowMs = 50_000L))
     LxrIdempotencyGuard.recordExecution(k1, "পাঠানো হয়েছে", nowMs = 50_000L)
-    assertNotNull(LxrIdempotencyGuard.findRecentDuplicate(k1, nowMs = 55_000L))
-    assertNull(LxrIdempotencyGuard.findRecentDuplicate(k1, nowMs = 75_001L))
+    assertNotNull(LxrIdempotencyGuard.findRecentDuplicate(k1, nowMs = 50_800L))
+    assertNull(LxrIdempotencyGuard.findRecentDuplicate(k1, nowMs = 52_000L))
   }
 
   @Test
@@ -348,7 +348,7 @@ class LxrV260UpdateTest {
 
     val diag = LxrCognitiveBrain.buildCognitiveDiagnosticsBn(ctx)
     assertTrue(diag.contains("Cognitive Brain V2"))
-    assertTrue(diag.contains("Ping=20s"))
+    assertTrue(diag.contains("Ping=10s"))
 
     composeTestRule.setContent {
       MaterialTheme(colorScheme = darkColorScheme(primary = CYBER_RED, secondary = CYBER_BLUE)) {
@@ -356,6 +356,6 @@ class LxrV260UpdateTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.60.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.61.0").assertIsDisplayed()
   }
 }

@@ -168,6 +168,8 @@ object LxrGmailInboxEngine {
     val summaryBn = when {
       effectiveEmail.isBlank() ->
         "নির্ধারিত LxR Gmail ($DESIGNATED_GMAIL) এখনও ডিভাইসে যুক্ত হয়নি। অ্যাকাউন্ট তৈরি না থাকলে Google-এ তৈরি করে নিচের Google Connect দিয়ে যুক্ত করুন।"
+      !oauth.connected && oauth.channelId.isNotBlank() ->
+        "$effectiveEmail ও চ্যানেল (${oauth.channelTitle.ifBlank { oauth.channelId }}) সংরক্ষিত আছে — সেশন রিনিউ করতে রিফ্রেশ বা 'Google Connect' চাপুন।"
       !oauth.connected ->
         "$effectiveEmail সেশনের অনুমতি মেয়াদোত্তীর্ণ বা সংযোগ বিচ্ছিন্ন — 'Google Connect' দিয়ে পুনরায় অনুমতি দিন।"
       !matches && verified ->

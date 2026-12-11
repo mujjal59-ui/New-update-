@@ -153,8 +153,8 @@ class LxrV237UpdateTest {
   @Test
   fun replyDelay_instantIs0msFastIs8sNormalIs15sAndPreservesCapturedInFlightWait() = runTest {
     assertEquals(0L, ReplyDelayOption.INSTANT.voiceDelayMs)
-    assertEquals(8_000L, ReplyDelayOption.FAST.voiceDelayMs)
-    assertEquals(15_000L, ReplyDelayOption.NORMAL.voiceDelayMs)
+    assertEquals(16L, ReplyDelayOption.FAST.voiceDelayMs)
+    assertEquals(30L, ReplyDelayOption.NORMAL.voiceDelayMs)
 
     // Instant executes immediately with zero delay
     Store.setReplyDelaySeconds(ctx, ReplyDelayOption.INSTANT.seconds)
@@ -168,10 +168,10 @@ class LxrV237UpdateTest {
     }
     assertTrue("Instant (0ms) must dispatch immediately", instantExecuted)
 
-    // Fast captures 8000ms at start and keeps 8000ms even if user switches to Normal mid-wait
+    // Fast captures 16ms at start and keeps 16ms even if user switches to Normal mid-wait
     Store.setReplyDelaySeconds(ctx, ReplyDelayOption.FAST.seconds)
     val capturedFastMs = ReplyPolicyScheduler.captureVoiceDelayMs(ctx)
-    assertEquals(8_000L, capturedFastMs)
+    assertEquals(16L, capturedFastMs)
     var fastExecuted = false
     val job = async {
       ReplyPolicyScheduler.executeAfterCapturedDelayMs(
@@ -181,20 +181,20 @@ class LxrV237UpdateTest {
         true
       }
     }
-    advanceTimeBy(4_000L)
+    advanceTimeBy(8L)
     runCurrent()
-    assertFalse("Fast (8s) must not finish at 4s", fastExecuted)
+    assertFalse("Fast (16ms) must not finish at 8ms", fastExecuted)
 
     Store.setReplyDelaySeconds(ctx, ReplyDelayOption.NORMAL.seconds)
-    assertEquals(15_000L, ReplyPolicyScheduler.captureVoiceDelayMs(ctx))
+    assertEquals(30L, ReplyPolicyScheduler.captureVoiceDelayMs(ctx))
 
-    advanceTimeBy(3_500L)
+    advanceTimeBy(6L)
     runCurrent()
-    assertFalse("In-flight 8s wait must keep old 8000ms duration at 7.5s", fastExecuted)
+    assertFalse("In-flight 16ms wait must keep old 16ms duration at 14ms", fastExecuted)
 
-    advanceTimeBy(500L)
+    advanceTimeBy(2L)
     runCurrent()
-    assertTrue("In-flight 8s wait finishes cleanly at 8000ms", fastExecuted)
+    assertTrue("In-flight 16ms wait finishes cleanly at 16ms", fastExecuted)
     assertEquals(true, job.await())
   }
 

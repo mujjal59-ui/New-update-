@@ -3,6 +3,7 @@ package com.example.service
 import android.content.Context
 import android.os.SystemClock
 import com.example.data.LxrStructuredMemoryManager
+import com.example.data.LxrTimingConfig
 import com.example.data.ReplyDelayOption
 import com.example.data.Store
 import java.util.Locale
@@ -130,12 +131,14 @@ data class VoiceStartupTraceSnapshot(
   val tapToFirstAudibleMs: Long
     get() = if (t8FirstAudiblePlaybackMs >= t0MicTapMs && t0MicTapMs > 0L) t8FirstAudiblePlaybackMs - t0MicTapMs else -1L
 
-  fun isPriyaTimingCompliant(): Boolean =
-    pingIntervalSec == 20L &&
-      micChunkBytes == 3200 &&
-      audioRecordMinBytes >= 6400 &&
-      audioTrackMultiplier == 4 &&
-      reconnectDelayMs == 3_000L
+  fun isPriyaTimingCompliant(): Boolean = isUltraFastTimingCompliant()
+
+  fun isUltraFastTimingCompliant(): Boolean =
+    pingIntervalSec == LxrTimingConfig.WS_PING_INTERVAL_SEC &&
+      micChunkBytes == LxrTimingConfig.MIC_CHUNK_BYTES &&
+      audioRecordMinBytes >= LxrTimingConfig.MIN_AUDIO_RECORD_BUFFER_BYTES &&
+      audioTrackMultiplier == LxrTimingConfig.AUDIO_TRACK_BUFFER_MULTIPLIER &&
+      reconnectDelayMs == LxrTimingConfig.RECONNECT_BASE_DELAY_MS
 
   fun toReportBn(): String =
     buildString {
@@ -174,11 +177,11 @@ object LxrVoiceStartupTracer {
   @Volatile private var t7 = 0L
   @Volatile private var t8 = 0L
   @Volatile private var replyDelayMs = 0L
-  @Volatile private var pingSec = 20L
-  @Volatile private var micChunkBytes = 3200
-  @Volatile private var audioRecMin = 6400
-  @Volatile private var trackMult = 4
-  @Volatile private var reconnectMs = 3_000L
+  @Volatile private var pingSec = LxrTimingConfig.WS_PING_INTERVAL_SEC
+  @Volatile private var micChunkBytes = LxrTimingConfig.MIC_CHUNK_BYTES
+  @Volatile private var audioRecMin = LxrTimingConfig.MIN_AUDIO_RECORD_BUFFER_BYTES
+  @Volatile private var trackMult = LxrTimingConfig.AUDIO_TRACK_BUFFER_MULTIPLIER
+  @Volatile private var reconnectMs = LxrTimingConfig.RECONNECT_BASE_DELAY_MS
   private val history = ArrayDeque<VoiceStartupTraceSnapshot>()
 
   fun resetForTesting() {
@@ -193,11 +196,11 @@ object LxrVoiceStartupTracer {
     tag: String,
     mode: VoiceStartMode,
     replyDelayConfiguredMs: Long = 0L,
-    pingIntervalSec: Long = 20L,
-    chunkBytes: Int = 3200,
-    recMinBytes: Int = 6400,
-    trackMultiplier: Int = 4,
-    reconnectDelayMs: Long = 3_000L,
+    pingIntervalSec: Long = LxrTimingConfig.WS_PING_INTERVAL_SEC,
+    chunkBytes: Int = LxrTimingConfig.MIC_CHUNK_BYTES,
+    recMinBytes: Int = LxrTimingConfig.MIN_AUDIO_RECORD_BUFFER_BYTES,
+    trackMultiplier: Int = LxrTimingConfig.AUDIO_TRACK_BUFFER_MULTIPLIER,
+    reconnectDelayMs: Long = LxrTimingConfig.RECONNECT_BASE_DELAY_MS,
   ) {
     val now = clockProvider()
     synchronized(lock) {
@@ -285,7 +288,7 @@ object LxrVoiceStartupTracer {
  */
 object LxrIdempotencyGuard {
   private val receipts = ConcurrentHashMap<String, Pair<Long, String>>()
-  private const val DEFAULT_DEDUP_WINDOW_MS = 20_000L
+  private const val DEFAULT_DEDUP_WINDOW_MS = LxrTimingConfig.QUEUE_DUPLICATE_COMMAND_WINDOW_MS
 
   fun buildActionKey(actionType: String, target: String, payload: String): String =
     "${actionType.lowercase(Locale.ROOT).trim()}|${target.lowercase(Locale.ROOT).trim()}|${payload.trim().take(120)}"
@@ -342,11 +345,32 @@ object LxrCognitiveBrain {
       "কী বাকি আছে", "what happened", "resume task", "previous task", "continue task",
     )
 
+  private val MID_SPEECH_RESUME_HINTS =
+    listOf(
+      "কী বলতেছিলে", "কি বলতেছিলে", "কী বলছিলে", "কি বলছিলে", "কথা থেমে",
+      "কথা বন্ধ হলো কেন", "থেমে গেলে কেন", "বলতে গিয়ে থামলে", "বলতে গিয়ে থামলে",
+      "আবার বলো", "বাকি কথাটুকু বলো", "শেষ করো", "continue speaking", "what were you saying",
+      "finish your sentence",
+    )
+
   private val TIMELINE_QUESTION_HINTS =
     listOf(
       "সর্বশেষ কখন", "কখন কথা হয়েছিল", "কখন কথা হয়েছিল", "একটু আগে কী নিয়ে",
       "একটু আগে কি নিয়ে", "লাস্ট কী বলেছিলাম", "শেষবার কখন", "last conversation", "when did we talk",
     )
+
+  fun isMidSpeechResumeQuery(raw: String): Boolean {
+    val low = raw.trim().lowercase(Locale.ROOT)
+    return low.isNotEmpty() && MID_SPEECH_RESUME_HINTS.any { low.contains(it) }
+  }
+
+  fun buildInterruptedSpeechRecoveryHintBn(ctx: Context): String {
+    val interrupted = Store.lastInterruptedSpeechText(ctx)
+    if (interrupted.isBlank()) return ""
+    val atMs = Store.lastInterruptedSpeechAtMs(ctx)
+    val ageSec = if (atMs > 0L) ((System.currentTimeMillis() - atMs).coerceAtLeast(0L) / 1000L) else 0L
+    return "[MID-SPEECH INTERRUPTED RECOVERY]: একটু আগে (${ageSec} সেকেন্ড আগে) তুমি বসের সাথে এই কথা বলতে গিয়ে মাঝপথে থেমে গিয়েছিলে: \"${interrupted.take(400)}\" — বস 'কী বলতেছিলে?' বা চালিয়ে যেতে বললে বা কথা থেমে গেলে কখনোই 'কী বলো না' বলবে না, বরং ঠিক এই অসমাপ্ত কথাটির পর থেকেই স্বাভাবিক ও সাবলীলভাবে সম্পূর্ণ করে বলবে।"
+  }
 
   private val GREETING_TRIGGERS = listOf("হ্যালো", "আসসালামু আলাইকুম", "কেমন আছো", "কেমন আছ", "hi", "hello")
 
@@ -483,7 +507,33 @@ object LxrCognitiveBrain {
       )
     }
 
-    // 3. Task continuity / resume intent ("কী হলো?", "আগের কাজটা")
+    // 3a. Mid-speech interruption / self-recovery ("কী বলতেছিলে?", "কথা থেমে গেল কেন")
+    if (isMidSpeechResumeQuery(clean)) {
+      val interrupted = Store.lastInterruptedSpeechText(ctx)
+      val latestTimeline = runCatching { LxrStructuredMemoryManager.queryLatestConversationTimeline(ctx, limit = 4, nowMs = nowMs) }.getOrNull().orEmpty()
+      val aug =
+        if (interrupted.isNotBlank()) {
+          buildInterruptedSpeechRecoveryHintBn(ctx)
+        } else {
+          "[MID-SPEECH CONTEXT RECOVERY]: বস আগের অসমাপ্ত কথার প্রসঙ্গ জানতে চেয়েছেন। বসের কাছে মনে করিয়ে দিতে বলবে না — নিচের সর্বশেষ টাইমলাইন থেকে প্রাসঙ্গিক কথা বুঝে নিজেই গুছিয়ে সম্পূর্ণ করো:\n$latestTimeline"
+        }
+      trace += listOf(BrainPipelineStage.REASON, BrainPipelineStage.PLAN, BrainPipelineStage.DECIDE, BrainPipelineStage.RESPOND)
+      return CognitiveUnderstandingResult(
+        rawInput = clean,
+        pipelineTrace = trace,
+        routeAction = CognitiveRouteAction.RESUME_TASK,
+        domainPool = AgentDomainPool.GENERAL_15,
+        needsClarification = false,
+        clarificationQuestionBn = null,
+        inferredAssumptionsBn = null,
+        missingInputs = emptyList(),
+        resumableTask = findMostRelevantResumableTask(ctx, clean),
+        timelineAnswerHintBn = timelineSummary,
+        promptAugmentationBn = aug,
+      )
+    }
+
+    // 3b. Task continuity / resume intent ("কী হলো?", "আগের কাজটা")
     val asksResume = RESUME_OR_STATUS_HINTS.any { low.contains(it) }
     if (asksResume) {
       val task = findMostRelevantResumableTask(ctx, clean)
@@ -495,8 +545,10 @@ object LxrCognitiveBrain {
           val nextStep = task.pendingSteps.firstOrNull() ?: if (blocker != LxrBlockerCategory.NONE) blocker.suggestionBn else "পরবর্তী ধাপ চালু করো"
           "[TASK CONTINUITY CONTEXT]: বস '${clean}' বলে আগের কাজের অবস্থা/ধারাবাহিকতা জানতে চেয়েছেন। কখনোই বলবে না 'কোন কাজ?'! আসল টাস্ক: '${task.command}' (${task.targetApp}), অবস্থা=${cogState.labelBn} (${task.status.labelBn}, ${task.progressPercent}%), শেষ অপারেশন='${task.currentOperation}', ফলাফল='${task.retrievedInfo.take(180)}', পরবর্তী ধাপ='$nextStep'।"
         } else {
+          val interruptedHint = buildInterruptedSpeechRecoveryHintBn(ctx)
           val latestConv = runCatching { LxrStructuredMemoryManager.queryLatestConversationTimeline(ctx, limit = 4, nowMs = nowMs) }.getOrNull().orEmpty()
-          "[TASK CONTINUITY CONTEXT]: কোনো অসম্পূর্ণ ব্যাকগ্রাউন্ড টাস্ক বর্তমানে নেই, তবে সাম্প্রতিক কথোপকথন প্রাসঙ্গিক হতে পারে:\n$latestConv"
+          if (interruptedHint.isNotBlank()) interruptedHint
+          else "[TASK CONTINUITY CONTEXT]: কোনো অসম্পূর্ণ ব্যাকগ্রাউন্ড টাস্ক বর্তমানে নেই, তবে সাম্প্রতিক কথোপকথন প্রাসঙ্গিক হতে পারে:\n$latestConv"
         }
       return CognitiveUnderstandingResult(
         rawInput = clean,

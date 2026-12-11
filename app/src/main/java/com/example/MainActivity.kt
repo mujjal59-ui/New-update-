@@ -208,17 +208,20 @@ class MainActivity : ComponentActivity() {
   }
 
   override fun onPause() {
+    RiyaState.isUiForeground = false
     com.example.service.LockVaultManager.markHomeOrAppExitTransition()
     super.onPause()
   }
 
   override fun onStop() {
+    RiyaState.isUiForeground = false
     com.example.service.LockVaultManager.markHomeOrAppExitTransition()
     super.onStop()
   }
 
   override fun onResume() {
     super.onResume()
+    RiyaState.isUiForeground = true
     RiyaState.resume.value++
     kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
       try {

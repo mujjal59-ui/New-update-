@@ -19,6 +19,35 @@ data class SystemHealthSnapshot(
   val lastCheckedAt: Long = System.currentTimeMillis(),
 )
 
+/**
+ * Enforces Accessibility-OFF & Closed-App background silence:
+ * - Background automation & notification listening run ONLY when Accessibility is active
+ *   AND either LXR foreground service / live session / UI is running.
+ * - Normal in-app / mic conversation and direct TTS playback are never blocked here.
+ */
+object LxrBackgroundExecutionPolicy {
+  fun canRunBackgroundAutomation(
+    accessibilityActive: Boolean,
+    appOrServiceRunning: Boolean,
+  ): Boolean = accessibilityActive && appOrServiceRunning
+
+  fun isAccessibilityLiveOrEnabled(context: Context): Boolean {
+    val appCtx = context.applicationContext
+    return RiyaAccessibilityService.instance != null ||
+      AccessibilityStatusMonitor.isEnabledInOsSettings(appCtx)
+  }
+
+  fun canRunBackgroundTasks(context: Context): Boolean {
+    val appCtx = context.applicationContext
+    val accessibilityActive = isAccessibilityLiveOrEnabled(appCtx)
+    val appOrServiceRunning =
+      RiyaService.isForegroundRunning ||
+        com.example.data.RiyaState.running.value ||
+        com.example.data.RiyaState.isUiForeground
+    return canRunBackgroundAutomation(accessibilityActive, appOrServiceRunning)
+  }
+}
+
 object AccessibilityStatusMonitor {
   private val _healthState = MutableStateFlow(SystemHealthSnapshot())
   val healthState: StateFlow<SystemHealthSnapshot> = _healthState.asStateFlow()
@@ -37,7 +66,7 @@ object AccessibilityStatusMonitor {
           try {
             Keep.ensureAccessibility(appCtx)
           } catch (_: Exception) {}
-          refreshNow(appCtx, speakIfTurnedOff = true)
+          refreshNow(appCtx, speakIfTurnedOff = false)
         }
       am.addAccessibilityStateChangeListener(listener)
       stateListener = listener

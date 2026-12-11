@@ -102,11 +102,11 @@ class LxrV238UpdateTest {
   @Test
   fun responseSpeed_0s8s15sProfilesAndInstantVad() {
     assertEquals(0L, ReplyDelayOption.INSTANT.voiceDelayMs)
-    assertEquals(8_000L, ReplyDelayOption.FAST.voiceDelayMs)
-    assertEquals(15_000L, ReplyDelayOption.NORMAL.voiceDelayMs)
-    assertEquals("Instant — 0 sec (Default)", ReplyDelayOption.INSTANT.optionLabel)
-    assertEquals("Fast — 8 sec", ReplyDelayOption.FAST.optionLabel)
-    assertEquals("Normal — 15 sec", ReplyDelayOption.NORMAL.optionLabel)
+    assertEquals(16L, ReplyDelayOption.FAST.voiceDelayMs)
+    assertEquals(30L, ReplyDelayOption.NORMAL.voiceDelayMs)
+    assertEquals("Instant — 0 ms (Default)", ReplyDelayOption.INSTANT.optionLabel)
+    assertEquals("Fast — 16 ms", ReplyDelayOption.FAST.optionLabel)
+    assertEquals("Normal — 30 ms", ReplyDelayOption.NORMAL.optionLabel)
 
     assertTrue(
       LiveVadConfig.effectiveEndOfTurnFlushMs(ReplyDelayOption.INSTANT) <

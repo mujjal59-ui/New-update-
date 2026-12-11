@@ -1,6 +1,7 @@
 package com.example.service
 
 import android.content.Context
+import com.example.data.LxrTimingConfig
 import java.util.UUID
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.CoroutineExceptionHandler
@@ -87,15 +88,15 @@ data class VoiceEnqueueResult(
 )
 
 /**
- * Thread-safe FIFO Voice Command & Response Queue for LXR--AI v2.39.0:
+ * Thread-safe FIFO Voice Command & Response Queue for LXR--AI v2.61.0:
  * - Assigns a unique Task ID per spoken or text command
  * - Deduplicates rapid identical duplicate commands
- * - Captures Reply Delay immutably per command (Instant=0ms, Fast=8000ms, Normal=15000ms)
+ * - Captures Reply Delay immutably per command (Instant=0ms, Fast=16ms, Normal=30ms)
  * - Guarantees strict FIFO response delivery order without blocking mic capture
  * - Records detailed per-stage timing telemetry (Speech/VAD, API, Delay, Queue, TTS/Audio)
  */
 class LxrVoiceCommandQueue(
-  private val dedupWindowMs: Long = 1_500L,
+  private val dedupWindowMs: Long = LxrTimingConfig.QUEUE_DUPLICATE_COMMAND_WINDOW_MS,
   private val clock: () -> Long = { System.currentTimeMillis() },
 ) {
   private val lock = Any()
@@ -195,7 +196,7 @@ class LxrVoiceCommandQueue(
         )
       fifoPending.addLast(entry)
       history.addFirst(entry)
-      while (history.size > 40) history.removeLast()
+      while (history.size > LxrTimingConfig.QUEUE_MAX_HISTORY_SIZE) history.removeLast()
       return VoiceEnqueueResult(accepted = true, entry = entry)
     }
   }
@@ -247,7 +248,7 @@ class LxrVoiceCommandQueue(
             capturedDelayMs = defaultDelayMs.coerceAtLeast(0L),
           ).also {
             history.addFirst(it)
-            while (history.size > 40) history.removeLast()
+            while (history.size > LxrTimingConfig.QUEUE_MAX_HISTORY_SIZE) history.removeLast()
           }
         }
       if (next.apiFirstByteAtMs == 0L) next.apiFirstByteAtMs = nowMs

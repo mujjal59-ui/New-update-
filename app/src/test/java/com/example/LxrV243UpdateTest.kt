@@ -57,8 +57,8 @@ class LxrV243UpdateTest {
 
   @Test
   fun appMetadataAndVersion_preserveApplicationIdAndUpgradeTo243() {
-    assertEquals(78, BuildConfig.VERSION_CODE)
-    assertEquals("2.60.0", BuildConfig.VERSION_NAME)
+    assertEquals(79, BuildConfig.VERSION_CODE)
+    assertEquals("2.61.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertEquals("com.aistudio.riyaai.krmxvp", ctx.packageName)
   }
@@ -268,14 +268,14 @@ class LxrV243UpdateTest {
       )
     val profiles = modelIds.map { Store.timingProfileForModel(it) }
     profiles.forEach { p ->
-      assertEquals(3200, p.micChunkBytes)
+      assertEquals(1600, p.micChunkBytes)
       assertEquals(6400, p.minAudioRecordBufferBytes)
       assertEquals(4, p.audioTrackBufferMultiplier)
-      assertEquals(20L, p.wsPingIntervalSec)
-      assertEquals(12_000L, p.setupTimeoutMs)
-      assertEquals(3_000L, p.reconnectDelayMs)
-      assertEquals(3_500L, p.screenWatchIntervalMs)
-      assertEquals(1_200L, p.screenScanMinGapMs)
+      assertEquals(10L, p.wsPingIntervalSec)
+      assertEquals(6_000L, p.setupTimeoutMs)
+      assertEquals(1_000L, p.reconnectDelayMs)
+      assertEquals(2_000L, p.screenWatchIntervalMs)
+      assertEquals(500L, p.screenScanMinGapMs)
       assertEquals(240, p.silenceDurationMs(ReplyDelayOption.INSTANT))
       assertEquals(360, p.silenceDurationMs(ReplyDelayOption.FAST))
       assertEquals(480, p.silenceDurationMs(ReplyDelayOption.NORMAL))
@@ -317,6 +317,6 @@ class LxrV243UpdateTest {
     composeTestRule.setContent {
       AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
     }
-    composeTestRule.onNodeWithText("Version\n2.60.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.61.0").assertIsDisplayed()
   }
 }

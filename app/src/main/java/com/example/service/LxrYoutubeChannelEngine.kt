@@ -107,6 +107,7 @@ data class OAuthConnectionStatus(
   val clientIdConfigured: Boolean,
   val accountEmail: String = "",
   val channelVerified: Boolean = false,
+  val hasPersistentConnection: Boolean = false,
 )
 
 data class DiscoveredYoutubeChannel(
@@ -222,9 +223,56 @@ object OAuthTokenStore {
 
   fun getAccountEmail(context: Context): String =
     prefs(context).getString(KEY_ACCOUNT_EMAIL, "").orEmpty()
+      .ifBlank { Store.youtubeManagerAccountEmail(context) }
 
   fun setChannelVerified(context: Context, verified: Boolean) {
     prefs(context).edit().putBoolean(KEY_CHANNEL_VERIFIED, verified).apply()
+  }
+
+  fun recordAcceptedInvitation(context: Context, inv: YoutubeInvitationDetails) {
+    if (!inv.detected && inv.channelId.isBlank() && inv.channelTitle.isBlank()) return
+    val existingArr = runCatching { JSONArray(Store.acceptedYoutubeInvitationsJson(context)) }.getOrElse { JSONArray() }
+    val nextArr = JSONArray()
+    val normCid = inv.channelId.trim()
+    val normTitle = inv.channelTitle.trim()
+    for (i in 0 until existingArr.length()) {
+      val obj = existingArr.optJSONObject(i) ?: continue
+      val sameCid = normCid.isNotBlank() && obj.optString("channelId").equals(normCid, ignoreCase = true)
+      val sameTitle = normTitle.isNotBlank() && obj.optString("channelTitle").equals(normTitle, ignoreCase = true)
+      if (!sameCid && !sameTitle) nextArr.put(obj)
+    }
+    nextArr.put(
+      JSONObject()
+        .put("channelId", normCid)
+        .put("channelTitle", normTitle)
+        .put("roleLabel", inv.roleLabel.ifBlank { "Manager" })
+        .put("inviterLabel", inv.inviterLabel)
+        .put("acceptUrl", inv.acceptUrl)
+        .put("acceptedAtMs", System.currentTimeMillis())
+    )
+    Store.setAcceptedYoutubeInvitationsJson(context, nextArr.toString())
+  }
+
+  fun getRecordedAcceptedInvitations(context: Context): List<YoutubeInvitationDetails> {
+    val raw = Store.acceptedYoutubeInvitationsJson(context)
+    if (raw.isBlank() || raw == "[]") return emptyList()
+    return runCatching {
+      val arr = JSONArray(raw)
+      (0 until arr.length()).mapNotNull { i ->
+        val obj = arr.optJSONObject(i) ?: return@mapNotNull null
+        val cid = obj.optString("channelId")
+        val title = obj.optString("channelTitle")
+        if (cid.isBlank() && title.isBlank()) null
+        else YoutubeInvitationDetails(
+          detected = true,
+          channelTitle = title,
+          channelId = cid,
+          inviterLabel = obj.optString("inviterLabel"),
+          roleLabel = obj.optString("roleLabel", "Manager"),
+          acceptUrl = obj.optString("acceptUrl"),
+        )
+      }
+    }.getOrDefault(emptyList())
   }
 
   fun saveTokens(
@@ -239,6 +287,11 @@ object OAuthTokenStore {
     channelVerified: Boolean? = null,
   ) {
     val existingRefresh = prefs(context).getString(KEY_REFRESH, "").orEmpty()
+    val existingChannelId = prefs(context).getString(KEY_CHANNEL_ID, "").orEmpty()
+    val cleanEmail = accountEmail.trim()
+    if (cleanEmail.isNotBlank()) {
+      Store.setYoutubeManagerAccountEmail(context, cleanEmail)
+    }
     prefs(context).edit()
       .putString(KEY_ACCESS, accessToken)
       .putString(KEY_REFRESH, refreshToken.ifBlank { existingRefresh })
@@ -247,14 +300,14 @@ object OAuthTokenStore {
       .apply {
         if (channelId.isNotBlank()) putString(KEY_CHANNEL_ID, channelId)
         if (channelTitle.isNotBlank()) putString(KEY_CHANNEL_TITLE, channelTitle)
-        if (accountEmail.isNotBlank()) putString(KEY_ACCOUNT_EMAIL, accountEmail.trim())
+        if (cleanEmail.isNotBlank()) putString(KEY_ACCOUNT_EMAIL, cleanEmail)
         if (channelVerified != null) {
           putBoolean(KEY_CHANNEL_VERIFIED, channelVerified)
-        } else if (channelId.isNotBlank()) {
+        } else if (channelId.isNotBlank() || existingChannelId.isNotBlank()) {
           putBoolean(KEY_CHANNEL_VERIFIED, true)
         }
       }
-      .apply()
+      .commit()
   }
 
   fun getRawAccessToken(context: Context): String =
@@ -299,9 +352,17 @@ object OAuthTokenStore {
     val chId = p.getString(KEY_CHANNEL_ID, "").orEmpty()
     val chTitle = p.getString(KEY_CHANNEL_TITLE, "").orEmpty()
     val accountEmail = p.getString(KEY_ACCOUNT_EMAIL, "").orEmpty()
+      .ifBlank { Store.youtubeManagerAccountEmail(context) }
     val verified = p.getBoolean(KEY_CHANNEL_VERIFIED, chId.isNotBlank())
     val clientId = Store.googleOAuthClientId(context).isNotBlank()
     val active = access.isNotBlank() && (System.currentTimeMillis() < exp || refresh.isNotBlank())
+    val persistent =
+      active ||
+        accountEmail.isNotBlank() ||
+        chId.isNotBlank() ||
+        refresh.isNotBlank() ||
+        getDiscoveredChannels(context).isNotEmpty() ||
+        getRecordedAcceptedInvitations(context).isNotEmpty()
     return OAuthConnectionStatus(
       connected = active,
       accessMode = if (active) ChannelAccessMode.OWNER_OAUTH_AUTHORIZED else ChannelAccessMode.PUBLIC_URL_ANALYSIS,
@@ -313,6 +374,7 @@ object OAuthTokenStore {
       clientIdConfigured = clientId,
       accountEmail = accountEmail,
       channelVerified = verified && chId.isNotBlank(),
+      hasPersistentConnection = persistent,
     )
   }
 
@@ -370,7 +432,9 @@ object OAuthTokenStore {
   }
 
   fun clear(context: Context) {
-    prefs(context).edit().clear().apply()
+    prefs(context).edit().clear().commit()
+    Store.setYoutubeManagerAccountEmail(context, "")
+    Store.setAcceptedYoutubeInvitationsJson(context, "[]")
     LxrYoutubeChannelEngine.clearOwnerRuntimeCaches()
   }
 }
@@ -926,7 +990,7 @@ object LxrYoutubeChannelEngine {
 
       // 2. Studio Channel Permissions Recovery:
       // YouTube Data API `channels?mine=true` returns empty for Studio Permissions Managers.
-      // Recover invited channel IDs / titles from real Gmail invitation messages & user hint,
+      // Recover invited channel IDs / titles from real Gmail invitation messages, saved accepted invitations, & user hint,
       // then probe YouTube Analytics API (`ids=channel==UC...`) to confirm real delegated access!
       val inviteMessages = runCatching {
         LxrGmailInboxEngine.searchYoutubeInvitationMessages(context, maxResults = 15)
@@ -935,10 +999,18 @@ object LxrYoutubeChannelEngine {
       val candidateDescriptors = mutableListOf<Pair<String, String>>() // channelIdOrQuery to roleLabel
       inviteMessages.forEach { msg ->
         val inv = msg.invitation
+        OAuthTokenStore.recordAcceptedInvitation(context, inv)
         if (inv.channelId.startsWith("UC")) {
           candidateDescriptors.add(inv.channelId to "${inv.roleLabel} (YouTube Studio)")
         } else if (inv.channelTitle.isNotBlank() && !inv.channelTitle.equals("YouTube Studio Channel", true)) {
           candidateDescriptors.add(inv.channelTitle to "${inv.roleLabel} (YouTube Studio)")
+        }
+      }
+      OAuthTokenStore.getRecordedAcceptedInvitations(context).forEach { savedInv ->
+        if (savedInv.channelId.startsWith("UC")) {
+          candidateDescriptors.add(savedInv.channelId to "${savedInv.roleLabel} (Saved Invite)")
+        } else if (savedInv.channelTitle.isNotBlank() && !savedInv.channelTitle.equals("YouTube Studio Channel", true)) {
+          candidateDescriptors.add(savedInv.channelTitle to "${savedInv.roleLabel} (Saved Invite)")
         }
       }
       val cleanHint = channelHintInput.trim()
@@ -968,7 +1040,7 @@ object LxrYoutubeChannelEngine {
         if (current.isBlank() || list.none { it.channelId == current }) {
           OAuthTokenStore.selectActiveChannel(context, list.first().channelId)
         }
-      } else {
+      } else if (mineCode in 200..299 && OAuthTokenStore.getRecordedAcceptedInvitations(context).isEmpty()) {
         OAuthTokenStore.setChannelVerified(context, false)
       }
       list
