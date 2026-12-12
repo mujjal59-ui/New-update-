@@ -89,7 +89,10 @@ class RiyaAccessibilityService : AccessibilityService() {
         "who can comment",
         "scheduling options",
         "share to story",
+        "story privacy",
         "share to groups",
+        "relevant groups",
+        "automatically share",
         "add product",
         "monetization",
         "add ai label",
@@ -101,6 +104,157 @@ class RiyaAccessibilityService : AccessibilityService() {
       val low = label.trim().lowercase()
       if (low.isEmpty()) return false
       return FACEBOOK_POST_SETTINGS_BLACKLIST.any { low.contains(it) }
+    }
+
+    data class ClickTextCandidate(
+      val label: String,
+      val rowContextText: String = "",
+      val bounds: Rect = Rect(),
+      val isExactMatch: Boolean = false,
+    )
+
+    @JvmStatic
+    fun selectBestClickCandidateIndex(
+      candidates: List<ClickTextCandidate>,
+      query: String,
+      packageName: String,
+      hasPostSettingsHeader: Boolean,
+      screenW: Int,
+      screenH: Int,
+    ): Int {
+      if (candidates.isEmpty()) return -1
+      val qTrim = query.trim()
+      val qLow = qTrim.lowercase()
+      val isFacebook = packageName.contains("facebook", ignoreCase = true)
+      val isPublishQuery =
+        qLow in setOf("share", "post", "publish", "শেয়ার", "শেয়ার", "পোস্ট")
+
+      var bestIndex = -1
+      var bestScore = Int.MIN_VALUE
+
+      candidates.forEachIndexed { idx, candidate ->
+        val labelLow = candidate.label.trim().lowercase()
+        val ctxLow = candidate.rowContextText.trim().lowercase()
+
+        if (isFacebook && (hasPostSettingsHeader || isPublishQuery)) {
+          if (isBlacklistedFacebookPostSettingsRow(labelLow) || isBlacklistedFacebookPostSettingsRow(ctxLow)) {
+            return@forEachIndexed
+          }
+          if (hasPostSettingsHeader && isPublishQuery) {
+            if (!isStrictTopRightPublishBounds(candidate.bounds, screenW, screenH)) {
+              return@forEachIndexed
+            }
+          }
+        }
+
+        val exact = candidate.isExactMatch || (qLow.isNotEmpty() && labelLow == qLow)
+        val contains = qLow.isNotEmpty() && (labelLow.contains(qLow) || ctxLow.contains(qLow))
+        if (!exact && !contains) return@forEachIndexed
+
+        val matchScore =
+          when {
+            exact -> 100
+            labelLow.startsWith(qLow) -> 70
+            else -> 40
+          }
+        val zoneBonus =
+          if (isFacebook && hasPostSettingsHeader && isPublishQuery) {
+            candidate.bounds.centerX() - candidate.bounds.top
+          } else {
+            if (candidate.bounds.top >= (screenH * 0.12f).toInt()) 50 else 0
+          }
+        val totalScore = matchScore * 10000 + zoneBonus
+        if (totalScore > bestScore) {
+          bestScore = totalScore
+          bestIndex = idx
+        }
+      }
+      return bestIndex
+    }
+
+    data class YoutubeVideoCandidate(
+      val index: Int,
+      val description: String,
+      val bounds: Rect = Rect(),
+    )
+
+    @JvmStatic
+    fun selectBestYoutubeVideoIndex(
+      candidates: List<YoutubeVideoCandidate>,
+      query: String,
+      excludeTitle: String = "",
+      screenH: Int = 2400,
+    ): Int {
+      if (candidates.isEmpty()) return -1
+      val dur = Regex("\\d+\\s*(minutes?|seconds?|hours?|মিনিট|সেকেন্ড|ঘণ্টা)", RegexOption.IGNORE_CASE)
+      val tokenSplitter = Regex("[^\\p{L}\\p{Nd}]+")
+
+      fun tokenize(text: String): List<String> =
+        text.trim().lowercase().split(tokenSplitter).filter { it.length >= 3 }
+
+      val queryLow = query.trim().lowercase()
+      val queryTokens = tokenize(query)
+      val excludeLow = excludeTitle.trim().lowercase()
+      val excludeTokens = tokenize(excludeTitle)
+
+      var bestCandidateIndex = -1
+      var bestScore = Int.MIN_VALUE
+
+      for (candidate in candidates) {
+        val descLow = candidate.description.trim().lowercase()
+        if (descLow.isEmpty()) continue
+
+        // Skip ads / sponsored entries
+        if (
+          descLow.contains("sponsored") ||
+          descLow.contains("বিজ্ঞাপন") ||
+          descLow.contains("promoted") ||
+          descLow.startsWith("ad ") ||
+          descLow.contains(" ad ·") ||
+          descLow.contains("· ad")
+        ) {
+          continue
+        }
+
+        // Skip bottom miniplayer
+        val isNearBottom = screenH > 0 && candidate.bounds.top >= (screenH * 0.80f).toInt()
+        if (descLow.contains("miniplayer") || descLow.contains("mini player") || isNearBottom) {
+          continue
+        }
+
+        // Must look like a playable YouTube video result
+        val looksPlayable =
+          descLow.contains("play video") ||
+          descLow.contains("ভিডিও চালান") ||
+          dur.containsMatchIn(descLow)
+        if (!looksPlayable) continue
+
+        // Skip previous song matching excludeTitle
+        if (excludeLow.isNotEmpty()) {
+          if (descLow.contains(excludeLow)) continue
+          if (excludeTokens.isNotEmpty()) {
+            val matchedExclude = excludeTokens.count { descLow.contains(it) }
+            val threshold = if (excludeTokens.size >= 2) 2 else 1
+            if (matchedExclude >= threshold) continue
+          }
+        }
+
+        var score = 0
+        if (queryLow.isNotEmpty() && descLow.contains(queryLow)) {
+          score += 5000
+        }
+        if (queryTokens.isNotEmpty()) {
+          score += queryTokens.count { descLow.contains(it) } * 1000
+        }
+        // Tie-breaker: prefer results higher up on screen
+        score -= (candidate.bounds.top / 10).coerceAtLeast(0)
+
+        if (score > bestScore) {
+          bestScore = score
+          bestCandidateIndex = candidate.index
+        }
+      }
+      return bestCandidateIndex
     }
 
     /**
@@ -1004,10 +1158,29 @@ class RiyaAccessibilityService : AccessibilityService() {
     readEntireScreenTree()
     val root = rootInActiveWindow ?: return "স্ক্রিন পাওয়া যায়নি"
     val query = t.trim().lowercase()
+    val screenW = resources.displayMetrics.widthPixels.coerceAtLeast(1080)
     val screenH = resources.displayMetrics.heightPixels.coerceAtLeast(1800)
+    val pkgName = root.packageName?.toString().orEmpty()
+    val hasPostSettingsHeader =
+      currentScreenSummary.contains("post settings", ignoreCase = true) ||
+        currentScreenSummary.contains("পোস্ট সেটিংস", ignoreCase = true)
 
     // ১. সরাসরি স্ক্রিনে ম্যাচিং টেক্সট বা বাটন ক্লিক (সার্চ বক্স ও EditText বাদ দিয়ে রেজাল্ট সারিকে অগ্রাধিকার)
-    val matches = mutableListOf<Pair<AccessibilityNodeInfo, Int>>()
+    val matchedNodes = mutableListOf<AccessibilityNodeInfo>()
+    val clickCandidates = mutableListOf<ClickTextCandidate>()
+    fun collectRowContext(node: AccessibilityNodeInfo): String {
+      val parent = node.parent ?: return ""
+      val parts = mutableListOf<String>()
+      parent.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+      parent.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+      for (i in 0 until parent.childCount.coerceAtMost(8)) {
+        val ch = parent.getChild(i) ?: continue
+        ch.text?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+        ch.contentDescription?.toString()?.trim()?.takeIf { it.isNotEmpty() }?.let { parts.add(it) }
+      }
+      return parts.joinToString(" ").take(240)
+    }
+
     fun findMatch(n: AccessibilityNodeInfo?) {
       if (n == null) return
       val txt = n.text?.toString()?.lowercase()?.trim() ?: ""
@@ -1024,17 +1197,45 @@ class RiyaAccessibilityService : AccessibilityService() {
       if (hit && !n.isEditable) {
         val r = Rect()
         n.getBoundsInScreen(r)
-        val isBelowTopSearch = r.top >= (screenH * 0.12f).toInt()
-        val exactBonus = if (txt == query || desc == query) 20 else 0
-        val zoneBonus = if (isBelowTopSearch) 50 else 0
-        matches.add(n to (zoneBonus + exactBonus))
+        val rawLabel = n.text?.toString()?.trim()?.ifEmpty { null } ?: n.contentDescription?.toString()?.trim().orEmpty()
+        matchedNodes.add(n)
+        clickCandidates.add(
+          ClickTextCandidate(
+            label = rawLabel,
+            rowContextText = collectRowContext(n),
+            bounds = r,
+            isExactMatch = txt == query || desc == query,
+          )
+        )
       }
       for (i in 0 until n.childCount) findMatch(n.getChild(i))
     }
     findMatch(root)
 
-    val orderedMatches = matches.sortedByDescending { it.second }
-    for ((node, _) in orderedMatches) {
+    val orderedNodes =
+      if (pkgName.contains("facebook", ignoreCase = true) && hasPostSettingsHeader) {
+        val pickedIdx =
+          selectBestClickCandidateIndex(
+            candidates = clickCandidates,
+            query = t,
+            packageName = pkgName,
+            hasPostSettingsHeader = true,
+            screenW = screenW,
+            screenH = screenH,
+          )
+        if (pickedIdx in matchedNodes.indices) listOf(matchedNodes[pickedIdx]) else emptyList()
+      } else {
+        matchedNodes.indices
+          .sortedByDescending { idx ->
+            val c = clickCandidates[idx]
+            val exactBonus = if (c.isExactMatch) 20 else 0
+            val zoneBonus = if (c.bounds.top >= (screenH * 0.12f).toInt()) 50 else 0
+            zoneBonus + exactBonus
+          }
+          .map { matchedNodes[it] }
+      }
+
+    for (node in orderedNodes) {
       val r = Rect()
       node.getBoundsInScreen(r)
       val ok = clickNode(node) || (r.width() > 0 && r.height() > 0 && tapAt(r.exactCenterX(), r.exactCenterY()))
@@ -1724,25 +1925,38 @@ class RiyaAccessibilityService : AccessibilityService() {
     return if (s.performAction(a)) "স্ক্রল সম্পন্ন" else "স্ক্রল ব্যর্থ"
   }
 
-  fun clickFirstVideo(): Boolean {
+  fun clickFirstVideo(query: String = "", excludeTitle: String = ""): Boolean {
     val root = rootInActiveWindow ?: return false
     if (root.packageName?.toString() != "com.google.android.youtube") return false
-    val dur = Regex("\\d+\\s*(minutes?|seconds?|hours?|মিনিট|সেকেন্ড|ঘণ্টা)")
-    fun find(n: AccessibilityNodeInfo?): AccessibilityNodeInfo? {
-      if (n == null) return null
-      val d = n.contentDescription?.toString()?.lowercase()
-      if (
-        n.isClickable &&
-          d != null &&
-          !d.contains("sponsored") &&
-          !d.contains("বিজ্ঞাপন") &&
-          (d.contains("play video") || d.contains("ভিডিও চালান") || dur.containsMatchIn(d))
-      )
-        return n
-      for (i in 0 until n.childCount) find(n.getChild(i))?.let { return it }
-      return null
+    val screenH = resources.displayMetrics.heightPixels.coerceAtLeast(1800)
+    val nodes = mutableListOf<AccessibilityNodeInfo>()
+    val candidates = mutableListOf<YoutubeVideoCandidate>()
+    fun collect(n: AccessibilityNodeInfo?) {
+      if (n == null) return
+      val d = n.contentDescription?.toString()?.trim().orEmpty()
+      if (n.isClickable && d.isNotEmpty()) {
+        val r = Rect()
+        n.getBoundsInScreen(r)
+        val idx = nodes.size
+        nodes.add(n)
+        candidates.add(YoutubeVideoCandidate(index = idx, description = d, bounds = r))
+      }
+      for (i in 0 until n.childCount) collect(n.getChild(i))
     }
-    return find(root)?.performAction(AccessibilityNodeInfo.ACTION_CLICK) == true
+    collect(root)
+    val bestIdx =
+      selectBestYoutubeVideoIndex(
+        candidates = candidates,
+        query = query,
+        excludeTitle = excludeTitle,
+        screenH = screenH,
+      )
+    if (bestIdx !in nodes.indices) return false
+    val target = nodes[bestIdx]
+    val r = Rect()
+    target.getBoundsInScreen(r)
+    return target.performAction(AccessibilityNodeInfo.ACTION_CLICK) ||
+      (r.width() > 0 && r.height() > 0 && tapAt(r.exactCenterX(), r.exactCenterY()))
   }
 
   fun screenshotJpeg(maxDim: Int = 720, quality: Int = 55, cb: (ByteArray?) -> Unit) {

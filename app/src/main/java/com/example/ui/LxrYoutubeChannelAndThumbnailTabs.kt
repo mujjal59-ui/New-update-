@@ -61,6 +61,7 @@ import androidx.compose.material.icons.filled.Pending
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
@@ -397,10 +398,12 @@ fun ThumbnailsStudioTabContent(
 }
 
 @Composable
-private fun ThumbnailConceptCard(
+fun ThumbnailConceptCard(
   concept: ThumbnailConceptResult,
   onRegenerate: () -> Unit,
 ) {
+  val ctx = LocalContext.current
+  val clipboard = LocalClipboardManager.current
   val previewBitmap by produceState<ImageBitmap?>(initialValue = null, concept.filePath) {
     value = withContext(Dispatchers.IO) {
       decodeSampledThumbnail(concept.filePath, maxDim = 640)?.asImageBitmap()
@@ -440,9 +443,61 @@ private fun ThumbnailConceptCard(
     }
     Text("ইঞ্জিন: ${concept.engineUsedLabel} • ফরম্যাট: ${concept.format.name}", color = Color(0xFFCBD5E1), fontSize = 10.5.sp)
     Text("সেভ ফাইল: ${concept.filePath}", color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    if (concept.visualPrompt.isNotBlank()) {
+      Text(
+        "ভিজ্যুয়াল প্রম্পট: ${concept.visualPrompt}",
+        color = Color(0xFFE2E8F0),
+        fontSize = 10.5.sp,
+        maxLines = 3,
+        overflow = TextOverflow.Ellipsis,
+      )
+    }
+    Row(
+      modifier = Modifier.fillMaxWidth(),
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+      OutlinedButton(
+        onClick = {
+          clipboard.setText(AnnotatedString(concept.visualPrompt.ifBlank { concept.headlineBn }))
+          runCatching {
+            Toast.makeText(ctx, "থাম্বনেইল প্রম্পট কপি হয়েছে ✓", Toast.LENGTH_SHORT).show()
+          }
+        },
+        modifier = Modifier
+          .weight(1f)
+          .heightIn(min = 48.dp)
+          .testTag("thumb_copy_prompt_${concept.conceptTag}"),
+      ) {
+        Icon(Icons.Filled.ContentCopy, contentDescription = "Copy prompt", tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("কপি প্রম্পট", color = CYBER_CYAN, fontSize = 11.5.sp, maxLines = 1)
+      }
+      OutlinedButton(
+        onClick = {
+          val promptText = concept.visualPrompt.ifBlank { concept.headlineBn }
+          runCatching {
+            val sendIntent = Intent(Intent.ACTION_SEND).apply {
+              type = "text/plain"
+              putExtra(Intent.EXTRA_SUBJECT, "Thumbnail Prompt ${concept.conceptTag}")
+              putExtra(Intent.EXTRA_TEXT, promptText)
+              addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            ctx.startActivity(Intent.createChooser(sendIntent, "প্রম্পট শেয়ার করুন").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+          }
+        },
+        modifier = Modifier
+          .weight(1f)
+          .heightIn(min = 48.dp)
+          .testTag("thumb_share_prompt_${concept.conceptTag}"),
+      ) {
+        Icon(Icons.Filled.Share, contentDescription = "Share prompt", tint = CYBER_GREEN, modifier = Modifier.size(16.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("শেয়ার প্রম্পট", color = CYBER_GREEN, fontSize = 11.5.sp, maxLines = 1)
+      }
+    }
     OutlinedButton(
       onClick = onRegenerate,
-      modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
+      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
       Icon(Icons.Filled.Refresh, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
       Spacer(Modifier.width(6.dp))

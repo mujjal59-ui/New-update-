@@ -3123,65 +3123,17 @@ fun AboutPage(
   val ctx = LocalContext.current
   BackHandler(onBack = back)
 
-  Column(
+  Box(
     modifier =
       Modifier
         .fillMaxSize()
         .testTag("about_page_root")
-        .background(Color(0xFF020236))
-        .statusBarsPadding(),
+        .background(Color(0xFF020236)),
   ) {
-    Row(
-      modifier =
-        Modifier
-          .fillMaxWidth()
-          .background(Color(0xFF030B1D))
-          .padding(horizontal = 12.dp, vertical = 8.dp),
-      verticalAlignment = Alignment.CenterVertically,
-      horizontalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-      IconButton(
-        onClick = back,
-        modifier =
-          Modifier
-            .size(48.dp)
-            .testTag("about_back_button")
-            .clip(CircleShape)
-            .background(Color(0xFF091734))
-            .border(1.dp, Color(0x8000E5FF), CircleShape),
-      ) {
-        Icon(
-          imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-          contentDescription = "Back",
-          tint = Color.White,
-          modifier = Modifier.size(22.dp),
-        )
-      }
-      Text(
-        text = "About L.X.R",
-        color = Color.White,
-        fontSize = 18.sp,
-        fontWeight = FontWeight.Bold,
-        modifier = Modifier.weight(1f),
-      )
-      Text(
-        text = "v$versionName",
-        color = Color(0xFFF3EB12),
-        fontSize = 13.sp,
-        fontWeight = FontWeight.Bold,
-        modifier =
-          Modifier
-            .clip(RoundedCornerShape(8.dp))
-            .background(Color(0xFF091734))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
-      )
-    }
-
     Column(
       modifier =
         Modifier
-          .weight(1f)
-          .fillMaxWidth()
+          .fillMaxSize()
           .verticalScroll(rememberScrollState()),
     ) {
       BoxWithConstraints(
@@ -3400,5 +3352,26 @@ fun AboutPage(
           }
         }
       }
+
+    IconButton(
+      onClick = back,
+      modifier =
+        Modifier
+          .align(Alignment.TopStart)
+          .statusBarsPadding()
+          .padding(12.dp)
+          .size(48.dp)
+          .testTag("about_back_button")
+          .clip(CircleShape)
+          .background(Color(0xCC091734))
+          .border(1.dp, Color(0x8000E5FF), CircleShape),
+    ) {
+      Icon(
+        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+        contentDescription = "Back",
+        tint = Color.White,
+        modifier = Modifier.size(22.dp),
+      )
+    }
   }
 }

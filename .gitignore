@@ -20,6 +20,8 @@
 local.properties
 .env
 *.apk
+!/Apk/
+!/Apk/*.apk
 debug.keystore
 debug.keystore.base64
 app/debug.keystore

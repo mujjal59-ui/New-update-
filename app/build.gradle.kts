@@ -145,3 +145,17 @@ dependencies {
   "ksp"(libs.androidx.room.compiler)
   // "ksp"(libs.moshi.kotlin.codegen)
 }
+
+val exportApkVersionName = android.defaultConfig.versionName ?: "latest"
+val exportDebugApkToRootFolder =
+  tasks.register<Copy>("exportDebugApkToRootFolder") {
+    from(layout.buildDirectory.dir("outputs/apk/debug")) {
+      include("app-debug.apk")
+      rename("app-debug\\.apk", "LXR-AI-v${exportApkVersionName}.apk")
+    }
+    into(rootProject.layout.projectDirectory.dir("Apk"))
+  }
+
+tasks.matching { it.name == "assembleDebug" }.configureEach {
+  finalizedBy(exportDebugApkToRootFolder)
+}
