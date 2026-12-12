@@ -761,13 +761,32 @@ object LxrSocialAndBrowserAgent {
     return steps
   }
 
+  val IG_CREATE_MENU_OPTIONS =
+    listOf("Reel", "Edits", "Post", "Story", "Instants", "Highlights", "Live", "Ad")
+
+  /**
+   * Instagram 3rd-click safety gate: after Click 1 (Profile) and Click 2 (top-left '+' / Create),
+   * LxR MUST ask Boss for confirmation before executing the 3rd click on the Create bottom-sheet item.
+   */
+  @JvmStatic
+  fun evaluateInstagramThirdClickGate(
+    createSheetOptionsVisible: Boolean,
+    targetOption: String,
+    thirdClickConfirmed: Boolean,
+  ): Pair<Boolean, String> {
+    if (thirdClickConfirmed || !createSheetOptionsVisible) return true to ""
+    val prompt =
+      "বস, Instagram-এর Create মেনু (${IG_CREATE_MENU_OPTIONS.joinToString(", ")}) খোলা আছে — তৃতীয় ক্লিক করার আগে কনফার্মেশন চাইছি: '$targetOption' বেছে নিয়ে পরবর্তী ধাপে যাবো? হ্যাঁ বললেই তৃতীয় ক্লিক করছি।"
+    return false to prompt
+  }
+
   fun buildInstagramPostPlan(
     action: String,
     caption: String,
   ): List<SocialPostPlanStep> = listOf(
     SocialPostPlanStep(1, "open_profile_tab", RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT, "নিচের ডান কোণায় Profile ট্যাবে ট্যাপ"),
     SocialPostPlanStep(2, "tap_top_left_plus", RiyaAccessibilityService.ScreenControlRegion.TOP_LEFT, "প্রোফাইলের ওপরের বাম কোণায় '+' / Create আইকনে ট্যাপ"),
-    SocialPostPlanStep(3, if (action.contains("reel")) "select_reel" else "select_post", RiyaAccessibilityService.ScreenControlRegion.BOTTOM_BAR, "Create শিট থেকে ${if (action.contains("reel")) "Reel" else "Post"} নির্বাচন"),
+    SocialPostPlanStep(3, if (action.contains("reel")) "select_reel" else "select_post", RiyaAccessibilityService.ScreenControlRegion.BOTTOM_BAR, "Create শিট থেকে ${if (action.contains("reel")) "Reel" else "Post"} নির্বাচন (৩য় ক্লিকের আগে কনফার্মেশন)"),
     SocialPostPlanStep(4, "media_select_next", RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT, "গ্যালারি স্ক্রিনে Next ট্যাপ"),
     SocialPostPlanStep(5, "editor_next", RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT, "এডিটর স্ক্রিনে Next ট্যাপ"),
     SocialPostPlanStep(6, "caption_and_share", RiyaAccessibilityService.ScreenControlRegion.BOTTOM_BAR, "ক্যাপশন (${caption.take(20)}) লিখে Share ট্যাপ"),
@@ -938,6 +957,7 @@ object LxrSocialAndBrowserAgent {
     confirmed: Boolean = false,
     useSharedMedia: Boolean = false,
     mediaSelector: String = "",
+    thirdClickConfirmed: Boolean = false,
   ): String {
     if (useSharedMedia) {
       return LxrUniversalShareManager.dispatchSharedMediaToApp(
@@ -984,21 +1004,41 @@ object LxrSocialAndBrowserAgent {
         "Instagram Share খোলা হয়েছে: $r\n[স্ক্রিন]: ${acc.readScreen().take(1400)}"
       }
       "post_photo", "photo", "post_reel", "reel" -> {
-        if (!confirmed) {
-          return "বস, Instagram-এ $act পোস্ট করার আগে নিশ্চিত হচ্ছি${if (text.isNotBlank()) " (ক্যাপশন: \"$text\")" else ""}। হ্যাঁ বললে Profile (+) > Create > Next > Share ধাপে এগোবো।"
+        if (!confirmed && !thirdClickConfirmed) {
+          return "বস, Instagram-এ $act পোস্ট করার আগে নিশ্চিত হচ্ছি${if (text.isNotBlank()) " (ক্যাপশন: \"$text\")" else ""}। হ্যাঁ বললে Profile (+) > Create মেনু খুলে তৃতীয় ক্লিকের আগে আবার কনফার্মেশন চাইবো।"
         }
-        // Step 1: Go to Profile tab then tap top-left '+' / Create icon
-        acc.tapRegionButton(listOf("Profile"), RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT)
-        waitForScreenMarkers(acc, listOf("Create", "Edit profile", "+"))
-        acc.tapRegionButton(listOf("Create", "+"), RiyaAccessibilityService.ScreenControlRegion.TOP_LEFT)
-        waitForScreenMarkers(acc, listOf("Reel", "Post", "Story"))
-
-        // Step 2: Select Reel vs Post in Create bottom sheet
         val targetMenuItem = if (act.contains("reel")) "Reel" else "Post"
+        val preScreen = acc.readScreen()
+        val sheetAlreadyVisible =
+          preScreen.contains("Create", ignoreCase = true) &&
+            (preScreen.contains("Reel", ignoreCase = true) || preScreen.contains("Post", ignoreCase = true))
+
+        if (!sheetAlreadyVisible) {
+          // Click 1: Profile tab; Click 2: top-left '+' / Create icon
+          acc.tapRegionButton(listOf("Profile"), RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT)
+          waitForScreenMarkers(acc, listOf("Create", "Edit profile", "+"))
+          acc.tapRegionButton(listOf("Create", "+"), RiyaAccessibilityService.ScreenControlRegion.TOP_LEFT)
+        }
+        val sheetScreen =
+          waitForScreenMarkers(acc, IG_CREATE_MENU_OPTIONS + "Create")
+        val sheetOptionsVisible =
+          IG_CREATE_MENU_OPTIONS.count { opt -> sheetScreen.contains(opt, ignoreCase = true) } >= 2 ||
+            sheetScreen.contains("Create", ignoreCase = true)
+        val (allowedThirdClick, promptBeforeThirdClick) =
+          evaluateInstagramThirdClickGate(
+            createSheetOptionsVisible = sheetOptionsVisible,
+            targetOption = targetMenuItem,
+            thirdClickConfirmed = thirdClickConfirmed,
+          )
+        if (!allowedThirdClick) {
+          return "$promptBeforeThirdClick\n[Create মেনু স্ক্রিন]:\n${sheetScreen.take(1200)}"
+        }
+
+        // Click 3 (confirmed by Boss): Select Reel vs Post in Create bottom sheet
         acc.clickText(targetMenuItem)
         waitForScreenMarkers(acc, listOf("Next", "New post", "New reel"))
 
-        // Step 3: Tap top-right Next on gallery selector, then bottom-right Next on editor
+        // Step 4: Tap top-right Next on gallery selector, then bottom-right Next on editor
         val nextRes = acc.tapRegionButton(listOf("Next"), RiyaAccessibilityService.ScreenControlRegion.TOP_RIGHT)
         waitForScreenMarkers(acc, listOf("Next", "Audio", "Edit", "Filter"))
         acc.tapRegionButton(listOf("Next"), RiyaAccessibilityService.ScreenControlRegion.BOTTOM_RIGHT)

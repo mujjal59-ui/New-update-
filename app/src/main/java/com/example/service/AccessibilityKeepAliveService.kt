@@ -41,19 +41,8 @@ class AccessibilityKeepAliveService : Service() {
 
     fun shouldGuardBeActive(context: Context): Boolean {
       val appCtx = context.applicationContext
-      val accAlive =
-        RiyaAccessibilityService.instance != null || Keep.isEnabledInSettingsOrAm(appCtx)
-      val notifAllowed =
-        try {
-          NotificationManagerCompat.getEnabledListenerPackages(appCtx).contains(appCtx.packageName)
-        } catch (_: Throwable) {
-          false
-        }
-      val ryaAlwaysOn =
-        !Store.userStoppedService(appCtx) &&
-          Store.apiKey(appCtx).isNotBlank() &&
-          RiyaState.running.value
-      return accAlive || notifAllowed || ryaAlwaysOn
+      if (Store.appClosedByUser(appCtx) || Store.userStoppedService(appCtx)) return false
+      return RiyaAccessibilityService.instance != null || Keep.isEnabledInSettingsOrAm(appCtx)
     }
 
     fun sync(context: Context) {
@@ -120,6 +109,10 @@ class AccessibilityKeepAliveService : Service() {
       while (true) {
         delay(8_000L)
         loopCount++
+        if (!shouldGuardBeActive(applicationContext)) {
+          stopSelf()
+          break
+        }
         try {
           Keep.ensureAccessibility(applicationContext)
           val notifAllowed =
@@ -132,7 +125,7 @@ class AccessibilityKeepAliveService : Service() {
           }
           if (
             loopCount % 2 == 0 &&
-              !Store.userStoppedService(applicationContext) &&
+              shouldGuardBeActive(applicationContext) &&
               Store.apiKey(applicationContext).isNotBlank() &&
               !RiyaState.running.value &&
               ContextCompat.checkSelfPermission(
@@ -154,7 +147,7 @@ class AccessibilityKeepAliveService : Service() {
   }
 
   override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-    if (intent?.action == "STOP") {
+    if (intent?.action == "STOP" || !shouldGuardBeActive(applicationContext)) {
       stopSelf()
       return START_NOT_STICKY
     }
@@ -163,11 +156,8 @@ class AccessibilityKeepAliveService : Service() {
   }
 
   override fun onTaskRemoved(rootIntent: Intent?) {
-    // Crucial for Infinix Hot 60 Pro+ (Android 16 XOS): immediately schedule guard keep-alive so exiting/swiping UI never unbinds Accessibility
-    if (shouldGuardBeActive(applicationContext)) {
-      scheduleRestart(applicationContext, delayMs = 600L)
-      sync(applicationContext)
-    }
+    Store.setAppClosedByUser(applicationContext, true)
+    stopSelf()
     super.onTaskRemoved(rootIntent)
   }
 

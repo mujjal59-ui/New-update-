@@ -180,7 +180,7 @@ object ThumbnailGeneratorEngine {
             succeeded = false,
             concepts = emptyList(),
             usedEngineLabel = engineChoice.labelBn,
-            errorMessageBn = "Firebase App Check / AI Logic কনফিগার নেই (google-services.json অনুপস্থিত — এটি YouTube OAuth সমস্যা নয়)। 'লোকাল স্টুডিওতে বানান' ব্যবহার করো।",
+            errorMessageBn = "Firebase App Check / AI Logic কনফিগার নেই (google-services.json অনুপস্থিত — এটি YouTube চ্যানেল সংযোগ সমস্যা নয়)। 'লোকাল স্টুডিওতে বানান' ব্যবহার করো।",
           )
         }
         val appCheckDiag = verifyAppCheckTokenOnce(context)
@@ -191,7 +191,7 @@ object ThumbnailGeneratorEngine {
             concepts = emptyList(),
             usedEngineLabel = engineChoice.labelBn,
             errorMessageBn = appCheckDiag.userMessageBn.ifBlank {
-              "Firebase App Check টোকেন যাচাই হয়নি (YouTube OAuth সমস্যা নয়)। লোকাল স্টুডিও কম্পোজার ব্যবহার করো।"
+              "Firebase App Check টোকেন যাচাই হয়নি (YouTube চ্যানেল সংযোগ সমস্যা নয়)। লোকাল স্টুডিও কম্পোজার ব্যবহার করো।"
             },
           )
         }
@@ -261,7 +261,7 @@ object ThumbnailGeneratorEngine {
         userBitmap?.recycle()
         val msg = t.message.orEmpty()
         val friendly = if (isAppCheckErrorMessage(msg)) {
-          "Firebase App Check ত্রুটি: $msg (YouTube OAuth সমস্যা নয়)। 'লোকাল স্টুডিওতে বানান' চাপুন।"
+          "Firebase App Check ত্রুটি: $msg (YouTube চ্যানেল সংযোগ সমস্যা নয়)। 'লোকাল স্টুডিওতে বানান' চাপুন।"
         } else {
           "Firebase AI থাম্বনেইল ব্যর্থ: ${msg.ifBlank { "অজানা ত্রুটি" }}"
         }

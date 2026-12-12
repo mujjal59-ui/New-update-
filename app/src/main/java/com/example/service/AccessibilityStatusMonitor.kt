@@ -31,6 +31,12 @@ object LxrBackgroundExecutionPolicy {
     appOrServiceRunning: Boolean,
   ): Boolean = accessibilityActive && appOrServiceRunning
 
+  fun canRunBackgroundAutomation(
+    accessibilityActive: Boolean,
+    appOrServiceRunning: Boolean,
+    appClosedByUser: Boolean,
+  ): Boolean = accessibilityActive && appOrServiceRunning && !appClosedByUser
+
   fun isAccessibilityLiveOrEnabled(context: Context): Boolean {
     val appCtx = context.applicationContext
     return RiyaAccessibilityService.instance != null ||
@@ -39,12 +45,17 @@ object LxrBackgroundExecutionPolicy {
 
   fun canRunBackgroundTasks(context: Context): Boolean {
     val appCtx = context.applicationContext
+    if (com.example.data.Store.appClosedByUser(appCtx)) return false
     val accessibilityActive = isAccessibilityLiveOrEnabled(appCtx)
     val appOrServiceRunning =
       RiyaService.isForegroundRunning ||
         com.example.data.RiyaState.running.value ||
         com.example.data.RiyaState.isUiForeground
-    return canRunBackgroundAutomation(accessibilityActive, appOrServiceRunning)
+    return canRunBackgroundAutomation(
+      accessibilityActive = accessibilityActive,
+      appOrServiceRunning = appOrServiceRunning,
+      appClosedByUser = com.example.data.Store.appClosedByUser(appCtx),
+    )
   }
 }
 
@@ -262,15 +273,23 @@ object AccessibilityStatusMonitor {
   }
 
   private fun onAccessibilityTurnedOff(context: Context, speakAlert: Boolean) {
+    val appCtx = context.applicationContext
+    if (com.example.data.Store.appClosedByUser(appCtx)) return
+    val uiOrLive = com.example.data.RiyaState.isUiForeground || RiyaService.isForegroundRunning
+    if (!uiOrLive) return
     val now = System.currentTimeMillis()
-    RiyaNotificationHelper.notifyAccessibilityDisabled(context)
+    RiyaNotificationHelper.notifyAccessibilityDisabled(appCtx)
     RiyaRuntimeBridge.postAutomationBanner(
       "সতর্কতা: বস, LXR--AI অ্যাক্সেসিবিলিটি বন্ধ হয়ে গেছে! দয়া করে চালু করুন।"
     )
-    if (speakAlert && !com.example.data.RiyaState.micMuted.value && now - lastAlertSpokenAtMs > 25_000L) {
+    if (speakAlert &&
+      com.example.data.RiyaState.isUiForeground &&
+      !com.example.data.RiyaState.micMuted.value &&
+      now - lastAlertSpokenAtMs > 25_000L
+    ) {
       lastAlertSpokenAtMs = now
       RiyaVoiceManager.speakUrgent(
-        context,
+        appCtx,
         "বস, LXR--AI-এর অ্যাক্সেসিবিলিটি সার্ভিস বন্ধ হয়ে গেছে। দয়া করে সেটিংস থেকে চালু করে দিন।",
       )
     }

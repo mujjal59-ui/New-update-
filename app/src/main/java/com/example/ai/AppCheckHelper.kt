@@ -144,7 +144,7 @@ fun inspectLocalAppCheckState(context: Context): AppCheckDiagnostic {
       hasPlayServicesOrGoogleConfig = false,
       technicalDetail = "FirebaseApp not initialized on device.",
       userMessageBn =
-        "Firebase App Check কনফিগারেশন (FirebaseApp) সক্রিয় নেই — এটি YouTube OAuth সমস্যা নয়, তাই লোকাল থাম্বনেইল স্টুডিও ব্যবহার করা যাবে।",
+        "Firebase App Check কনফিগারেশন (FirebaseApp) সক্রিয় নেই — এটি YouTube চ্যানেল সংযোগ সমস্যা নয়, তাই লোকাল থাম্বনেইল স্টুডিও ব্যবহার করা যাবে।",
     )
   }
 
@@ -164,13 +164,13 @@ fun inspectLocalAppCheckState(context: Context): AppCheckDiagnostic {
 private fun buildAppCheckFailureMessageBn(category: AppCheckFailureCategory): String =
   when (category) {
     AppCheckFailureCategory.MISSING_APP_CONFIG ->
-      "Firebase App Check কনফিগারেশন অনুপস্থিত (YouTube OAuth সমস্যা নয়)। লোকাল স্টুডিও কম্পোজারে থাম্বনেইল তৈরি করতে পারবে।"
+      "Firebase App Check কনফিগারেশন অনুপস্থিত (YouTube চ্যানেল সংযোগ সমস্যা নয়)। লোকাল স্টুডিও কম্পোজারে থাম্বনেইল তৈরি করতে পারবে।"
     AppCheckFailureCategory.PROVIDER_NOT_INSTALLED ->
-      "Firebase App Check প্রোভাইডার ইনস্টল হয়নি (YouTube OAuth সমস্যা নয়)। আবার চেষ্টা করো বা লোকাল স্টুডিও মোড ব্যবহার করো।"
+      "Firebase App Check প্রোভাইডার ইনস্টল হয়নি (YouTube চ্যানেল সংযোগ সমস্যা নয়)। আবার চেষ্টা করো বা লোকাল স্টুডিও মোড ব্যবহার করো।"
     AppCheckFailureCategory.NETWORK_OR_TIMEOUT ->
-      "Firebase App Check টোকেন যাচাই করতে নেটওয়ার্ক টাইমআউট হয়েছে (YouTube OAuth সমস্যা নয়)। লোকাল স্টুডিও কম্পোজার প্রস্তুত আছে।"
+      "Firebase App Check টোকেন যাচাই করতে নেটওয়ার্ক টাইমআউট হয়েছে (YouTube চ্যানেল সংযোগ সমস্যা নয়)। লোকাল স্টুডিও কম্পোজার প্রস্তুত আছে।"
     AppCheckFailureCategory.INVALID_OR_UNREGISTERED_TOKEN ->
-      "Firebase App Check টোকেন অবৈধ বা Firebase Console-এ নিবন্ধিত নয় (YouTube OAuth সমস্যা নয়)। লোকাল স্টুডিও কম্পোজারে সরাসরি থাম্বনেইল বানাতে পারো।"
+      "Firebase App Check টোকেন অবৈধ বা Firebase Console-এ নিবন্ধিত নয় (YouTube চ্যানেল সংযোগ সমস্যা নয়)। লোকাল স্টুডিও কম্পোজারে সরাসরি থাম্বনেইল বানাতে পারো।"
     AppCheckFailureCategory.NONE ->
       "Firebase App Check সক্রিয় আছে।"
   }

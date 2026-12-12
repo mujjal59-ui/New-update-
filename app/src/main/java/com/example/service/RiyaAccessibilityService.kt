@@ -80,9 +80,33 @@ class RiyaAccessibilityService : AccessibilityService() {
     }
 
     /**
+     * Explicit Facebook Post settings rows below the top-right SHARE button that MUST NEVER be
+     * mistakenly tapped during publish flows.
+     */
+    val FACEBOOK_POST_SETTINGS_BLACKLIST =
+      listOf(
+        "post audience",
+        "who can comment",
+        "scheduling options",
+        "share to story",
+        "share to groups",
+        "add product",
+        "monetization",
+        "add ai label",
+        "stars",
+      )
+
+    @JvmStatic
+    fun isBlacklistedFacebookPostSettingsRow(label: String): Boolean {
+      val low = label.trim().lowercase()
+      if (low.isEmpty()) return false
+      return FACEBOOK_POST_SETTINGS_BLACKLIST.any { low.contains(it) }
+    }
+
+    /**
      * Strict header top-right bounds for publish/next pills (e.g., Facebook "Post settings" -> blue "SHARE"
      * button at top-right y <= 18% of screen height and x >= 55% of screen width), excluding lower
-     * mid-canvas rows such as "Share to story" or "Share to groups".
+     * mid-canvas rows such as "Share to story" or "Share to groups" and all 9 Post settings rows.
      */
     fun isStrictTopRightPublishBounds(
       bounds: Rect,
@@ -104,7 +128,11 @@ class RiyaAccessibilityService : AccessibilityService() {
     ): AnalyzedUiControl? {
       val cleanLabels = labels.map { it.trim() }.filter { it.isNotBlank() }
       if (cleanLabels.isEmpty()) return null
-      val strictCandidates = controls.filter { isStrictTopRightPublishBounds(it.bounds, screenW, screenH) }
+      val strictCandidates =
+        controls.filter {
+          !isBlacklistedFacebookPostSettingsRow(it.label) &&
+            isStrictTopRightPublishBounds(it.bounds, screenW, screenH)
+        }
       if (strictCandidates.isEmpty()) return null
       return strictCandidates
         .mapNotNull { ctrl ->
@@ -305,8 +333,8 @@ class RiyaAccessibilityService : AccessibilityService() {
 
   override fun onTaskRemoved(rootIntent: Intent?) {
     try {
-      Keep.ensureAccessibility(this)
-      AccessibilityKeepAliveService.sync(this)
+      com.example.data.Store.setAppClosedByUser(applicationContext, true)
+      AccessibilityKeepAliveService.stop(applicationContext)
     } catch (_: Throwable) {}
     super.onTaskRemoved(rootIntent)
   }
@@ -691,6 +719,29 @@ class RiyaAccessibilityService : AccessibilityService() {
       hasDialogOrSheet = hasSheet,
       controls = controls,
     )
+  }
+
+  fun formatButtonAnalysisReport(): String {
+    readEntireScreenTree(includeAllWindows = true)
+    val root = pickBestReadableRoot() ?: return "স্ক্রিন বিশ্লেষণের জন্য সক্রিয় উইন্ডো পাওয়া যায়নি।"
+    val screenW = runCatching { resources.displayMetrics.widthPixels }.getOrDefault(1080).coerceAtLeast(360)
+    val screenH = runCatching { resources.displayMetrics.heightPixels }.getOrDefault(2400).coerceAtLeast(640)
+    val analysis = analyzeScreenControls(root, screenW, screenH, detectImeTopPx())
+    val grouped = analysis.controls.groupBy { it.region }
+    return buildString {
+      appendLine("অ্যাপ: ${analysis.packageName.ifBlank { "unknown" }} | কীবোর্ড: ${if (analysis.imeVisible) "খোলা" else "বন্ধ"} | শিট/ডায়ালগ: ${if (analysis.hasDialogOrSheet) "হ্যাঁ" else "না"}")
+      appendLine("মোট ইন্টারঅ্যাক্টিভ বাটন/বক্স: ${analysis.controls.size}টি")
+      ScreenControlRegion.entries.forEach { reg ->
+        val items = grouped[reg].orEmpty()
+        if (items.isNotEmpty()) {
+          val summary = items.take(8).joinToString(", ") { c ->
+            val kind = if (c.isEditable) "[বক্স]" else "[বাটন]"
+            "${c.label}$kind(${c.bounds.centerX()},${c.bounds.centerY()})"
+          }
+          appendLine("${reg.name}: $summary")
+        }
+      }
+    }.trim()
   }
 
   fun tapRegionButton(

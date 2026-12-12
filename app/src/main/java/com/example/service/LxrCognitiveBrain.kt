@@ -66,7 +66,7 @@ enum class LxrBlockerCategory(val labelBn: String, val suggestionBn: String) {
   NONE("কোনো বাধা নেই", ""),
   NETWORK("ইন্টারনেট/নেটওয়ার্ক সমস্যা", "Wi-Fi বা মোবাইল ডাটা সংযোগ যাচাই করে আবার চেষ্টা করবো।"),
   PERMISSION("অনুমতি/পারমিশন বন্ধ", "সংশ্লিষ্ট সিস্টেম অনুমতি চালু করলে কাজটি এগোবে।"),
-  API_AUTH_OR_QUOTA("API Key বা অনুমোদন সীমা", "API Key বা OAuth সংযোগ পরীক্ষা করা প্রয়োজন।"),
+  API_AUTH_OR_QUOTA("API Key বা অনুমোদন সীমা", "API Key বা Google চ্যানেল সংযোগ পরীক্ষা করা প্রয়োজন।"),
   MISSING_INPUT("প্রয়োজনীয় তথ্য অসম্পূর্ণ", "অসম্পূর্ণ তথ্যটি বললেই বাকি ধাপ চালাবো।"),
   RATE_LIMIT("সার্ভার রেট লিমিট", "কয়েক সেকেন্ড অপেক্ষা করে নিরাপদভাবে রিট্রাই করবো।"),
   OS_RESTRICTION("অ্যান্ড্রয়েড OS সীমাবদ্ধতা", "OS নিরাপত্তা সীমাবদ্ধতার কারণে বিকল্প বা ম্যানুয়াল ধাপ লাগবে।"),
@@ -362,6 +362,19 @@ object LxrCognitiveBrain {
   fun isMidSpeechResumeQuery(raw: String): Boolean {
     val low = raw.trim().lowercase(Locale.ROOT)
     return low.isNotEmpty() && MID_SPEECH_RESUME_HINTS.any { low.contains(it) }
+  }
+
+  /**
+   * Detects when LxR's spoken turn ended mid-sentence (without terminal punctuation or ending on a
+   * comma/conjunction/ellipsis) so mid-speech continuity recovery can resume smoothly on the next turn.
+   */
+  fun isIncompleteSpeechTail(raw: String): Boolean {
+    val clean = raw.trim()
+    if (clean.length < 4) return false
+    if (clean.endsWith("...") || clean.endsWith("…")) return true
+    val lastChar = clean.last()
+    if (lastChar in listOf(',', ';', ':', '-', '—')) return true
+    return lastChar !in listOf('।', '?', '!', '.', '✓')
   }
 
   fun buildInterruptedSpeechRecoveryHintBn(ctx: Context): String {

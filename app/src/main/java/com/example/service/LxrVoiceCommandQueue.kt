@@ -88,7 +88,7 @@ data class VoiceEnqueueResult(
 )
 
 /**
- * Thread-safe FIFO Voice Command & Response Queue for LXR--AI v2.61.0:
+ * Thread-safe FIFO Voice Command & Response Queue for LXR--AI v2.62.0:
  * - Assigns a unique Task ID per spoken or text command
  * - Deduplicates rapid identical duplicate commands
  * - Captures Reply Delay immutably per command (Instant=0ms, Fast=16ms, Normal=30ms)

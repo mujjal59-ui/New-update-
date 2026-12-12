@@ -94,8 +94,8 @@ class LxrV256UpdateTest {
 
   @Test
   fun version256_metadataAndAppCheckDiagnosticSeparation() {
-    assertEquals(79, BuildConfig.VERSION_CODE)
-    assertEquals("2.61.0", BuildConfig.VERSION_NAME)
+    assertEquals(80, BuildConfig.VERSION_CODE)
+    assertEquals("2.62.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertTrue(RiyaPersona.TEXT.contains("v2.60.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.60.0"))
@@ -121,13 +121,15 @@ class LxrV256UpdateTest {
     val localDiag = inspectLocalAppCheckState(ctx)
     if (!localDiag.hasPlayServicesOrGoogleConfig) {
       assertEquals(AppCheckFailureCategory.MISSING_APP_CONFIG, localDiag.failureCategory)
-      assertTrue(localDiag.userMessageBn.contains("YouTube OAuth সমস্যা নয়"))
+      assertTrue(localDiag.userMessageBn.contains("YouTube চ্যানেল সংযোগ সমস্যা নয়"))
+      assertFalse(localDiag.userMessageBn.contains("OAuth", ignoreCase = true))
     }
 
     runBlocking {
       val preflight = verifyAppCheckTokenOnce(ctx)
       if (!preflight.isValid) {
-        assertTrue(preflight.userMessageBn.contains("YouTube OAuth সমস্যা নয়"))
+        assertTrue(preflight.userMessageBn.contains("YouTube চ্যানেল সংযোগ সমস্যা নয়"))
+        assertFalse(preflight.userMessageBn.contains("OAuth", ignoreCase = true))
       }
     }
   }
@@ -143,7 +145,7 @@ class LxrV256UpdateTest {
         AboutPage(back = {}, versionName = BuildConfig.VERSION_NAME)
       }
     }
-    composeTestRule.onNodeWithText("Version\n2.61.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.62.0").assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_last_crash_card").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_clear_crash_btn").performScrollTo().performClick()
     composeTestRule.waitForIdle()

@@ -46,7 +46,7 @@ enum class LxrArchitectureTier(
 enum class LxrApiAuthType(val labelEn: String, val priorityWeight: Int) {
   NONE("No Auth (Free Priority)", 0),
   API_KEY("API Key Required", 2),
-  OAUTH("OAuth Required", 3),
+  OAUTH("Token Auth Required", 3),
 }
 
 data class PublicApiEntry(
@@ -124,7 +124,7 @@ object LxrPublicApiBrainRegistry {
       5, "auth", "Authentication & Authorization", "অথেনটিকেশন ও টোকেন",
       listOf("oauth", "jwt", "auth", "identity", "login", "লগইন", "টোকেন"),
       api("stytch", "Stytch Auth", "auth", "https://api.stytch.com", LxrApiAuthType.API_KEY, "পাসওয়ার্ডলেস অথেনটিকেশন"),
-      api("auth0", "Auth0 Management", "auth", "https://auth0.com/docs/api", LxrApiAuthType.API_KEY, "আইডেন্টিটি ও OAuth"),
+      api("auth0", "Auth0 Management", "auth", "https://auth0.com/docs/api", LxrApiAuthType.API_KEY, "আইডেন্টিটি ও টোকেন"),
     ),
     cat(
       6, "blockchain", "Blockchain", "ব্লকচেইন ও ওয়েব৩",
@@ -155,7 +155,7 @@ object LxrPublicApiBrainRegistry {
       10, "cloud_storage", "Cloud Storage & File Sharing", "ক্লাউড স্টোরেজ ও ফাইল শেয়ারিং",
       listOf("cloud", "storage", "file share", "drive", "upload", "ড্রাইভ", "ফাইল শেয়ার"),
       api("file_io", "0x0 / File Sharing Spec", "cloud_storage", "https://api.gofile.io", LxrApiAuthType.NONE, "পাবলিক ফাইল শেয়ারিং"),
-      api("google_drive_ref", "Google Drive REST", "cloud_storage", "https://www.googleapis.com/drive/v3", LxrApiAuthType.OAUTH, "ক্লাউড ড্রাইভ OAuth API"),
+      api("google_drive_ref", "Google Drive REST", "cloud_storage", "https://www.googleapis.com/drive/v3", LxrApiAuthType.OAUTH, "ক্লাউড ড্রাইভ টোকেন API"),
     ),
     cat(
       11, "ci_cd", "Continuous Integration", "সিআই/সিডি ও অটো-বিল্ড",

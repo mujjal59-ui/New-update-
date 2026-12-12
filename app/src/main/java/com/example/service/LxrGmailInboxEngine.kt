@@ -9,6 +9,7 @@ import android.content.IntentSender
 import android.net.Uri
 import android.util.Base64
 import com.example.data.LxrCloudAuthManager
+import com.example.data.Store
 import com.google.android.gms.auth.api.identity.AuthorizationRequest
 import com.google.android.gms.auth.api.identity.AuthorizationResult
 import com.google.android.gms.auth.api.identity.Identity
@@ -564,6 +565,10 @@ object LxrGmailInboxEngine {
         async { fetchMessageSummary(activeTok, msgId) }
       }.awaitAll().filterNotNull()
 
+      if (query.isBlank()) {
+        saveCachedInboxMessages(context, summaries)
+      }
+
       GmailInboxLoadResult(
         succeeded = true,
         accountEmail = email,
@@ -575,6 +580,79 @@ object LxrGmailInboxEngine {
       GmailInboxLoadResult(false, email, emptyList(), "ইনবক্স নেটওয়ার্ক ত্রুটি: ${err.message}")
     }
   }
+
+  fun serializeInboxMessagesJson(messages: List<GmailMessageSummary>): String {
+    val arr = JSONArray()
+    messages.take(35).forEach { m ->
+      val invObj =
+        JSONObject()
+          .put("detected", m.invitation.detected)
+          .put("channelTitle", m.invitation.channelTitle)
+          .put("channelId", m.invitation.channelId)
+          .put("inviterLabel", m.invitation.inviterLabel)
+          .put("roleLabel", m.invitation.roleLabel)
+          .put("acceptUrl", m.invitation.acceptUrl)
+          .put("summaryBn", m.invitation.summaryBn)
+      arr.put(
+        JSONObject()
+          .put("id", m.id)
+          .put("threadId", m.threadId)
+          .put("subject", m.subject)
+          .put("from", m.from)
+          .put("date", m.date)
+          .put("snippet", m.snippet)
+          .put("isUnread", m.isUnread)
+          .put("hasAttachments", m.hasAttachments)
+          .put("invitation", invObj)
+      )
+    }
+    return arr.toString()
+  }
+
+  fun deserializeInboxMessagesJson(rawJson: String): List<GmailMessageSummary> {
+    if (rawJson.isBlank() || rawJson == "[]") return emptyList()
+    return runCatching {
+      val arr = JSONArray(rawJson)
+      (0 until arr.length()).mapNotNull { i ->
+        val obj = arr.optJSONObject(i) ?: return@mapNotNull null
+        val id = obj.optString("id")
+        if (id.isBlank()) return@mapNotNull null
+        val invObj = obj.optJSONObject("invitation")
+        val inv =
+          if (invObj != null) {
+            YoutubeInvitationDetails(
+              detected = invObj.optBoolean("detected", false),
+              channelTitle = invObj.optString("channelTitle"),
+              channelId = invObj.optString("channelId"),
+              inviterLabel = invObj.optString("inviterLabel"),
+              roleLabel = invObj.optString("roleLabel"),
+              acceptUrl = invObj.optString("acceptUrl"),
+              summaryBn = invObj.optString("summaryBn"),
+            )
+          } else {
+            YoutubeInvitationDetails()
+          }
+        GmailMessageSummary(
+          id = id,
+          threadId = obj.optString("threadId"),
+          subject = obj.optString("subject"),
+          from = obj.optString("from"),
+          date = obj.optString("date"),
+          snippet = obj.optString("snippet"),
+          isUnread = obj.optBoolean("isUnread", false),
+          hasAttachments = obj.optBoolean("hasAttachments", false),
+          invitation = inv,
+        )
+      }
+    }.getOrDefault(emptyList())
+  }
+
+  fun saveCachedInboxMessages(context: Context, messages: List<GmailMessageSummary>) {
+    Store.setCachedGmailInboxJson(context, serializeInboxMessagesJson(messages))
+  }
+
+  fun loadCachedInboxMessages(context: Context): List<GmailMessageSummary> =
+    deserializeInboxMessagesJson(Store.cachedGmailInboxJson(context))
 
   /**
    * Searches all Gmail folders (Inbox + Archived/Accepted) for YouTube Studio channel permission invitations.

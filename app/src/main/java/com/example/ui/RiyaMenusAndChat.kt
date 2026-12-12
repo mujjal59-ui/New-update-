@@ -806,13 +806,15 @@ fun RiyaChatDialog(close: () -> Unit) {
           )
         }
         LazyColumn(Modifier.heightIn(max = 260.dp)) {
-          itemsIndexed(log, key = { idx, _ -> idx }) { _, line ->
-            Text(line, Modifier.padding(vertical = 3.dp), fontSize = 14.sp, color = Color.White)
+          itemsIndexed(log, key = { idx, _ -> idx }) { _, rawLine ->
+            val cleanLine = remember(rawLine) { RiyaVoiceManager.validateAndNormalizeSpeechOutput(rawLine).ifBlank { rawLine } }
+            Text(cleanLine, Modifier.padding(vertical = 3.dp), fontSize = 14.sp, color = Color.White)
           }
           if (streamText.isNotBlank()) {
             item {
+              val cleanStream = remember(streamText) { RiyaVoiceManager.validateAndNormalizeSpeechOutput(streamText).ifBlank { streamText } }
               Text(
-                "LXR--AI: $streamText",
+                "LXR--AI: $cleanStream",
                 Modifier.padding(vertical = 3.dp),
                 fontSize = 14.sp,
                 color = CYBER_CYAN,

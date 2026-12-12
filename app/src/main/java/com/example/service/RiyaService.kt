@@ -277,8 +277,10 @@ class RiyaService : Service() {
     if (i?.action == "STOP") {
       serviceDestroyed = true
       Store.setUserStoppedService(appCtx, true)
+      Store.setAppClosedByUser(appCtx, true)
       RiyaState.setVisionCameraActive(false)
       LxrCameraVisionEngine.stopAll()
+      AccessibilityKeepAliveService.stop(appCtx)
       stopSelf()
       return START_NOT_STICKY
     }
@@ -321,6 +323,7 @@ class RiyaService : Service() {
         try {
           LxrVoiceStartupTracer.markT0IfUnset("service_onStart", VoiceStartMode.COLD_START)
           Store.setUserStoppedService(appCtx, false)
+          Store.setAppClosedByUser(appCtx, false)
           pausedForVoiceMatch = false
           ReplyPolicyScheduler.syncFromStore(appCtx, force = true)
           RiyaState.replyDelaySeconds.value = Store.replyDelaySeconds(appCtx)
@@ -383,7 +386,12 @@ class RiyaService : Service() {
   }
 
   private fun schedulePersistentRestart(delayMs: Long = 900L) {
-    if (Store.userStoppedService(applicationContext) || Store.apiKey(applicationContext).isBlank()) return
+    if (
+      Store.userStoppedService(applicationContext) ||
+        Store.appClosedByUser(applicationContext) ||
+        !Keep.accessibilityOn(applicationContext) ||
+        Store.apiKey(applicationContext).isBlank()
+    ) return
     try {
       val restartIntent = Intent(applicationContext, RiyaService::class.java)
       val pi =
@@ -410,16 +418,23 @@ class RiyaService : Service() {
   }
 
   override fun onTaskRemoved(rootIntent: Intent?) {
-    AccessibilityKeepAliveService.scheduleRestart(applicationContext, delayMs = 600L)
-    AccessibilityKeepAliveService.sync(applicationContext)
-    schedulePersistentRestart(delayMs = 900L)
+    serviceDestroyed = true
+    Store.setAppClosedByUser(applicationContext, true)
+    RiyaState.setVisionCameraActive(false)
+    LxrCameraVisionEngine.stopAll()
+    AccessibilityKeepAliveService.stop(applicationContext)
+    stopSelf()
     super.onTaskRemoved(rootIntent)
   }
 
   override fun onDestroy() {
     serviceDestroyed = true
     isForegroundRunning = false
-    val shouldStayAlive = !Store.userStoppedService(applicationContext) && !pausedForVoiceMatch
+    val shouldStayAlive =
+      !Store.userStoppedService(applicationContext) &&
+        !Store.appClosedByUser(applicationContext) &&
+        Keep.accessibilityOn(applicationContext) &&
+        !pausedForVoiceMatch
     LxrNetworkHealthMonitor.stopMonitoring(applicationContext)
     try {
       serviceScope.cancel()

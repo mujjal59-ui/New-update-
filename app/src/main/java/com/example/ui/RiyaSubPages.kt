@@ -3123,32 +3123,65 @@ fun AboutPage(
   val ctx = LocalContext.current
   BackHandler(onBack = back)
 
-  DisposableEffect(Unit) {
-    val activity = ctx as? Activity
-    val window = activity?.window
-    val controller = if (window != null) WindowInsetsControllerCompat(window, window.decorView) else null
-    if (controller != null) {
-      controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-      controller.hide(WindowInsetsCompat.Type.statusBars())
-    }
-    onDispose {
-      if (controller != null) {
-        controller.show(WindowInsetsCompat.Type.statusBars())
-      }
-    }
-  }
-
-  Box(
+  Column(
     modifier =
       Modifier
         .fillMaxSize()
         .testTag("about_page_root")
-        .background(Color(0xFF020236)),
+        .background(Color(0xFF020236))
+        .statusBarsPadding(),
   ) {
+    Row(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .background(Color(0xFF030B1D))
+          .padding(horizontal = 12.dp, vertical = 8.dp),
+      verticalAlignment = Alignment.CenterVertically,
+      horizontalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      IconButton(
+        onClick = back,
+        modifier =
+          Modifier
+            .size(48.dp)
+            .testTag("about_back_button")
+            .clip(CircleShape)
+            .background(Color(0xFF091734))
+            .border(1.dp, Color(0x8000E5FF), CircleShape),
+      ) {
+        Icon(
+          imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+          contentDescription = "Back",
+          tint = Color.White,
+          modifier = Modifier.size(22.dp),
+        )
+      }
+      Text(
+        text = "About L.X.R",
+        color = Color.White,
+        fontSize = 18.sp,
+        fontWeight = FontWeight.Bold,
+        modifier = Modifier.weight(1f),
+      )
+      Text(
+        text = "v$versionName",
+        color = Color(0xFFF3EB12),
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Bold,
+        modifier =
+          Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color(0xFF091734))
+            .padding(horizontal = 10.dp, vertical = 4.dp),
+      )
+    }
+
     Column(
       modifier =
         Modifier
-          .fillMaxSize()
+          .weight(1f)
+          .fillMaxWidth()
           .verticalScroll(rememberScrollState()),
     ) {
       BoxWithConstraints(
@@ -3356,6 +3389,7 @@ fun AboutPage(
                 "Universal Share Inbox & Dispatch" to "Receive photos, videos, PDFs, audio or links directly from Android Share Sheet and post to Facebook & Instagram with exact step-by-step confirmation.",
                 "Video Studio (Cinema / 2D-3D)" to "Creates 16:9 cinema, 9:16 shorts, episodic 3D cartoons & motion graphics with 22 camera moves, real stock media & clean cinema subtitles without overlay clutter.",
                 "Voice pack & Pitch" to "Choose from 11 bn-BD Gemini voices (Aoede, Leda, Achernar, Sulafat, Kore, Zephyr, Callirrhoe, Despina, Iapetus, Orus, Charon), voice speed and 0.65x–1.45x pitch.",
+                "291+ App Control & Autonomous UI Navigation" to "Opens, closes, and inspects 291+ Android apps autonomously with on-screen button analysis, strict top-right Facebook Share targeting, and 3rd-click Instagram confirmation guard.",
               )
             aToZItems.forEach { (heading, desc) ->
               Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
@@ -3366,25 +3400,5 @@ fun AboutPage(
           }
         }
       }
-
-    IconButton(
-      onClick = back,
-      modifier =
-        Modifier
-          .align(Alignment.TopStart)
-          .padding(start = 12.dp, top = 12.dp)
-          .size(48.dp)
-          .testTag("about_back_button")
-          .clip(CircleShape)
-          .background(Color(0xB305081A))
-          .border(1.dp, Color(0x6600E5FF), CircleShape),
-    ) {
-      Icon(
-        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-        contentDescription = "Back",
-        tint = Color.White,
-        modifier = Modifier.size(22.dp),
-      )
-    }
   }
 }

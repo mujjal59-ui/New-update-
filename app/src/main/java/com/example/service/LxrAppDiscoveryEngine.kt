@@ -257,7 +257,201 @@ object LxrAppDiscoveryEngine {
       "গুগল মিট" to listOf("meet", "google meet"),
       "গুগল ফটোস" to listOf("photos", "google photos"),
       "ভিডিও এডিটর" to listOf("capcut", "inshot", "kinemaster", "vn"),
+      // v2.62.0 Expanded 291+ Android App Catalog (Productivity, AI, Social, Media, Editors, Launchers, Dev/Network Tools)
+      "microsoft copilot" to listOf("microsoft copilot", "copilot", "com.microsoft.copilot"),
+      "perplexity" to listOf("perplexity", "ai.perplexity.app.android"),
+      "poe" to listOf("poe", "com.poe.android"),
+      "deepseek" to listOf("deepseek", "com.deepseek.chat"),
+      "grok" to listOf("grok", "ai.x.grok"),
+      "meta ai" to listOf("meta ai", "com.facebook.stella"),
+      "character ai" to listOf("character ai", "character.ai", "ai.character.app"),
+      "pi ai" to listOf("pi ai", "pi", "ai.inflection.pi"),
+      "notion" to listOf("notion", "notion.id"),
+      "evernote" to listOf("evernote", "com.evernote"),
+      "obsidian" to listOf("obsidian", "md.obsidian"),
+      "joplin" to listOf("joplin", "net.cozic.joplin"),
+      "ticktick" to listOf("ticktick", "com.ticktick.task"),
+      "todoist" to listOf("todoist", "com.todoist"),
+      "trello" to listOf("trello", "com.trello"),
+      "asana" to listOf("asana", "com.asana.app"),
+      "clickup" to listOf("clickup", "com.clickup.app"),
+      "slack" to listOf("slack", "com.slack"),
+      "discord" to listOf("discord", "com.discord"),
+      "microsoft teams" to listOf("microsoft teams", "teams", "com.microsoft.teams"),
+      "skype" to listOf("skype", "com.skype.raider"),
+      "anydesk" to listOf("anydesk", "com.anydesk.anydeskandroid"),
+      "teamviewer" to listOf("teamviewer", "com.teamviewer.teamviewer.market.mobile"),
+      "rustdesk" to listOf("rustdesk", "com.carriez.flutter_hbb"),
+      "microsoft 365" to listOf("microsoft 365", "office", "com.microsoft.office.officehubrow"),
+      "microsoft word" to listOf("microsoft word", "word", "com.microsoft.office.word"),
+      "microsoft excel" to listOf("microsoft excel", "excel", "com.microsoft.office.excel"),
+      "microsoft powerpoint" to listOf("microsoft powerpoint", "powerpoint", "com.microsoft.office.powerpoint"),
+      "onenote" to listOf("onenote", "com.microsoft.office.onenote"),
+      "onedrive" to listOf("onedrive", "com.microsoft.skydrive"),
+      "dropbox" to listOf("dropbox", "com.dropbox.android"),
+      "mega" to listOf("mega", "mega.privacy.android.app"),
+      "box" to listOf("box", "com.box.android"),
+      "proton drive" to listOf("proton drive", "me.proton.android.drive"),
+      "proton mail" to listOf("proton mail", "ch.protonmail.android"),
+      "proton vpn" to listOf("proton vpn", "ch.protonvpn.android"),
+      "bitwarden" to listOf("bitwarden", "com.x8bit.bitwarden"),
+      "1password" to listOf("1password", "com.1password.android"),
+      "lastpass" to listOf("lastpass", "com.lastpass.lpandroid"),
+      "authy" to listOf("authy", "com.authy.authy"),
+      "aegis authenticator" to listOf("aegis authenticator", "aegis", "com.beemdevelopment.aegis"),
+      "microsoft authenticator" to listOf("microsoft authenticator", "com.azure.authenticator"),
+      "zoho mail" to listOf("zoho mail", "com.zoho.mail"),
+      "zoho workdrive" to listOf("zoho workdrive", "com.zoho.workdrive"),
+      "quillbot" to listOf("quillbot", "com.quillbot.mobile"),
+      "grammarly" to listOf("grammarly", "com.grammarly.android.keyboard"),
+      "camscanner" to listOf("camscanner", "com.intsig.camscanner"),
+      "adobe acrobat" to listOf("adobe acrobat", "acrobat", "com.adobe.reader"),
+      "pinterest" to listOf("pinterest", "com.pinterest"),
+      "reddit" to listOf("reddit", "com.reddit.frontpage"),
+      "tumblr" to listOf("tumblr", "com.tumblr"),
+      "linkedin" to listOf("linkedin", "com.linkedin.android"),
+      "viber" to listOf("viber", "com.viber.voip"),
+      "signal" to listOf("signal", "org.thoughtcrime.securesms"),
+      "line" to listOf("line", "jp.naver.line.android"),
+      "wechat" to listOf("wechat", "com.tencent.mm"),
+      "kakaotalk" to listOf("kakaotalk", "com.kakao.talk"),
+      "zalo" to listOf("zalo", "com.zing.zalo"),
+      "kik" to listOf("kik", "kik.android"),
+      "element" to listOf("element", "im.vector.app"),
+      "threema" to listOf("threema", "ch.threema.app"),
+      "session" to listOf("session", "network.loki.messenger"),
+      "briar" to listOf("briar", "org.briarproject.briar.android"),
+      "mastodon" to listOf("mastodon", "org.joinmastodon.android"),
+      "bluesky" to listOf("bluesky", "xyz.blueskyweb.app"),
+      "lemon8" to listOf("lemon8", "com.bd.nproject"),
+      "likee" to listOf("likee", "video.like"),
+      "kwai" to listOf("kwai", "com.kwai.video"),
+      "triller" to listOf("triller", "co.triller.droid"),
+      "twitch" to listOf("twitch", "tv.twitch.android.app"),
+      "rumble" to listOf("rumble", "com.rumble.battles"),
+      "dailymotion" to listOf("dailymotion", "com.dailymotion.dailymotion"),
+      "vimeo" to listOf("vimeo", "com.vimeo.android.videoapp"),
+      "flickr" to listOf("flickr", "com.flickr.android"),
+      "behance" to listOf("behance", "com.behance.behance"),
+      "dribbble" to listOf("dribbble", "com.dribbble.app"),
+      "deviantart" to listOf("deviantart", "com.deviantart.android.damobile"),
+      "amino" to listOf("amino", "com.narvii.amino.master"),
+      "clubhouse" to listOf("clubhouse", "com.clubhouse.app"),
+      "meetup" to listOf("meetup", "com.meetup"),
+      "nextdoor" to listOf("nextdoor", "com.nextdoor"),
+      "quora" to listOf("quora", "com.quora.android"),
+      "medium" to listOf("medium", "com.medium.reader"),
+      "substack" to listOf("substack", "com.substack.app"),
+      "patreon" to listOf("patreon", "com.patreon.android"),
+      "ko-fi" to listOf("ko-fi", "kofi", "com.kofi.app"),
+      "buy me a coffee" to listOf("buy me a coffee", "buymeacoffee"),
+      "badoo" to listOf("badoo", "com.badoo.mobile"),
+      "tinder" to listOf("tinder", "com.tinder"),
+      "bumble" to listOf("bumble", "com.bumble.app"),
+      "okcupid" to listOf("okcupid", "com.okcupid.okcupid"),
+      "hinge" to listOf("hinge", "co.hinge.app"),
+      "grindr" to listOf("grindr", "com.grindrapp.android"),
+      "yubo" to listOf("yubo", "co.yellw.yellowapp"),
+      "slowly" to listOf("slowly", "com.slowlyapp"),
+      "vlc" to listOf("vlc", "org.videolan.vlc"),
+      "mpv" to listOf("mpv", "is.xyz.mpv"),
+      "kodi" to listOf("kodi", "org.xbmc.kodi"),
+      "plex" to listOf("plex", "com.plexapp.android"),
+      "jellyfin" to listOf("jellyfin", "org.jellyfin.mobile"),
+      "soundcloud" to listOf("soundcloud", "com.soundcloud.android"),
+      "deezer" to listOf("deezer", "deezer.android.app"),
+      "tidal" to listOf("tidal", "com.aspiro.tidal"),
+      "amazon music" to listOf("amazon music", "com.amazon.mp3"),
+      "audiomack" to listOf("audiomack", "com.audiomack"),
+      "shazam" to listOf("shazam", "com.shazam.android"),
+      "musixmatch" to listOf("musixmatch", "com.musixmatch.android.lyrify"),
+      "poweramp" to listOf("poweramp", "com.maxmpz.audioplayer"),
+      "aimp" to listOf("aimp", "com.aimp.player"),
+      "blackplayer" to listOf("blackplayer", "com.musicplayer.blackplayerfree"),
+      "neutron music player" to listOf("neutron music player", "com.neutroncode.mp"),
+      "bandlab" to listOf("bandlab", "com.bandlab.bandlab"),
+      "fl studio mobile" to listOf("fl studio mobile", "com.imageline.FLM"),
+      "dolby on" to listOf("dolby on", "com.dolby.dolby234"),
+      "lexis audio editor" to listOf("lexis audio editor", "com.pamsys.lexisaudioeditor"),
+      "waveeditor" to listOf("waveeditor", "io.sbaud.wavstudio"),
+      "kinemaster" to listOf("kinemaster", "com.nexstreaming.app.kinemasterfree"),
+      "vn video editor" to listOf("vn video editor", "vn", "com.frontrow.vlog"),
+      "inshot" to listOf("inshot", "com.camerasideas.instashot"),
+      "filmora" to listOf("filmora", "com.wondershare.filmorago"),
+      "powerdirector" to listOf("powerdirector", "com.cyberlink.powerdirector.DRA140225_01"),
+      "alight motion" to listOf("alight motion", "com.alightcreative.motion"),
+      "vivavideo" to listOf("vivavideo", "com.quvideo.xiaoying"),
+      "picsart" to listOf("picsart", "com.picsart.studio"),
+      "snapseed" to listOf("snapseed", "com.niksoftware.snapseed"),
+      "lightroom" to listOf("lightroom", "com.adobe.lrmobile"),
+      "photoshop express" to listOf("photoshop express", "com.adobe.psmobile"),
+      "photoroom" to listOf("photoroom", "com.photoroom.app"),
+      "remini" to listOf("remini", "com.bigwinepot.nwdn.international"),
+      "hypic" to listOf("hypic", "com.xt.retouchoversea"),
+      "b612" to listOf("b612", "com.linecorp.b612.android"),
+      "beautyplus" to listOf("beautyplus", "com.commsource.beautyplus"),
+      "facetune" to listOf("facetune", "com.lightricks.facetune.free"),
+      "youcam perfect" to listOf("youcam perfect", "com.cyberlink.youperfect"),
+      "airbrush" to listOf("airbrush", "com.magicv.airbrush"),
+      "vsco" to listOf("vsco", "com.vsco.cam"),
+      "prequel" to listOf("prequel", "com.prequel.app"),
+      "incollage" to listOf("incollage", "photoeditor.layout.collagemaker"),
+      "polish" to listOf("polish", "photo.editor.photoeditor.photoeditorpro"),
+      "gif maker" to listOf("gif maker", "com.kayak.studio.gifmaker"),
+      "stop motion studio" to listOf("stop motion studio", "com.cateater.stopmotionstudio"),
+      "nova launcher" to listOf("nova launcher", "com.teslacoilsw.launcher"),
+      "niagara launcher" to listOf("niagara launcher", "bitpit.launcher"),
+      "microsoft launcher" to listOf("microsoft launcher", "com.microsoft.launcher"),
+      "lawnchair" to listOf("lawnchair", "app.lawnchair"),
+      "smart launcher" to listOf("smart launcher", "ginlemon.flowerfree"),
+      "kwgt" to listOf("kwgt", "org.kustom.widget"),
+      "klwp" to listOf("klwp", "org.kustom.wallpaper"),
+      "zedge" to listOf("zedge", "net.zedge.android"),
+      "shizuku" to listOf("shizuku", "moe.shizuku.privileged.api"),
+      "obtainium" to listOf("obtainium", "dev.imranr.obtainium"),
+      "aurora store" to listOf("aurora store", "com.aurora.store"),
+      "droid-ify" to listOf("droid-ify", "com.looker.droidify"),
+      "termux:api" to listOf("termux:api", "com.termux.api"),
+      "connectbot" to listOf("connectbot", "org.connectbot"),
+      "juicessh" to listOf("juicessh", "com.sonelli.juicessh"),
+      "http injector" to listOf("http injector", "com.evozi.injector"),
+      "netguard" to listOf("netguard", "eu.faircode.netguard"),
+      "rethinkdns" to listOf("rethinkdns", "com.celzero.bravedns"),
+      "adguard" to listOf("adguard", "com.adguard.android"),
+      "blokada" to listOf("blokada", "org.blokada.origin.alarm"),
+      "wireguard" to listOf("wireguard", "com.wireguard.android"),
+      "openvpn connect" to listOf("openvpn connect", "net.openvpn.openvpn"),
+      "mullvad vpn" to listOf("mullvad vpn", "net.mullvad.mullvadvpn"),
+      "orbot" to listOf("orbot", "org.torproject.android"),
+      "tor browser" to listOf("tor browser", "org.torproject.torbrowser"),
+      "firefox" to listOf("firefox", "org.mozilla.firefox"),
+      "firefox focus" to listOf("firefox focus", "org.mozilla.focus"),
+      "brave" to listOf("brave", "com.brave.browser"),
+      "opera" to listOf("opera", "com.opera.browser"),
+      "opera mini" to listOf("opera mini", "com.opera.mini.native"),
+      "vivaldi" to listOf("vivaldi", "com.vivaldi.browser"),
+      "duckduckgo browser" to listOf("duckduckgo browser", "duckduckgo", "com.duckduckgo.mobile.android"),
+      "samsung internet" to listOf("samsung internet", "com.sec.android.app.sbrowser"),
+      "kiwi browser" to listOf("kiwi browser", "com.kiwibrowser.browser"),
+      "acode" to listOf("acode", "com.foxdebug.acode"),
+      "spck editor" to listOf("spck editor", "io.spck"),
+      "droidedit" to listOf("droidedit", "com.aor.droidedit"),
+      "trebedit" to listOf("trebedit", "com.teejay.trebedit"),
+      "pydroid 3" to listOf("pydroid 3", "pydroid", "ru.iiec.pydroid3"),
+      "dcoder" to listOf("dcoder", "com.paprbit.dcoder"),
+      "termux:boot" to listOf("termux:boot", "com.termux.boot"),
+      "tasker" to listOf("tasker", "net.dinglisch.android.taskerm"),
+      "macrodroid" to listOf("macrodroid", "com.arlosoft.macrodroid"),
+      "automate" to listOf("automate", "com.llamalab.automate"),
+      "kde connect" to listOf("kde connect", "org.kde.kdeconnect_tp"),
+      "localsend" to listOf("localsend", "org.localsend.localsend_app"),
+      "syncthing" to listOf("syncthing", "com.nutomic.syncthingandroid"),
+      "solid explorer" to listOf("solid explorer", "pl.solidexplorer2"),
+      "mixplorer" to listOf("mixplorer", "com.mixplorer"),
+      "sd maid se" to listOf("sd maid se", "sd maid", "eu.darken.sdmse"),
     )
+
+  fun recognizedAppCount(): Int = ALIAS_TO_KEYWORDS.size
 
   fun normalizeUnicode(raw: String): String =
     Normalizer.normalize(raw, Normalizer.Form.NFC)
@@ -810,5 +1004,53 @@ object LxrAppDiscoveryEngine {
     cachedPromptMaxNames = maxNames
     cachedPromptSummaryAtMs = System.currentTimeMillis()
     return result
+  }
+
+  /**
+   * Closes or exits a running target app cleanly via Accessibility Recents / Home navigation,
+   * verifying actual foreground package transition and honestly reporting OS background restrictions.
+   */
+  fun closeTargetApp(
+    ctx: Context,
+    acc: RiyaAccessibilityService?,
+    rawQuery: String,
+  ): String {
+    val cleanQuery = normalizeQuery(rawQuery).ifBlank { normalizeUnicode(rawQuery).trim() }
+    if (acc == null) {
+      return "অ্যাপ ক্লোজ করার জন্য Accessibility সার্ভিস চালু নেই বস।"
+    }
+    val allInstalled = queryAllLaunchableApps(ctx)
+    val matched = if (cleanQuery.isNotBlank()) matchInstalledEntry(cleanQuery, allInstalled) else null
+    val targetLabel = matched?.label ?: cleanQuery.ifBlank { "বর্তমান অ্যাপ" }
+    val targetPkg = matched?.packageName.orEmpty()
+    val beforePkg = acc.rootInActiveWindow?.packageName?.toString().orEmpty()
+
+    if (targetPkg.isNotBlank() && targetPkg == ctx.packageName) {
+      acc.global("home")
+      return "LXR--AI ব্যাকগ্রাউন্ডে মিনিমাইজ করা হয়েছে বস।"
+    }
+
+    // Open Recents to swipe away / close foreground or matched app if active
+    val openedRecents = acc.global("recents") == "সম্পন্ন"
+    if (openedRecents) {
+      Thread.sleep(280L)
+      val recentsScreen = acc.readScreen()
+      if (targetLabel.isNotBlank() && recentsScreen.contains(targetLabel, ignoreCase = true)) {
+        val w = runCatching { acc.resources.displayMetrics.widthPixels.toFloat() }.getOrDefault(1080f)
+        val h = runCatching { acc.resources.displayMetrics.heightPixels.toFloat() }.getOrDefault(2400f)
+        acc.swipe(w * 0.50f, h * 0.55f, w * 0.50f, h * 0.14f, 220L)
+        Thread.sleep(260L)
+      }
+    }
+    acc.global("home")
+    Thread.sleep(220L)
+    val afterPkg = acc.rootInActiveWindow?.packageName?.toString().orEmpty()
+    val leftTarget =
+      if (targetPkg.isNotBlank()) afterPkg != targetPkg else (beforePkg.isBlank() || afterPkg != beforePkg)
+    return if (leftTarget) {
+      "হয়েছে, বস! '$targetLabel' ফোরগ্রাউন্ড থেকে বন্ধ করে হোম স্ক্রিনে ফিরে এসেছি (বর্তমান উইন্ডো: ${afterPkg.ifBlank { "Home" }}); ব্যাকগ্রাউন্ড প্রসেস সম্পূর্ণ কিল করা Android OS নিরাপত্তায় সীমিত থাকলে সেটি ফোনের সিস্টেম দ্বারা পরিচালিত হয়।"
+    } else {
+      "বস, '$targetLabel' পুরোপুরি ফোরগ্রাউন্ড থেকে সরানো যায়নি (বর্তমান: $afterPkg) — প্রয়োজনে Settings > App Info থেকে Force Stop করতে হবে।"
+    }
   }
 }

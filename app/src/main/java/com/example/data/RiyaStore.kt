@@ -1768,5 +1768,17 @@ object Store {
 
   fun setYoutubeManagerAccountEmail(c: Context, email: String) =
     p(c).edit().putString("youtubeManagerAccountEmail", email.trim()).commit()
+
+  fun appClosedByUser(c: Context): Boolean =
+    p(c).getBoolean("appClosedByUser", false)
+
+  fun setAppClosedByUser(c: Context, closed: Boolean) =
+    p(c).edit().putBoolean("appClosedByUser", closed).commit()
+
+  fun cachedGmailInboxJson(c: Context): String =
+    p(c).getString("cachedGmailInboxJson", "[]") ?: "[]"
+
+  fun setCachedGmailInboxJson(c: Context, json: String) =
+    p(c).edit().putString("cachedGmailInboxJson", json).commit()
 }
 

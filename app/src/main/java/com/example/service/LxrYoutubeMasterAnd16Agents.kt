@@ -111,7 +111,7 @@ enum class YoutubeSpecialistAgent(
     domainTag = "Publishing",
     inputSpec = "MP4 path, privacy status, Boss explicit confirmation",
     outputSpec = "Validated upload readiness or NEEDS_APPROVAL gate",
-    accessBoundary = "Requires Google Sign-In/OAuth + Boss Approval",
+    accessBoundary = "Requires Google Channel Connect + Boss Approval",
   ),
   SHORTS_CLIP_REPURPOSE_AGENT(
     code = "YT_10_SHORTS",

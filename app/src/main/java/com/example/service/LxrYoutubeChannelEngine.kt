@@ -322,13 +322,19 @@ object OAuthTokenStore {
 
   fun getRefreshToken(context: Context): String = prefs(context).getString(KEY_REFRESH, "").orEmpty()
 
-  fun invalidateAccessToken(context: Context, keepEmail: Boolean = true) {
+  @JvmOverloads
+  fun invalidateAccessToken(
+    context: Context,
+    keepEmail: Boolean = true,
+    clearRefresh: Boolean = false,
+    clearChannelVerified: Boolean = true,
+  ) {
     prefs(context).edit()
       .remove(KEY_ACCESS)
       .remove(KEY_EXPIRES_AT)
-      .remove(KEY_REFRESH)
-      .putBoolean(KEY_CHANNEL_VERIFIED, false)
       .apply {
+        if (clearRefresh) remove(KEY_REFRESH)
+        if (clearChannelVerified) putBoolean(KEY_CHANNEL_VERIFIED, false)
         if (!keepEmail) remove(KEY_ACCOUNT_EMAIL)
       }
       .commit()
@@ -897,16 +903,16 @@ object LxrYoutubeChannelEngine {
     withContext(Dispatchers.IO) {
       val err = redirectUri.getQueryParameter("error")
       if (!err.isNullOrBlank()) {
-        return@withContext YoutubeActionResult(false, "OAuth Authorize", messageBn = "Google OAuth বাতিল বা ব্যর্থ হয়েছে: $err")
+        return@withContext YoutubeActionResult(false, "Google চ্যানেল সংযোগ", messageBn = "Google চ্যানেল সংযোগ বাতিল বা ব্যর্থ হয়েছে: $err")
       }
       val state = redirectUri.getQueryParameter("state").orEmpty()
       val expectedState = OAuthTokenStore.readOAuthState(context)
       if (expectedState.isNotBlank() && state != expectedState) {
-        return@withContext YoutubeActionResult(false, "OAuth Verify", messageBn = "OAuth State যাচাই ব্যর্থ হয়েছে (সম্ভাব্য CSRF/সেশন মেয়াদোত্তীর্ণ)।")
+        return@withContext YoutubeActionResult(false, "Google চ্যানেল যাচাই", messageBn = "Google চ্যানেল সংযোগ State যাচাই ব্যর্থ হয়েছে (সম্ভাব্য CSRF/সেশন মেয়াদোত্তীর্ণ)।")
       }
       val code = redirectUri.getQueryParameter("code").orEmpty()
       if (code.isBlank()) {
-        return@withContext YoutubeActionResult(false, "OAuth Code", messageBn = "Authorization code পাওয়া যায়নি।")
+        return@withContext YoutubeActionResult(false, "Google চ্যানেল কোড", messageBn = "অনুমোদন কোড পাওয়া যায়নি।")
       }
       exchangeAuthorizationCode(context, code)
     }
@@ -916,7 +922,7 @@ object LxrYoutubeChannelEngine {
       val clientId = Store.googleOAuthClientId(context).trim()
       val verifier = OAuthTokenStore.readPkceVerifier(context)
       if (clientId.isBlank() || verifier.isBlank()) {
-        return@withContext YoutubeActionResult(false, "OAuth Token Exchange", messageBn = "OAuth Client ID বা PKCE verifier অনুপস্থিত।")
+        return@withContext YoutubeActionResult(false, "Google টোকেন বিনিময়", messageBn = "Google Client ID বা PKCE verifier অনুপস্থিত।")
       }
       val form = FormBody.Builder()
         .add("code", code)
@@ -930,7 +936,7 @@ object LxrYoutubeChannelEngine {
         httpClient.newCall(req).execute().use { resp ->
           val bodyStr = resp.body?.string().orEmpty()
           if (!resp.isSuccessful) {
-            return@use YoutubeActionResult(false, "OAuth Token", messageBn = "Token exchange ব্যর্থ (${resp.code}): ${bodyStr.take(120)}")
+            return@use YoutubeActionResult(false, "Google টোকেন", messageBn = "টোকেন বিনিময় ব্যর্থ (${resp.code}): ${bodyStr.take(120)}")
           }
           val json = JSONObject(bodyStr)
           val access = json.optString("access_token")
@@ -942,10 +948,10 @@ object LxrYoutubeChannelEngine {
           if (mine.first.isNotBlank()) {
             OAuthTokenStore.saveTokens(context, access, refresh, expSec, scopes, mine.first, mine.second)
           }
-          YoutubeActionResult(true, "OAuth Connect", mine.first, "YouTube চ্যানেল সংযুক্ত হয়েছে ✓ (${mine.second.ifBlank { "Authorized" }})")
+          YoutubeActionResult(true, "Google চ্যানেল সংযোগ", mine.first, "YouTube চ্যানেল সংযুক্ত হয়েছে ✓ (${mine.second.ifBlank { "Authorized" }})")
         }
       }.getOrElse { e ->
-        YoutubeActionResult(false, "OAuth Token", messageBn = "নেটওয়ার্ক ত্রুটি: ${e.message}")
+        YoutubeActionResult(false, "Google টোকেন", messageBn = "নেটওয়ার্ক ত্রুটি: ${e.message}")
       }
     }
 

@@ -477,7 +477,7 @@ fun YoutubeChannelManagerTabContent(
 
   // Gmail Inbox states
   var inboxQuery by remember { mutableStateOf("") }
-  var inboxMessages by remember { mutableStateOf<List<GmailMessageSummary>>(emptyList()) }
+  var inboxMessages by remember { mutableStateOf(LxrGmailInboxEngine.loadCachedInboxMessages(ctx)) }
   var inboxStatusMsg by remember { mutableStateOf("") }
   var selectedEmailDetail by remember { mutableStateOf<GmailMessageDetail?>(null) }
   var composeMode by remember { mutableStateOf<String?>(null) } // "reply" | "forward"

@@ -88,8 +88,8 @@ class LxrV260UpdateTest {
 
   @Test
   fun version260_metadata_preservesApplicationId_andAgentSeparation() {
-    assertEquals(79, BuildConfig.VERSION_CODE)
-    assertEquals("2.61.0", BuildConfig.VERSION_NAME)
+    assertEquals(80, BuildConfig.VERSION_CODE)
+    assertEquals("2.62.0", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertEquals("2.60.0", LxrAgentSeparationRegistry.REGISTRY_VERSION)
     assertTrue(RiyaPersona.TEXT.contains("v2.60.0"))
@@ -356,6 +356,6 @@ class LxrV260UpdateTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.61.0").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.62.0").assertIsDisplayed()
   }
 }

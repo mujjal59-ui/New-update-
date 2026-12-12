@@ -399,7 +399,10 @@ object MessageAgent {
       .map { it.trim() }
       .filter {
         it.length >= 2 &&
-          it !in setOf("ভাই", "ভাইয়া", "আপু", "স্যার", "বস", "ডাক্তার", "bhai", "vai", "md", "dr", "mr", "ms")
+          it !in setOf(
+            "ভাই", "ভাইয়া", "ভাইয়া", "আপু", "স্যার", "বস", "ম্যানেজার", "হেল্পার", "ডাক্তার", "মোঃ", "ডঃ",
+            "bhai", "vai", "boss", "sir", "manager", "sr", "em", "fr", "helper", "md", "dr", "mr", "ms",
+          )
       }
 
   fun matchesContactName(haystackRaw: String, queryRaw: String): Boolean {
@@ -437,7 +440,13 @@ object MessageAgent {
         .lowercase()
         .split(Regex("[\\s.,:\\-_]+"))
         .map { norm(it) }
-        .filter { it.length >= 2 && it !in setOf("ভাই", "ভাইয়া", "ভাইয়া", "আপু", "স্যার", "বস", "bhai", "vai", "md") }
+        .filter {
+          it.length >= 2 &&
+            it !in setOf(
+              "ভাই", "ভাইয়া", "ভাইয়া", "আপু", "স্যার", "বস", "ম্যানেজার", "হেল্পার", "ডাক্তার", "মোঃ", "ডঃ",
+              "bhai", "vai", "boss", "sir", "manager", "sr", "em", "fr", "helper", "md", "dr", "mr", "ms",
+            )
+        }
     if (tokens.isNotEmpty() && tokens.all { tok -> h.contains(tok) }) return true
     return false
   }

@@ -223,10 +223,12 @@ object LxrToolWorkDescriber {
   private val SCREEN_READING_TOOLS =
     setOf(
       "read_screen",
+      "analyze_screen_buttons",
       "current_screen",
       "inspect_contact_chat",
       "inspect_form_fields",
       "open_app",
+      "close_app",
       "send_message",
       "click_text",
       "find_and_open_item",
@@ -246,9 +248,11 @@ object LxrToolWorkDescriber {
     val task =
       when (toolName) {
         "open_app" -> "${args.optString("app_name").ifBlank { "অ্যাপ" }} খোলা হচ্ছে..."
+        "close_app" -> "${args.optString("app_name").ifBlank { "অ্যাপ" }} বন্ধ করা হচ্ছে..."
         "send_message" -> "${args.optString("app_name").ifBlank { "মেসেজ" }} পাঠানো হচ্ছে..."
         "inspect_contact_chat" -> "${args.optString("contact_name").ifBlank { "চ্যাট" }} দেখা হচ্ছে..."
         "read_screen", "current_screen" -> "স্ক্রিন পড়া হচ্ছে..."
+        "analyze_screen_buttons" -> "স্ক্রিনের বাটন ও অবস্থান বিশ্লেষণ..."
         "click_text", "find_and_open_item" -> "${args.optString("text", args.optString("name")).ifBlank { "বাটন" }} ট্যাপ..."
         "type_text" -> "লেখা টাইপ হচ্ছে..."
         "global_action" ->
@@ -766,6 +770,7 @@ class GeminiLive(private val ctx: Context) {
     (if (searchOn) """[{"googleSearch":{}},""" else "[") +
       """{"functionDeclarations":[
       {"name":"open_app","description":"ফোনে ঠিক যে অ্যাপের নাম বলা হয়েছে সেটি সরাসরি ওপেন করে (imo বললে imo, WhatsApp বললে WhatsApp, Messenger বললে Messenger — কখনোই এলোমেলো বা অন্য অ্যাপ খোলে না, এবং অ্যাপ লক থাকলে খুলে দেয়)।","parameters":{"type":"OBJECT","properties":{"app_name":{"type":"STRING"}},"required":["app_name"]}},
+      {"name":"close_app","description":"বসের স্পষ্ট নির্দেশে নির্দিষ্ট বা বর্তমান চলমান অ্যাপটি Recents/Home নেভিগেশন দিয়ে বন্ধ করে ফোরগ্রাউন্ড থেকে সরাও ও প্রকৃত অবস্থা যাচাই করে জানাও।","parameters":{"type":"OBJECT","properties":{"app_name":{"type":"STRING","description":"যে অ্যাপটি বন্ধ করতে হবে (ঐচ্ছিক)"}}}},
       {"name":"send_message","description":"যেকোনো মেসেজিং অ্যাপে (WhatsApp, imo, Messenger) নামের চ্যাট খুলে মেসেজ পাঠাও, অথবা Gemini/ChatGPT-তে লিখে নিচের-ডানের নীল/হালকা-নীল ↑ সেন্ড অ্যারো বাটনে সরাসরি ক্লিক করে পাঠাও। বস যে অ্যাপের নাম বলেছেন হুবহু সেটি দাও।","parameters":{"type":"OBJECT","properties":{"app_name":{"type":"STRING","enum":["WhatsApp","imo","Messenger","Gemini","ChatGPT"]},"contact_name":{"type":"STRING","description":"চ্যাট বা প্রেরকের নাম (Gemini/ChatGPT এর জন্য ফাঁকা)"},"message":{"type":"STRING","description":"কী মেসেজ লিখবে"}},"required":["app_name","message"]}},
       {"name":"inspect_contact_chat","description":"সঠিক মেসেজিং অ্যাপ (WhatsApp, imo বা Messenger) খুলে নির্দিষ্ট কন্টাক্টের চ্যাট থ্রেডে ঢুকে উপরের চ্যাট হেডার যাচাই করে বাম পাশের প্রাপ্ত মেসেজ, ডান পাশের নিজের পাঠানো মেসেজ এবং ইনকামিং বা মিসড ভয়েস/ভিডিও কল আছে কিনা সত্য তথ্য বের করো।","parameters":{"type":"OBJECT","properties":{"app_name":{"type":"STRING","enum":["WhatsApp","imo","Messenger"]},"contact_name":{"type":"STRING","description":"যে কন্টাক্টের চ্যাট বা কল যাচাই করতে হবে"}},"required":["app_name"]}},
       {"name":"unlock_phone","description":"যদি বস সরাসরি 'ফোন বা স্ক্রিন আনলক করো' বলেন তখন explicit=true দিয়ে আনলক করো। আর স্ক্রিন লক অবস্থায় থাকা কোনো কমান্ড (যেমন WhatsApp/imo/Messenger মেসেজ চেক, স্ক্রিন পড়া বা অ্যাপ খোলা) এলে সিস্টেম নিজেই নীরবে আনলক করে কাজ শেষে রিলক করবে।","parameters":{"type":"OBJECT","properties":{"explicit":{"type":"BOOLEAN","description":"বস সরাসরি আনলক করতে বললে true"}},"required":["explicit"]}},
@@ -781,6 +786,7 @@ class GeminiLive(private val ctx: Context) {
       {"name":"find_and_open_item","description":"স্ক্রিনে বা অ্যাপে যেকোনো আইটেম নাম দিয়ে খুঁজে ট্যাপ করো, না পেলে Infinix Android 16 সার্চ বার দিয়ে সার্চ করো।","parameters":{"type":"OBJECT","properties":{"name":{"type":"STRING"}},"required":["name"]}},
       {"name":"current_screen","description":"বস এখন কোন অ্যাপ, চ্যাট বা স্ক্রিনে আছেন এবং লাইভ ০.১ সেকেন্ড স্ট্যাটাস কী তা জানো"},
       {"name":"read_screen","description":"এখন সম্পূর্ণ স্ক্রিনে কী কী লেখা, বাটন (↑ সেন্ড/অ্যারো বাটনসহ), সুইচ ও লেখার বক্স আছে তা পড়ো"},
+      {"name":"analyze_screen_buttons","description":"বর্তমান স্ক্রিনের সব ক্লিকেবল বাটন, লেখার বক্স, অবস্থান (TOP_LEFT, TOP_RIGHT, MID_CANVAS, BOTTOM_BAR, BOTTOM_RIGHT) এবং কীবোর্ড/ডায়ালগ অবস্থা বিশ্লেষণ করো।"},
       {"name":"click_text","description":"স্ক্রিনের এই টেক্সট/বাটনে (বা 'send'/'arrow'/'↑'/'সেন্ড' বললে সেন্ড অ্যারো বাটনে) ট্যাপ করো","parameters":{"type":"OBJECT","properties":{"text":{"type":"STRING"}},"required":["text"]}},
       {"name":"type_text","description":"স্ক্রিনের লেখার বক্সে টাইপ করো। নোটপ্যাড বা Notes অ্যাপে মূল নোট লিখতে target='body' দাও। শুধু শিরোনামের জন্য target='title'।","parameters":{"type":"OBJECT","properties":{"text":{"type":"STRING"},"target":{"type":"STRING","enum":["auto","body","title"],"description":"auto (ডিফল্ট body অগ্রাধিকার), body (নোট বা মূল লেখা), title (কেবল শিরোনাম)"}},"required":["text"]}},
       {"name":"global_action","description":"home, back, recents, notifications বা lock","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING"}},"required":["action"]}},
@@ -812,7 +818,7 @@ class GeminiLive(private val ctx: Context) {
       {"name":"inspect_form_fields","description":"Chrome ব্রাউজার বা বর্তমান অ্যাপের স্ক্রিনে খোলা ওয়েবপেজ ও ফর্মের সব ইনপুট ফিল্ড, লেবেল ও খালি ঘর পড়ে বের করো।","parameters":{"type":"OBJECT","properties":{}}},
       {"name":"fill_form_fields","description":"ফর্মের ইনপুট ফিল্ডে বসের দেওয়া তথ্য বসাও এবং কোন কোন ঘর এখনো ফাঁকা আছে জানাও।","parameters":{"type":"OBJECT","properties":{"fields_json":{"type":"STRING","description":"যেমন '{\"Name\":\"Md Uzzal\",\"Phone\":\"017...\"}' অথবা 'Name=Md Uzzal;Email=abc@gmail.com'"}},"required":["fields_json"]}},
       {"name":"facebook_action","description":"Facebook অ্যাপ খুলে পোস্ট পড়া, সার্চ করা, রিয়্যাক্ট/লাইক করা, কমেন্ট পড়া ও রিপ্লাই দেওয়া, শেয়ার বা স্ট্যাটাস/ফটো/রিল পোস্ট করা (শেয়ার ইনবক্সের ফাইল ব্যবহার করতে use_shared_media=true; পাবলিক কাজের আগে confirmed=true)।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","description":"open, read, search, post_status, post_photo, post_reel, reply_comment, react, share"},"text":{"type":"STRING"},"query":{"type":"STRING"},"confirmed":{"type":"BOOLEAN","description":"পাবলিক পোস্ট/রিল/কমেন্ট/শেয়ার করার আগে বস সম্মতি দিলে true"},"use_shared_media":{"type":"BOOLEAN","description":"LXR Share Inbox-এ থাকা ফাইল পোস্ট করতে চাইলে true"},"media_selector":{"type":"STRING","description":"একাধিক ফাইল থাকলে ফাইলের নাম বা নম্বর অথবা all"}},"required":["action"]}},
-      {"name":"instagram_action","description":"Instagram অ্যাপ খুলে পোস্ট/রিল পড়া, সার্চ করা, লাইক করা, কমেন্ট পড়া ও রিপ্লাই দেওয়া, শেয়ার বা ফটো/রিল পোস্ট করা (শেয়ার ইনবক্সের ফাইল ব্যবহার করতে use_shared_media=true)।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","description":"open, read, search, post_photo, post_reel, reply_comment, react, share"},"text":{"type":"STRING"},"query":{"type":"STRING"},"confirmed":{"type":"BOOLEAN","description":"পাবলিক পোস্ট/রিল/কমেন্ট/শেয়ার করার আগে বস সম্মতি দিলে true"},"use_shared_media":{"type":"BOOLEAN","description":"LXR Share Inbox-এ থাকা ফাইল পোস্ট করতে চাইলে true"},"media_selector":{"type":"STRING","description":"একাধিক ফাইল থাকলে ফাইলের নাম বা নম্বর অথবা all"}},"required":["action"]}},
+      {"name":"instagram_action","description":"Instagram অ্যাপ খুলে পোস্ট/রিল পড়া, সার্চ করা, লাইক করা, কমেন্ট পড়া ও রিপ্লাই দেওয়া, শেয়ার বা ফটো/রিল পোস্ট করা (শেয়ার ইনবক্সের ফাইল ব্যবহার করতে use_shared_media=true; Create মেনু থেকে ৩য় ক্লিকের আগে third_click_confirmed=true নিশ্চিত করো)।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","description":"open, read, search, post_photo, post_reel, reply_comment, react, share"},"text":{"type":"STRING"},"query":{"type":"STRING"},"confirmed":{"type":"BOOLEAN","description":"পাবলিক পোস্ট/রিল/কমেন্ট/শেয়ার করার আগে বস সম্মতি দিলে true"},"use_shared_media":{"type":"BOOLEAN","description":"LXR Share Inbox-এ থাকা ফাইল পোস্ট করতে চাইলে true"},"media_selector":{"type":"STRING","description":"একাধিক ফাইল থাকলে ফাইলের নাম বা নম্বর অথবা all"},"third_click_confirmed":{"type":"BOOLEAN","description":"Profile (+) > Create শিট (Reel/Edits/Post/Story/Live/Ad) দেখার পর বস ৩য় ক্লিকে সম্মতি দিলে true"}},"required":["action"]}},
       {"name":"diagnose_and_fix_self","description":"LXR--AI নিজের সিস্টেম ও অনুমতি (Accessibility, Notification, Modify System Settings / Restricted Settings, Default Digital Assistant, GPS, Battery) পরীক্ষা করে ('diagnose') সমস্যা চিহ্নিত করে, এবং বস স্পষ্ট অনুমতি দিলে তবেই নির্দিষ্ট সমস্যার সেটিংস খুলে ঠিক করে ('fix')।","parameters":{"type":"OBJECT","properties":{"mode":{"type":"STRING","enum":["diagnose","fix"],"description":"আগে সমস্যা খুঁজতে 'diagnose'; বসের অনুমতি পাওয়ার পর ঠিক করতে 'fix'"},"issue_key":{"type":"STRING","description":"যেমন accessibility, notification, overlay, write_settings, assistant, battery, location, app_info"}},"required":["mode"]}},
       {"name":"critical_task_solve","description":"অত্যন্ত জটিল বিশ্লেষণ, কোডিং, লজিক, পরিকল্পনা বা কঠিন কাজের জন্য বসের নির্বাচিত এক্সট্রা ক্রিটিক্যাল এআই মডেল (Gemini 3.1 Flash Lite / Gemini 2.5 Pro / Gemini 3.8 Flash / Gemini 2.5 Flash / Auto) ব্যবহার করে গভীর সমাধান বের করো।","parameters":{"type":"OBJECT","properties":{"task_prompt":{"type":"STRING","description":"কঠিন কাজ বা প্রশ্নের বিস্তারিত বর্ণনা"},"include_screen":{"type":"BOOLEAN","description":"বর্তমান স্ক্রিনের তথ্য যোগ করতে চাইলে true"}},"required":["task_prompt"]}},
       {"name":"run_autonomous_task","description":"জটিল বা বহু-ধাপের কাজের জন্য স্বয়ংক্রিয়ভাবে ১৫টি বিশেষজ্ঞ এজেন্ট (ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING, QA_AGENT) ও Advanced Critical Network সমান্তরালে চালিয়ে যাচাইকৃত সমাধান বের করো।","parameters":{"type":"OBJECT","properties":{"task_prompt":{"type":"STRING","description":"সম্পূর্ণ কাজের নির্দেশনা বা প্রশ্ন"},"include_screen":{"type":"BOOLEAN","description":"বর্তমান স্ক্রিন তথ্য যোগ করতে চাইলে true"}},"required":["task_prompt"]}},
@@ -2435,7 +2441,7 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.61.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + Autonomous 15-Agent & 16-YouTube-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)$jarvisPromptSection$jarvisTelemetryBlock
+      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.62.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + Autonomous 15-Agent & 16-YouTube-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)$jarvisPromptSection$jarvisTelemetryBlock
       - COGNITIVE BRAIN V2 PIPELINE: UNDERSTAND -> CLARIFY -> REASON -> PLAN -> DECIDE -> EXECUTE -> VERIFY -> IMPROVE -> RESPOND। জরুরি তথ্য সত্যিই অনুপস্থিত হলে (যেমন বিষয়হীন থাম্বনেইল বা প্রাপক ছাড়া "ওকে মেসেজ পাঠাও") মাত্র ১টি সংক্ষিপ্ত প্রশ্ন করো; আর প্রসঙ্গ/মেমোরিতে থাকলে বা বস "তুমি নিজেই সিদ্ধান্ত নাও" বললে প্রশ্ন না করেই সেরা অনুমানসহ কাজ করো ও কী অনুমান করলে জানিয়ে দাও।
       - CLEAN SPEAKABLE OUTPUT & SEPARATION: মুখে বলার সময় বা উত্তরে কখনোই markdown (** বা #) বা কোড সিনট্যাক্স পড়বে না; ১৫টি জেনারেল এজেন্ট ও ১৬টি ইউটিউব স্পেশালিস্ট এজেন্ট আলাদা রাখো। "কী হলো?" বা "আগের কাজটা" বললে `resume_pending_task` চালিয়ে প্রকৃত অবস্থা জানাও; "সর্বশেষ কখন কথা হয়েছিল?" বললে নিচের রিয়েল-টাইম টাইমলাইনের সবচেয়ে নতুন এন্ট্রিই বলবে।
       - Active Execution Mode: ${execCfg.badgeLabel} | Live Voice Model: $transportModelId | Heavy/Code Model: ${execCfg.heavyTaskModelId}
@@ -2938,7 +2944,8 @@ class GeminiLive(private val ctx: Context) {
           }
           if (p.isNotEmpty()) {
             lastCompletedReplySnippet = p.take(180)
-            if (currentTurnInterruptedByBoss) {
+            val incompleteTail = LxrCognitiveBrain.isIncompleteSpeechTail(p)
+            if (currentTurnInterruptedByBoss || incompleteTail) {
               Store.setLastInterruptedSpeech(ctx, p, nowTurnMs)
             } else if (producedReplyThisTurn && p.length >= 24 && !LxrCognitiveBrain.isMidSpeechResumeQuery(u)) {
               Store.clearLastInterruptedSpeech(ctx)
@@ -3211,6 +3218,7 @@ class GeminiLive(private val ctx: Context) {
   private val actionTools =
     setOf(
       "open_app",
+      "close_app",
       "find_and_open_item",
       "click_text",
       "type_text",
@@ -3430,6 +3438,7 @@ class GeminiLive(private val ctx: Context) {
       val noAcc = "Accessibility সার্ভিস বন্ধ আছে বস! দয়া করে LXR--AI Accessibility চালু করে দিন।"
       when (name) {
         "open_app" -> openApp(a.optString("app_name"))
+        "close_app" -> closeApp(a.optString("app_name"))
         "send_message" -> messageSend(a)
         "inspect_contact_chat" -> {
           if (acc == null) noAcc
@@ -3590,6 +3599,10 @@ class GeminiLive(private val ctx: Context) {
             }
           }
         }
+        "analyze_screen_buttons" -> {
+          LxrFloatingOverlayManager.setScreenReading(ctx, true)
+          if (!Keep.accessibilityOn(ctx) || acc == null) noAcc else acc.formatButtonAnalysisReport()
+        }
         "click_text" -> acc?.clickText(a.optString("text")) ?: noAcc
         "type_text" ->
           acc?.typeText(
@@ -3708,6 +3721,7 @@ class GeminiLive(private val ctx: Context) {
             confirmed = a.optBoolean("confirmed", false),
             useSharedMedia = a.optBoolean("use_shared_media", false),
             mediaSelector = a.optString("media_selector"),
+            thirdClickConfirmed = a.optBoolean("third_click_confirmed", false),
           )
         "diagnose_and_fix_self" -> {
           val mode = a.optString("mode", "diagnose").trim().lowercase()
@@ -4488,6 +4502,25 @@ class GeminiLive(private val ctx: Context) {
       rawQuery = query,
       goHomeFn = { goHomeAndVerify(acc) },
     )
+  }
+
+  private fun closeApp(appName: String): String {
+    val clean = LxrAppDiscoveryEngine.normalizeUnicode(appName).trim()
+    val nowMs = System.currentTimeMillis()
+    val ageMs =
+      if (lastExplicitBossUtteranceAtMs > 0L) (nowMs - lastExplicitBossUtteranceAtMs).coerceAtLeast(0L)
+      else Long.MAX_VALUE
+    val appGate =
+      BossAppCommandGuard.isAppLaunchAuthorizedByBoss(
+        requestedTarget = clean.ifBlank { "app" },
+        latestBossUtterance = lastExplicitBossUtterance,
+        utteranceAgeMs = ageMs,
+        isSystemPromptTurn = lastTurnWasSyntheticPrompt,
+      )
+    if (!appGate.allowed && lastTurnWasSyntheticPrompt) {
+      return "[ব্লকড — বসের কমান্ড নেই]: স্বয়ংক্রিয় টার্নে কোনো অ্যাপ বন্ধ করা যাবে না।"
+    }
+    return LxrAppDiscoveryEngine.closeTargetApp(ctx, RiyaAccessibilityService.instance, clean)
   }
 
   private fun parseFieldPairs(raw: String): List<Pair<String, String>> {

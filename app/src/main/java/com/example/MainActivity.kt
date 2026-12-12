@@ -222,6 +222,7 @@ class MainActivity : ComponentActivity() {
   override fun onResume() {
     super.onResume()
     RiyaState.isUiForeground = true
+    Store.setAppClosedByUser(applicationContext, false)
     RiyaState.resume.value++
     kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
       try {
@@ -234,6 +235,7 @@ class MainActivity : ComponentActivity() {
 
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
+    Store.setAppClosedByUser(applicationContext, false)
 
     val prevHandler = Thread.getDefaultUncaughtExceptionHandler()
     Thread.setDefaultUncaughtExceptionHandler { thread, throwable ->
