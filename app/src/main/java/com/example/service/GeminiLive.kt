@@ -645,6 +645,9 @@ class GeminiLive(private val ctx: Context) {
       turnGeneration.incrementAndGet()
       audioPlaybackEpoch.incrementAndGet()
       waitingServerReply = false
+      RiyaState.waitingForReply.value = false
+      RiyaState.liveReplyCaption.value = ""
+      LxrLipSyncEngine.resetToRest()
       pendingVoiceDelayUntilMs = 0L
       suppressStaleUntilMs = Long.MAX_VALUE
       activeTurnHasStartedOutput = false
@@ -669,6 +672,8 @@ class GeminiLive(private val ctx: Context) {
       suppressStaleUntilMs = 0L
       micMuteUntilMs = 0L
       waitingServerReply = false
+      RiyaState.waitingForReply.value = false
+      LxrLipSyncEngine.resetToRest()
       activeTurnHasStartedOutput = false
       currentTurnReceivedFirstChunk = false
       activeTurnProducedVoiceReply = false
@@ -1308,6 +1313,7 @@ class GeminiLive(private val ctx: Context) {
                     lastServerActivityMs > lastBossTurnAtMs + 1500L)
               ) {
                 waitingServerReply = false
+                RiyaState.waitingForReply.value = false
               }
               if (
                 !stopped &&
@@ -1341,6 +1347,7 @@ class GeminiLive(private val ctx: Context) {
               // Clear waitingServerReply silently if triggered by a brief ambient blip rather than killing a healthy socket
               if (waitingServerReply && lastTurnSpeechChunks < 6 && bossTurnElapsed > 16_000L && qBytes == 0L) {
                 waitingServerReply = false
+                RiyaState.waitingForReply.value = false
               }
               if (ready && !isExecutingTool && !RiyaState.micMuted.value && !RiyaVoiceManager.isActivelySpeaking()) {
                 if (
@@ -1356,6 +1363,7 @@ class GeminiLive(private val ctx: Context) {
                     RiyaState.status.value = "ইন্টারনেট সংযোগের অপেক্ষায়…"
                   } else {
                     waitingServerReply = false
+                    RiyaState.waitingForReply.value = false
                     fail("সার্ভারের উত্তর বিলম্বিত বা বাফার জমে গেছে — পুনরায় সংযোগ হচ্ছে…")
                   }
                 } else {
@@ -1786,6 +1794,9 @@ class GeminiLive(private val ctx: Context) {
     proactiveCountInStretch = 0
     lastAsyncNoticeDeliveredAtMs = 0L
     waitingServerReply = false
+    RiyaState.waitingForReply.value = false
+    RiyaState.liveReplyCaption.value = ""
+    LxrLipSyncEngine.resetToRest()
     suppressStaleUntilMs = 0L
     activeTurnHasStartedOutput = false
     activeTurnProducedVoiceReply = false
@@ -1996,6 +2007,9 @@ class GeminiLive(private val ctx: Context) {
     runCatching { Store.setLastVoiceSessionEndedAtMs(ctx, System.currentTimeMillis()) }
     RiyaState.micMuted.value = false
     waitingServerReply = false
+    RiyaState.waitingForReply.value = false
+    RiyaState.liveReplyCaption.value = ""
+    LxrLipSyncEngine.resetToRest()
     pendingNetworkLostRunnable = null
     activeWorkStartedAtMs = 0L
     lastFocusedUsage = -1
@@ -2168,6 +2182,7 @@ class GeminiLive(private val ctx: Context) {
     }
     micMuteUntilMs = 0L
     LxrFloatingOverlayManager.setSpeakingBoost(false)
+    LxrLipSyncEngine.resetToRest()
     if (!stopped) {
       RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
     }
@@ -2289,6 +2304,9 @@ class GeminiLive(private val ctx: Context) {
     saveInterruptedSpeechCheckpoint("ws_fail")
     ready = false
     waitingServerReply = false
+    RiyaState.waitingForReply.value = false
+    RiyaState.liveReplyCaption.value = ""
+    LxrLipSyncEngine.resetToRest()
     activeTurnHasStartedOutput = false
     activeTurnProducedVoiceReply = false
     activeTurnBlockedByLimit = false
@@ -2602,6 +2620,9 @@ class GeminiLive(private val ctx: Context) {
           saveInterruptedSpeechCheckpoint("server_interrupted")
           currentTurnInterruptedByBoss = true
           waitingServerReply = false
+          RiyaState.waitingForReply.value = false
+          RiyaState.liveReplyCaption.value = ""
+          LxrLipSyncEngine.resetToRest()
           suppressStaleUntilMs = 0L
           activeTurnHasStartedOutput = false
           currentTurnReceivedFirstChunk = false
@@ -2643,6 +2664,8 @@ class GeminiLive(private val ctx: Context) {
             activeTurnProducedVoiceReply = false
             activeTurnBlockedByLimit = false
             waitingServerReply = false
+            RiyaState.waitingForReply.value = false
+            RiyaState.liveReplyCaption.value = ""
             pendingVoiceDelayUntilMs = 0L
             interruptSpeakerForBoss()
             RiyaVoiceManager.stopSpeaking()
@@ -2651,10 +2674,12 @@ class GeminiLive(private val ctx: Context) {
         sc.optJSONObject("outputTranscription")?.optString("text")?.let {
           if (LiveSessionConfigBuilder.shouldAcceptOutputPlayback(RiyaState.micMuted.value, activeTurnBlockedByLimit, isSuppressingStaleAudio())) {
             pText.append(it)
+            RiyaState.liveReplyCaption.value = pText.toString().takeLast(140)
           }
         }
         sc.optJSONObject("modelTurn")?.optJSONArray("parts")?.let { ps ->
           waitingServerReply = false
+          RiyaState.waitingForReply.value = false
           if (!LiveSessionConfigBuilder.shouldAcceptOutputPlayback(RiyaState.micMuted.value, false, isSuppressingStaleAudio())) {
             if (RiyaState.micMuted.value) {
               interruptSpeakerForBoss()
@@ -2820,6 +2845,12 @@ class GeminiLive(private val ctx: Context) {
                                   }
                                   if (wrote > 0 && !RiyaState.micMuted.value && turnEpoch == audioPlaybackEpoch.get()) {
                                     LxrVoiceStartupTracer.markT8FirstAudiblePlayback()
+                                    LxrLipSyncEngine.onOutgoingPcmFrame(
+                                      pcm = pcm,
+                                      byteLength = wrote.coerceAtMost(pcm.size),
+                                      sampleRateHz = 24000,
+                                      recentTranscriptHint = pText.toString().takeLast(24),
+                                    )
                                     val activeStream =
                                       if (usingBtAudio && RiyaState.isBtCommOutputVerified.value) AudioManager.STREAM_VOICE_CALL
                                       else AudioManager.STREAM_MUSIC
@@ -2999,6 +3030,8 @@ class GeminiLive(private val ctx: Context) {
             }
           if (!stopped && !RiyaState.micMuted.value) {
             if (remainingAudioMs <= 80L && pendingAudioChunks.get() <= 0) {
+              LxrLipSyncEngine.resetToRest()
+              RiyaState.liveReplyCaption.value = ""
               RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready)
             } else {
               val resetDelayMs = remainingAudioMs.coerceIn(150L, 1800L)
@@ -3011,6 +3044,8 @@ class GeminiLive(private val ctx: Context) {
                       pendingAudioChunks.get() <= 0 &&
                       !RiyaVoiceManager.isActivelySpeaking()
                   ) {
+                    LxrLipSyncEngine.resetToRest()
+                    RiyaState.liveReplyCaption.value = ""
                     LxrFloatingOverlayManager.setSpeakingBoost(false)
                     RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready)
                   }
@@ -3060,6 +3095,7 @@ class GeminiLive(private val ctx: Context) {
           }
 
           waitingServerReply = false
+          RiyaState.waitingForReply.value = false
           hadCommandOrToolThisTurn = false
           summonedOrbToolOnly = false
           turnUnlockedMainScreenByLxr = false
@@ -5611,6 +5647,7 @@ class GeminiLive(private val ctx: Context) {
               }
 
               val rawRms = computeRms16Bit(buf, n)
+              LxrLipSyncEngine.onUserMicRms(rawRms, RiyaState.micMuted.value, now)
               val whisperBoostOn = Store.whisperBoost(ctx)
 
               val activeTrack = track
@@ -5780,6 +5817,7 @@ class GeminiLive(private val ctx: Context) {
                   if (!NetworkStabilityGuard.shouldIgnoreEmptyTurnFlush(sentSpeechChunksThisTurn)) {
                     markSmoothTurnBoundary(delayOpt)
                     waitingServerReply = true
+                    RiyaState.waitingForReply.value = true
                     lastBossTurnAtMs = now
                   }
                   sentSpeechChunksThisTurn = 0
@@ -5811,6 +5849,7 @@ class GeminiLive(private val ctx: Context) {
                   if (!NetworkStabilityGuard.shouldIgnoreEmptyTurnFlush(sentSpeechChunksThisTurn)) {
                     markSmoothTurnBoundary(delayOpt)
                     waitingServerReply = true
+                    RiyaState.waitingForReply.value = true
                     lastBossTurnAtMs = now
                   }
                   sentSpeechChunksThisTurn = 0

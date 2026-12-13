@@ -107,6 +107,11 @@ enum class HomeTheme(
     titleBn = "মীতালী AI স্টুডিও",
     subtitleBn = "মীতালী অ্যানিমেটেড চরিত্র, চোখের পলক, সাইবার রুম ও ফুলের পাপড়ি",
   ),
+  AI_GIRLFRIEND(
+    id = 3,
+    titleBn = "04 — AI Girlfriend ❤️",
+    subtitleBn = "রিয়েল-টাইম অডিও লিপ-সিঙ্ক ও লাইভ ফেসিয়াল অ্যানিমেশন অ্যাভাটার",
+  ),
   ;
 
   companion object {
@@ -361,6 +366,8 @@ object RiyaState {
   val jarvisModeActive = MutableStateFlow(false)
   val currentSelectionId = MutableStateFlow(Store.DEFAULT_LIVE_MODEL)
   val overlayTestTick = MutableStateFlow(0L)
+  val waitingForReply = MutableStateFlow(false)
+  val liveReplyCaption = MutableStateFlow("")
 
   @Volatile var live: GeminiLive? = null
   @Volatile var cameraOn: Boolean = false
@@ -883,7 +890,31 @@ object Store {
 
   fun homeTheme(c: Context): HomeTheme = HomeTheme.fromId(design(c))
 
-  fun setHomeTheme(c: Context, theme: HomeTheme) = setDesign(c, theme.id)
+  fun setHomeTheme(c: Context, theme: HomeTheme, syncPersonality: Boolean = true) {
+    val previousTheme = homeTheme(c)
+    setDesign(c, theme.id)
+    if (!syncPersonality) return
+    if (theme == HomeTheme.AI_GIRLFRIEND) {
+      if (previousTheme != HomeTheme.AI_GIRLFRIEND) {
+        p(c).edit().putInt("prevThemeBeforeGfMode", previousTheme.id).commit()
+      }
+      val currentMode = personalityMode(c)
+      if (currentMode != LxrPersonalityMode.GIRLFRIEND) {
+        p(c).edit().putString("prevPersonalityBeforeGfTheme", currentMode.id).commit()
+      }
+      activatePersonalityModeAndSyncExecution(c, LxrPersonalityMode.GIRLFRIEND, syncTheme = false)
+    } else if (previousTheme == HomeTheme.AI_GIRLFRIEND) {
+      p(c).edit().remove("prevThemeBeforeGfMode").commit()
+      if (personalityMode(c) == LxrPersonalityMode.GIRLFRIEND) {
+        val savedPrev = p(c).getString("prevPersonalityBeforeGfTheme", LxrPersonalityMode.CARE.id)
+        val restored =
+          LxrPersonalityMode.fromId(savedPrev).takeIf { it != LxrPersonalityMode.GIRLFRIEND }
+            ?: LxrPersonalityMode.CARE
+        p(c).edit().remove("prevPersonalityBeforeGfTheme").commit()
+        activatePersonalityModeAndSyncExecution(c, restored, syncTheme = false)
+      }
+    }
+  }
 
   fun replyDelaySeconds(c: Context): Int =
     ReplyDelayOption.fromSeconds(p(c).getInt("replyDelaySec", 0)).seconds
@@ -1528,6 +1559,19 @@ object Store {
       RiyaState.extraCriticalModelId.value = JARVIS_HEAVY_MODEL
       RiyaState.customCodeModel.value = JARVIS_HEAVY_MODEL
       RiyaState.thinkingModeEnabled.value = true
+      if (homeTheme(c) == HomeTheme.AI_GIRLFRIEND) {
+        val restoredTheme =
+          HomeTheme.fromId(p(c).getInt("prevThemeBeforeGfMode", HomeTheme.LXR_STUDIO.id))
+            .takeIf { it != HomeTheme.AI_GIRLFRIEND } ?: HomeTheme.LXR_STUDIO
+        val restoredMode =
+          LxrPersonalityMode.fromId(p(c).getString("prevPersonalityBeforeGfTheme", LxrPersonalityMode.CARE.id))
+            .takeIf { it != LxrPersonalityMode.GIRLFRIEND } ?: LxrPersonalityMode.CARE
+        p(c).edit().remove("prevThemeBeforeGfMode").remove("prevPersonalityBeforeGfTheme").commit()
+        setDesign(c, restoredTheme.id)
+        if (personalityMode(c) == LxrPersonalityMode.GIRLFRIEND) {
+          setPersonalityMode(c, restoredMode)
+        }
+      }
       return resolveExecutionConfig(c, taskType = "voice")
     }
 
@@ -1637,8 +1681,14 @@ object Store {
   /**
    * Switches to any of the 5 personalities and deactivates JARVIS tactical lock when needed
    * so the newly selected personality immediately governs live voice and chat responses.
+   * Also syncs the 4th AI Girlfriend visual theme cleanly without clobbering prior themes.
    */
-  fun activatePersonalityModeAndSyncExecution(c: Context, mode: LxrPersonalityMode): LxrPersonalityMode {
+  fun activatePersonalityModeAndSyncExecution(
+    c: Context,
+    mode: LxrPersonalityMode,
+    syncTheme: Boolean = true,
+  ): LxrPersonalityMode {
+    val previousMode = personalityMode(c)
     setPersonalityMode(c, mode)
     if (isJarvisModeActive(c)) {
       val fallbackLive =
@@ -1650,6 +1700,24 @@ object Store {
         .commit()
       RiyaState.jarvisModeActive.value = false
       RiyaState.currentSelectionId.value = fallbackLive
+    }
+    if (syncTheme) {
+      val currentTheme = homeTheme(c)
+      if (mode == LxrPersonalityMode.GIRLFRIEND) {
+        if (currentTheme != HomeTheme.AI_GIRLFRIEND) {
+          p(c).edit().putInt("prevThemeBeforeGfMode", currentTheme.id).commit()
+          setDesign(c, HomeTheme.AI_GIRLFRIEND.id)
+        }
+      } else if (previousMode == LxrPersonalityMode.GIRLFRIEND || currentTheme == HomeTheme.AI_GIRLFRIEND) {
+        if (currentTheme == HomeTheme.AI_GIRLFRIEND) {
+          val savedThemeId = p(c).getInt("prevThemeBeforeGfMode", HomeTheme.LXR_STUDIO.id)
+          val restoredTheme =
+            HomeTheme.fromId(savedThemeId).takeIf { it != HomeTheme.AI_GIRLFRIEND }
+              ?: HomeTheme.LXR_STUDIO
+          p(c).edit().remove("prevThemeBeforeGfMode").commit()
+          setDesign(c, restoredTheme.id)
+        }
+      }
     }
     return mode
   }

@@ -154,6 +154,7 @@ fun LxrMicMutePillButton(
       isMuted -> CYBER_RED
       homeTheme == HomeTheme.LXR_STUDIO -> Color(0xFF00F0FF)
       homeTheme == HomeTheme.ARIA_CYBER_ROOM -> Color(0xFFA78BFA)
+      homeTheme == HomeTheme.AI_GIRLFRIEND -> Color(0xFFFF4D9D)
       else -> Color(0xFF00E676)
     }
   val bgColors =
@@ -161,6 +162,7 @@ fun LxrMicMutePillButton(
       isMuted -> listOf(Color(0xF03D081C), Color(0xF01C0410))
       homeTheme == HomeTheme.LXR_STUDIO -> listOf(Color(0xEB071B3D), Color(0xEC030D24))
       homeTheme == HomeTheme.ARIA_CYBER_ROOM -> listOf(Color(0xEB1B1038), Color(0xEC0B071C))
+      homeTheme == HomeTheme.AI_GIRLFRIEND -> listOf(Color(0xEB3B0D28), Color(0xEC1A0618))
       else -> listOf(Color(0xEB072329), Color(0xEC041219))
     }
 
@@ -220,6 +222,7 @@ fun LxrVoiceControlStrip(
   onMic: () -> Unit,
   onChat: () -> Unit,
   modifier: Modifier = Modifier,
+  beamAccent: Color = Color(0xFF00F0FF),
 ) {
   val inf = rememberInfiniteTransition(label = "voice_strip")
   val pulse by
@@ -287,15 +290,15 @@ fun LxrVoiceControlStrip(
         center = Offset(cx, cy),
       )
 
-      // Bright horizontal cyan energy beam behind Camera - Mic - Chat
+      // Bright horizontal energy beam behind Camera - Mic - Chat
       drawLine(
         brush =
           Brush.horizontalGradient(
             listOf(
               Color.Transparent,
-              Color(0xFF00F0FF).copy(alpha = 0.72f),
+              beamAccent.copy(alpha = 0.72f),
               Color.White.copy(alpha = 0.90f),
-              Color(0xFF00F0FF).copy(alpha = 0.72f),
+              beamAccent.copy(alpha = 0.72f),
               Color.Transparent,
             )
           ),
@@ -304,9 +307,9 @@ fun LxrVoiceControlStrip(
         strokeWidth = 2.2.dp.toPx(),
       )
 
-      // Left & Right 4-point cyan star flares beside Camera & Chat pills
-      drawStarFlare(Offset(size.width * 0.125f, cy), (7.5f + pulse * 1.5f).dp.toPx(), Color(0xFF00F0FF))
-      drawStarFlare(Offset(size.width * 0.875f, cy), (7.5f + (1f - pulse) * 1.5f).dp.toPx(), Color(0xFF00F0FF))
+      // Left & Right 4-point star flares beside Camera & Chat pills
+      drawStarFlare(Offset(size.width * 0.125f, cy), (7.5f + pulse * 1.5f).dp.toPx(), beamAccent)
+      drawStarFlare(Offset(size.width * 0.875f, cy), (7.5f + (1f - pulse) * 1.5f).dp.toPx(), beamAccent)
 
       // Concentric circular breathing wave around Mic
       val ringR = baseR + waveExpand * 18.dp.toPx()

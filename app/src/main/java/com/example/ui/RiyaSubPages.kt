@@ -2893,8 +2893,9 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       )
     }
 
-    // Extra Themes Selector Card (Master Portrait / Aria Cyber Room / Mitali Cyber Studio)
-    var activeThemeId by remember { mutableIntStateOf(Store.design(ctx)) }
+    // Extra Themes Selector Card (Master Portrait / Aria Cyber Room / Mitali Cyber Studio / 04 — AI Girlfriend ❤️)
+    val stateThemeId by com.example.data.RiyaState.homeThemeIndex.collectAsState()
+    var activeThemeId by remember(stateThemeId) { mutableIntStateOf(stateThemeId) }
     Column(
       modifier =
         Modifier
@@ -2915,6 +2916,7 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       }
       HomeTheme.entries.forEach { theme ->
         val selected = activeThemeId == theme.id
+        val itemAccent = if (theme == HomeTheme.AI_GIRLFRIEND) Color(0xFFFF4D9D) else CYBER_CYAN
         Row(
           modifier =
             Modifier
@@ -2922,15 +2924,20 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               .heightIn(min = 48.dp)
               .testTag("settings_theme_option_${theme.id}")
               .clip(RoundedCornerShape(12.dp))
-              .background(if (selected) CYBER_CYAN.copy(alpha = 0.16f) else Color(0xFF0E152E))
+              .background(if (selected) itemAccent.copy(alpha = 0.16f) else Color(0xFF0E152E))
               .border(
                 1.dp,
-                if (selected) CYBER_CYAN else Color(0xFF2D3759),
+                if (selected) itemAccent else Color(0xFF2D3759),
                 RoundedCornerShape(12.dp),
               )
               .clickable {
+                val prevMode = Store.personalityMode(ctx)
                 activeThemeId = theme.id
                 Store.setHomeTheme(ctx, theme)
+                val nextMode = Store.personalityMode(ctx)
+                if (nextMode != prevMode) {
+                  com.example.data.RiyaState.live?.reconnectPreservingMemory("থিম ও ব্যক্তিত্ব: ${theme.titleBn}")
+                }
                 note = "থিম পরিবর্তন হয়েছে: ${theme.titleBn} ✓"
               }
               .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -2939,7 +2946,7 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Column(Modifier.weight(1f)) {
             Text(
               theme.titleBn,
-              color = if (selected) CYBER_CYAN else Color.White,
+              color = if (selected) itemAccent else Color.White,
               fontWeight = FontWeight.Bold,
               fontSize = 13.sp,
             )
@@ -3460,7 +3467,7 @@ fun AboutPage(
               "Loan tracker (হাওলাতের হিসাব)" to "Tracks whom you lent or borrowed money from, partial payments, due dates and one-tap WhatsApp reminders (Menu > Loan Tracker).",
                 "LxR YouTube Channel & Inbox" to "1-tap Google Connect, persistent Lxrai306611@gmail.com Gmail Inbox & accepted Studio invitations across restarts, 16 YouTube Agents, analytics, draft plans & confirmation-gated uploads.",
                 "Mess Bazar (মেসের বাজারের হিসাব)" to "Shared mess grocery ledger: add expenses by voice or UI, auto-compute who pays whom, share or close period (Menu > Mess Bazar).",
-                "Moods & JARVIS Mode" to "Switch between 5 Personalities — Care, Extra Caring, Boss, Friend, AI Girlfriend — or tactical JARVIS Mode (Gemini 3.8 Live + Flash) with strict memory isolation.",
+                "Moods & 4 Live Themes" to "Switch between 4 home themes (Master Studio, Aria, Mitali & 04 — AI Girlfriend ❤️ with real-time PCM lip-sync live avatar) plus 5 Personalities (Care, Extra Caring, Boss, Friend, AI Girlfriend) & tactical JARVIS Mode with isolated memories.",
                 "Phone & System settings" to "Controls brightness, volume, Wi-Fi, Bluetooth, DND, flashlight and reads live screen & hardware specs only when Accessibility/app state is genuinely active.",
                 "Profile & Wake by voice" to "Customize per-mode assistant name, nickname, greeting style, custom instructions, personal bio (up to 3000 chars), and Sleep LxR / Hey LxR wake trainer (5 voice samples).",
                 "Root tools" to "On a rooted phone runs read-only privilege checks safely when explicitly requested.",

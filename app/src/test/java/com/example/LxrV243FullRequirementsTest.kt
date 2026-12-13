@@ -123,7 +123,8 @@ class LxrV243FullRequirementsTest {
               when (activeTheme) {
                 HomeTheme.LXR_STUDIO -> HomeTheme.ARIA_CYBER_ROOM
                 HomeTheme.ARIA_CYBER_ROOM -> HomeTheme.MITALI_CYBER_STUDIO
-                HomeTheme.MITALI_CYBER_STUDIO -> HomeTheme.LXR_STUDIO
+                HomeTheme.MITALI_CYBER_STUDIO -> HomeTheme.AI_GIRLFRIEND
+                HomeTheme.AI_GIRLFRIEND -> HomeTheme.LXR_STUDIO
               }
           },
           modifier = androidx.compose.ui.Modifier.testTag("switch_theme_test_btn"),
@@ -132,7 +133,7 @@ class LxrV243FullRequirementsTest {
         }
       }
     }
-    for (i in 0 until 3) {
+    for (i in 0 until 4) {
       composeTestRule.waitForIdle()
       composeTestRule.onNodeWithTag("mic_mute_button").assertIsDisplayed()
       composeTestRule.onNodeWithTag("mic_mute_button").performClick()

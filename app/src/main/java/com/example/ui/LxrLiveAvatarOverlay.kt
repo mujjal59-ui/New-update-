@@ -1,12 +1,16 @@
 package com.example.ui
 
+import android.graphics.BitmapFactory
+import android.graphics.Paint as AndroidPaint
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
@@ -17,6 +21,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -32,17 +37,24 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.HomeTheme
+import com.example.service.AvatarConversationState
+import com.example.service.LxrLipSyncEngine
+import com.example.service.LxrLipSyncFrame
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
 import kotlinx.coroutines.delay
 
@@ -55,7 +67,10 @@ import kotlinx.coroutines.delay
  * 3. Extra Animated Theme Character Layer (`ARIA_CYBER_ROOM`, `MITALI_CYBER_STUDIO`) —
  *    renders above bottom controls with breathing motion & pixel-exact synchronized tilted eyelid blinking
  *    (`eye_blink_aria`, `eye_blink_mitali`), ZERO floating ovals & ZERO talking.
- * 4. Foreground Falling Flower Petals Layer — pink, purple & subtle blue petals avoiding static occlusion over faces/buttons.
+ * 4. 4th Theme (`AI_GIRLFRIEND`) — renders the preserved 691x1536 photographic portrait (`avatar_girlfriend`)
+ *    with real-time audio-driven jaw/lip/cheek `drawBitmapMesh` lip-sync (`LxrLipSyncEngine`), tilted blinking
+ *    (`eye_blink_girlfriend`), breathing/listening head micro-motion, and subtle studio lighting.
+ * 5. Foreground Falling Flower Petals Layer — pink, purple & subtle blue petals avoiding static occlusion over faces/buttons.
  */
 @Composable
 fun LxrLiveAvatarOverlay(
@@ -65,6 +80,7 @@ fun LxrLiveAvatarOverlay(
   dh: Float,
   isRunning: Boolean,
   isSpeaking: Boolean = false,
+  conversationState: AvatarConversationState = AvatarConversationState.IDLE,
   homeTheme: HomeTheme = HomeTheme.LXR_STUDIO,
   px: (Float) -> Dp,
   py: (Float) -> Dp,
@@ -154,6 +170,39 @@ fun LxrLiveAvatarOverlay(
   val blinkVal = blink.value
   val blinkEased = sin(blinkVal.coerceIn(0f, 1f) * PI.toFloat() * 0.5f).coerceIn(0f, 1f)
   val robotBlinkVal = robotBlink.value
+
+  val rawLipFrame by LxrLipSyncEngine.frame.collectAsState()
+  LaunchedEffect(rawLipFrame.isSpeakingActive, rawLipFrame.updatedAtMs) {
+    if (rawLipFrame.isSpeakingActive) {
+      delay(210L)
+      val checked = LxrLipSyncEngine.resolveVisibleFrame()
+      if (!checked.isSpeakingActive) {
+        LxrLipSyncEngine.resetToRest()
+      }
+    }
+  }
+
+  if (homeTheme == HomeTheme.AI_GIRLFRIEND) {
+    GirlfriendLiveAvatarScene(
+      ox = ox,
+      oy = oy,
+      dw = dw,
+      dh = dh,
+      isRunning = isRunning,
+      isSpeaking = isSpeaking,
+      conversationState = conversationState,
+      lipFrame = rawLipFrame,
+      blinkEased = blinkEased,
+      breezePhase = breezePhase,
+      wavePhase = wavePhase,
+      auraPulse = auraPulse,
+      particleDrift = particleDrift,
+      petalFall = petalFall,
+      px = px,
+      py = py,
+    )
+    return
+  }
 
   Box(modifier = Modifier.fillMaxSize()) {
     // LAYER 1: Studio Background Animations + Background-Depth Falling Petals
@@ -615,3 +664,326 @@ private fun DrawScope.drawMonitorWave(
   }
   drawPath(path, color = color, style = Stroke(width = 1.3.dp.toPx(), cap = StrokeCap.Round))
 }
+
+@Composable
+private fun GirlfriendLiveAvatarScene(
+  ox: Float,
+  oy: Float,
+  dw: Float,
+  dh: Float,
+  isRunning: Boolean,
+  isSpeaking: Boolean,
+  conversationState: AvatarConversationState,
+  lipFrame: LxrLipSyncFrame,
+  blinkEased: Float,
+  breezePhase: Float,
+  wavePhase: Float,
+  auraPulse: Float,
+  particleDrift: Float,
+  petalFall: Float,
+  px: (Float) -> Dp,
+  py: (Float) -> Dp,
+) {
+  val ctx = LocalContext.current
+  val effectiveSpeaking = lipFrame.isSpeakingActive && lipFrame.jawOpen > 0.015f
+  val jawOpen by animateFloatAsState(
+    targetValue = if (effectiveSpeaking) lipFrame.jawOpen.coerceIn(0f, 1f) else 0f,
+    animationSpec = spring(dampingRatio = 0.72f, stiffness = 900f),
+    label = "gf_jaw_open",
+  )
+  val lipWidth by animateFloatAsState(
+    targetValue = if (effectiveSpeaking) lipFrame.lipWidth.coerceIn(0.84f, 1.14f) else 1f,
+    animationSpec = spring(dampingRatio = 0.75f, stiffness = 850f),
+    label = "gf_lip_width",
+  )
+  val lipRound by animateFloatAsState(
+    targetValue = if (effectiveSpeaking) lipFrame.lipRound.coerceIn(0f, 1f) else 0f,
+    animationSpec = spring(dampingRatio = 0.78f, stiffness = 800f),
+    label = "gf_lip_round",
+  )
+  val smileLift by animateFloatAsState(
+    targetValue = if (effectiveSpeaking) lipFrame.smileLift.coerceIn(0f, 1f) else 0f,
+    animationSpec = spring(dampingRatio = 0.8f, stiffness = 750f),
+    label = "gf_smile_lift",
+  )
+  val cheekLift by animateFloatAsState(
+    targetValue = if (effectiveSpeaking) lipFrame.cheekLift.coerceIn(0f, 1f) else 0f,
+    animationSpec = spring(dampingRatio = 0.8f, stiffness = 750f),
+    label = "gf_cheek_lift",
+  )
+
+  // Subtle head breathing, attentive listening tilt, and speech nod micro-motion
+  val headTargetRot =
+    when {
+      effectiveSpeaking -> lipFrame.headNodOffset * 1.15f + sin(wavePhase * 1.4f) * 0.45f
+      conversationState == AvatarConversationState.LISTENING -> -1.1f * lipFrame.userMicLevel + sin(wavePhase * 0.6f) * 0.35f
+      conversationState == AvatarConversationState.THINKING -> 0.85f + sin(wavePhase * 0.8f) * 0.3f
+      else -> sin(wavePhase * 0.55f) * 0.35f
+    }
+  val headTargetTy =
+    when {
+      effectiveSpeaking -> (breezePhase * 1.1f - lipFrame.rmsNormalized * 1.8f)
+      conversationState == AvatarConversationState.LISTENING -> breezePhase * 1.4f
+      else -> breezePhase * 1.8f
+    }
+  val headRotDeg by animateFloatAsState(
+    targetValue = headTargetRot,
+    animationSpec = tween(160, easing = FastOutSlowInEasing),
+    label = "gf_head_rot",
+  )
+  val headTyDp by animateFloatAsState(
+    targetValue = headTargetTy,
+    animationSpec = tween(180, easing = FastOutSlowInEasing),
+    label = "gf_head_ty",
+  )
+
+  val gfBitmap =
+    remember {
+      runCatching { BitmapFactory.decodeResource(ctx.resources, R.drawable.avatar_girlfriend) }.getOrNull()
+    }
+  val meshPaint = remember { AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG or AndroidPaint.FILTER_BITMAP_FLAG) }
+  val meshCols = 10
+  val meshRows = 16
+  val meshVerts = remember { FloatArray((meshCols + 1) * (meshRows + 1) * 2) }
+
+  Box(modifier = Modifier.fillMaxSize()) {
+    // 1. Live Portrait Surface (scaled 691x1536 matching full-bleed background) + synced blink & jaw articulation
+    Box(
+      modifier =
+        Modifier
+          .offset(x = ox.dp, y = oy.dp)
+          .size(width = dw.dp, height = dh.dp)
+          .graphicsLayer {
+            scaleX = 1.016f
+            scaleY = 1.016f
+            rotationZ = headRotDeg
+            translationY = headTyDp * density
+          }
+    ) {
+      val needsMeshWarp =
+        gfBitmap != null &&
+          (jawOpen > 0.01f || abs(lipWidth - 1f) > 0.01f || lipRound > 0.01f || smileLift > 0.01f)
+
+      if (gfBitmap != null && needsMeshWarp) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+          val w = size.width
+          val h = size.height
+          val mouthCx = 0.558f * w
+          val mouthCy = 0.283f * h
+          val mouthRx = 0.095f * w
+          val jawRy = 0.056f * h
+          val widthDelta = (lipWidth - 1f) - lipRound * 0.14f
+
+          var idx = 0
+          for (r in 0..meshRows) {
+            val v = r.toFloat() / meshRows.toFloat()
+            val yBase = v * h
+            for (c in 0..meshCols) {
+              val u = c.toFloat() / meshCols.toFloat()
+              val xBase = u * w
+
+              var dx = 0f
+              var dy = 0f
+
+              // Strictly localized deformation around anatomical mouth, jaw, and lower cheeks
+              val nx = (xBase - mouthCx) / mouthRx
+              val ny = (yBase - mouthCy) / jawRy
+              if (abs(nx) < 1.8f && ny > -0.75f && ny < 1.65f) {
+                val gaussX = exp(-(nx * nx) * 0.95f)
+                val lowerMask =
+                  when {
+                    ny >= -0.05f && ny <= 1.25f -> exp(-((ny - 0.35f) * (ny - 0.35f)) * 1.9f)
+                    ny < -0.05f -> exp(-((ny + 0.05f) * (ny + 0.05f)) * 9.0f) * 0.20f
+                    else -> 0f
+                  }
+                dy += jawOpen * (0.0155f * h) * gaussX * lowerMask
+
+                // Lip corner spread / rounding (wide vowels vs round o/u)
+                val cornerZone = exp(-(ny * ny) * 2.6f) * exp(-((abs(nx) - 0.65f) * (abs(nx) - 0.65f)) * 1.4f)
+                dx += (if (nx >= 0f) 1f else -1f) * widthDelta * (0.011f * w) * cornerZone
+                dy -= smileLift * (0.0042f * h) * cornerZone
+
+                // Gentle cheek lift on warm expression / open vowels
+                if (ny in -0.55f..0.15f && abs(nx) in 0.45f..1.55f) {
+                  dy -= cheekLift * (0.0038f * h) * gaussX
+                }
+              }
+
+              meshVerts[idx++] = xBase + dx
+              meshVerts[idx++] = yBase + dy
+            }
+          }
+
+          drawIntoCanvas { canvas ->
+            val drawn =
+              runCatching {
+                canvas.nativeCanvas.drawBitmapMesh(
+                  gfBitmap,
+                  meshCols,
+                  meshRows,
+                  meshVerts,
+                  0,
+                  null,
+                  0,
+                  meshPaint,
+                )
+              }.isSuccess
+            if (!drawn) {
+              canvas.nativeCanvas.drawBitmap(
+                gfBitmap,
+                null,
+                android.graphics.RectF(0f, 0f, w, h),
+                meshPaint,
+              )
+            }
+          }
+
+          // Subtle natural inner oral shading only while mouth actively articulates speech
+          if (jawOpen > 0.045f) {
+            val openH = (jawOpen * 0.0135f * h).coerceAtLeast(1.2f)
+            val openW = (0.048f * w * lipWidth * (1f - lipRound * 0.22f)).coerceAtLeast(4f)
+            rotate(degrees = -9.8f, pivot = Offset(mouthCx, mouthCy)) {
+              val slitPath =
+                Path().apply {
+                  moveTo(mouthCx - openW, mouthCy)
+                  quadraticTo(mouthCx, mouthCy - openH * 0.30f, mouthCx + openW, mouthCy)
+                  quadraticTo(mouthCx, mouthCy + openH * 0.95f, mouthCx - openW, mouthCy)
+                  close()
+                }
+              drawPath(
+                path = slitPath,
+                brush =
+                  Brush.verticalGradient(
+                    listOf(
+                      Color(0xFF1F080E).copy(alpha = (0.62f * jawOpen).coerceIn(0f, 0.72f)),
+                      Color(0xFF3A1019).copy(alpha = (0.50f * jawOpen).coerceIn(0f, 0.58f)),
+                    ),
+                    startY = mouthCy - openH,
+                    endY = mouthCy + openH,
+                  ),
+              )
+            }
+          }
+        }
+      } else {
+        Image(
+          painter = painterResource(R.drawable.avatar_girlfriend),
+          contentDescription = "AI Girlfriend Live Avatar",
+          contentScale = ContentScale.FillBounds,
+          modifier = Modifier.fillMaxSize(),
+        )
+      }
+
+      // 2. Tilted photographic closed-eyelid blink sweep (`eye_blink_girlfriend`, 210x80 at (270,276) on 691x1536)
+      if (blinkEased > 0.02f) {
+        Image(
+          painter = painterResource(R.drawable.eye_blink_girlfriend),
+          contentDescription = null,
+          contentScale = ContentScale.FillBounds,
+          modifier =
+            Modifier
+              .offset(x = (0.390738f * dw).dp, y = (0.179688f * dh).dp)
+              .size(width = (0.303907f * dw).dp, height = (0.052083f * dh).dp)
+              .graphicsLayer { alpha = (0.25f + 0.75f * blinkEased).coerceIn(0f, 1f) }
+              .drawWithContent {
+                val w = size.width
+                val h = size.height
+                val splitX = w * 0.514f
+                val slope = -0.19f
+                val leftStartY = 0.26f * h
+                val rightStartY = 0.08f * h
+                val leftSweepY = leftStartY + ((h * 0.98f - leftStartY) * blinkEased)
+                val rightSweepY = rightStartY + ((h * 0.88f - rightStartY) * blinkEased)
+
+                val leftClip =
+                  Path().apply {
+                    moveTo(0f, -h * 0.15f)
+                    lineTo(splitX, -h * 0.15f)
+                    lineTo(splitX, leftSweepY + (splitX * 0.5f) * slope)
+                    lineTo(0f, leftSweepY - (splitX * 0.5f) * slope)
+                    close()
+                  }
+                val rightClip =
+                  Path().apply {
+                    moveTo(splitX, -h * 0.15f)
+                    lineTo(w, -h * 0.15f)
+                    lineTo(w, rightSweepY + ((w - splitX) * 0.5f) * slope)
+                    lineTo(splitX, rightSweepY - ((w - splitX) * 0.5f) * slope)
+                    close()
+                  }
+                clipPath(leftClip) { this@drawWithContent.drawContent() }
+                clipPath(rightClip) { this@drawWithContent.drawContent() }
+              },
+        )
+      }
+    }
+
+    // 3. Soft Rose-Magenta-Cyan Ambient Studio Aura, Speaking Edge Halo & Floating Petals (Face Clear)
+    Canvas(modifier = Modifier.fillMaxSize()) {
+      val d = this.density
+      fun fx(f: Float): Float = (ox + f * dw) * d
+      fun fyPx(f: Float): Float = (oy + f * dh) * d
+
+      val reactiveGlow =
+        when {
+          effectiveSpeaking || isSpeaking -> 0.22f + lipFrame.rmsNormalized * 0.24f
+          conversationState == AvatarConversationState.LISTENING -> 0.14f + lipFrame.userMicLevel * 0.16f
+          conversationState == AvatarConversationState.THINKING -> 0.16f + auraPulse * 0.14f
+          else -> 0.08f + auraPulse * 0.07f
+        }
+      val auraColor =
+        when (conversationState) {
+          AvatarConversationState.SPEAKING -> Color(0xFFFF4D9D)
+          AvatarConversationState.LISTENING -> Color(0xFF00F0FF)
+          AvatarConversationState.THINKING -> Color(0xFFC084FC)
+          AvatarConversationState.IDLE -> Color(0xFFF472B6)
+        }
+
+      // Soft side edge luminescence around portrait framing (never touching center face)
+      drawHoloAmbientGlow(fx(0.06f), fyPx(0.28f), (0.28f * dw) * d, auraColor, reactiveGlow)
+      drawHoloAmbientGlow(fx(0.94f), fyPx(0.26f), (0.28f * dw) * d, Color(0xFFC084FC), reactiveGlow * 0.9f)
+
+      // Bottom studio contrast feather so dock/controls & voice strip read sharply
+      drawRect(
+        brush =
+          Brush.verticalGradient(
+            listOf(
+              Color.Transparent,
+              Color(0x66060312),
+              Color(0xCC04020D),
+            ),
+            startY = fyPx(0.62f),
+            endY = fyPx(1.0f),
+          ),
+        topLeft = Offset(0f, fyPx(0.62f)),
+        size = Size(size.width, (fyPx(1.0f) - fyPx(0.62f)).coerceAtLeast(1f)),
+      )
+
+      // Subtle floating outer bokeh sparkles strictly along outer edges
+      for (i in 0..9) {
+        val leftSide = i % 2 == 0
+        val seedX = if (leftSide) 0.04f + (i * 0.025f) else 0.96f - (i * 0.022f)
+        val baseY = ((i * 53 + 17) % 60) / 100f + 0.08f
+        val driftY = (baseY - particleDrift * 0.16f + 1f) % 0.65f
+        val swayX = sin(wavePhase + i * 1.1f) * 3.5.dp.toPx()
+        val pAlpha = 0.20f + 0.36f * abs(sin((particleDrift + i * 0.17f) * PI.toFloat()))
+        drawCircle(
+          color = if (i % 3 == 0) Color(0xFFF472B6).copy(alpha = pAlpha) else CYBER_CYAN.copy(alpha = pAlpha * 0.85f),
+          radius = (1.3f + (i % 3) * 0.55f).dp.toPx(),
+          center = Offset(fx(seedX) + swayX, fyPx(driftY)),
+        )
+      }
+
+      // Gentle falling blossom petals avoiding portrait face center
+      drawFallingPetalLayer(
+        petalFall = petalFall,
+        wavePhase = wavePhase,
+        isForeground = true,
+        avoidFaceRect = true,
+        fx = ::fx,
+        fyPx = ::fyPx,
+      )
+    }
+  }
+}
+

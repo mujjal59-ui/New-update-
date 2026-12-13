@@ -171,7 +171,7 @@ class LxrV223UpdateTest {
 
   @Test
   fun homeTheme_persistsAcrossSessionsAndSyncsLiveStateFlow() {
-    assertEquals(3, HomeTheme.entries.size)
+    assertEquals(4, HomeTheme.entries.size)
     assertEquals(HomeTheme.LXR_STUDIO, Store.homeTheme(ctx))
 
     Store.setHomeTheme(ctx, HomeTheme.ARIA_CYBER_ROOM)

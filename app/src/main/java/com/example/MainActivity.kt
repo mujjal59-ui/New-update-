@@ -679,12 +679,24 @@ fun RiyaHomeScreen(
   val netLabel by RiyaState.networkSpeedLabel.collectAsState()
   val voiceMatchLabel by RiyaState.voiceMatchLiveLabel.collectAsState()
   val isSpeaking by RiyaVoiceManager.isSpeaking.collectAsState()
+  val lipSyncFrame by com.example.service.LxrLipSyncEngine.frame.collectAsState()
+  val waitingForReply by RiyaState.waitingForReply.collectAsState()
+  val liveReplyCaption by RiyaState.liveReplyCaption.collectAsState()
   val themeIdx by RiyaState.homeThemeIndex.collectAsState()
   val activeTheme = remember(themeIdx) { HomeTheme.fromId(themeIdx) }
   val liveModelId by RiyaState.liveModelId.collectAsState()
   val activeWorkLabel by RiyaState.activeWorkLabel.collectAsState()
   val micMuted by RiyaState.micMuted.collectAsState()
   val activePersonality by RiyaState.personalityMode.collectAsState()
+  val avatarState =
+    com.example.service.LxrLipSyncEngine.resolveConversationState(
+      isRunning = running,
+      isMicMuted = micMuted,
+      isWaitingReply = waitingForReply,
+      activeWorkLabel = activeWorkLabel,
+      isLipSyncSpeaking = lipSyncFrame.isSpeakingActive,
+      isTtsSpeaking = isSpeaking,
+    )
   var showVoiceModelDialog by remember { mutableStateOf(false) }
   var showPersonalityDialog by remember { mutableStateOf(false) }
 
@@ -730,6 +742,7 @@ fun RiyaHomeScreen(
         HomeTheme.LXR_STUDIO -> R.drawable.home_bg
         HomeTheme.ARIA_CYBER_ROOM,
         HomeTheme.MITALI_CYBER_STUDIO -> R.drawable.bg_aria
+        HomeTheme.AI_GIRLFRIEND -> R.drawable.avatar_girlfriend
       }
 
     Image(
@@ -747,6 +760,7 @@ fun RiyaHomeScreen(
       dh = dh,
       isRunning = running,
       isSpeaking = isSpeaking,
+      conversationState = avatarState,
       homeTheme = activeTheme,
       px = ::px,
       py = ::py,
@@ -907,12 +921,17 @@ fun RiyaHomeScreen(
     }
 
     val isCharacterTheme =
-      activeTheme == HomeTheme.ARIA_CYBER_ROOM || activeTheme == HomeTheme.MITALI_CYBER_STUDIO
+      activeTheme == HomeTheme.ARIA_CYBER_ROOM ||
+        activeTheme == HomeTheme.MITALI_CYBER_STUDIO ||
+        activeTheme == HomeTheme.AI_GIRLFRIEND
 
-    // Compact center Status Pill strictly above hair/head (never covering Aria/Mitali face!)
+    // Compact center Status Pill strictly above hair/head (never covering character faces!)
     val statusPillTopY =
-      if (isCharacterTheme) maxOf(oy + 0.128f * dh, statusTopDp + 4f)
-      else maxOf(oy + 0.168f * dh, statusTopDp + 10f)
+      when {
+        activeTheme == HomeTheme.AI_GIRLFRIEND -> maxOf(oy + 0.048f * dh, statusTopDp + 4f)
+        isCharacterTheme -> maxOf(oy + 0.128f * dh, statusTopDp + 4f)
+        else -> maxOf(oy + 0.168f * dh, statusTopDp + 10f)
+      }
 
     val shownStatusText = activeWorkLabel?.takeIf { it.isNotBlank() } ?: status
     val isDoingWorkNow = !activeWorkLabel.isNullOrBlank()
@@ -1010,6 +1029,32 @@ fun RiyaHomeScreen(
                 .padding(horizontal = 9.dp, vertical = 2.dp),
           )
         }
+      }
+
+      if (activeTheme == HomeTheme.AI_GIRLFRIEND) {
+        val stateTint =
+          when (avatarState) {
+            com.example.service.AvatarConversationState.SPEAKING -> Color(0xFFFF4D9D)
+            com.example.service.AvatarConversationState.LISTENING -> CYBER_CYAN
+            com.example.service.AvatarConversationState.THINKING -> CYBER_PURPLE
+            com.example.service.AvatarConversationState.IDLE -> Color(0xFFF472B6)
+          }
+        val gfName = Store.personalityAssistantName(ctx, LxrPersonalityMode.GIRLFRIEND)
+        val chipPrefix = if (gfName.equals("LxR", true)) "AI Girlfriend" else gfName
+        Text(
+          text = "$chipPrefix • ${avatarState.labelEn}",
+          fontSize = 10.sp,
+          fontWeight = FontWeight.Bold,
+          color = Color.White,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier =
+            Modifier
+              .testTag("avatar_state_pill")
+              .background(Color(0xD824081A), RoundedCornerShape(16.dp))
+              .border(1.1.dp, stateTint.copy(alpha = 0.85f), RoundedCornerShape(16.dp))
+              .padding(horizontal = 10.dp, vertical = 2.dp),
+        )
       }
 
       if (running && voiceMatchLabel.isNotBlank()) {
@@ -1460,7 +1505,7 @@ fun RiyaHomeScreen(
         )
       }
     } else {
-      // 1. Animated Voice Control Strip for Aria / Mitali themes
+      // 1. Animated Voice Control Strip for Aria / Mitali / AI Girlfriend themes
       Box(
         modifier = Modifier.fillMaxWidth().offset(y = voiceStripTopY.dp),
         contentAlignment = Alignment.TopCenter,
@@ -1472,6 +1517,7 @@ fun RiyaHomeScreen(
           onMic = onMic,
           onChat = onChat,
           modifier = Modifier.widthIn(max = 600.dp),
+          beamAccent = if (activeTheme == HomeTheme.AI_GIRLFRIEND) Color(0xFFFF4D9D) else Color(0xFF00F0FF),
         )
       }
 
@@ -1503,7 +1549,31 @@ fun RiyaHomeScreen(
       }
     }
 
-    // Compact animated Mute button centered directly above the Microphone orb across all 3 themes
+    // Subtle floating caption bar above Mute button ONLY when AI Girlfriend is actively speaking with caption text
+    if (activeTheme == HomeTheme.AI_GIRLFRIEND && liveReplyCaption.isNotBlank() &&
+      avatarState == com.example.service.AvatarConversationState.SPEAKING
+    ) {
+      Text(
+        text = liveReplyCaption.trim(),
+        color = Color.White,
+        fontSize = 11.5.sp,
+        fontWeight = FontWeight.Medium,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+        modifier =
+          Modifier
+            .align(Alignment.TopCenter)
+            .offset(y = (voiceStripTopY - 88f).coerceAtLeast(130f).dp)
+            .padding(horizontal = 24.dp)
+            .widthIn(max = 420.dp)
+            .testTag("gf_live_caption_pill")
+            .background(Color(0xD8200818), RoundedCornerShape(16.dp))
+            .border(1.dp, Color(0xFFFF4D9D).copy(alpha = 0.72f), RoundedCornerShape(16.dp))
+            .padding(horizontal = 12.dp, vertical = 5.dp),
+      )
+    }
+
+    // Compact animated Mute button centered directly above the Microphone orb across all themes
     val muteTopY = (voiceStripTopY - 46f).coerceAtLeast(170f)
     LxrMicMutePillButton(
       isMuted = micMuted,
@@ -1515,6 +1585,7 @@ fun RiyaHomeScreen(
           liveSession.setMicMuted(nextMuted)
         } else {
           RiyaState.micMuted.value = nextMuted
+          com.example.service.LxrLipSyncEngine.resetToRest()
           if (nextMuted) {
             RiyaVoiceManager.stopSpeaking()
             if (running) RiyaState.status.value = "মাইক মিউট (Mute)"

@@ -287,7 +287,7 @@ object RiyaVoiceManager {
         val audioBytes = resp.body?.bytes()
         if (audioBytes == null || audioBytes.isEmpty() || seq != speechSeq.get()) return@use false
         _ttsStatusLabel.value = "ElevenLabs TTS • $voiceId"
-        playMp3Audio(ctx, audioBytes, seq, allowWhenMicMuted)
+        playMp3Audio(ctx, audioBytes, seq, allowWhenMicMuted, cleanText)
       }
     } catch (e: Exception) {
       val safeMsg = LxrSecretRedactor.redactSecrets(e.message ?: "নেটওয়ার্ক ত্রুটি")
@@ -301,9 +301,11 @@ object RiyaVoiceManager {
     mp3Bytes: ByteArray,
     seq: Int,
     allowWhenMicMuted: Boolean,
+    spokenTextHint: String = "",
   ): Boolean {
     if (seq != speechSeq.get() || (RiyaState.micMuted.value && !allowWhenMicMuted)) return false
     val tempFile = java.io.File(ctx.cacheDir, "lxr_eleven_${seq}.mp3")
+    var visualizer: android.media.audiofx.Visualizer? = null
     return try {
       tempFile.writeBytes(mp3Bytes)
       val doneLatch = java.util.concurrent.CountDownLatch(1)
@@ -315,6 +317,7 @@ object RiyaVoiceManager {
       mp.prepare()
       speakingStartedAtMs = System.currentTimeMillis()
       _isSpeaking.value = true
+      RiyaState.liveReplyCaption.value = spokenTextHint.takeLast(140)
       LxrEdgeGlowAndPillOverlay.notifySpeakingStateChanged(ctx, true)
       mp.setOnCompletionListener { doneLatch.countDown() }
       mp.setOnErrorListener { _, _, _ ->
@@ -322,6 +325,25 @@ object RiyaVoiceManager {
         true
       }
       mp.start()
+      runCatching {
+        val viz = android.media.audiofx.Visualizer(mp.audioSessionId)
+        viz.captureSize = android.media.audiofx.Visualizer.getCaptureSizeRange()[1].coerceAtMost(256)
+        viz.setDataCaptureListener(
+          object : android.media.audiofx.Visualizer.OnDataCaptureListener {
+            override fun onWaveFormDataCapture(v: android.media.audiofx.Visualizer?, waveform: ByteArray?, samplingRate: Int) {
+              if (waveform != null && seq == speechSeq.get() && mp.isPlaying) {
+                LxrLipSyncEngine.onVisualizerWaveformFrame(waveform, spokenTextHint.takeLast(24))
+              }
+            }
+            override fun onFftDataCapture(v: android.media.audiofx.Visualizer?, fft: ByteArray?, samplingRate: Int) {}
+          },
+          android.media.audiofx.Visualizer.getMaxCaptureRate() / 2,
+          true,
+          false,
+        )
+        viz.enabled = true
+        visualizer = viz
+      }
       while (doneLatch.count > 0 && seq == speechSeq.get() && (!RiyaState.micMuted.value || allowWhenMicMuted)) {
         doneLatch.await(150, TimeUnit.MILLISECONDS)
       }
@@ -330,6 +352,10 @@ object RiyaVoiceManager {
       _lastTtsError.value = "ElevenLabs playback error: ${e.message}"
       false
     } finally {
+      runCatching {
+        visualizer?.enabled = false
+        visualizer?.release()
+      }
       synchronized(trackLock) {
         runCatching {
           activeMediaPlayer?.stop()
@@ -338,6 +364,8 @@ object RiyaVoiceManager {
         activeMediaPlayer = null
       }
       runCatching { tempFile.delete() }
+      LxrLipSyncEngine.resetToRest()
+      RiyaState.liveReplyCaption.value = ""
       _isSpeaking.value = false
       LxrEdgeGlowAndPillOverlay.notifySpeakingStateChanged(ctx, false)
     }
@@ -425,7 +453,14 @@ object RiyaVoiceManager {
           if (pcmBytes.isEmpty()) return@use
           val sampleRate = parseSampleRate(mimeType)
           _ttsStatusLabel.value = "${Store.TTS_MODEL_LABEL} • $voiceName (bn-BD)"
-          return playPcmAudio(pcmBytes, sampleRate, channelCount = 1, seq = seq, allowWhenMicMuted = allowWhenMicMuted)
+          return playPcmAudio(
+            pcm = pcmBytes,
+            sampleRate = sampleRate,
+            channelCount = 1,
+            seq = seq,
+            allowWhenMicMuted = allowWhenMicMuted,
+            spokenTextHint = cleanText,
+          )
         }
       } catch (e: Exception) {
         Log.w(TAG, "LXR Cloud TTS ($modelId) attempt error: ${LxrSecretRedactor.redactSecrets(e.message ?: "")}")
@@ -467,6 +502,7 @@ object RiyaVoiceManager {
     channelCount: Int = 1,
     seq: Int,
     allowWhenMicMuted: Boolean = false,
+    spokenTextHint: String = "",
   ): Boolean {
     if (seq != speechSeq.get()) return false
     if (RiyaState.micMuted.value && !allowWhenMicMuted) return false
@@ -584,6 +620,9 @@ object RiyaVoiceManager {
 
       speakingStartedAtMs = System.currentTimeMillis()
       _isSpeaking.value = true
+      if (spokenTextHint.isNotBlank()) {
+        RiyaState.liveReplyCaption.value = spokenTextHint.takeLast(140)
+      }
       ctx?.let { LxrEdgeGlowAndPillOverlay.notifySpeakingStateChanged(it, true) }
 
       var offset = 0
@@ -602,6 +641,18 @@ object RiyaVoiceManager {
             }
           }
         if (written <= 0) break
+        val sliceEnd = (offset + written).coerceAtMost(pcm.size)
+        if (sliceEnd > offset) {
+          val ratio = sliceEnd.toFloat() / pcm.size.toFloat().coerceAtLeast(1f)
+          val hintIdx = (spokenTextHint.length * ratio).toInt().coerceIn(0, spokenTextHint.length)
+          val hintSub = spokenTextHint.take(hintIdx).takeLast(16)
+          LxrLipSyncEngine.onOutgoingPcmFrame(
+            pcm = pcm.copyOfRange(offset, sliceEnd),
+            byteLength = sliceEnd - offset,
+            sampleRateHz = sampleRate,
+            recentTranscriptHint = hintSub,
+          )
+        }
         wroteAny = true
         offset += written
       }
@@ -625,6 +676,8 @@ object RiyaVoiceManager {
           audioManager.abandonAudioFocusRequest(focusRequest)
         }
       } catch (_: Throwable) {}
+      LxrLipSyncEngine.resetToRest()
+      RiyaState.liveReplyCaption.value = ""
       _isSpeaking.value = false
       appCtx?.let { LxrEdgeGlowAndPillOverlay.notifySpeakingStateChanged(it, false) }
     }
@@ -648,6 +701,8 @@ object RiyaVoiceManager {
   fun stopSpeaking() {
     speechSeq.incrementAndGet()
     stopActivePlaybackOnly()
+    LxrLipSyncEngine.resetToRest()
+    RiyaState.liveReplyCaption.value = ""
     _isSpeaking.value = false
     appCtx?.let { LxrEdgeGlowAndPillOverlay.notifySpeakingStateChanged(it, false) }
   }
@@ -655,6 +710,8 @@ object RiyaVoiceManager {
   fun shutdown() {
     speechSeq.incrementAndGet()
     stopActivePlaybackOnly()
+    LxrLipSyncEngine.resetToRest()
+    RiyaState.liveReplyCaption.value = ""
     _isSpeaking.value = false
     appCtx?.let { LxrEdgeGlowAndPillOverlay.notifySpeakingStateChanged(it, false) }
   }
