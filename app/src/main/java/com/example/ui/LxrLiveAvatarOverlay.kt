@@ -33,6 +33,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
@@ -712,29 +713,51 @@ private fun GirlfriendLiveAvatarScene(
     label = "gf_cheek_lift",
   )
 
-  // Subtle head breathing, attentive listening tilt, and speech nod micro-motion
+  // Reference-video-matched breathing, attentive listening tilt, gentle neck sway, and empathetic speech lean-in
   val headTargetRot =
     when {
-      effectiveSpeaking -> lipFrame.headNodOffset * 1.15f + sin(wavePhase * 1.4f) * 0.45f
-      conversationState == AvatarConversationState.LISTENING -> -1.1f * lipFrame.userMicLevel + sin(wavePhase * 0.6f) * 0.35f
-      conversationState == AvatarConversationState.THINKING -> 0.85f + sin(wavePhase * 0.8f) * 0.3f
-      else -> sin(wavePhase * 0.55f) * 0.35f
+      effectiveSpeaking -> lipFrame.headNodOffset * 1.25f + sin(wavePhase * 1.35f) * 0.55f
+      conversationState == AvatarConversationState.LISTENING -> -1.25f * lipFrame.userMicLevel + sin(wavePhase * 0.65f) * 0.42f
+      conversationState == AvatarConversationState.THINKING -> 0.95f + sin(wavePhase * 0.85f) * 0.35f
+      else -> sin(wavePhase * 0.55f) * 0.42f
+    }
+  val headTargetTx =
+    when {
+      effectiveSpeaking -> cos(wavePhase * 0.95f) * 1.6f + lipFrame.headNodOffset * 0.8f
+      conversationState == AvatarConversationState.LISTENING -> sin(wavePhase * 0.55f) * 1.1f
+      else -> sin(wavePhase * 0.45f) * 0.9f
     }
   val headTargetTy =
     when {
-      effectiveSpeaking -> (breezePhase * 1.1f - lipFrame.rmsNormalized * 1.8f)
-      conversationState == AvatarConversationState.LISTENING -> breezePhase * 1.4f
-      else -> breezePhase * 1.8f
+      effectiveSpeaking -> (breezePhase * 1.25f - lipFrame.rmsNormalized * 2.1f)
+      conversationState == AvatarConversationState.LISTENING -> breezePhase * 1.45f
+      else -> breezePhase * 1.85f
+    }
+  val targetBreathScale =
+    when {
+      effectiveSpeaking -> 1.028f + lipFrame.rmsNormalized * 0.009f
+      conversationState == AvatarConversationState.LISTENING -> 1.021f + lipFrame.userMicLevel * 0.006f
+      else -> 1.016f + sin(wavePhase * 0.55f) * 0.003f
     }
   val headRotDeg by animateFloatAsState(
     targetValue = headTargetRot,
     animationSpec = tween(160, easing = FastOutSlowInEasing),
     label = "gf_head_rot",
   )
+  val headTxDp by animateFloatAsState(
+    targetValue = headTargetTx,
+    animationSpec = tween(190, easing = FastOutSlowInEasing),
+    label = "gf_head_tx",
+  )
   val headTyDp by animateFloatAsState(
     targetValue = headTargetTy,
     animationSpec = tween(180, easing = FastOutSlowInEasing),
     label = "gf_head_ty",
+  )
+  val breathScale by animateFloatAsState(
+    targetValue = targetBreathScale,
+    animationSpec = tween(260, easing = FastOutSlowInEasing),
+    label = "gf_breath_scale",
   )
 
   val gfBitmap =
@@ -742,8 +765,8 @@ private fun GirlfriendLiveAvatarScene(
       runCatching { BitmapFactory.decodeResource(ctx.resources, R.drawable.avatar_girlfriend) }.getOrNull()
     }
   val meshPaint = remember { AndroidPaint(AndroidPaint.ANTI_ALIAS_FLAG or AndroidPaint.FILTER_BITMAP_FLAG) }
-  val meshCols = 10
-  val meshRows = 16
+  val meshCols = 12
+  val meshRows = 20
   val meshVerts = remember { FloatArray((meshCols + 1) * (meshRows + 1) * 2) }
 
   Box(modifier = Modifier.fillMaxSize()) {
@@ -754,9 +777,11 @@ private fun GirlfriendLiveAvatarScene(
           .offset(x = ox.dp, y = oy.dp)
           .size(width = dw.dp, height = dh.dp)
           .graphicsLayer {
-            scaleX = 1.016f
-            scaleY = 1.016f
+            transformOrigin = TransformOrigin(0.54f, 0.36f)
+            scaleX = breathScale
+            scaleY = breathScale
             rotationZ = headRotDeg
+            translationX = headTxDp * density
             translationY = headTyDp * density
           }
     ) {
@@ -770,9 +795,10 @@ private fun GirlfriendLiveAvatarScene(
           val h = size.height
           val mouthCx = 0.558f * w
           val mouthCy = 0.283f * h
-          val mouthRx = 0.095f * w
-          val jawRy = 0.056f * h
-          val widthDelta = (lipWidth - 1f) - lipRound * 0.14f
+          val mouthRx = 0.098f * w
+          val jawRy = 0.058f * h
+          val widthDelta = (lipWidth - 1f) - lipRound * 0.16f
+          val browLift = (smileLift * 0.32f + lipFrame.rmsNormalized * 0.20f).coerceIn(0f, 0.45f)
 
           var idx = 0
           for (r in 0..meshRows) {
@@ -788,25 +814,32 @@ private fun GirlfriendLiveAvatarScene(
               // Strictly localized deformation around anatomical mouth, jaw, and lower cheeks
               val nx = (xBase - mouthCx) / mouthRx
               val ny = (yBase - mouthCy) / jawRy
-              if (abs(nx) < 1.8f && ny > -0.75f && ny < 1.65f) {
-                val gaussX = exp(-(nx * nx) * 0.95f)
+              if (abs(nx) < 1.85f && ny > -0.78f && ny < 1.72f) {
+                val gaussX = exp(-(nx * nx) * 0.92f)
                 val lowerMask =
                   when {
-                    ny >= -0.05f && ny <= 1.25f -> exp(-((ny - 0.35f) * (ny - 0.35f)) * 1.9f)
-                    ny < -0.05f -> exp(-((ny + 0.05f) * (ny + 0.05f)) * 9.0f) * 0.20f
+                    ny >= -0.05f && ny <= 1.32f -> exp(-((ny - 0.36f) * (ny - 0.36f)) * 1.85f)
+                    ny < -0.05f -> -exp(-((ny + 0.10f) * (ny + 0.10f)) * 9.5f) * 0.18f
                     else -> 0f
                   }
-                dy += jawOpen * (0.0155f * h) * gaussX * lowerMask
+                dy += jawOpen * (0.0175f * h) * gaussX * lowerMask
 
-                // Lip corner spread / rounding (wide vowels vs round o/u)
-                val cornerZone = exp(-(ny * ny) * 2.6f) * exp(-((abs(nx) - 0.65f) * (abs(nx) - 0.65f)) * 1.4f)
-                dx += (if (nx >= 0f) 1f else -1f) * widthDelta * (0.011f * w) * cornerZone
-                dy -= smileLift * (0.0042f * h) * cornerZone
+                // Lip corner spread / pucker rounding (wide vowels vs round o/u)
+                val cornerZone = exp(-(ny * ny) * 2.5f) * exp(-((abs(nx) - 0.65f) * (abs(nx) - 0.65f)) * 1.35f)
+                dx += (if (nx >= 0f) 1f else -1f) * widthDelta * (0.012f * w) * cornerZone
+                dy -= smileLift * (0.0048f * h) * cornerZone
 
                 // Gentle cheek lift on warm expression / open vowels
-                if (ny in -0.55f..0.15f && abs(nx) in 0.45f..1.55f) {
-                  dy -= cheekLift * (0.0038f * h) * gaussX
+                if (ny in -0.58f..0.18f && abs(nx) in 0.42f..1.58f) {
+                  dy -= cheekLift * (0.0044f * h) * gaussX
                 }
+              }
+
+              // Subtle micro-eyebrow lift on expressive warm phrases (matches 00:02-00:03 video motion)
+              val browNx = (xBase - (0.545f * w)) / (0.145f * w)
+              val browNy = (yBase - (0.184f * h)) / (0.024f * h)
+              if (browLift > 0.03f && abs(browNx) < 1.3f && abs(browNy) < 1.4f) {
+                dy -= browLift * (0.0028f * h) * exp(-(browNx * browNx) * 0.85f) * exp(-(browNy * browNy) * 1.6f)
               }
 
               meshVerts[idx++] = xBase + dx
@@ -838,30 +871,50 @@ private fun GirlfriendLiveAvatarScene(
             }
           }
 
-          // Subtle natural inner oral shading only while mouth actively articulates speech
+          // Natural inner oral cavity & feathered upper teeth gleam only while mouth actively opens
           if (jawOpen > 0.045f) {
-            val openH = (jawOpen * 0.0135f * h).coerceAtLeast(1.2f)
-            val openW = (0.048f * w * lipWidth * (1f - lipRound * 0.22f)).coerceAtLeast(4f)
+            val openH = (jawOpen * 0.0148f * h).coerceAtLeast(1.4f)
+            val openW = (0.049f * w * lipWidth * (1f - lipRound * 0.24f)).coerceAtLeast(4f)
             rotate(degrees = -9.8f, pivot = Offset(mouthCx, mouthCy)) {
               val slitPath =
                 Path().apply {
                   moveTo(mouthCx - openW, mouthCy)
-                  quadraticTo(mouthCx, mouthCy - openH * 0.30f, mouthCx + openW, mouthCy)
-                  quadraticTo(mouthCx, mouthCy + openH * 0.95f, mouthCx - openW, mouthCy)
+                  quadraticTo(mouthCx, mouthCy - openH * 0.34f, mouthCx + openW, mouthCy)
+                  quadraticTo(mouthCx, mouthCy + openH * 1.02f, mouthCx - openW, mouthCy)
                   close()
                 }
-              drawPath(
-                path = slitPath,
-                brush =
-                  Brush.verticalGradient(
-                    listOf(
-                      Color(0xFF1F080E).copy(alpha = (0.62f * jawOpen).coerceIn(0f, 0.72f)),
-                      Color(0xFF3A1019).copy(alpha = (0.50f * jawOpen).coerceIn(0f, 0.58f)),
+              clipPath(slitPath) {
+                drawRect(
+                  brush =
+                    Brush.verticalGradient(
+                      listOf(
+                        Color(0xFF280910).copy(alpha = (0.72f * jawOpen).coerceIn(0f, 0.78f)),
+                        Color(0xFF47121E).copy(alpha = (0.62f * jawOpen).coerceIn(0f, 0.68f)),
+                      ),
+                      startY = mouthCy - openH,
+                      endY = mouthCy + openH,
                     ),
-                    startY = mouthCy - openH,
-                    endY = mouthCy + openH,
-                  ),
-              )
+                  topLeft = Offset(mouthCx - openW, mouthCy - openH),
+                  size = Size(openW * 2f, openH * 2.2f),
+                )
+                if (jawOpen > 0.16f && lipRound < 0.48f) {
+                  val teethAlpha = ((jawOpen - 0.14f) * (1f - lipRound * 0.65f) * 0.56f).coerceIn(0f, 0.42f)
+                  drawOval(
+                    brush =
+                      Brush.verticalGradient(
+                        listOf(
+                          Color(0xFFF6ECEA).copy(alpha = teethAlpha),
+                          Color(0xFFE5C8C6).copy(alpha = teethAlpha * 0.35f),
+                          Color.Transparent,
+                        ),
+                        startY = mouthCy - openH * 0.32f,
+                        endY = mouthCy + openH * 0.38f,
+                      ),
+                    topLeft = Offset(mouthCx - openW * 0.68f, mouthCy - openH * 0.34f),
+                    size = Size(openW * 1.36f, openH * 0.72f),
+                  )
+                }
+              }
             }
           }
         }

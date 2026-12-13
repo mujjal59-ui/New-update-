@@ -858,14 +858,14 @@ object LxrCapabilityRegistry {
       LxrDynamicCapabilityEntry(
         id = "core_personality_modes",
         section = AboutSectionGroup.A_CORE_BRAIN,
-        titleEn = "5 Personality Modes (Care / Extra Caring / Boss / Friend / AI Girlfriend)",
-        titleBn = "৫টি ব্যক্তিত্ব মোড (Care, Extra Caring, Boss, Friend ও AI Girlfriend) ও কাস্টম প্রোফাইল",
-        appLocation = "Menu > প্রোফাইল ও ব্যক্তিত্ব",
+        titleEn = "4 Live Themes + 5 Personality Modes (incl. AI Girlfriend Live Avatar)",
+        titleBn = "৪টি লাইভ থিম (04 AI Girlfriend ভিডিও-মোশন লিপ-সিঙ্ক অবতারসহ), ৫টি ব্যক্তিত্ব ও JARVIS মোড",
+        appLocation = "Menu > Settings (Extra Themes) / প্রোফাইল ও ব্যক্তিত্ব",
         requiredPermission = "None",
         confirmationRequired = false,
         lifecycle = FeatureLifecycleStatus.TESTED,
         availability = CapabilityAvailabilityStatus.AVAILABLE_VERIFIED,
-        limitationsBn = "সব ৫টি মোড ও JARVIS মোডের মেমোরি ও ব্যক্তিত্ব আলাদাভাবে সুরক্ষিত থাকে; মোড বদলালে লাইভ সেশন প্রম্পট রিফ্রেশ করে।",
+        limitationsBn = "সব ৪টি থিম, ৫টি ব্যক্তিত্ব ও JARVIS মোডের মেমোরি ও আচরণ আলাদাভাবে সুরক্ষিত থাকে; বদলালে পূর্বের থিম ও মোড নির্ভুলভাবে ফিরে আসে।",
       ),
       // B. 6-Category Memory & Recall
       LxrDynamicCapabilityEntry(

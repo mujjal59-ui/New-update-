@@ -263,13 +263,14 @@ class LxrV263GirlfriendLiveAvatarTest {
     runningState.value = true
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("AI Girlfriend • Listening").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("gf_waveform_visualizer").assertIsDisplayed()
 
     // Thinking state
     RiyaState.waitingForReply.value = true
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("AI Girlfriend • Thinking").assertIsDisplayed()
 
-    // Speaking state with live caption + active PCM audio frame
+    // Speaking state with live caption + active PCM audio frame + waveform bar
     RiyaState.waitingForReply.value = false
     RiyaState.liveReplyCaption.value = "আমি আছি তোমার পাশে, জান।"
     val vowelPcm = synthSinePcm(freqHz = 220.0, amplitude = 15000.0, samples = 480, sampleRateHz = 24000)
@@ -277,6 +278,7 @@ class LxrV263GirlfriendLiveAvatarTest {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("AI Girlfriend • Speaking").assertIsDisplayed()
     composeTestRule.onNodeWithTag("gf_live_caption_pill").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("gf_waveform_visualizer").assertIsDisplayed()
 
     // Audio silence / reset restores non-speaking state and hides live caption cleanly
     LxrLipSyncEngine.resetToRest()
