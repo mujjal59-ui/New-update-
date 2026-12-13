@@ -88,6 +88,7 @@ data class StructuredMemoryEntry(
   val startTimestampMs: Long = timestampMs,
   val endTimestampMs: Long = timestampMs,
   val monotonicSeq: Long = 0L,
+  val personalityScope: String = "",
 )
 
 data class MemoryStorageBreakdown(
@@ -226,10 +227,12 @@ object LxrStructuredMemoryManager {
     sessionId: String = "",
     startTimestampMs: Long = timestampMs,
     endTimestampMs: Long = timestampMs,
+    personalityScope: String = "",
   ): StructuredMemoryEntry? {
     val scrubbed = scrubSecrets(rawContent)
     if (scrubbed.isBlank()) return null
 
+    val resolvedScope = personalityScope.trim().lowercase(Locale.US)
     val seq = monotonicCounter.incrementAndGet()
     val resolvedCategory = classifyCategory(scrubbed, category)
     val cal = Calendar.getInstance(DHAKA_TZ).apply { timeInMillis = timestampMs }
@@ -260,6 +263,7 @@ object LxrStructuredMemoryManager {
       startTimestampMs = startTimestampMs,
       endTimestampMs = endTimestampMs,
       monotonicSeq = seq,
+      personalityScope = resolvedScope,
     )
 
     val jsonlFile = File(context.filesDir, JSONL_FILE)
@@ -281,6 +285,7 @@ object LxrStructuredMemoryManager {
       put("startTimestampMs", entry.startTimestampMs)
       put("endTimestampMs", entry.endTimestampMs)
       put("monotonicSeq", entry.monotonicSeq)
+      put("personalityScope", entry.personalityScope)
     }
     jsonlFile.appendText(jsonObj.toString() + "\n", Charsets.UTF_8)
     updateIndexAndSummary(context, entry)
@@ -296,6 +301,7 @@ object LxrStructuredMemoryManager {
     sessionId: String,
     startTimestampMs: Long = System.currentTimeMillis(),
     endTimestampMs: Long = startTimestampMs,
+    personalityScope: String = Store.activePersonalityScopeId(context),
   ): StructuredMemoryEntry? =
     appendStructuredEntry(
       context = context,
@@ -308,6 +314,7 @@ object LxrStructuredMemoryManager {
       sessionId = sessionId,
       startTimestampMs = startTimestampMs,
       endTimestampMs = endTimestampMs,
+      personalityScope = personalityScope,
     )
 
   /**
@@ -319,13 +326,13 @@ object LxrStructuredMemoryManager {
     context: Context,
     limit: Int = 8,
     nowMs: Long = System.currentTimeMillis(),
+    activeScope: String = Store.activePersonalityScopeId(context),
   ): String {
     val all = readAllEntries(context, Store.RETENTION_DAYS, nowMs)
     val convTurns =
-      all.filter {
-        it.category == MemoryCategory.CONVERSATION ||
-          it.speaker == "USER" ||
-          it.speaker == "LXR"
+      all.filter { entry ->
+        val isTurn = entry.category == MemoryCategory.CONVERSATION || entry.speaker == "USER" || entry.speaker == "LXR"
+        isTurn && Store.isScopeMemoryAllowed(entry.personalityScope, entry.content, activeScope)
       }.sortedWith(
         compareByDescending<StructuredMemoryEntry> { it.timestampMs }
           .thenByDescending { it.monotonicSeq }
@@ -410,6 +417,7 @@ object LxrStructuredMemoryManager {
                 startTimestampMs = o.optLong("startTimestampMs", ts),
                 endTimestampMs = o.optLong("endTimestampMs", ts),
                 monotonicSeq = o.optLong("monotonicSeq", 0L),
+                personalityScope = o.optString("personalityScope", ""),
               )
             )
           }
@@ -535,8 +543,12 @@ object LxrStructuredMemoryManager {
     query: String,
     categoryFilter: MemoryCategory? = null,
     nowMs: Long = System.currentTimeMillis(),
+    activeScope: String = Store.activePersonalityScopeId(context),
   ): MemoryRecallResult {
-    val entries = readAllEntries(context, Store.RETENTION_DAYS, nowMs)
+    val entries =
+      readAllEntries(context, Store.RETENTION_DAYS, nowMs).filter { entry ->
+        Store.isScopeMemoryAllowed(entry.personalityScope, entry.content, activeScope)
+      }
     val catFiltered = if (categoryFilter != null) entries.filter { it.category == categoryFilter } else entries
     val range = parseDhakaDateRangeQuery(query, nowMs)
     val cleanLower = normalizeBnDigits(query.trim().lowercase())
@@ -846,14 +858,14 @@ object LxrCapabilityRegistry {
       LxrDynamicCapabilityEntry(
         id = "core_personality_modes",
         section = AboutSectionGroup.A_CORE_BRAIN,
-        titleEn = "4 Human Personality Modes (Care / Extra Caring / Boss / Friend)",
-        titleBn = "৪টি মানবিক ব্যক্তিত্ব মোড ও ঘুম/ওয়েক ভয়েস কমান্ড",
+        titleEn = "5 Personality Modes (Care / Extra Caring / Boss / Friend / AI Girlfriend)",
+        titleBn = "৫টি ব্যক্তিত্ব মোড (Care, Extra Caring, Boss, Friend ও AI Girlfriend) ও কাস্টম প্রোফাইল",
         appLocation = "Menu > প্রোফাইল ও ব্যক্তিত্ব",
         requiredPermission = "None",
         confirmationRequired = false,
         lifecycle = FeatureLifecycleStatus.TESTED,
         availability = CapabilityAvailabilityStatus.AVAILABLE_VERIFIED,
-        limitationsBn = "সব ৪টি মোডে মেমোরি ও নির্মাতা পরিচয় অটুট থাকে; মোড বদলালে লাইভ সেশন পুনরায় প্রম্পট রিফ্রেশ করে।",
+        limitationsBn = "সব ৫টি মোড ও JARVIS মোডের মেমোরি ও ব্যক্তিত্ব আলাদাভাবে সুরক্ষিত থাকে; মোড বদলালে লাইভ সেশন প্রম্পট রিফ্রেশ করে।",
       ),
       // B. 6-Category Memory & Recall
       LxrDynamicCapabilityEntry(

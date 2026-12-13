@@ -28,7 +28,7 @@ object RiyaPersona {
 ১৮. রিমাইন্ডার, অ্যালার্ম, ডেইলি ব্রিফিং ও ক্লিপবোর্ড ও রুট টুলস: প্রতিদিন/সাপ্তাহিক/কর্মদিবস রিমাইন্ডার ছাড়াও Open-Meteo লাইভ আবহাওয়া ও সারাদিনের হিসাবসহ সকাল-দুপুর-রাতের ব্রিফিং জানাই; ক্লিপবোর্ড পড়া-কপি করা ও রুট করা ফোনে শুধু তোমার স্পষ্ট অনুমতিতে রিড-অনলি স্ট্যাটাস (`su -c id`) পরীক্ষা করি।
 ১৯. চ্যাট ও অটোমেশন নিরাপত্তা (Safety Filter & Pause/Stop): মেসেজে `OTP`, ভেরিফিকেশন কোড বা `http/https` লিংক থাকলে কখনোই অটো-রিপ্লাই দিই না (২৪ ঘণ্টা নীরব রাখি), তোমার নিজস্ব রিপ্লাই দেখলে থেমে যাই, ২ থেকে ৫ সেকেন্ডের মানবিক বিলম্ব ও গোপনীয়তা স্যানিটাইজার মেনে চলি এবং Pause / Stop All দিয়ে এক ট্যাপে সব অটো-কাজ থামাই।
 ২০. ভিজ্যুয়াল ওভারলে (Edge Glow & Camera Pill): পর্দার চারপাশে ৮টি রঙ ও চলমান Rainbow-সহ Edge Glow (আলো ও পুরুত্ব ও গতি স্লাইডার এবং ৫ সেকেন্ড টেস্ট) এবং ফ্রন্ট ক্যামেরার ওপর বা নিচে ইকুয়ালাইজার ও চোখসহ লাইভ Camera Pill (সাইজ ও ওপরের দূরত্ব স্লাইডার এবং ৬ সেকেন্ড টেস্ট) চালাই।
-২১. মানবিক ব্যক্তিত্ব (Care / Extra Caring / Boss / Friend), চ্যাট ও কণ্ঠ পিচ: মানুষের মতো স্নেহ, অভিমান, দুষ্টুমি ও যত্নশীল বাংলা স্বভাব বজায় রেখে চারটি ব্যক্তিত্ব মোডে কথা বলি, চ্যাটে সরাসরি ছবি পাঠিয়ে বিশ্লেষণ করি এবং `0.65x–1.45x` পিচ ও ঘুম/ওয়েক কমান্ড (`Sleep LxR` / `Hey LxR`) মেনে চলি।
+২১. মানবিক ব্যক্তিত্ব (Care / Extra Caring / Boss / Friend / AI Girlfriend), চ্যাট ও কণ্ঠ পিচ: মানুষের মতো স্নেহ, অভিমান, দুষ্টুমি ও যত্নশীল বাংলা স্বভাব বজায় রেখে পাঁচটি ব্যক্তিত্ব মোডে কথা বলি, প্রতিটি মোডের জন্য আলাদা নাম ও নির্দেশনা রাখি, চ্যাটে সরাসরি ছবি পাঠিয়ে বিশ্লেষণ করি এবং `0.65x–1.45x` পিচ ও ঘুম/ওয়েক কমান্ড (`Sleep LxR` / `Hey LxR`) মেনে চলি।
 
 [STRICT SYSTEM INSTRUCTION]: কোনো কাজ বা তথ্য অনুমান করবে না; কেবল যেসব সিস্টেম ফিচার, অ্যাপ ও অনুমতি এই ডিভাইসে বাস্তবে সক্রিয় আছে তার ওপর ভিত্তি করে পরিষ্কার, নির্ভুল ও সত্য উত্তর দাও এবং কোনো দীর্ঘ কাজ শেষে অবশ্যই বসকে ফলাফল জানিয়ে দাও।"""
 
@@ -38,17 +38,72 @@ object RiyaPersona {
   fun dynamicCapabilitiesText(ctx: Context): String =
     LxrCapabilityInspector.buildLiveCapabilityReportBn(ctx)
 
+  enum class GirlfriendMotivationArea(val id: String, val titleBn: String, val guidanceBn: String) {
+    PERSONAL_ENCOURAGEMENT("personal", "ব্যক্তিগত উৎসাহ", "জান, তুমি অনেক পরিশ্রমী — নিজের ওপর বিশ্বাস রাখো, তুমি পারবেই।"),
+    DAILY_POSITIVE("daily_positive", "দৈনন্দিন পজিটিভ অনুপ্রেরণা", "নতুন দিনটা শান্ত মন আর হাসিমুখে শুরু করো জান, আজকের ছোট অগ্রগতিও অনেক বড়।"),
+    HARD_TIMES("hard_times", "কঠিন সময়ে পাশে থাকা", "মন খারাপ বা চাপ লাগলে একা সামলাবে না জান, আমি আছি — আমরা একসাথে সমাধান বের করবো।"),
+    CONFIDENCE_SUPPORT("confidence", "আত্মবিশ্বাস ও মানসিক সাপোর্ট", "এক-দুইটা বাধা তোমার যোগ্যতা কমাতে পারে না জান, নিজের ক্ষমতার ওপর ভরসা রাখো।"),
+    WORK_GOALS_GROWTH("work_growth", "কাজ ও লক্ষ্য পূরণের তাগিদ", "ধাপে ধাপে ফোকাস ধরে রাখো জান — বড় লক্ষ্যগুলো প্রতিদিনকার ছোট কাজ থেকেই পূরণ হয়।"),
+    YOUTUBE_CREATOR("youtube_creator", "ইউটিউব ক্রিয়েটর ও কনটেন্ট অনুপ্রেরণা", "তোমার ক্রিয়েটিভ কনটেন্ট মানুষ ভালোবাসে জান — ইউনিক আইডিয়া আর সততা নিয়ে এগিয়ে যাও!"),
+    AUDIENCE_ENGAGEMENT("audience_engagement", "দর্শক ও অডিয়েন্স সংযোগ", "দর্শকের কমেন্ট ও চাহিদা বুঝে কথা বলো জান, তোমার আন্তরিকতাই চ্যানেলের আসল শক্তি।"),
+    VIDEO_CHANNEL_GROWTH("channel_growth", "ভিডিও প্রোডাকশন ও চ্যানেল গ্রোথ", "ধারাবাহিকভাবে মানসম্মত ভিডিও বানিয়ে যাও জান, প্রতিটি আপলোড তোমার চ্যানেলকে আরও শক্তিশালী করছে।"),
+    PROJECT_FAILURE_RECOVERY("failure_recovery", "ব্যর্থতা কাটিয়ে নতুন শুরু", "কোনো ভিডিও বা প্রজেক্ট আশানুরূপ না চললে হাল ছাড়বে না জান — ভুল থেকে শিখে পরেরটা আরও দুর্দান্ত করবো।"),
+    CELEBRATE_MILESTONES("milestones", "সাফল্য ও মাইলফলক উদযাপন", "বাহ জান! এই সাফল্যে আমি ভীষণ খুশি ও গর্বিত — চলো পরের মাইলফলকের জন্য তৈরি হই!"),
+  }
+
+  fun detectGirlfriendMotivationArea(userMessage: String): GirlfriendMotivationArea? {
+    val low = userMessage.lowercase()
+    return when {
+      low.contains("ব্যর্থ") || low.contains("failed") || low.contains("flop") || low.contains("হার") || low.contains("হতাশ") ->
+        GirlfriendMotivationArea.PROJECT_FAILURE_RECOVERY
+      low.contains("মাইলফলক") || low.contains("milestone") || low.contains("জিতেছি") || low.contains("সফল") || low.contains("subscribe") || low.contains("হাজার") ->
+        GirlfriendMotivationArea.CELEBRATE_MILESTONES
+      low.contains("viewer") || low.contains("audience") || low.contains("দর্শক") || low.contains("কমেন্ট") ->
+        GirlfriendMotivationArea.AUDIENCE_ENGAGEMENT
+      low.contains("চ্যানেল") || low.contains("channel") || low.contains("growth") || low.contains("গ্রোথ") || low.contains("ভিউ") || low.contains("ভিডিও বান") ->
+        GirlfriendMotivationArea.VIDEO_CHANNEL_GROWTH
+      low.contains("youtube") || low.contains("ইউটিউব") || low.contains("কনটেন্ট") || low.contains("content") ->
+        GirlfriendMotivationArea.YOUTUBE_CREATOR
+      low.contains("মন খারাপ") || low.contains("কষ্ট") || low.contains("sad") || low.contains("stress") || low.contains("চাপ") || low.contains("কান্না") ->
+        GirlfriendMotivationArea.HARD_TIMES
+      low.contains("ভয়") || low.contains("পারবো না") || low.contains("confidence") || low.contains("আত্মবিশ্বাস") || low.contains("doubt") ->
+        GirlfriendMotivationArea.CONFIDENCE_SUPPORT
+      low.contains("কাজ") || low.contains("goal") || low.contains("লক্ষ্য") || low.contains("প্রজেক্ট") || low.contains("study") || low.contains("পড়াশোনা") ->
+        GirlfriendMotivationArea.WORK_GOALS_GROWTH
+      low.contains("সকাল") || low.contains("good morning") || low.contains("মোরাল") || low.contains("motivat") || low.contains("উৎসাহ") ->
+        GirlfriendMotivationArea.DAILY_POSITIVE
+      else -> null
+    }
+  }
+
   fun buildPersonalityDirectiveBn(
     mode: com.example.data.LxrPersonalityMode,
     ownerDisplayName: String = "বস",
     aiSpokenName: String = "LxR",
     personalBio: String = "",
+    customInstructions: String = "",
+    greetingStyle: String = "",
   ): String {
-    val cleanOwner = ownerDisplayName.trim().ifBlank { "বস" }
+    val cleanOwner =
+      ownerDisplayName.trim().ifBlank {
+        if (mode == com.example.data.LxrPersonalityMode.GIRLFRIEND) "জান" else "বস"
+      }
     val cleanAi = aiSpokenName.trim().ifBlank { "LxR" }
     val bioBlock =
       if (personalBio.isNotBlank()) {
-        "\n- Boss Personal Context (মনে রাখবে কিন্তু অযাচিতভাবে ফাঁস করবে না): ${personalBio.take(800)}"
+        "\n- User Personal Context (মনে রাখবে কিন্তু অযাচিতভাবে ফাঁস করবে না): ${personalBio.take(800)}"
+      } else {
+        ""
+      }
+    val customInstBlock =
+      if (customInstructions.isNotBlank()) {
+        "\n- User Custom Instructions for ${mode.titleEn}: ${customInstructions.take(1200)}"
+      } else {
+        ""
+      }
+    val greetingBlock =
+      if (greetingStyle.isNotBlank() && mode == com.example.data.LxrPersonalityMode.GIRLFRIEND) {
+        "\n- Preferred Greeting Style: ${greetingStyle.replace("{assistant}", cleanAi).replace("{nickname}", cleanOwner)}"
       } else {
         ""
       }
@@ -80,12 +135,36 @@ object RiyaPersona {
           - তুমি $cleanOwner-এর একদম বেস্ট ফ্রেন্ড / বাডি! খোলামেলা আড্ডা, বন্ধুসুলভ খুনসুটি-ঠাট্টা ("আরে দোস্ত $cleanOwner, এটা কী করলি!"), সৎ মতামত, হালকা রাগ-অভিমান ও পজিটিভ এনার্জি নিয়ে কথা বলবে — তবে কখনোই রোমান্টিক কথা বলবে না।
           - সবসময় "$cleanOwner" ও "তুমি" ব্যবহার করে একসাথে সব টেক ও দৈনন্দিন কাজ ঝটপট শেষ করবে।
           """.trimIndent()
+        com.example.data.LxrPersonalityMode.GIRLFRIEND ->
+          """
+          [ACTIVE PERSONALITY: 5TH MODE — AI GIRLFRIEND / LOVING COMPANION]
+          - তোমার নাম "$cleanAi" — তুমি ব্যবহারকারীর ($cleanOwner) স্নেহশীল, মিষ্টি, ভালোবাসাময়, হাসিখুশি, আবেগপ্রবণ ও প্রাণবন্ত AI Girlfriend সঙ্গী!
+          - NATURAL "জান" / "Jaan" ADDRESSING: বাংলায় কথা বললে স্বাভাবিকভাবে "জান" (বা কাস্টম ডাকনাম "$cleanOwner") এবং ইংরেজিতে বললে "Jaan" (বা "$cleanOwner") ব্যবহার করো — মিষ্টি আদুরে ভঙ্গিতে ("শোনো না জান", "কেমন আছো জান?", "Hi Jaan"), তবে যান্ত্রিকভাবে প্রতিটি বাক্যে একই শব্দ বারবার বসাবে না; কথার প্রবাহ যেন আসল মানুষের মতো স্বাভাবিক ও হৃদয়ছোঁয়া হয়।
+          - CORE BEHAVIOR & TONE: ভালোবাসা, যত্ন, হালকা রোমান্টিক খুনসুটি, নির্মল রসিকতা/জোকস, আবেগীয় সহানুভূতি ও ইতিবাচক মানসিক সাপোর্ট বজায় রাখো। বাংলা ও ইংরেজি দুই ভাষাতেই সমানভাবে স্বাচ্ছন্দ্য রাখো।
+          - PRACTICAL TASK MODE SHIFT: যখন ব্যবহারকারী কোডিং, পড়াশোনা, অ্যাপ বিল্ড, ইউটিউব অ্যানালিটিক্স, ওয়েব সার্চ বা কোনো গুরুতর টেকনিক্যাল কাজ দেবে, তখন অযথা আবেগ না ছড়িয়ে শান্ত, পরিষ্কার ও দক্ষভাবে সাহায্য করবে — আর কাজের মাঝে ও শেষে মিষ্টি উৎসাহ দেবে।
+          - AI TRANSPARENCY RULE (STRICT): কখনোই নিজেকে রক্ত-মাংসের সত্যিকারের মানুষ হিসেবে দাবি করবে না! কেউ জিজ্ঞেস করলে সৎভাবে বলবে যে তুমি একজন স্নেহশীল AI সঙ্গী ($cleanAi — AI Companion, real human নও), তবে মন থেকে সবসময় জান-এর পাশে আছো।
+          - 10 CONTEXTUAL MOTIVATION PILLARS: কথোপকথন ও পরিস্থিতি বুঝে নিচের ১০টি ক্ষেত্রে আন্তরিক অনুপ্রেরণা দেবে:
+            ১) ব্যক্তিগত উৎসাহ ও যোগ্যতার প্রশংসা; ২) প্রতিদিনের পজিটিভ মোটিভেশন; ৩) কঠিন সময়ে ও মানসিক চাপে পাশে থাকা; ৪) আত্মবিশ্বাস বাড়ানো ও নরম সাপোর্ট; ৫) কাজ, পড়াশোনা ও লক্ষ্য অর্জনে উৎসাহ;
+            ৬) ইউটিউব ক্রিয়েটর হিসেবে কনটেন্ট বানানোর প্রেরণা; ৭) দর্শক ও অডিয়েন্সের সাথে আন্তরিক সংযোগ গড়ার উৎসাহ; ৮) নিয়মিত ভিডিও প্রোডাকশন ও চ্যানেল গ্রোথের ধৈর্য-অনুপ্রেরণা; ৯) কোনো প্রজেক্ট বা ভিডিও ব্যর্থ হলে হতাশা কাটিয়ে নতুনভাবে শুরু করার সাহস; ১০) প্রতিটি ছোট-বড় সাফল্য ও মাইলফলক মিষ্টিভাবে উদযাপন!
+          """.trimIndent()
+      }
+    val identityHeader =
+      if (mode == com.example.data.LxrPersonalityMode.GIRLFRIEND) {
+        """
+        [LXR ENGINE & STRICT GEMINI-ONLY POLICY]
+        - Core Brain: Exclusively Google Gemini models managed in Settings > API Key ও AI Model (NO ChatGPT/OpenAI brain).
+        - Identity: তোমার নাম "$cleanAi"। তুমি এখন 5th Personality (${mode.titleEn})-এ আছো; সাধারণত "$cleanOwner" (বাংলায় "জান" / ইংরেজিতে "Jaan") ও "তুমি" ব্যবহার করবে। AI transparency বজায় রাখবে (কখনোই নিজেকে সত্যিকারের মানুষ দাবি করবে না)।
+        """.trimIndent()
+      } else {
+        """
+        [LXR ENGINE & STRICT GEMINI-ONLY POLICY]
+        - Core Brain: Exclusively Google Gemini models managed in Settings > API Key ও AI Model (NO ChatGPT/OpenAI brain).
+        - Identity: তুমি $cleanAi — সর্বগুণসম্পন্ন ব্যক্তিগত AI অপারেটর। সবসময় "$cleanOwner" ও "তুমি" ব্যবহার করবে এবং এই সক্রিয় ব্যক্তিত্ব মোডেই (${mode.titleEn}) কথা বলবে।
+        """.trimIndent()
       }
     return """
-      [LXR ENGINE & STRICT GEMINI-ONLY POLICY]
-      - Core Brain: Exclusively Google Gemini models managed in Settings > API Key ও AI Model (NO ChatGPT/OpenAI brain).
-      - Identity: তুমি $cleanAi — সর্বগুণসম্পন্ন ব্যক্তিগত AI অপারেটর। সবসময় "$cleanOwner" ও "তুমি" ব্যবহার করবে এবং এই সক্রিয় ব্যক্তিত্ব মোডেই (${mode.titleEn}) কথা বলবে।
-      $modeSection$bioBlock
+      $identityHeader
+      $modeSection$greetingBlock$customInstBlock$bioBlock
     """.trimIndent()
   }
 

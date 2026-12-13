@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
+import com.example.data.LxrPersonalityMode
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -516,7 +517,7 @@ fun RiyaThreeLineMenuDialog(
           icon = Icons.Filled.Person,
           colors = listOf(CYBER_RED, CYBER_PURPLE),
           title = "Profile & Personality Mode",
-          subtitle = "Care / Extra Caring / Boss / Friend মোড ও স্লিপ-ওয়েক",
+          subtitle = "Care / Extra Caring / Boss / Friend / AI Girlfriend",
           tag = "menu_profile",
         ) {
           onDismiss()
@@ -601,6 +602,14 @@ fun RiyaChatDialog(close: () -> Unit) {
   val liveModelId by RiyaState.liveModelId.collectAsState()
   val thinkingOn by RiyaState.thinkingModeEnabled.collectAsState()
   val jarvisOn by RiyaState.jarvisModeActive.collectAsState()
+  val activePersonality by RiyaState.personalityMode.collectAsState()
+  val isGirlfriendMode = !jarvisOn && activePersonality == LxrPersonalityMode.GIRLFRIEND
+  val activeAiName = remember(activePersonality, jarvisOn) {
+    if (jarvisOn) "LxR" else Store.personalityAssistantName(ctx, activePersonality)
+  }
+  val activeUserNickname = remember(activePersonality, jarvisOn) {
+    if (jarvisOn) Store.ownerDisplayName(ctx) else Store.personalityUserNickname(ctx, activePersonality)
+  }
   val sharedInboundItems by com.example.service.LxrUniversalShareManager.items.collectAsState()
   var input by remember { mutableStateOf("") }
   var attachedImageBytes by remember { mutableStateOf<ByteArray?>(null) }
@@ -631,7 +640,8 @@ fun RiyaChatDialog(close: () -> Unit) {
     }
 
   fun submitMessage() {
-    val q = input.trim().ifBlank { if (attachedImageBytes != null) "এই ছবিটা দেখে বিস্তারিত বলো বস।" else "" }
+    val defaultImgQ = if (isGirlfriendMode) "এই ছবিটা দেখে বলো কেমন লাগছে জান।" else "এই ছবিটা দেখে বিস্তারিত বলো বস।"
+    val q = input.trim().ifBlank { if (attachedImageBytes != null) defaultImgQ else "" }
     val pendingImg = attachedImageBytes
     if (q.isBlank() || generating) return
     input = ""
@@ -644,19 +654,27 @@ fun RiyaChatDialog(close: () -> Unit) {
     }
 
     // Fallback via Firebase AI Logic so Chat ALWAYS works smoothly even when Voice Live isn't started!
-    RiyaState.addLog(if (pendingImg != null) "বস [📷]: $q" else "বস: $q")
+    RiyaState.addLog(if (pendingImg != null) "$activeUserNickname [📷]: $q" else "$activeUserNickname: $q")
     generating = true
     streamText = ""
     scope.launch {
       try {
+        val activeScope = Store.activePersonalityScopeId(ctx)
         val (snap, accOk, settings, combinedMemory, lowNetFast) =
           withContext(Dispatchers.IO) {
-            Store.remember(ctx, "Boss(text): $q")
+            Store.rememberForScope(ctx, "$activeUserNickname(text): $q", activeScope)
             val s = RiyaAccessibilityService.instance?.readEntireScreenTree()
             val a = Keep.accessibilityOn(ctx)
             val st = prefs.currentSettings()
             val matches = Store.searchMemory(ctx, q, maxDays = Store.RETENTION_DAYS)
-            val recent = Store.recent(ctx, 2200)
+              .lineSequence()
+              .filter { line ->
+                val entryScope = Regex("\\[SCOPE:([a-z0-9_]+)]", RegexOption.IGNORE_CASE)
+                  .find(line)?.groupValues?.getOrNull(1).orEmpty()
+                Store.isScopeMemoryAllowed(entryScope, line, activeScope)
+              }
+              .joinToString("\n")
+            val recent = Store.recentForScope(ctx, activeScope, 2200)
             val shareCtx = com.example.service.LxrUniversalShareManager.buildPromptContextBn()
             val mem =
               buildString {
@@ -690,8 +708,8 @@ fun RiyaChatDialog(close: () -> Unit) {
           finalReply = partial
         }
         if (finalReply.isNotBlank()) {
-          RiyaState.addLog("LXR--AI: $finalReply")
-          withContext(Dispatchers.IO) { Store.remember(ctx, "LXR--AI: $finalReply") }
+          RiyaState.addLog("$activeAiName: $finalReply")
+          withContext(Dispatchers.IO) { Store.rememberForScope(ctx, "$activeAiName: $finalReply", activeScope) }
           if (settings.voiceOutputEnabled) {
             RiyaVoiceManager.initialize(ctx)
             RiyaVoiceManager.speak(finalReply)
@@ -699,8 +717,12 @@ fun RiyaChatDialog(close: () -> Unit) {
         }
       } catch (e: Exception) {
         val fallback =
-          "বস, এই মুহূর্তে সরাসরি উত্তর আনা যায়নি (${e.localizedMessage ?: "নেটওয়ার্ক সমস্যা"})। তুমি চাইলে Menu > Gemini API Key ও Voice দিয়ে ভয়েস লাইভ চালু করতে পারো।"
-        RiyaState.addLog("LXR--AI: $fallback")
+          if (isGirlfriendMode) {
+            "জান, এই মুহূর্তে উত্তর আনতে সমস্যা হয়েছে (${e.localizedMessage ?: "নেটওয়ার্ক সমস্যা"})। একটু পর আবার চেষ্টা করো।"
+          } else {
+            "বস, এই মুহূর্তে সরাসরি উত্তর আনা যায়নি (${e.localizedMessage ?: "নেটওয়ার্ক সমস্যা"})। তুমি চাইলে Menu > Gemini API Key ও Voice দিয়ে ভয়েস লাইভ চালু করতে পারো।"
+          }
+        RiyaState.addLog("$activeAiName: $fallback")
       } finally {
         streamText = ""
         generating = false
@@ -715,14 +737,19 @@ fun RiyaChatDialog(close: () -> Unit) {
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PremiumIconBadge(
           Icons.Filled.CheckCircle,
-          "LXR--AI Chat",
-          listOf(CYBER_CYAN, CYBER_BLUE),
+          "$activeAiName Chat",
+          if (isGirlfriendMode) listOf(Color(0xFFFF4DA6), CYBER_PURPLE) else listOf(CYBER_CYAN, CYBER_BLUE),
           sizeDp = 34,
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text("LXR--AI Chat", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+            Text(
+              if (isGirlfriendMode) "$activeAiName • AI Girlfriend" else "LXR--AI Chat",
+              color = Color.White,
+              fontWeight = FontWeight.Bold,
+              fontSize = 17.sp,
+            )
             Text(
               text = if (isSleeping) "SLEEP" else if (liveRunning) "LIVE" else "ONLINE",
               color = if (isSleeping) CYBER_AMBER else CYBER_GREEN,
@@ -738,11 +765,13 @@ fun RiyaChatDialog(close: () -> Unit) {
           Text(
             when {
               jarvisOn -> "JARVIS Hybrid ON • 3.8 Live + 3.8 Flash"
+              isGirlfriendMode -> Store.buildFormattedGreeting(ctx, LxrPersonalityMode.GIRLFRIEND)
               liveRunning -> "Live Audio সংযুক্ত"
               else -> "Gemini Chat + Photo Q&A প্রস্তুত"
             },
-            color = if (jarvisOn) CYBER_AMBER else CYBER_CYAN,
+            color = if (jarvisOn) CYBER_AMBER else if (isGirlfriendMode) Color(0xFFFF85C0) else CYBER_CYAN,
             fontSize = 11.sp,
+            maxLines = 2,
           )
         }
         IconButton(
@@ -807,14 +836,18 @@ fun RiyaChatDialog(close: () -> Unit) {
         }
         LazyColumn(Modifier.heightIn(max = 260.dp)) {
           itemsIndexed(log, key = { idx, _ -> idx }) { _, rawLine ->
-            val cleanLine = remember(rawLine) { RiyaVoiceManager.validateAndNormalizeSpeechOutput(rawLine).ifBlank { rawLine } }
+            val cleanLine = remember(rawLine, isGirlfriendMode) {
+              RiyaVoiceManager.validateAndNormalizeSpeechOutput(rawLine, preserveAiTransparency = isGirlfriendMode).ifBlank { rawLine }
+            }
             Text(cleanLine, Modifier.padding(vertical = 3.dp), fontSize = 14.sp, color = Color.White)
           }
           if (streamText.isNotBlank()) {
             item {
-              val cleanStream = remember(streamText) { RiyaVoiceManager.validateAndNormalizeSpeechOutput(streamText).ifBlank { streamText } }
+              val cleanStream = remember(streamText, isGirlfriendMode) {
+                RiyaVoiceManager.validateAndNormalizeSpeechOutput(streamText, preserveAiTransparency = isGirlfriendMode).ifBlank { streamText }
+              }
               Text(
-                "LXR--AI: $cleanStream",
+                "$activeAiName: $cleanStream",
                 Modifier.padding(vertical = 3.dp),
                 fontSize = 14.sp,
                 color = CYBER_CYAN,
@@ -882,7 +915,12 @@ fun RiyaChatDialog(close: () -> Unit) {
           value = input,
           onValueChange = { input = it },
           modifier = Modifier.fillMaxWidth().testTag("chat_input_field"),
-          placeholder = { Text("LXR--AI কে কিছু লিখুন বস…", color = Color.Gray) },
+          placeholder = {
+            Text(
+              if (isGirlfriendMode) "$activeAiName কে মনের কথা লিখো $activeUserNickname…" else "LXR--AI কে কিছু লিখুন বস…",
+              color = Color.Gray,
+            )
+          },
           colors =
             OutlinedTextFieldDefaults.colors(
               focusedTextColor = Color.White,

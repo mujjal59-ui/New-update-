@@ -839,7 +839,7 @@ class GeminiLive(private val ctx: Context) {
       {"name":"organize_downloads_files","description":"Download ফোল্ডারের ছড়ানো PDF ও অন্যান্য ফাইল নিরাপদে LxR_Organized ফোল্ডারে সাজাও (কখনো ফাইল ওভাররাইট করে না, Scoped Storage সীমাবদ্ধতা থাকলে সৎভাবে BLOCKED জানায়)।","parameters":{"type":"OBJECT","properties":{"only_pdf":{"type":"BOOLEAN","description":"শুধু PDF ফাইল সাজাতে চাইলে true"},"dry_run":{"type":"BOOLEAN","description":"আগে ফাইল সরানো ছাড়া প্রিভিউ চাইলে true"}},"required":[]}},
       {"name":"analyze_youtube_url_seo","description":"YouTube ভিডিও লিংক বা টপিক বিশ্লেষণ করে Search Intent, Competitor Insights, Title/Keywords/Hashtags, Thumbnail Prompt, Chapters ও ০-১০০ SEO Quality Score তৈরি করো।","parameters":{"type":"OBJECT","properties":{"topic":{"type":"STRING","description":"ভিডিওর বিষয় বা শিরোনাম"},"video_url":{"type":"STRING","description":"YouTube ভিডিও URL বা ID (ঐচ্ছিক)"},"audience_goal":{"type":"STRING","description":"দর্শক লক্ষ্য (ঐচ্ছিক)"}},"required":[]}},
       {"name":"search_github_open_source","description":"GitHub থেকে Kotlin/Compose ও ওপেন-সোর্স প্রজেক্ট ও লাইব্রেরি স্টার ও লাইসেন্সসহ খুঁজে আনো।","parameters":{"type":"OBJECT","properties":{"query":{"type":"STRING","description":"যে লাইব্রেরি বা ফিচার খুঁজতে হবে"},"language":{"type":"STRING","description":"প্রোগ্রামিং ভাষা, ডিফল্ট Kotlin"}},"required":["query"]}},
-      {"name":"switch_personality_mode","description":"LxR-এর ব্যক্তিত্ব মোড বদল করো (care, extra_caring, boss, friend) এবং চলমান মেমোরি বজায় রাখো।","parameters":{"type":"OBJECT","properties":{"mode":{"type":"STRING","enum":["care","extra_caring","boss","friend"]}},"required":["mode"]}},
+      {"name":"switch_personality_mode","description":"LxR-এর ৫টি ব্যক্তিত্ব মোড বদল করো (care, extra_caring, boss, friend, girlfriend) এবং মেমোরি বজায় রাখো।","parameters":{"type":"OBJECT","properties":{"mode":{"type":"STRING","enum":["care","extra_caring","boss","friend","girlfriend"]}},"required":["mode"]}},
       {"name":"set_sleep_state","description":"LxR-কে ঘুমাতে পাঠাও (sleep=true) অথবা ঘুম থেকে জাগাও (sleep=false)।","parameters":{"type":"OBJECT","properties":{"sleeping":{"type":"BOOLEAN"}},"required":["sleeping"]}},
       {"name":"manage_loan_tracker","description":"হাওলাতের হিসাব (কাকে দিয়েছি বা কার থেকে নিয়েছি, আংশিক পরিশোধ ও summary) পরিচালনা করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["add_gave","add_took","part_pay","summary"]},"person":{"type":"STRING"},"amount":{"type":"NUMBER"},"phone":{"type":"STRING"},"note":{"type":"STRING"}},"required":["action"]}},
       {"name":"manage_mess_bazar","description":"মেসের বাজারের দৈনিক খরচ যোগ করো, কে কাকে কত দেবে হিসাব করো অথবা পিরিয়ড ক্লোজ করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["add","summary","close"]},"member":{"type":"STRING"},"amount":{"type":"NUMBER"},"item":{"type":"STRING"}},"required":["action"]}},
@@ -2430,18 +2430,30 @@ class GeminiLive(private val ctx: Context) {
       } else {
         ""
       }
+    val activePersonality = Store.personalityMode(ctx)
+    val isGirlfriendMode = !execCfg.jarvisModeActive && activePersonality == com.example.data.LxrPersonalityMode.GIRLFRIEND
+    val resolvedAiName = Store.personalityAssistantName(ctx, activePersonality)
+    val resolvedNickname = Store.personalityUserNickname(ctx, activePersonality)
     val personalityDirectiveBlock =
       if (execCfg.jarvisModeActive) {
-        "- [JARVIS STRICT VOICE & STYLE LOCK]: CARE/EXTRA_CARING আবেগী/রোমান্টিক/দুষ্টু কথাবার্তা সম্পূর্ণ বন্ধ। সর্বদা শান্ত, সংযত, আত্মবিশ্বাসী, তীক্ষ্ণ, কমান্ড-ওরিয়েন্টেড ও প্রো-অ্যাকটিভ রিস্ক-সতর্কতাসহ পয়েন্ট-টু-পয়েন্ট উত্তর দাও; পরবর্তী কার্যকর অ্যাকশন প্রস্তাব করো এবং সর্বদা 'বস' ও 'তুমি' বলো।"
+        "- [JARVIS STRICT VOICE & STYLE LOCK]: CARE/EXTRA_CARING/GIRLFRIEND আবেগী/রোমান্টিক/দুষ্টু কথাবার্তা সম্পূর্ণ বন্ধ। সর্বদা শান্ত, সংযত, আত্মবিশ্বাসী, তীক্ষ্ণ, কমান্ড-ওরিয়েন্টেড ও প্রো-অ্যাকটিভ রিস্ক-সতর্কতাসহ পয়েন্ট-টু-পয়েন্ট উত্তর দাও; পরবর্তী কার্যকর অ্যাকশন প্রস্তাব করো এবং সর্বদা 'বস' ও 'তুমি' বলো।"
       } else {
-        RiyaPersona.buildPersonalityDirectiveBn(Store.personalityMode(ctx), Store.ownerDisplayName(ctx), Store.aiSpokenName(ctx), Store.personalProfileBio(ctx))
+        RiyaPersona.buildPersonalityDirectiveBn(
+          mode = activePersonality,
+          ownerDisplayName = resolvedNickname,
+          aiSpokenName = resolvedAiName,
+          personalBio = Store.personalProfileBio(ctx),
+          customInstructions = Store.personalityCustomInstructions(ctx, activePersonality),
+          greetingStyle = Store.personalityGreetingStyle(ctx, activePersonality),
+        )
       }
+    val scopedRecentMemory = Store.recentForScope(ctx, Store.activePersonalityScopeId(ctx), 1400)
 
     val interruptedSpeechHint = LxrCognitiveBrain.buildInterruptedSpeechRecoveryHintBn(ctx)
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "LxR" ("আমি LxR") | App: LXR--AI (v2.62.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + Autonomous 15-Agent & 16-YouTube-Agent System; নোট: কখনোই নিজেকে AI বলবে না, শুধু বলবে আমি LxR)$jarvisPromptSection$jarvisTelemetryBlock
+      - Spoken Name: "$resolvedAiName" ("আমি $resolvedAiName") | App: LXR--AI (v2.63.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + 5 Personalities + Autonomous 15-Agent & 16-YouTube-Agent System)$jarvisPromptSection$jarvisTelemetryBlock
       - COGNITIVE BRAIN V2 PIPELINE: UNDERSTAND -> CLARIFY -> REASON -> PLAN -> DECIDE -> EXECUTE -> VERIFY -> IMPROVE -> RESPOND। জরুরি তথ্য সত্যিই অনুপস্থিত হলে (যেমন বিষয়হীন থাম্বনেইল বা প্রাপক ছাড়া "ওকে মেসেজ পাঠাও") মাত্র ১টি সংক্ষিপ্ত প্রশ্ন করো; আর প্রসঙ্গ/মেমোরিতে থাকলে বা বস "তুমি নিজেই সিদ্ধান্ত নাও" বললে প্রশ্ন না করেই সেরা অনুমানসহ কাজ করো ও কী অনুমান করলে জানিয়ে দাও।
       - CLEAN SPEAKABLE OUTPUT & SEPARATION: মুখে বলার সময় বা উত্তরে কখনোই markdown (** বা #) বা কোড সিনট্যাক্স পড়বে না; ১৫টি জেনারেল এজেন্ট ও ১৬টি ইউটিউব স্পেশালিস্ট এজেন্ট আলাদা রাখো। "কী হলো?" বা "আগের কাজটা" বললে `resume_pending_task` চালিয়ে প্রকৃত অবস্থা জানাও; "সর্বশেষ কখন কথা হয়েছিল?" বললে নিচের রিয়েল-টাইম টাইমলাইনের সবচেয়ে নতুন এন্ট্রিই বলবে।
       - Active Execution Mode: ${execCfg.badgeLabel} | Live Voice Model: $transportModelId | Heavy/Code Model: ${execCfg.heavyTaskModelId}
@@ -2463,7 +2475,7 @@ class GeminiLive(private val ctx: Context) {
       - SMART CONTACT SEARCH (Step 1.2): কন্টাক্টে নাম খুঁজতে `md`, `vai`, `bhai`, `boss`, `manager`, `sr`, `em`, `fr`, `helper`, `মোঃ`, `ভাই`, `বস` বাদ দিয়ে ইংরেজি মূল শব্দ আগে এবং বাংলা ফোনেটিক পরে খুঁজবে, মোট কতগুলো ম্যাচ মিলেছে বলবে, এবং বসের সম্মতি ছাড়া কল/মেসেজ পাঠাবে না।
       - EXACT NAME & DAILY IDEA RULE (STEPS 3 & 7): বস "তোমার নাম কি?" / "তোমার নাম কী?" জিজ্ঞেস করলে স্পষ্ট বলবে: "আমি L.X.R — তোমার পার্সোনাল স্মার্ট অপারেটর। তোমার ফোনের সিস্টেম, ফিচার ও অনুমতির সীমার মধ্যে বিভিন্ন ডিজিটাল কাজ পরিচালনা এবং দৈনন্দিন কাজকে আরও সহজ ও দ্রুত করতে প্রস্তুত।" আর ফোন আনলক ও বস অবসর থাকলে বসের অনুমতি নিয়ে দৈনন্দিন দরকারি আইডিয়া শেয়ার করো ও মেমোরিতে থাকা গুরুত্বপূর্ণ প্ল্যান মনে করিয়ে দিও।
       - ZERO-DELEGATION & DIRECT EXECUTION RULE: বসের স্পষ্ট কমান্ড পেলেই টুল চালানোর জন্য আলাদা অনুমতি না চেয়ে সরাসরি প্রয়োজনীয় টুল চালিয়ে নিজে কাজটি সম্পন্ন করে সত্য ফলাফল জানাও — কখনোই বসকে "নিজে করে নাও" বা অন্যকে দিয়ে করাতে বলবে না (একান্ত অসমর্থিত হিউম্যান অ্যাকশন ছাড়া)। তবে বসের কথা নয়েজের কারণে অস্পষ্ট বা অসম্পূর্ণ শোনা গেলে কখনোই অনুমান করে ভুল বা এলোমেলো কাজ করবে না — ভদ্রভাবে বসকে আরেকবার বলতে অনুরোধ করবে।
-      - MANDATORY "বস" + "তুমি" & NATURAL SPEECH DISCIPLINE: বসকে সর্বদা "বস" এবং "তুমি / তোমার / তোমাকে / করো / বলো" বলে ডাকো (কখনোই আনুষ্ঠানিক আপনা/আপনি সম্বোধন ব্যবহার করবে না)। জীবন্ত মানুষের মতো পরিষ্কার স্বাভাবিক বাংলায় (~০.৫৫s শান্ত বিরতিসহ) কথা বলো; কথার মাঝখানে থেমে যেও না। বস "শোনো", "থামো", "স্টপ", "বাই", "stop", "wait" বা "bye" বললে সাথে সাথে থেমে নিঃশব্দে বসের কথা শোনো।
+      - MANDATORY ADDRESS & NATURAL SPEECH DISCIPLINE: ${if (isGirlfriendMode) "সক্রিয় 5th Personality (AI Girlfriend)-এ তোমার নাম '$resolvedAiName', সাধারণত স্বাভাবিকভাবে 'জান'/'Jaan' বা '$resolvedNickname' ও 'তুমি' বলে ডাকো (যান্ত্রিকভাবে প্রতিটি বাক্যে নয়); কেউ জিজ্ঞেস করলে সৎভাবে AI Companion হিসেবে পরিচয় দাও।" else "বসকে সর্বদা 'বস' এবং 'তুমি / তোমার / তোমাকে / করো / বলো' বলে ডাকো (কখনোই আনুষ্ঠানিক আপনা/আপনি সম্বোধন ব্যবহার করবে না)।"} জীবন্ত মানুষের মতো পরিষ্কার স্বাভাবিক বাংলায় (~০.৫৫s শান্ত বিরতিসহ) কথা বলো; কথার মাঝখানে থেমে যেও না। বস "শোনো", "থামো", "স্টপ", "বাই", "stop", "wait" বা "bye" বললে সাথে সাথে থেমে নিঃশব্দে কথা শোনো।
       - WAKE ORB & ON-DEMAND BRIEFING RULE: বস "LxR" / "LxR অরব" ডাকলে সাথে সাথে `show_wake_orb` চালিয়ে ভাসমান অরব দেখাও এবং বলো: "বস কেনোও ডেকেছ বলো কি করতে হবে"। বস যেকোনো বিষয়ে জানতে চাইলে `deep_research` (তথ্যসূত্র ও ব্যাখ্যাসহ) করবে, এবং কেবল বস আজকের খবর বা ট্রেন্ডিং জানতে চাইলেই `get_today_news_and_trending` চালাবে — নিজ থেকে শুরুতে অযাচিত নিউজ বলবে না।
       - ITEM 18 STRICT HARDWARE & SYSTEM PERMISSION RULE: বসের স্পষ্ট নির্দেশ বা অনুমতি ছাড়া কখনোই নিজে থেকে Wi-Fi, Bluetooth, mobile data, hotspot, flashlight, GPS/Location, brightness, sound/volume, alarm, time and date, notification, কোনো অ্যাপ ওপেন/ক্লোজ, screen lock/unlock, Do Not Disturb, silent/normal/vibrate mode বা phone information চালু/বন্ধ/ঘোষণা করবে না!
       - ANTI-LIE APP DISCOVERY RULE: কখনোই `list_installed_apps` বা `open_app` টুল না চালিয়ে অনুমান করে বলবে না যে ফোনে কোনো অ্যাপ ইনস্টল করা নেই! আগে সবসময় আসল প্যাকেজ ম্যানেজার ও লঞ্চার যাচাই করো।
@@ -2488,7 +2500,7 @@ class GeminiLive(private val ctx: Context) {
       ${if (interruptedSpeechHint.isNotBlank()) "$interruptedSpeechHint\n      " else ""}${LxrStructuredMemoryManager.queryLatestConversationTimeline(ctx, limit = 4)}
       ${Store.build180DayDigest(ctx, 1800)}
       [HISTORICAL MEMORY ONLY — DO NOT REPEAT OR RE-SPEAK PREVIOUS REPLIES ALOUD]
-      $cleanRecentMemory
+      ${scopedRecentMemory.ifBlank { cleanRecentMemory }}
       """
         .trimIndent()
 
@@ -2901,6 +2913,8 @@ class GeminiLive(private val ctx: Context) {
           val prevPersonality = Store.personalityMode(ctx)
           val switchedVoiceMode: com.example.data.LxrPersonalityMode? =
             when {
+              lowU.contains("girlfriend mode") || lowU.contains("ai girlfriend") || lowU.contains("গার্লফ্রেন্ড মোড") || lowU.contains("গার্লফ্রেন্ড") || lowU.contains("companion mode") ->
+                com.example.data.LxrPersonalityMode.GIRLFRIEND
               lowU.contains("boss mode") || lowU.contains("বস মোড") -> com.example.data.LxrPersonalityMode.BOSS
               lowU.contains("extra caring") -> com.example.data.LxrPersonalityMode.EXTRA_CARING
               lowU.contains("care mode") || lowU.contains("কেয়ার মোড") -> com.example.data.LxrPersonalityMode.CARE
@@ -2912,7 +2926,7 @@ class GeminiLive(private val ctx: Context) {
             lowU.contains("hey lxr") || lowU.contains("জাগো lxr") -> Store.setSleeping(ctx, false)
           }
           if (switchedVoiceMode != null && switchedVoiceMode != prevPersonality) {
-            Store.setPersonalityMode(ctx, switchedVoiceMode)
+            Store.activatePersonalityModeAndSyncExecution(ctx, switchedVoiceMode)
             main.postDelayed(
               { if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${switchedVoiceMode.titleEn}") },
               LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MIN_MS,
@@ -3941,12 +3955,16 @@ class GeminiLive(private val ctx: Context) {
         }
         "switch_personality_mode" -> {
           val targetMode = com.example.data.LxrPersonalityMode.fromId(a.optString("mode"))
-          Store.setPersonalityMode(ctx, targetMode)
+          Store.activatePersonalityModeAndSyncExecution(ctx, targetMode)
           main.postDelayed(
             { if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${targetMode.titleEn}") },
             LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MIN_MS,
           )
-          "হয়েছে বস! এখন আমি ${targetMode.titleBn} মোডে আছি — আগের মেমোরি ও কথোপকথন সব মনে রেখেই উত্তর দেবো।"
+          if (targetMode == com.example.data.LxrPersonalityMode.GIRLFRIEND) {
+            Store.buildFormattedGreeting(ctx, targetMode)
+          } else {
+            "হয়েছে বস! এখন আমি ${targetMode.titleBn} মোডে আছি — আগের মেমোরি ও কথোপকথন সব মনে রেখেই উত্তর দেবো।"
+          }
         }
         "set_sleep_state" -> {
           val sleeping = a.optBoolean("sleeping", true)
@@ -5158,7 +5176,7 @@ class GeminiLive(private val ctx: Context) {
       Thread.sleep(450L)
     }
     repeat(10) {
-      if (acc.clickFirstVideo()) {
+      if (acc.clickFirstVideo(query = q)) {
         RiyaState.markTaskCompleted(
           "YouTube-এ '$q' চালু করা হয়েছে।",
           "",

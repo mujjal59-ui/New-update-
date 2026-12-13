@@ -864,7 +864,7 @@ fun RiyaHomeScreen(
                   .clip(RoundedCornerShape(14.dp))
                   .background(if (selected) Color(0xFF102A49) else Color(0xFF081A33))
                   .clickable {
-                    Store.setPersonalityMode(ctx, mode)
+                    Store.activatePersonalityModeAndSyncExecution(ctx, mode)
                     RiyaState.live?.reconnectPreservingMemory("ব্যক্তিত্ব: ${mode.titleEn}")
                     Toast.makeText(ctx, "ব্যক্তিত্ব মোড: ${mode.titleBn} ✓", Toast.LENGTH_SHORT).show()
                     showPersonalityDialog = false
@@ -879,8 +879,15 @@ fun RiyaHomeScreen(
               )
               Spacer(Modifier.width(12.dp))
               Column(Modifier.weight(1f)) {
+                val customName = Store.personalityAssistantName(ctx, mode)
+                val titleDisplay =
+                  if (!customName.equals("LxR", ignoreCase = true) && mode == LxrPersonalityMode.GIRLFRIEND) {
+                    "${mode.titleEn} ($customName)"
+                  } else {
+                    mode.titleEn
+                  }
                 Text(
-                  mode.titleEn,
+                  titleDisplay,
                   color = if (selected) spec.accentColor else Color.White,
                   fontWeight = FontWeight.Bold,
                   fontSize = 14.sp,

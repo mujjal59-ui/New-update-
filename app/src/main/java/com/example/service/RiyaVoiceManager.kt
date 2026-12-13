@@ -144,6 +144,8 @@ object RiyaVoiceManager {
     )
   }
 
+  @Volatile private var activeMediaPlayer: android.media.MediaPlayer? = null
+
   fun speak(
     rawText: String,
     interrupt: Boolean = true,
@@ -155,15 +157,23 @@ object RiyaVoiceManager {
       return
     }
     if (!voiceEnabled && !forceSpeak) return
-    val cleanText = sanitizeForClearBengaliSpeech(rawText)
+    val ctx = appCtx
+    val preserveAiTransparency =
+      ctx != null &&
+        !Store.isJarvisModeActive(ctx) &&
+        Store.personalityMode(ctx) == com.example.data.LxrPersonalityMode.GIRLFRIEND
+    val cleanText = sanitizeForClearBengaliSpeech(rawText, preserveAiTransparency = preserveAiTransparency)
     if (cleanText.isBlank()) return
     _lastSpoken.value = cleanText
     _lastTtsError.value = null
 
-    val ctx = appCtx ?: return
+    if (ctx == null) return
+    val useElevenLabs =
+      Store.ttsProviderId(ctx) == "elevenlabs" || Store.elevenLabsEnabled(ctx)
+    val elevenKey = Store.elevenLabsApiKey(ctx).trim()
     val apiKey = Store.apiKey(ctx).trim()
     val useGeminiTts = Store.ttsCloudEnabled(ctx) && apiKey.isNotBlank()
-    if (!useGeminiTts) {
+    if (!useElevenLabs && !useGeminiTts) {
       return
     }
     if (!forceSpeak && isLiveAudioActivelyPlaying?.invoke() == true) {
@@ -185,10 +195,151 @@ object RiyaVoiceManager {
     val stylePrompt = Store.effectiveTtsStyleInstruction(ctx)
     cloudExec.execute {
       if (seq != speechSeq.get() || (RiyaState.micMuted.value && !allowWhenMicMuted)) return@execute
-      val played = trySpeakWithGeminiFlashTts(apiKey, voiceName, stylePrompt, cleanText, seq, allowWhenMicMuted)
+      var played = false
+      if (useElevenLabs) {
+        if (elevenKey.isBlank()) {
+          _lastTtsError.value = "ElevenLabs API Key অনুপস্থিত।"
+          _ttsStatusLabel.value = "ElevenLabs API Key অনুপস্থিত"
+        } else {
+          played = trySpeakWithElevenLabsTts(ctx, elevenKey, cleanText, seq, allowWhenMicMuted)
+        }
+      }
+      if (!played && useGeminiTts && seq == speechSeq.get()) {
+        played = trySpeakWithGeminiFlashTts(apiKey, voiceName, stylePrompt, cleanText, seq, allowWhenMicMuted)
+      }
       if (!played && seq == speechSeq.get()) {
         _isSpeaking.value = false
       }
+    }
+  }
+
+  fun testElevenLabsConnection(
+    context: Context,
+    sampleText: String = "Hi Jaan, voice connection is ready.",
+    onResult: (Boolean, String) -> Unit,
+  ) {
+    val ctx = context.applicationContext
+    initialize(ctx)
+    val key = Store.elevenLabsApiKey(ctx).trim()
+    val voiceId = Store.elevenLabsVoiceId(ctx).trim()
+    if (key.isBlank()) {
+      onResult(false, "ElevenLabs API Key খালি আছে — আগে Key দিন।")
+      return
+    }
+    if (voiceId.isBlank()) {
+      onResult(false, "ElevenLabs Voice ID খালি আছে।")
+      return
+    }
+    val seq = speechSeq.incrementAndGet()
+    cloudExec.execute {
+      val ok = trySpeakWithElevenLabsTts(ctx, key, sampleText, seq, allowWhenMicMuted = true)
+      val err = _lastTtsError.value
+      android.os.Handler(android.os.Looper.getMainLooper()).post {
+        if (ok) onResult(true, "ElevenLabs ভয়েস সংযোগ ও টেস্ট সফল ✓")
+        else onResult(false, err ?: "ElevenLabs connection failed.")
+      }
+    }
+  }
+
+  private fun trySpeakWithElevenLabsTts(
+    ctx: Context,
+    apiKey: String,
+    cleanText: String,
+    seq: Int,
+    allowWhenMicMuted: Boolean,
+  ): Boolean {
+    val voiceId = Store.elevenLabsVoiceId(ctx).trim()
+    val modelId = Store.elevenLabsModelId(ctx).trim().ifBlank { "eleven_multilingual_v2" }
+    val stability = Store.elevenLabsStability(ctx)
+    val similarity = Store.elevenLabsSimilarity(ctx)
+    val style = Store.elevenLabsStyle(ctx)
+    val speed = Store.elevenLabsSpeed(ctx)
+    if (voiceId.isBlank()) {
+      _lastTtsError.value = "ElevenLabs Voice ID অনুপস্থিত।"
+      return false
+    }
+    return try {
+      val payload =
+        JSONObject()
+          .put("text", cleanText)
+          .put("model_id", modelId)
+          .put(
+            "voice_settings",
+            JSONObject()
+              .put("stability", stability.toDouble())
+              .put("similarity_boost", similarity.toDouble())
+              .put("style", style.toDouble())
+              .put("speed", speed.toDouble()),
+          )
+      val req =
+        Request.Builder()
+          .url("https://api.elevenlabs.io/v1/text-to-speech/$voiceId")
+          .addHeader("xi-api-key", apiKey)
+          .addHeader("Accept", "audio/mpeg")
+          .post(payload.toString().toRequestBody("application/json".toMediaType()))
+          .build()
+      ttsHttpClient.newCall(req).execute().use { resp ->
+        if (!resp.isSuccessful) {
+          _lastTtsError.value = "ElevenLabs connection failed (HTTP ${resp.code})."
+          _ttsStatusLabel.value = "ElevenLabs ব্যর্থ (HTTP ${resp.code})"
+          return@use false
+        }
+        val audioBytes = resp.body?.bytes()
+        if (audioBytes == null || audioBytes.isEmpty() || seq != speechSeq.get()) return@use false
+        _ttsStatusLabel.value = "ElevenLabs TTS • $voiceId"
+        playMp3Audio(ctx, audioBytes, seq, allowWhenMicMuted)
+      }
+    } catch (e: Exception) {
+      val safeMsg = LxrSecretRedactor.redactSecrets(e.message ?: "নেটওয়ার্ক ত্রুটি")
+      _lastTtsError.value = "ElevenLabs connection failed: $safeMsg"
+      false
+    }
+  }
+
+  private fun playMp3Audio(
+    ctx: Context,
+    mp3Bytes: ByteArray,
+    seq: Int,
+    allowWhenMicMuted: Boolean,
+  ): Boolean {
+    if (seq != speechSeq.get() || (RiyaState.micMuted.value && !allowWhenMicMuted)) return false
+    val tempFile = java.io.File(ctx.cacheDir, "lxr_eleven_${seq}.mp3")
+    return try {
+      tempFile.writeBytes(mp3Bytes)
+      val doneLatch = java.util.concurrent.CountDownLatch(1)
+      val mp = android.media.MediaPlayer()
+      synchronized(trackLock) {
+        activeMediaPlayer = mp
+      }
+      mp.setDataSource(tempFile.absolutePath)
+      mp.prepare()
+      speakingStartedAtMs = System.currentTimeMillis()
+      _isSpeaking.value = true
+      LxrEdgeGlowAndPillOverlay.notifySpeakingStateChanged(ctx, true)
+      mp.setOnCompletionListener { doneLatch.countDown() }
+      mp.setOnErrorListener { _, _, _ ->
+        doneLatch.countDown()
+        true
+      }
+      mp.start()
+      while (doneLatch.count > 0 && seq == speechSeq.get() && (!RiyaState.micMuted.value || allowWhenMicMuted)) {
+        doneLatch.await(150, TimeUnit.MILLISECONDS)
+      }
+      true
+    } catch (e: Throwable) {
+      _lastTtsError.value = "ElevenLabs playback error: ${e.message}"
+      false
+    } finally {
+      synchronized(trackLock) {
+        runCatching {
+          activeMediaPlayer?.stop()
+          activeMediaPlayer?.release()
+        }
+        activeMediaPlayer = null
+      }
+      runCatching { tempFile.delete() }
+      _isSpeaking.value = false
+      LxrEdgeGlowAndPillOverlay.notifySpeakingStateChanged(ctx, false)
     }
   }
 
@@ -486,6 +637,11 @@ object RiyaVoiceManager {
         activeAudioTrack?.flush()
       } catch (_: Throwable) {}
       activeAudioTrack = null
+      try {
+        activeMediaPlayer?.stop()
+        activeMediaPlayer?.release()
+      } catch (_: Throwable) {}
+      activeMediaPlayer = null
     }
   }
 
@@ -507,12 +663,17 @@ object RiyaVoiceManager {
    * Ensures LXR never identifies itself as an AI, removes robotic artifacts ("হিহি"),
    * removes accidental "Slide again to unlock" text, and enforces natural complete output.
    */
-  fun validateAndNormalizeSpeechOutput(input: String): String {
+  fun validateAndNormalizeSpeechOutput(
+    input: String,
+    preserveAiTransparency: Boolean = false,
+  ): String {
     var text = input
     text = text.replace(Regex("Slide\\s+again\\s+to\\s+unlock", RegexOption.IGNORE_CASE), "")
-    text = text.replace(Regex("আমি\\s+(একটি|একজন)\\s+(কৃত্রিম\\s+বুদ্ধিমত্তা|এআই|AI(\\s+অ্যাসিস্ট্যান্ট|\\s+সহকারী)?)", RegexOption.IGNORE_CASE), "আমি LxR")
-    text = text.replace(Regex("(?:I\\s+am|I'm)\\s+(?:an?\\s+)?(?:(?:large\\s+)?language\\s+model|AI(?:\\s+(?:assistant|language\\s+model))?|artificial\\s+intelligence)", RegexOption.IGNORE_CASE), "I am LxR")
-    text = text.replace(Regex("(?:large\\s+)?language\\s+model", RegexOption.IGNORE_CASE), "LxR")
+    if (!preserveAiTransparency) {
+      text = text.replace(Regex("আমি\\s+(একটি|একজন)\\s+(কৃত্রিম\\s+বুদ্ধিমত্তা|এআই|AI(\\s+অ্যাসিস্ট্যান্ট|\\s+সহকারী)?)", RegexOption.IGNORE_CASE), "আমি LxR")
+      text = text.replace(Regex("(?:I\\s+am|I'm)\\s+(?:an?\\s+)?(?:(?:large\\s+)?language\\s+model|AI(?:\\s+(?:assistant|language\\s+model))?|artificial\\s+intelligence)", RegexOption.IGNORE_CASE), "I am LxR")
+      text = text.replace(Regex("(?:large\\s+)?language\\s+model", RegexOption.IGNORE_CASE), "LxR")
+    }
     text = text.replace(Regex("(হিহি+|হি\\s+হি+|hehe+|he\\s+he+)", RegexOption.IGNORE_CASE), "হাহা")
     text = text.replace(Regex("\\bPriya\\b", RegexOption.IGNORE_CASE), "LXR--AI")
     text = text.replace(Regex("\\bRiya\\s*AI\\b", RegexOption.IGNORE_CASE), "LXR--AI")
@@ -529,8 +690,11 @@ object RiyaVoiceManager {
   /**
    * Normalizes text so Bengali TTS (Gemini 3.1 Flash TTS and Voice Studio) articulates every word clearly.
    */
-  fun sanitizeForClearBengaliSpeech(input: String): String {
-    var text = validateAndNormalizeSpeechOutput(input)
+  fun sanitizeForClearBengaliSpeech(
+    input: String,
+    preserveAiTransparency: Boolean = false,
+  ): String {
+    var text = validateAndNormalizeSpeechOutput(input, preserveAiTransparency = preserveAiTransparency)
     text = text.replace(Regex("\\bPriya\\b", RegexOption.IGNORE_CASE), "এল এক্স আর এ আই")
     text = text.replace(Regex("\\bRiya\\s*AI\\b", RegexOption.IGNORE_CASE), "এল এক্স আর এ আই")
     text = text.replace(Regex("\\bRiya\\b", RegexOption.IGNORE_CASE), "এল এক্স আর এ আই")

@@ -194,6 +194,13 @@ enum class LxrPersonalityMode(
     subtitleEn = "A best friend with all the feelings: happy, sad, angry, jealous. No romance.",
     subtitleBn = "সেরা বন্ধুর মতো হাসি-ঠাট্টা, রাগ, অভিমান ও খোলামেলা আড্ডা (কোনো রোমান্স নয়)।",
   ),
+  GIRLFRIEND(
+    id = "girlfriend",
+    titleEn = "AI Girlfriend",
+    titleBn = "এআই গার্লফ্রেন্ড (সঙ্গী)",
+    subtitleEn = "Loving, playful, supportive companion who calls you Jaan & motivates your goals.",
+    subtitleBn = "স্নেহশীল, মজার, আবেগপ্রবণ ও উৎসাহদায়ক সঙ্গী — ভালোবাসা ও কাজের অনুপ্রেরণায় পাশে থাকে।",
+  ),
   ;
 
   companion object {
@@ -1128,18 +1135,34 @@ object Store {
 
   @Synchronized
   fun remember(c: Context, line: String) {
-    rememberAt(c, line, System.currentTimeMillis())
+    rememberAt(c, line, System.currentTimeMillis(), activePersonalityScopeId(c))
   }
 
   @Synchronized
-  fun rememberAt(c: Context, line: String, timestampMs: Long) {
+  fun rememberForScope(c: Context, line: String, scopeId: String) {
+    rememberAt(c, line, System.currentTimeMillis(), scopeId)
+  }
+
+  @Synchronized
+  fun rememberAt(c: Context, line: String, timestampMs: Long, personalityScope: String = "") {
     val clean = sanitizeLine(line)
     if (clean.isBlank()) return
     val ts = SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.US).format(Date(timestampMs))
+    val scopePrefix =
+      if (personalityScope.isNotBlank() && !clean.startsWith("[SCOPE:", ignoreCase = true)) {
+        "[SCOPE:${personalityScope.trim().lowercase(Locale.US)}] "
+      } else ""
     val file = f(c)
-    file.appendText("[$ts] $clean\n")
+    file.appendText("[$ts] $scopePrefix$clean\n")
     invalidateDigestCache()
-    runCatching { LxrStructuredMemoryManager.appendStructuredEntry(c, clean, timestampMs) }
+    runCatching {
+      LxrStructuredMemoryManager.appendStructuredEntry(
+        context = c,
+        rawContent = clean,
+        timestampMs = timestampMs,
+        personalityScope = personalityScope.trim().lowercase(Locale.US),
+      )
+    }
     writeCountSincePrune++
     if (writeCountSincePrune >= 50) {
       writeCountSincePrune = 0
@@ -1213,6 +1236,39 @@ object Store {
       val rem = (r.length() - r.filePointer).coerceAtLeast(0L).toInt()
       ByteArray(rem).also { r.readFully(it) }.toString(Charsets.UTF_8)
     }
+  }
+
+  @Synchronized
+  fun recentForScope(c: Context, scopeId: String = activePersonalityScopeId(c), max: Int = 6000): String {
+    val raw = recent(c, max * 2)
+    if (raw.isBlank()) return ""
+    val targetScope = scopeId.trim().lowercase(Locale.US)
+    val filtered =
+      raw.lineSequence().filter { ln ->
+        val scopeMatch = Regex("\\[SCOPE:([a-z0-9_]+)]", RegexOption.IGNORE_CASE).find(ln)
+        val entryScope = scopeMatch?.groupValues?.getOrNull(1)?.lowercase(Locale.US).orEmpty()
+        isScopeMemoryAllowed(entryScope, ln, targetScope)
+      }.toList()
+    return filtered.joinToString("\n").takeLast(max)
+  }
+
+  fun isScopeMemoryAllowed(entryScope: String, entryContent: String, targetScope: String): Boolean {
+    val normTarget = targetScope.trim().lowercase(Locale.US)
+    val normEntry = entryScope.trim().lowercase(Locale.US)
+    val isGirlfriendEntry = normEntry == LxrPersonalityMode.GIRLFRIEND.id
+    val isGirlfriendTarget = normTarget == LxrPersonalityMode.GIRLFRIEND.id
+    if (isGirlfriendEntry && !isGirlfriendTarget) return false
+    if (isGirlfriendTarget && (normEntry == "jarvis" || normEntry == LxrPersonalityMode.BOSS.id)) return false
+    if (!isGirlfriendTarget && entryScope.isBlank()) {
+      // Also guard legacy un-scoped text if JARVIS/BOSS is active against romantic Jaan phrasing
+      if (normTarget == "jarvis" || normTarget == LxrPersonalityMode.BOSS.id) {
+        val low = entryContent.lowercase(Locale.US)
+        if (low.contains("hi, jaan") || low.contains("সোনার জান") || low.contains("লক্ষ্মী জান") || low.contains("আই লাভ ইউ")) {
+          return false
+        }
+      }
+    }
+    return true
   }
 
   fun build180DayDigest(
@@ -1578,6 +1634,103 @@ object Store {
     RiyaState.personalityMode.value = mode
   }
 
+  /**
+   * Switches to any of the 5 personalities and deactivates JARVIS tactical lock when needed
+   * so the newly selected personality immediately governs live voice and chat responses.
+   */
+  fun activatePersonalityModeAndSyncExecution(c: Context, mode: LxrPersonalityMode): LxrPersonalityMode {
+    setPersonalityMode(c, mode)
+    if (isJarvisModeActive(c)) {
+      val fallbackLive =
+        customLiveModelName(c).takeIf { it.isNotBlank() && !it.equals(JARVIS_OPTION_ID, true) }
+          ?: DEFAULT_LIVE_MODEL
+      p(c).edit()
+        .putBoolean("jarvisModeActive", false)
+        .putString("lxrSelectionId", fallbackLive)
+        .commit()
+      RiyaState.jarvisModeActive.value = false
+      RiyaState.currentSelectionId.value = fallbackLive
+    }
+    return mode
+  }
+
+  fun activePersonalityScopeId(c: Context): String =
+    if (isJarvisModeActive(c)) "jarvis" else personalityMode(c).id
+
+  fun personalityCustomInstructions(c: Context, mode: LxrPersonalityMode): String =
+    p(c).getString("personality_custom_inst_${mode.id}", "")?.trim()?.take(2000) ?: ""
+
+  fun setPersonalityCustomInstructions(c: Context, mode: LxrPersonalityMode, instructions: String) =
+    p(c).edit().putString("personality_custom_inst_${mode.id}", instructions.trim().take(2000)).commit()
+
+  fun personalityAssistantName(c: Context, mode: LxrPersonalityMode): String {
+    val perMode = p(c).getString("personality_ai_name_${mode.id}", "")?.trim().orEmpty()
+    return perMode.ifBlank { aiSpokenName(c) }
+  }
+
+  fun setPersonalityAssistantName(c: Context, mode: LxrPersonalityMode, name: String) {
+    val clean = name.trim()
+    val ed = p(c).edit()
+    if (clean.isBlank()) ed.remove("personality_ai_name_${mode.id}")
+    else ed.putString("personality_ai_name_${mode.id}", clean.take(40))
+    ed.commit()
+  }
+
+  fun personalityUserNickname(c: Context, mode: LxrPersonalityMode): String {
+    val perMode = p(c).getString("personality_nickname_${mode.id}", "")?.trim().orEmpty()
+    if (perMode.isNotBlank()) return perMode
+    return if (mode == LxrPersonalityMode.GIRLFRIEND) "জান" else ownerDisplayName(c)
+  }
+
+  fun setPersonalityUserNickname(c: Context, mode: LxrPersonalityMode, nickname: String) {
+    val clean = nickname.trim()
+    val ed = p(c).edit()
+    if (clean.isBlank()) ed.remove("personality_nickname_${mode.id}")
+    else ed.putString("personality_nickname_${mode.id}", clean.take(40))
+    ed.commit()
+  }
+
+  fun defaultGreetingTemplate(mode: LxrPersonalityMode): String =
+    when (mode) {
+      LxrPersonalityMode.GIRLFRIEND -> "Hi, {nickname} — I'm {assistant}. আজ মন কেমন আছে? কীভাবে সাহায্য করবো?"
+      LxrPersonalityMode.BOSS -> "বস, আমি {assistant} প্রস্তুত। নির্দেশ দাও।"
+      LxrPersonalityMode.FRIEND -> "এই যে {nickname}! আমি {assistant} — কী খবর, আজ কী করতে হবে?"
+      LxrPersonalityMode.EXTRA_CARING -> "{nickname}, আমি {assistant}। সব ঠিক আছে তো? বলো কী করতে হবে।"
+      LxrPersonalityMode.CARE -> MIC_TAP_GREETING_BN
+    }
+
+  fun personalityGreetingStyle(c: Context, mode: LxrPersonalityMode): String {
+    val saved = p(c).getString("personality_greeting_${mode.id}", "")?.trim().orEmpty()
+    return saved.ifBlank { defaultGreetingTemplate(mode) }
+  }
+
+  fun setPersonalityGreetingStyle(c: Context, mode: LxrPersonalityMode, greeting: String) {
+    val clean = greeting.trim()
+    val ed = p(c).edit()
+    if (clean.isBlank()) ed.remove("personality_greeting_${mode.id}")
+    else ed.putString("personality_greeting_${mode.id}", clean.take(300))
+    ed.commit()
+  }
+
+  fun buildFormattedGreeting(c: Context, mode: LxrPersonalityMode): String {
+    val assistant = personalityAssistantName(c, mode)
+    val nickname = personalityUserNickname(c, mode)
+    return personalityGreetingStyle(c, mode)
+      .replace("{assistant}", assistant, ignoreCase = true)
+      .replace("[Assistant Name]", assistant, ignoreCase = true)
+      .replace("{nickname}", nickname, ignoreCase = true)
+      .replace("[Nickname]", nickname, ignoreCase = true)
+  }
+
+  fun resetPersonalityCustomizationToDefault(c: Context, mode: LxrPersonalityMode) {
+    p(c).edit()
+      .remove("personality_custom_inst_${mode.id}")
+      .remove("personality_ai_name_${mode.id}")
+      .remove("personality_nickname_${mode.id}")
+      .remove("personality_greeting_${mode.id}")
+      .commit()
+  }
+
   fun isSleeping(c: Context): Boolean = p(c).getBoolean("isSleeping", false)
 
   fun setSleeping(c: Context, sleeping: Boolean) {
@@ -1780,5 +1933,68 @@ object Store {
 
   fun setCachedGmailInboxJson(c: Context, json: String) =
     p(c).edit().putString("cachedGmailInboxJson", json).commit()
+
+  // --- ElevenLabs TTS Provider Configuration (Optional alongside Gemini 3.1 Flash TTS) ---
+
+  fun ttsProviderId(c: Context): String =
+    p(c).getString("ttsProviderId", "gemini")?.trim()?.lowercase(Locale.US) ?: "gemini"
+
+  fun setTtsProviderId(c: Context, providerId: String) =
+    p(c).edit().putString("ttsProviderId", providerId.trim().lowercase(Locale.US)).commit()
+
+  fun elevenLabsEnabled(c: Context): Boolean = p(c).getBoolean("elevenLabsEnabled", false)
+
+  fun setElevenLabsEnabled(c: Context, enabled: Boolean) =
+    p(c).edit().putBoolean("elevenLabsEnabled", enabled).commit()
+
+  fun elevenLabsApiKey(c: Context): String = p(c).getString("elevenLabsApiKey", "")?.trim() ?: ""
+
+  fun setElevenLabsApiKey(c: Context, key: String) =
+    p(c).edit().putString("elevenLabsApiKey", key.trim()).commit()
+
+  fun elevenLabsVoiceId(c: Context): String =
+    p(c).getString("elevenLabsVoiceId", "EXAVITQu4vr4xnSDxMaL")?.trim()?.ifBlank { "EXAVITQu4vr4xnSDxMaL" }
+      ?: "EXAVITQu4vr4xnSDxMaL"
+
+  fun setElevenLabsVoiceId(c: Context, voiceId: String) =
+    p(c).edit().putString("elevenLabsVoiceId", voiceId.trim()).commit()
+
+  fun elevenLabsModelId(c: Context): String =
+    p(c).getString("elevenLabsModelId", "eleven_multilingual_v2")?.trim()?.ifBlank { "eleven_multilingual_v2" }
+      ?: "eleven_multilingual_v2"
+
+  fun setElevenLabsModelId(c: Context, modelId: String) =
+    p(c).edit().putString("elevenLabsModelId", modelId.trim()).commit()
+
+  fun elevenLabsLanguage(c: Context): String =
+    p(c).getString("elevenLabsLanguage", "bn")?.trim()?.ifBlank { "bn" } ?: "bn"
+
+  fun setElevenLabsLanguage(c: Context, lang: String) =
+    p(c).edit().putString("elevenLabsLanguage", lang.trim()).commit()
+
+  fun elevenLabsStability(c: Context): Float =
+    p(c).getFloat("elevenLabsStability", 0.45f).coerceIn(0f, 1f)
+
+  fun setElevenLabsStability(c: Context, v: Float) =
+    p(c).edit().putFloat("elevenLabsStability", v.coerceIn(0f, 1f)).commit()
+
+  fun elevenLabsSimilarity(c: Context): Float =
+    p(c).getFloat("elevenLabsSimilarity", 0.78f).coerceIn(0f, 1f)
+
+  fun setElevenLabsSimilarity(c: Context, v: Float) =
+    p(c).edit().putFloat("elevenLabsSimilarity", v.coerceIn(0f, 1f)).commit()
+
+  fun elevenLabsStyle(c: Context): Float =
+    p(c).getFloat("elevenLabsStyle", 0.35f).coerceIn(0f, 1f)
+
+  fun setElevenLabsStyle(c: Context, v: Float) =
+    p(c).edit().putFloat("elevenLabsStyle", v.coerceIn(0f, 1f)).commit()
+
+  fun elevenLabsSpeed(c: Context): Float =
+    p(c).getFloat("elevenLabsSpeed", 1.0f).coerceIn(0.7f, 1.2f)
+
+  fun setElevenLabsSpeed(c: Context, v: Float) =
+    p(c).edit().putFloat("elevenLabsSpeed", v.coerceIn(0.7f, 1.2f)).commit()
 }
+
 

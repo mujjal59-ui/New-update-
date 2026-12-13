@@ -190,30 +190,45 @@ class RiyaAiRepository {
     val execCfg = context?.let { Store.resolveExecutionConfig(it, taskType = "reasoning") }
     val jarvisActive = execCfg?.jarvisModeActive == true
     val activeMode = if (!jarvisActive) context?.let { Store.personalityMode(it) } else null
+    val isGirlfriendMode = !jarvisActive && activeMode == com.example.data.LxrPersonalityMode.GIRLFRIEND
+    val resolvedOwnerNick =
+      if (context != null && activeMode != null) Store.personalityUserNickname(context, activeMode) else "বস"
+    val resolvedAiName =
+      if (context != null && activeMode != null) Store.personalityAssistantName(context, activeMode) else "LxR"
     val personalityDirective =
       if (!jarvisActive && context != null && activeMode != null) {
         RiyaPersona.buildPersonalityDirectiveBn(
           mode = activeMode,
-          ownerDisplayName = Store.ownerDisplayName(context),
-          aiSpokenName = Store.aiSpokenName(context),
+          ownerDisplayName = resolvedOwnerNick,
+          aiSpokenName = resolvedAiName,
           personalBio = Store.personalProfileBio(context),
+          customInstructions = Store.personalityCustomInstructions(context, activeMode),
+          greetingStyle = Store.personalityGreetingStyle(context, activeMode),
         )
       } else {
         ""
       }
 
     val sysInstruction =
-      if (jarvisActive && execCfg?.activeSystemPrompt?.isNotBlank() == true) {
-        "$SYSTEM_INSTRUCTION\n${execCfg.activeSystemPrompt}"
-      } else {
-        SYSTEM_INSTRUCTION
+      when {
+        jarvisActive && execCfg?.activeSystemPrompt?.isNotBlank() == true ->
+          "$SYSTEM_INSTRUCTION\n${execCfg.activeSystemPrompt}"
+        isGirlfriendMode ->
+          "$SYSTEM_INSTRUCTION\n[5TH PERSONALITY OVERRIDE — AI GIRLFRIEND]: নিচের নির্দেশনা ১ ও ৩-এর ওপর সক্রিয় AI Girlfriend মোড অগ্রাধিকার পাবে: তোমার নাম \"$resolvedAiName\", ব্যবহারকারীকে স্বাভাবিকভাবে \"$resolvedOwnerNick\" (জান/Jaan) ও \"তুমি\" বলে ডাকবে, এবং কেউ মানুষ নাকি AI জানতে চাইলে সৎভাবে AI Companion বলে স্বীকার করবে।"
+        else -> SYSTEM_INSTRUCTION
       }
     val sharedContext = com.example.service.LxrUniversalShareManager.buildPromptContextBn()
+    val motivationHint =
+      if (isGirlfriendMode) {
+        RiyaPersona.detectGirlfriendMotivationArea(userPrompt)?.let { area ->
+          "\n[MOTIVATION CONTEXT (${area.titleBn})]: ${area.guidanceBn}"
+        }.orEmpty()
+      } else ""
     val promptWithBrain =
       if (cogResult != null && cogResult.promptAugmentationBn.isNotBlank()) {
-        "$userPrompt\n\n${cogResult.promptAugmentationBn}"
+        "$userPrompt\n\n${cogResult.promptAugmentationBn}$motivationHint"
       } else {
-        userPrompt
+        "$userPrompt$motivationHint"
       }
     val enrichedPrompt =
       buildChatPromptText(
@@ -226,6 +241,8 @@ class RiyaAiRepository {
         jarvisSystemPrompt = execCfg?.activeSystemPrompt.orEmpty(),
         personalityDirective = personalityDirective,
         activeModeLabel = activeMode?.let { "${it.titleEn} (${it.titleBn})" }.orEmpty(),
+        isGirlfriendMode = isGirlfriendMode,
+        ownerNickname = resolvedOwnerNick,
       )
 
     val modelChain = resolveActiveModelChain(context, preferFastLowNet)
@@ -239,14 +256,23 @@ class RiyaAiRepository {
             val part = chunk.text.orEmpty()
             if (part.isNotEmpty()) {
               accumulated.append(part)
-              emit(com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(accumulated.toString()))
+              emit(
+                com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(
+                  accumulated.toString(),
+                  preserveAiTransparency = isGirlfriendMode,
+                )
+              )
             }
           }
         }
         if (accumulated.isNotEmpty()) {
           if (context != null) {
             val convId = Store.activeConversationId(context).ifBlank { "chat_default" }
-            val cleanReply = com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(accumulated.toString())
+            val cleanReply =
+              com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(
+                accumulated.toString(),
+                preserveAiTransparency = isGirlfriendMode,
+              )
             runCatching {
               com.example.data.LxrStructuredMemoryManager.appendConversationTurn(
                 context = context,
@@ -255,7 +281,7 @@ class RiyaAiRepository {
                 conversationId = convId,
                 sessionId = "chat_text",
               )
-              Store.setLastVoiceConversationSummary(context, "বস: ${userPrompt.take(80)} -> LxR: ${cleanReply.take(120)}")
+              Store.setLastVoiceConversationSummary(context, "$resolvedOwnerNick: ${userPrompt.take(80)} -> $resolvedAiName: ${cleanReply.take(120)}")
             }
           }
           return@flow
@@ -290,22 +316,27 @@ class RiyaAiRepository {
     val execCfg = context?.let { Store.resolveExecutionConfig(it, taskType = "reasoning") }
     val jarvisActive = execCfg?.jarvisModeActive == true
     val activeMode = if (!jarvisActive) context?.let { Store.personalityMode(it) } else null
+    val isGirlfriendMode = !jarvisActive && activeMode == com.example.data.LxrPersonalityMode.GIRLFRIEND
     val personalityDirective =
       if (!jarvisActive && context != null && activeMode != null) {
         RiyaPersona.buildPersonalityDirectiveBn(
           mode = activeMode,
-          ownerDisplayName = Store.ownerDisplayName(context),
-          aiSpokenName = Store.aiSpokenName(context),
+          ownerDisplayName = Store.personalityUserNickname(context, activeMode),
+          aiSpokenName = Store.personalityAssistantName(context, activeMode),
           personalBio = Store.personalProfileBio(context),
+          customInstructions = Store.personalityCustomInstructions(context, activeMode),
+          greetingStyle = Store.personalityGreetingStyle(context, activeMode),
         )
       } else {
         ""
       }
     val sysInstruction =
-      if (jarvisActive && execCfg?.activeSystemPrompt?.isNotBlank() == true) {
-        "$SYSTEM_INSTRUCTION\n${execCfg.activeSystemPrompt}"
-      } else {
-        SYSTEM_INSTRUCTION
+      when {
+        jarvisActive && execCfg?.activeSystemPrompt?.isNotBlank() == true ->
+          "$SYSTEM_INSTRUCTION\n${execCfg.activeSystemPrompt}"
+        isGirlfriendMode ->
+          "$SYSTEM_INSTRUCTION\n[5TH PERSONALITY OVERRIDE — AI GIRLFRIEND]: সক্রিয় AI Girlfriend মোডে জান/Jaan সম্বোধন ও AI transparency বজায় রাখবে।"
+        else -> SYSTEM_INSTRUCTION
       }
     val sharedContext = com.example.service.LxrUniversalShareManager.buildPromptContextBn()
     val promptText = buildString {
@@ -313,7 +344,7 @@ class RiyaAiRepository {
         appendLine(execCfg.activeSystemPrompt)
       }
       if (!jarvisActive && personalityDirective.isNotBlank()) appendLine(personalityDirective)
-      appendLine("বস একটি ছবি পাঠিয়ে জিজ্ঞেস করেছেন: $userPrompt")
+      appendLine("ব্যবহারকারী একটি ছবি পাঠিয়ে জিজ্ঞেস করেছেন: $userPrompt")
       appendLine("অ্যাক্সেসিবিলিটি স্ট্যাটাস: ${if (accessibilityActive) "চালু" else "বন্ধ"}")
       if (sharedContext.isNotBlank()) appendLine(sharedContext)
       if (screenSummary.isNotBlank()) appendLine("স্ক্রিন তথ্য: $screenSummary")
@@ -321,7 +352,7 @@ class RiyaAiRepository {
       if (jarvisActive) {
         appendLine("JARVIS প্রোটোকল: শান্ত, সংযত ও নির্ভুলভাবে ছবিটির প্রকৃত বিশ্লেষণ, সম্ভাব্য রিস্ক/সতর্কতা ও পরবর্তী পদক্ষেপ 'বস' ও 'তুমি' সম্বোধনে বাংলায় দাও (কোনো ** বা রোমান্টিক/নাটকীয় কথা ছাড়া)।")
       } else {
-        appendLine("ছবিটি মনোযোগ দিয়ে দেখে কেবল সত্য ও স্পষ্ট বাংলায় উত্তর দাও (কোনো ** ছাড়া)।")
+        appendLine("ছবিটি মনোযোগ দিয়ে দেখে কেবল সত্য ও স্পষ্ট বাংলায়/ইংরেজিতে উত্তর দাও (কোনো ** ছাড়া)।")
       }
     }
     val multimodalContent = content {
@@ -339,7 +370,12 @@ class RiyaAiRepository {
               val part = chunk.text.orEmpty()
               if (part.isNotEmpty()) {
                 accumulated.append(part)
-                emit(com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(accumulated.toString()))
+                emit(
+                  com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(
+                    accumulated.toString(),
+                    preserveAiTransparency = isGirlfriendMode,
+                  )
+                )
               }
             }
           }
@@ -448,6 +484,8 @@ class RiyaAiRepository {
     jarvisSystemPrompt: String,
     personalityDirective: String,
     activeModeLabel: String,
+    isGirlfriendMode: Boolean = false,
+    ownerNickname: String = "বস",
   ): String = buildString {
     if (jarvisActive && jarvisSystemPrompt.isNotBlank()) {
       appendLine(jarvisSystemPrompt)
@@ -458,8 +496,8 @@ class RiyaAiRepository {
     if (!jarvisActive && activeModeLabel.isNotBlank()) {
       appendLine("[MANDATORY ACTIVE PERSONALITY]: তুমি এখন '$activeModeLabel' মোডে কথা বলছো — পুরো উত্তর এই ব্যক্তিত্বেই দাও।")
     }
-    appendLine("বসের নির্দেশ: $userPrompt")
-    appendLine("অ্যাক্সেসিবিলিটি স্ট্যাটাস: ${if (accessibilityActive) "চালু আছে" else "বন্ধ আছে (বসকে চালু করতে বলো)"}")
+    appendLine(if (isGirlfriendMode) "$ownerNickname-এর কথা/নির্দেশ: $userPrompt" else "বসের নির্দেশ: $userPrompt")
+    appendLine("অ্যাক্সেসিবিলিটি স্ট্যাটাস: ${if (accessibilityActive) "চালু আছে" else "বন্ধ আছে (চালু করতে বলো)"}")
     if (sharedInboxContext.isNotBlank()) {
       appendLine(sharedInboxContext)
     }
@@ -470,10 +508,13 @@ class RiyaAiRepository {
       appendLine("গত ১৮০ দিনের স্মৃতি ও প্রাসঙ্গিক তথ্য:")
       appendLine(memoryContext.take(4000))
     }
-    if (jarvisActive) {
-      appendLine("JARVIS প্রোটোকল: কোনো আবেগী/রোমান্টিক ভণিতা ছাড়াই শান্ত, আত্মবিশ্বাসী, প্রো-অ্যাকটিভ রিস্ক সতর্কতাসহ সংক্ষিপ্ত ও নির্ভুলভাবে 'বস' ও 'তুমি' সম্বোধনে উত্তর দাও এবং প্রয়োজনে পরবর্তী কার্যকর ধাপ প্রস্তাব করো (কোনো ** ছাড়া)।")
-    } else {
-      appendLine("গভীর বুদ্ধিমত্তা ও স্নেহ-সম্মানের সাথে স্পষ্ট, প্রাকৃতিক 'তুমি' ও 'বস' সম্বোধনে বাংলায় উত্তর দাও (কোনো ** ছাড়া)।")
+    when {
+      jarvisActive ->
+        appendLine("JARVIS প্রোটোকল: কোনো আবেগী/রোমান্টিক ভণিতা ছাড়াই শান্ত, আত্মবিশ্বাসী, প্রো-অ্যাকটিভ রিস্ক সতর্কতাসহ সংক্ষিপ্ত ও নির্ভুলভাবে 'বস' ও 'তুমি' সম্বোধনে উত্তর দাও এবং প্রয়োজনে পরবর্তী কার্যকর ধাপ প্রস্তাব করো (কোনো ** ছাড়া)।")
+      isGirlfriendMode ->
+        appendLine("AI Girlfriend প্রোটোকল: ব্যবহারকারীর ভাষা অনুযায়ী (বাংলা বা ইংরেজি) স্নেহশীল, মজার ও যত্নশীল স্বরে '$ownerNickname' (স্বাভাবিকভাবে 'জান'/'Jaan') ও 'তুমি' সম্বোধনে উত্তর দাও; টেকনিক্যাল কাজে প্র্যাকটিক্যাল থেকো এবং মানুষ দাবি করো না (কোনো ** ছাড়া)।")
+      else ->
+        appendLine("গভীর বুদ্ধিমত্তা ও স্নেহ-সম্মানের সাথে স্পষ্ট, প্রাকৃতিক 'তুমি' ও '$ownerNickname' সম্বোধনে বাংলায় উত্তর দাও (কোনো ** ছাড়া)।")
     }
   }
 }

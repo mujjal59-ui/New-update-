@@ -438,14 +438,20 @@ object LxrCognitiveBrain {
     val activeTask = runCatching { LxrBackgroundTaskManager.findBestResumableTask(ctx, onlyUnfinished = true) }.getOrNull()
 
     if (!firstDone) {
-      val greeting = if (jarvisActive) Store.JARVIS_GREETING_BN else Store.MIC_TAP_GREETING_BN
+      val mode = Store.personalityMode(ctx)
+      val greeting =
+        when {
+          jarvisActive -> Store.JARVIS_GREETING_BN
+          mode == com.example.data.LxrPersonalityMode.GIRLFRIEND -> Store.buildFormattedGreeting(ctx, mode)
+          else -> Store.MIC_TAP_GREETING_BN
+        }
       return OpeningPolicyDecision(
         classification = ActivationClassification.FIRST_EVER_ACTIVATION,
         shouldSpeakOpeningGreeting = true,
         greetingTextBn = greeting,
         markFirstEverCompleted = true,
         silentMicReadyImmediately = false,
-        contextDirectiveHintBn = "এটি বসের সাথে প্রথমবারের মতো ভয়েস শুরু।",
+        contextDirectiveHintBn = "এটি প্রথমবারের মতো ভয়েস শুরু।",
       )
     }
 

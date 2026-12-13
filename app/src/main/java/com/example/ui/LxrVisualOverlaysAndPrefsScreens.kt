@@ -104,6 +104,12 @@ fun personalityModeVisualSpec(mode: LxrPersonalityMode): PersonalityModeVisualSp
         glowColors = listOf(Color(0xFF00E676), Color(0xFF00F0FF), Color(0xFF8B5CF6)),
         accentColor = Color(0xFF00E676),
       )
+    LxrPersonalityMode.GIRLFRIEND ->
+      PersonalityModeVisualSpec(
+        icon = Icons.Filled.Favorite,
+        glowColors = listOf(Color(0xFFFF2E93), Color(0xFFD946EF), Color(0xFF8B5CF6)),
+        accentColor = Color(0xFFFF4DA6),
+      )
   }
 
 @Composable
@@ -401,6 +407,17 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   var ownerName by remember { mutableStateOf(Store.ownerDisplayName(ctx)) }
   var aiName by remember { mutableStateOf(Store.aiSpokenName(ctx)) }
   var appLabel by remember { mutableStateOf(Store.appBrandName(ctx)) }
+  var modeAssistantName by remember { mutableStateOf(Store.personalityAssistantName(ctx, selectedMode)) }
+  var modeNickname by remember { mutableStateOf(Store.personalityUserNickname(ctx, selectedMode)) }
+  var modeGreeting by remember { mutableStateOf(Store.personalityGreetingStyle(ctx, selectedMode)) }
+  var modeCustomInstructions by remember { mutableStateOf(Store.personalityCustomInstructions(ctx, selectedMode)) }
+
+  fun syncModeFields(mode: LxrPersonalityMode) {
+    modeAssistantName = Store.personalityAssistantName(ctx, mode)
+    modeNickname = Store.personalityUserNickname(ctx, mode)
+    modeGreeting = Store.personalityGreetingStyle(ctx, mode)
+    modeCustomInstructions = Store.personalityCustomInstructions(ctx, mode)
+  }
 
   LazyColumn(
     modifier =
@@ -440,7 +457,7 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       ) {
         Text("Personality mode", color = Color(0xFF60A5FA), fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Text(
-          "আপনি ভয়েসেও বলতে পারেন \"switch to boss mode\", \"care mode\", \"extra caring\" বা \"friend mode\" — চলমান কথোপকথনের মেমোরি ঠিকই থাকবে।",
+          "আপনি ভয়েসেও বলতে পারেন \"switch to boss mode\", \"care mode\", \"extra caring\", \"friend mode\" বা \"girlfriend mode\" — প্রতিটি ব্যক্তিত্বের নিজস্ব স্মৃতি ও আচরণ আলাদাভাবে সুরক্ষিত থাকবে।",
           color = Color(0xFFB7C4E0),
           fontSize = 12.sp,
         )
@@ -461,7 +478,8 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                 .background(if (active) Color(0xFF102A49) else Color(0xFF081A33))
                 .clickable {
                   selectedMode = mode
-                  Store.setPersonalityMode(ctx, mode)
+                  Store.activatePersonalityModeAndSyncExecution(ctx, mode)
+                  syncModeFields(mode)
                   com.example.data.RiyaState.live?.reconnectPreservingMemory("ব্যক্তিত্ব: ${mode.titleEn}")
                   Toast.makeText(ctx, "ব্যক্তিত্ব: ${mode.titleBn} সক্রিয় ✓", Toast.LENGTH_SHORT).show()
                 }
@@ -570,6 +588,135 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                   labelColor = Color.White,
                 ),
             )
+          }
+        }
+      }
+    }
+
+    // Per-Personality Customization, Live Preview & Reset
+    item {
+      val modeFieldColors =
+        OutlinedTextFieldDefaults.colors(
+          focusedTextColor = Color.White,
+          unfocusedTextColor = Color.White,
+          focusedBorderColor = CYBER_CYAN,
+          unfocusedBorderColor = Color(0xFF475073),
+        )
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .testTag("personality_customization_card")
+            .lxrAnimatedGlowBorder(
+              cornerRadiusDp = 16.dp,
+              colors = listOf(Color(0xFFFF2E93), CYBER_CYAN, CYBER_PURPLE),
+              strokeWidthDp = 1.3.dp,
+            )
+            .background(CYBER_CARD, RoundedCornerShape(16.dp))
+            .padding(14.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text(
+          "সক্রিয় মোড কাস্টমাইজেশন (${selectedMode.titleEn})",
+          color = CYBER_CYAN,
+          fontWeight = FontWeight.Bold,
+          fontSize = 14.sp,
+        )
+        OutlinedTextField(
+          value = modeAssistantName,
+          onValueChange = {
+            modeAssistantName = it
+            Store.setPersonalityAssistantName(ctx, selectedMode, it)
+          },
+          label = { Text("মোডের এআই নাম (যেমন: Muskan / Yesmin / LxR)", color = Color(0xFFB7C4E0)) },
+          modifier = Modifier.fillMaxWidth().testTag("personality_assistant_name_input"),
+          singleLine = true,
+          colors = modeFieldColors,
+        )
+        OutlinedTextField(
+          value = modeNickname,
+          onValueChange = {
+            modeNickname = it
+            Store.setPersonalityUserNickname(ctx, selectedMode, it)
+          },
+          label = {
+            Text(
+              if (selectedMode == LxrPersonalityMode.GIRLFRIEND) "তোমার ডাকনাম (ডিফল্ট: জান)"
+              else "তোমার ডাকনাম (ডিফল্ট: বস)",
+              color = Color(0xFFB7C4E0),
+            )
+          },
+          modifier = Modifier.fillMaxWidth().testTag("personality_nickname_input"),
+          singleLine = true,
+          colors = modeFieldColors,
+        )
+        OutlinedTextField(
+          value = modeGreeting,
+          onValueChange = {
+            modeGreeting = it
+            Store.setPersonalityGreetingStyle(ctx, selectedMode, it)
+          },
+          label = { Text("গ্রিটিং স্টাইল ({nickname} ও {assistant} ব্যবহার করা যাবে)", color = Color(0xFFB7C4E0)) },
+          modifier = Modifier.fillMaxWidth().testTag("personality_greeting_input"),
+          maxLines = 2,
+          colors = modeFieldColors,
+        )
+        OutlinedTextField(
+          value = modeCustomInstructions,
+          onValueChange = {
+            modeCustomInstructions = it
+            Store.setPersonalityCustomInstructions(ctx, selectedMode, it)
+          },
+          label = { Text("কাস্টম নির্দেশনা (${selectedMode.titleEn}-এর আচরণ)", color = Color(0xFFB7C4E0)) },
+          modifier = Modifier.fillMaxWidth().testTag("personality_custom_instructions_input"),
+          minLines = 2,
+          maxLines = 4,
+          colors = modeFieldColors,
+        )
+        val previewText = Store.buildFormattedGreeting(ctx, selectedMode)
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .background(Color(0xFF091B34), RoundedCornerShape(12.dp))
+              .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+              .padding(10.dp),
+          verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+          Text("Live Preview:", color = Color(0xFF93C5FD), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+          Text(
+            previewText,
+            color = Color.White,
+            fontSize = 12.5.sp,
+            modifier = Modifier.testTag("personality_live_preview_text"),
+          )
+        }
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          Button(
+            onClick = {
+              Store.setPersonalityAssistantName(ctx, selectedMode, modeAssistantName)
+              Store.setPersonalityUserNickname(ctx, selectedMode, modeNickname)
+              Store.setPersonalityGreetingStyle(ctx, selectedMode, modeGreeting)
+              Store.setPersonalityCustomInstructions(ctx, selectedMode, modeCustomInstructions)
+              com.example.data.RiyaState.live?.reconnectPreservingMemory("মোড সেটিংস: ${selectedMode.titleEn}")
+              Toast.makeText(ctx, "${selectedMode.titleEn} কাস্টমাইজেশন সেভ হয়েছে ✓", Toast.LENGTH_SHORT).show()
+            },
+            modifier = Modifier.weight(1f).height(48.dp).testTag("personality_apply_custom_btn"),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF4DA6), contentColor = Color.White),
+          ) {
+            Icon(Icons.Filled.Check, contentDescription = null)
+            Spacer(Modifier.width(4.dp))
+            Text("সেভ ও প্রয়োগ", fontWeight = FontWeight.Bold, fontSize = 13.sp)
+          }
+          OutlinedButton(
+            onClick = {
+              Store.resetPersonalityCustomizationToDefault(ctx, selectedMode)
+              syncModeFields(selectedMode)
+              Toast.makeText(ctx, "${selectedMode.titleEn} ডিফল্টে রিসেট হয়েছে ✓", Toast.LENGTH_SHORT).show()
+            },
+            modifier = Modifier.height(48.dp).testTag("personality_reset_default_btn"),
+          ) {
+            Text("Reset Default", color = CYBER_CYAN, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
           }
         }
       }

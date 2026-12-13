@@ -651,6 +651,15 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   var voice by remember { mutableStateOf(Store.voice(ctx)) }
   var ttsCloud by remember { mutableStateOf(Store.ttsCloudEnabled(ctx)) }
   var ttsStyle by remember { mutableStateOf(Store.ttsStyleInstruction(ctx)) }
+  var ttsProvider by remember { mutableStateOf(Store.ttsProviderId(ctx)) }
+  var elevenEnabled by remember { mutableStateOf(Store.elevenLabsEnabled(ctx)) }
+  var elevenKey by remember { mutableStateOf(Store.elevenLabsApiKey(ctx)) }
+  var elevenVoiceId by remember { mutableStateOf(Store.elevenLabsVoiceId(ctx)) }
+  var elevenModelId by remember { mutableStateOf(Store.elevenLabsModelId(ctx)) }
+  var elevenStability by remember { mutableFloatStateOf(Store.elevenLabsStability(ctx)) }
+  var elevenSimilarity by remember { mutableFloatStateOf(Store.elevenLabsSimilarity(ctx)) }
+  var elevenStyle by remember { mutableFloatStateOf(Store.elevenLabsStyle(ctx)) }
+  var elevenStatusMsg by remember { mutableStateOf("") }
   val ttsStatus by RiyaVoiceManager.ttsStatusLabel.collectAsState()
   var voiceSpeed by remember { mutableFloatStateOf(Store.voiceSpeed(ctx)) }
   var voicePitch by remember { mutableFloatStateOf(Store.voicePitch(ctx)) }
@@ -817,6 +826,14 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     Store.setVoice(ctx, voice)
     Store.setTtsCloudEnabled(ctx, ttsCloud)
     Store.setTtsStyleInstruction(ctx, ttsStyle)
+    Store.setTtsProviderId(ctx, ttsProvider)
+    Store.setElevenLabsEnabled(ctx, elevenEnabled || ttsProvider == "elevenlabs")
+    Store.setElevenLabsApiKey(ctx, elevenKey)
+    Store.setElevenLabsVoiceId(ctx, elevenVoiceId)
+    Store.setElevenLabsModelId(ctx, elevenModelId)
+    Store.setElevenLabsStability(ctx, elevenStability)
+    Store.setElevenLabsSimilarity(ctx, elevenSimilarity)
+    Store.setElevenLabsStyle(ctx, elevenStyle)
     Store.setVoiceSpeed(ctx, voiceSpeed)
     Store.setVoicePitch(ctx, voicePitch)
     Store.setEqBands(ctx, eqLowDb, eqMidDb, eqHighDb)
@@ -1235,6 +1252,117 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         label = { Text("Style instructions") },
         colors = fieldColors,
       )
+
+      // Optional ElevenLabs Cloud Voice Provider (alongside Gemini 3.1 Flash TTS)
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .testTag("elevenlabs_voice_card")
+            .background(Color(0xFF0A1229), RoundedCornerShape(14.dp))
+            .border(1.dp, Color(0xFFFF4DA6).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .padding(12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Text(
+          "Voice Provider (Gemini 3.1 Flash TTS / ElevenLabs)",
+          color = Color.White,
+          fontWeight = FontWeight.Bold,
+          fontSize = 13.sp,
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+          FilterChip(
+            selected = ttsProvider != "elevenlabs" && !elevenEnabled,
+            onClick = {
+              ttsProvider = "gemini"
+              elevenEnabled = false
+              Store.setTtsProviderId(ctx, "gemini")
+              Store.setElevenLabsEnabled(ctx, false)
+              RiyaVoiceManager.refreshVoicePreferences(ctx)
+            },
+            modifier = Modifier.testTag("tts_provider_gemini_chip"),
+            label = { Text("Gemini 3.1 TTS", fontSize = 11.5.sp) },
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_CYAN, selectedLabelColor = Color.Black, labelColor = Color(0xFFD5DEF5)),
+          )
+          FilterChip(
+            selected = ttsProvider == "elevenlabs" || elevenEnabled,
+            onClick = {
+              ttsProvider = "elevenlabs"
+              elevenEnabled = true
+              Store.setTtsProviderId(ctx, "elevenlabs")
+              Store.setElevenLabsEnabled(ctx, true)
+              RiyaVoiceManager.refreshVoicePreferences(ctx)
+            },
+            modifier = Modifier.testTag("tts_provider_elevenlabs_chip"),
+            label = { Text("ElevenLabs", fontSize = 11.5.sp) },
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFFF4DA6), selectedLabelColor = Color.White, labelColor = Color(0xFFD5DEF5)),
+          )
+        }
+        if (ttsProvider == "elevenlabs" || elevenEnabled) {
+          OutlinedTextField(
+            value = elevenKey,
+            onValueChange = { elevenKey = it },
+            label = { Text("ElevenLabs API Key") },
+            modifier = Modifier.fillMaxWidth().testTag("elevenlabs_api_key_input"),
+            singleLine = true,
+            colors = fieldColors,
+            visualTransformation = PasswordVisualTransformation(),
+          )
+          OutlinedTextField(
+            value = elevenVoiceId,
+            onValueChange = { elevenVoiceId = it },
+            label = { Text("Voice ID (e.g. EXAVITQu4vr4xnSDxMaL)") },
+            modifier = Modifier.fillMaxWidth().testTag("elevenlabs_voice_id_input"),
+            singleLine = true,
+            colors = fieldColors,
+          )
+          OutlinedTextField(
+            value = elevenModelId,
+            onValueChange = { elevenModelId = it },
+            label = { Text("Model ID (eleven_multilingual_v2)") },
+            modifier = Modifier.fillMaxWidth().testTag("elevenlabs_model_id_input"),
+            singleLine = true,
+            colors = fieldColors,
+          )
+          Text("Stability: ${String.format(java.util.Locale.US, "%.2f", elevenStability)} | Similarity: ${String.format(java.util.Locale.US, "%.2f", elevenSimilarity)}", color = Color(0xFFAAB4D0), fontSize = 11.sp)
+          Slider(
+            value = elevenStability,
+            onValueChange = { elevenStability = it; Store.setElevenLabsStability(ctx, it) },
+            valueRange = 0f..1f,
+            colors = SliderDefaults.colors(thumbColor = Color(0xFFFF4DA6), activeTrackColor = Color(0xFFFF4DA6)),
+          )
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(
+              onClick = {
+                applyVoiceSettings()
+                RiyaVoiceManager.testElevenLabsConnection(ctx) { ok, msg ->
+                  elevenStatusMsg = msg
+                  Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+                }
+              },
+              modifier = Modifier.weight(1f).height(48.dp).testTag("elevenlabs_test_btn"),
+              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF4DA6), contentColor = Color.White),
+            ) {
+              Text("Save & Test ElevenLabs", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            }
+            OutlinedButton(
+              onClick = {
+                ttsProvider = "gemini"
+                elevenEnabled = false
+                Store.setTtsProviderId(ctx, "gemini")
+                Store.setElevenLabsEnabled(ctx, false)
+                elevenStatusMsg = "ElevenLabs বন্ধ করা হয়েছে (Gemini TTS সক্রিয়)"
+              },
+              modifier = Modifier.height(48.dp).testTag("elevenlabs_disable_btn"),
+            ) {
+              Text("Disable", color = CYBER_CYAN, fontSize = 12.sp)
+            }
+          }
+          if (elevenStatusMsg.isNotBlank()) {
+            Text(elevenStatusMsg, color = CYBER_CYAN, fontSize = 11.sp)
+          }
+        }
+      }
 
       // Dedicated Voice Model Speaking Speed Control (Slow <-> Fast)
       Column(
@@ -3332,15 +3460,15 @@ fun AboutPage(
               "Loan tracker (হাওলাতের হিসাব)" to "Tracks whom you lent or borrowed money from, partial payments, due dates and one-tap WhatsApp reminders (Menu > Loan Tracker).",
                 "LxR YouTube Channel & Inbox" to "1-tap Google Connect, persistent Lxrai306611@gmail.com Gmail Inbox & accepted Studio invitations across restarts, 16 YouTube Agents, analytics, draft plans & confirmation-gated uploads.",
                 "Mess Bazar (মেসের বাজারের হিসাব)" to "Shared mess grocery ledger: add expenses by voice or UI, auto-compute who pays whom, share or close period (Menu > Mess Bazar).",
-                "Moods & JARVIS Mode" to "Switch between Care, Extra Caring, Boss, Friend or tactical JARVIS Mode (Gemini 3.8 Live + Flash) with proactive risk analysis and persistent memory.",
+                "Moods & JARVIS Mode" to "Switch between 5 Personalities — Care, Extra Caring, Boss, Friend, AI Girlfriend — or tactical JARVIS Mode (Gemini 3.8 Live + Flash) with strict memory isolation.",
                 "Phone & System settings" to "Controls brightness, volume, Wi-Fi, Bluetooth, DND, flashlight and reads live screen & hardware specs only when Accessibility/app state is genuinely active.",
-                "Profile & Wake by voice" to "Customize your name, AI name, personal bio (up to 3000 chars), Sleep LxR / Hey LxR wake trainer (5 voice samples).",
+                "Profile & Wake by voice" to "Customize per-mode assistant name, nickname, greeting style, custom instructions, personal bio (up to 3000 chars), and Sleep LxR / Hey LxR wake trainer (5 voice samples).",
                 "Root tools" to "On a rooted phone runs read-only privilege checks safely when explicitly requested.",
                 "Safety filter" to "Auto-reply never answers OTP, verification PIN, or suspicious link messages — pauses that chat safely for 24 hours.",
                 "Thumbnail Studio (1280×720 A/B/C)" to "Creates 3 YouTube-compliant 16:9 thumbnails (<=2MB JPEG/PNG) via Firebase AI Logic or Local Studio Composer with Bengali hook headlines.",
                 "Universal Share Inbox & Dispatch" to "Receive photos, videos, PDFs, audio or links directly from Android Share Sheet and post to Facebook & Instagram with exact step-by-step confirmation.",
                 "Video Studio (Cinema / 2D-3D)" to "Creates 16:9 cinema, 9:16 shorts, episodic 3D cartoons & motion graphics with 22 camera moves, real stock media & clean cinema subtitles without overlay clutter.",
-                "Voice pack & Pitch" to "Choose from 11 bn-BD Gemini voices (Aoede, Leda, Achernar, Sulafat, Kore, Zephyr, Callirrhoe, Despina, Iapetus, Orus, Charon), voice speed and 0.65x–1.45x pitch.",
+                "Voice pack & Pitch" to "Choose from 11 bn-BD Gemini voices (or optional ElevenLabs TTS), voice speed and 0.65x–1.45x pitch.",
                 "291+ App Control & Autonomous UI Navigation" to "Opens, closes, and inspects 291+ Android apps autonomously with on-screen button analysis, strict top-right Facebook Share targeting, and 3rd-click Instagram confirmation guard.",
               )
             aToZItems.forEach { (heading, desc) ->
@@ -3363,7 +3491,7 @@ fun AboutPage(
           .size(48.dp)
           .testTag("about_back_button")
           .clip(CircleShape)
-          .background(Color(0xCC091734))
+          .background(Color(0xB3091734))
           .border(1.dp, Color(0x8000E5FF), CircleShape),
     ) {
       Icon(
