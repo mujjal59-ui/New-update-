@@ -626,7 +626,7 @@ object RiyaVoiceManager {
       ctx?.let { LxrEdgeGlowAndPillOverlay.notifySpeakingStateChanged(it, true) }
 
       var offset = 0
-      val chunk = 4096
+      val chunk = 1920
       while (offset < pcm.size && seq == speechSeq.get() && (!RiyaState.micMuted.value || allowWhenMicMuted)) {
         val len = minOf(chunk, pcm.size - offset)
         val written =
