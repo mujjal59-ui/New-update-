@@ -735,9 +735,9 @@ private fun GirlfriendLiveAvatarScene(
     }
   val targetBreathScale =
     when {
-      effectiveSpeaking -> 1.028f + lipFrame.rmsNormalized * 0.009f
-      conversationState == AvatarConversationState.LISTENING -> 1.021f + lipFrame.userMicLevel * 0.006f
-      else -> 1.016f + sin(wavePhase * 0.55f) * 0.003f
+      effectiveSpeaking -> 1.048f + lipFrame.rmsNormalized * 0.009f
+      conversationState == AvatarConversationState.LISTENING -> 1.043f + lipFrame.userMicLevel * 0.006f
+      else -> 1.040f + sin(wavePhase * 0.55f) * 0.003f
     }
   val headRotDeg by animateFloatAsState(
     targetValue = headTargetRot,
@@ -789,10 +789,21 @@ private fun GirlfriendLiveAvatarScene(
         gfBitmap != null &&
           (jawOpen > 0.01f || abs(lipWidth - 1f) > 0.01f || lipRound > 0.01f || smileLift > 0.01f)
 
-      if (gfBitmap != null && needsMeshWarp) {
+      if (gfBitmap != null) {
         Canvas(modifier = Modifier.fillMaxSize()) {
           val w = size.width
           val h = size.height
+          if (!needsMeshWarp) {
+            drawIntoCanvas { canvas ->
+              canvas.nativeCanvas.drawBitmap(
+                gfBitmap,
+                null,
+                android.graphics.RectF(0f, 0f, w, h),
+                meshPaint,
+              )
+            }
+            return@Canvas
+          }
           val mouthCx = 0.558f * w
           val mouthCy = 0.283f * h
           val mouthRx = 0.098f * w

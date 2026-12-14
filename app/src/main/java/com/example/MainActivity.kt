@@ -737,20 +737,24 @@ fun RiyaHomeScreen(
       minOf(oy + 0.695f * dh - voiceStripHeight / 2f, dockTopY - voiceStripHeight)
         .coerceAtLeast(0f)
 
-    val bgRes =
-      when (activeTheme) {
-        HomeTheme.LXR_STUDIO -> R.drawable.home_bg
-        HomeTheme.ARIA_CYBER_ROOM,
-        HomeTheme.MITALI_CYBER_STUDIO -> R.drawable.bg_aria
-        HomeTheme.AI_GIRLFRIEND -> R.drawable.avatar_girlfriend
-      }
+    if (activeTheme != HomeTheme.AI_GIRLFRIEND) {
+      val bgRes =
+        when (activeTheme) {
+          HomeTheme.LXR_STUDIO -> R.drawable.home_bg
+          HomeTheme.ARIA_CYBER_ROOM,
+          HomeTheme.MITALI_CYBER_STUDIO -> R.drawable.bg_aria
+          HomeTheme.AI_GIRLFRIEND -> R.drawable.avatar_girlfriend
+        }
 
-    Image(
-      painter = painterResource(bgRes),
-      contentDescription = "LXR--AI home",
-      modifier = Modifier.fillMaxSize(),
-      contentScale = ContentScale.Crop,
-    )
+      Image(
+        painter = painterResource(bgRes),
+        contentDescription = "LXR--AI home",
+        modifier = Modifier.fillMaxSize(),
+        contentScale = ContentScale.Crop,
+      )
+    } else {
+      Box(Modifier.fillMaxSize().background(Color(0xFF140716)))
+    }
 
     // Separated multi-layer 60fps animations: Studio background, locked portrait eyes, petals & animated characters
     LxrLiveAvatarOverlay(
