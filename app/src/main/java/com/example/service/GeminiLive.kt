@@ -369,6 +369,121 @@ object LxrSpeechInterruptGuard {
 }
 
 /**
+ * Strict mode-switch guard: ensures LxR NEVER automatically switches personality/theme modes
+ * from casual mentions (e.g. "আমার গার্লফ্রেন্ড", "ai girlfriend ভিডিও", "boss কেমন আছো?")
+ * or unprompted LLM tool calls. Only switches when the user explicitly commands a mode switch.
+ */
+object LxrVoiceModeSwitchGuard {
+  private val NEGATIVE_OR_REFUSAL =
+    listOf(
+      "don't switch",
+      "do not switch",
+      "dont switch",
+      "never switch",
+      "not switch",
+      "stop switching",
+      "no switch",
+      "auto switch",
+      "automatic switch",
+      "অটোমেটিক সুইচ",
+      "সুইচ করবে না",
+      "সুইচ করবি না",
+      "সুইচ করো না",
+      "সুইচ করতে হবে না",
+      "মোড বদলাবে না",
+      "বদলাবে না",
+      "বদলাবি না",
+      "পরিবর্তন করবে না",
+      "which mode",
+      "what mode",
+      "কোন মোড",
+      "কি মোড",
+      "কী মোড",
+    )
+
+  private val ENGLISH_SWITCH_VERB_REGEX =
+    Regex("\\b(switch|change|activate|enable|turn\\s+on|go\\s+to|move\\s+to|enter|set|put\\s+on|mode\\s+on)\\b")
+
+  private val BENGALI_SWITCH_INTENTS =
+    listOf(
+      "সুইচ",
+      "পরিবর্তন",
+      "বদল",
+      "বদলাও",
+      "বদলে",
+      "চেঞ্জ",
+      "চালু",
+      "অন কর",
+      "অন করো",
+      "অন দাও",
+      "on কর",
+      "on করো",
+      "সেট কর",
+      "সেট করো",
+      "অ্যাক্টিভেট",
+      "মোডে যা",
+      "মোডে যাও",
+      "মোডে নিয়ে যা",
+      "মোডে নিয়ে যাও",
+      "মোড দাও",
+      "মোডে দাও",
+      "মোড অন",
+      "মোড চালু",
+      "মোড সেট",
+      "ফিরে যা",
+      "ফিরে যাও",
+      "ফিরিয়ে",
+    )
+
+  fun hasExplicitSwitchIntent(rawUtterance: String): Boolean {
+    val clean = rawUtterance.trim().lowercase(java.util.Locale.US).replace(Regex("\\s+"), " ")
+    if (clean.isBlank()) return false
+    if (NEGATIVE_OR_REFUSAL.any { clean.contains(it) }) return false
+    return ENGLISH_SWITCH_VERB_REGEX.containsMatchIn(clean) || BENGALI_SWITCH_INTENTS.any { clean.contains(it) }
+  }
+
+  fun resolveExplicitSwitchCommand(rawUtterance: String): com.example.data.LxrPersonalityMode? {
+    val clean = rawUtterance.trim().lowercase(java.util.Locale.US).replace(Regex("\\s+"), " ")
+    if (!hasExplicitSwitchIntent(clean)) return null
+    val mentionsModeWord = clean.contains("mode") || clean.contains("মোড") || clean.contains("মোডে")
+    return when {
+      clean.contains("extra caring") || clean.contains("extra_caring") || clean.contains("এক্সট্রা কেয়ারিং") || clean.contains("এক্সট্রা কেয়ারিং") ->
+        com.example.data.LxrPersonalityMode.EXTRA_CARING
+      clean.contains("girlfriend mode") ||
+        clean.contains("companion mode") ||
+        clean.contains("গার্লফ্রেন্ড মোড") ||
+        clean.contains("গার্লফ্রেন্ড মোডে") ||
+        ((clean.contains("girlfriend") || clean.contains("গার্লফ্রেন্ড")) && (mentionsModeWord || clean.contains("সুইচ") || ENGLISH_SWITCH_VERB_REGEX.containsMatchIn(clean))) ->
+        com.example.data.LxrPersonalityMode.GIRLFRIEND
+      clean.contains("boss mode") || clean.contains("বস মোড") || clean.contains("বস মোডে") || clean.contains("professional mode") || clean.contains("প্রফেশনাল মোড") ->
+        com.example.data.LxrPersonalityMode.BOSS
+      clean.contains("care mode") || clean.contains("কেয়ার মোড") || clean.contains("কেয়ার মোড") || clean.contains("কেয়ার মোডে") || clean.contains("কেয়ার মোডে") || clean.contains("normal mode") ->
+        com.example.data.LxrPersonalityMode.CARE
+      clean.contains("friend mode") || clean.contains("ফ্রেন্ড মোড") || clean.contains("ফ্রেন্ড মোডে") || clean.contains("বন্ধু মোড") || clean.contains("বন্ধু মোডে") ->
+        com.example.data.LxrPersonalityMode.FRIEND
+      else -> null
+    }
+  }
+
+  fun shouldAllowToolModeSwitch(
+    targetMode: com.example.data.LxrPersonalityMode,
+    currentTurnUtterance: String,
+    lastBossUtterance: String,
+    lastBossUtteranceAgeMs: Long,
+    wasSyntheticPrompt: Boolean,
+  ): Boolean {
+    if (wasSyntheticPrompt) return false
+    val currentRequested = resolveExplicitSwitchCommand(currentTurnUtterance)
+    if (currentRequested != null) return currentRequested == targetMode
+    if (lastBossUtteranceAgeMs in 0L..25_000L) {
+      val recentRequested = resolveExplicitSwitchCommand(lastBossUtterance)
+      if (recentRequested != null) return recentRequested == targetMode
+    }
+    return false
+  }
+}
+
+/**
  * Proactive check-in policy: lets LXR--AI naturally ask Boss caring questions or check on Boss
  * during unlocked, quiet interactive sessions without nagging when locked, dark, or busy.
  */
@@ -844,7 +959,7 @@ class GeminiLive(private val ctx: Context) {
       {"name":"organize_downloads_files","description":"Download ফোল্ডারের ছড়ানো PDF ও অন্যান্য ফাইল নিরাপদে LxR_Organized ফোল্ডারে সাজাও (কখনো ফাইল ওভাররাইট করে না, Scoped Storage সীমাবদ্ধতা থাকলে সৎভাবে BLOCKED জানায়)।","parameters":{"type":"OBJECT","properties":{"only_pdf":{"type":"BOOLEAN","description":"শুধু PDF ফাইল সাজাতে চাইলে true"},"dry_run":{"type":"BOOLEAN","description":"আগে ফাইল সরানো ছাড়া প্রিভিউ চাইলে true"}},"required":[]}},
       {"name":"analyze_youtube_url_seo","description":"YouTube ভিডিও লিংক বা টপিক বিশ্লেষণ করে Search Intent, Competitor Insights, Title/Keywords/Hashtags, Thumbnail Prompt, Chapters ও ০-১০০ SEO Quality Score তৈরি করো।","parameters":{"type":"OBJECT","properties":{"topic":{"type":"STRING","description":"ভিডিওর বিষয় বা শিরোনাম"},"video_url":{"type":"STRING","description":"YouTube ভিডিও URL বা ID (ঐচ্ছিক)"},"audience_goal":{"type":"STRING","description":"দর্শক লক্ষ্য (ঐচ্ছিক)"}},"required":[]}},
       {"name":"search_github_open_source","description":"GitHub থেকে Kotlin/Compose ও ওপেন-সোর্স প্রজেক্ট ও লাইব্রেরি স্টার ও লাইসেন্সসহ খুঁজে আনো।","parameters":{"type":"OBJECT","properties":{"query":{"type":"STRING","description":"যে লাইব্রেরি বা ফিচার খুঁজতে হবে"},"language":{"type":"STRING","description":"প্রোগ্রামিং ভাষা, ডিফল্ট Kotlin"}},"required":["query"]}},
-      {"name":"switch_personality_mode","description":"LxR-এর ৫টি ব্যক্তিত্ব মোড বদল করো (care, extra_caring, boss, friend, girlfriend) এবং মেমোরি বজায় রাখো।","parameters":{"type":"OBJECT","properties":{"mode":{"type":"STRING","enum":["care","extra_caring","boss","friend","girlfriend"]}},"required":["mode"]}},
+      {"name":"switch_personality_mode","description":"শুধুমাত্র ইউজার স্পষ্টভাবে মোড পরিবর্তন/সুইচ করতে বললেই LxR-এর ৫টি ব্যক্তিত্ব মোড বদল করো (care, extra_caring, boss, friend, girlfriend); কখনোই নিজ থেকে অটোমেটিক সুইচ করবে না।","parameters":{"type":"OBJECT","properties":{"mode":{"type":"STRING","enum":["care","extra_caring","boss","friend","girlfriend"]}},"required":["mode"]}},
       {"name":"set_sleep_state","description":"LxR-কে ঘুমাতে পাঠাও (sleep=true) অথবা ঘুম থেকে জাগাও (sleep=false)।","parameters":{"type":"OBJECT","properties":{"sleeping":{"type":"BOOLEAN"}},"required":["sleeping"]}},
       {"name":"manage_loan_tracker","description":"হাওলাতের হিসাব (কাকে দিয়েছি বা কার থেকে নিয়েছি, আংশিক পরিশোধ ও summary) পরিচালনা করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["add_gave","add_took","part_pay","summary"]},"person":{"type":"STRING"},"amount":{"type":"NUMBER"},"phone":{"type":"STRING"},"note":{"type":"STRING"}},"required":["action"]}},
       {"name":"manage_mess_bazar","description":"মেসের বাজারের দৈনিক খরচ যোগ করো, কে কাকে কত দেবে হিসাব করো অথবা পিরিয়ড ক্লোজ করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["add","summary","close"]},"member":{"type":"STRING"},"amount":{"type":"NUMBER"},"item":{"type":"STRING"}},"required":["action"]}},
@@ -2472,7 +2587,7 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "$resolvedAiName" ("আমি $resolvedAiName") | App: LXR--AI (v2.65.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + 4 Live Themes incl. 04 AI Girlfriend Video Lip-Sync Avatar + Transparent Floating Live Avatar + 5 Personalities + Autonomous 15-Agent & 16-YouTube-Agent System)$jarvisPromptSection$jarvisTelemetryBlock
+      - Spoken Name: "$resolvedAiName" ("আমি $resolvedAiName") | App: LXR--AI (v2.66.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + 4 Live Themes incl. 04 AI Girlfriend 11s Video Avatar + Transparent Floating Live Avatar + 5 Personalities + Autonomous 15-Agent & 16-YouTube-Agent System)$jarvisPromptSection$jarvisTelemetryBlock
       - COGNITIVE BRAIN V2 PIPELINE: UNDERSTAND -> CLARIFY -> REASON -> PLAN -> DECIDE -> EXECUTE -> VERIFY -> IMPROVE -> RESPOND। জরুরি তথ্য সত্যিই অনুপস্থিত হলে (যেমন বিষয়হীন থাম্বনেইল বা প্রাপক ছাড়া "ওকে মেসেজ পাঠাও") মাত্র ১টি সংক্ষিপ্ত প্রশ্ন করো; আর প্রসঙ্গ/মেমোরিতে থাকলে বা বস "তুমি নিজেই সিদ্ধান্ত নাও" বললে প্রশ্ন না করেই সেরা অনুমানসহ কাজ করো ও কী অনুমান করলে জানিয়ে দাও।
       - CLEAN SPEAKABLE OUTPUT & SEPARATION: মুখে বলার সময় বা উত্তরে কখনোই markdown (** বা #) বা কোড সিনট্যাক্স পড়বে না; ১৫টি জেনারেল এজেন্ট ও ১৬টি ইউটিউব স্পেশালিস্ট এজেন্ট আলাদা রাখো। "কী হলো?" বা "আগের কাজটা" বললে `resume_pending_task` চালিয়ে প্রকৃত অবস্থা জানাও; "সর্বশেষ কখন কথা হয়েছিল?" বললে নিচের রিয়েল-টাইম টাইমলাইনের সবচেয়ে নতুন এন্ট্রিই বলবে।
       - Active Execution Mode: ${execCfg.badgeLabel} | Live Voice Model: $transportModelId | Heavy/Code Model: ${execCfg.heavyTaskModelId}
@@ -2491,6 +2606,7 @@ class GeminiLive(private val ctx: Context) {
       - BROWSER PAGE, TAB & SECTION READING RULE: Chrome বা যেকোনো ব্রাউজারে বস কোন পেজে, কোন ট্যাবে বা কোন সেকশনে আছেন জানতে চাইলে `read_screen` / `current_screen` থেকে `[ব্রাউজার তথ্য]` ও `[ব্রাউজার পেজ, ট্যাব ও সেকশন তথ্য]` পড়ে স্পষ্টভাবে ব্রাউজারের নাম, সক্রিয় ট্যাব/শিরোনাম, পেজ/URL, খোলা ট্যাব সংখ্যা এবং বর্তমান সেকশন বলে দেবে — না দেখে অনুমান করবে না!
       - ZERO-REPEAT SPEECH RULE: একই উত্তর, আগের সেশনের কথা বা পূর্বের বলা বাক্য কখনোই বারবার পুনরাবৃত্তি করবে না; প্রতিটি টার্নে শুধু বর্তমান প্রশ্নের সরাসরি, প্রাসঙ্গিক ও তাজা উত্তর দেবে।
       - STRICT NO-APP-OPEN WITHOUT BOSS COMMAND RULE: বসের স্পষ্ট কমান্ড ছাড়া (যেমন "খোলো", "ওপেন করো", "open", "play") কখনোই নিজের ইচ্ছায় `open_app`, `play_youtube` বা `find_and_open_item` দিয়ে কোনো অ্যাপ খুলবে না! প্রশ্ন বা সাধারণ কথোপকথনে কোনো অ্যাপ খোলা সম্পূর্ণ নিষিদ্ধ।
+      - STRICT NO-AUTO-MODE-SWITCH RULE: যতক্ষণ না ইউজার স্পষ্টভাবে মোড সুইচ বা পরিবর্তন করতে বলেন (যেমন "switch to ... mode" বা "... মোড চালু/সুইচ করো"), ততক্ষণ নিজ থেকে বা কথোপকথনের মাঝে কখনোই পার্সোনালিটি মোড বা থিম পরিবর্তন করবে না এবং `switch_personality_mode` টুল কল করবে না।
       - SMART CONTACT SEARCH (Step 1.2): কন্টাক্টে নাম খুঁজতে `md`, `vai`, `bhai`, `boss`, `manager`, `sr`, `em`, `fr`, `helper`, `মোঃ`, `ভাই`, `বস` বাদ দিয়ে ইংরেজি মূল শব্দ আগে এবং বাংলা ফোনেটিক পরে খুঁজবে, মোট কতগুলো ম্যাচ মিলেছে বলবে, এবং বসের সম্মতি ছাড়া কল/মেসেজ পাঠাবে না।
       - EXACT NAME & DAILY IDEA RULE (STEPS 3 & 7): বস "তোমার নাম কি?" / "তোমার নাম কী?" জিজ্ঞেস করলে স্পষ্ট বলবে: "আমি L.X.R — তোমার পার্সোনাল স্মার্ট অপারেটর। তোমার ফোনের সিস্টেম, ফিচার ও অনুমতির সীমার মধ্যে বিভিন্ন ডিজিটাল কাজ পরিচালনা এবং দৈনন্দিন কাজকে আরও সহজ ও দ্রুত করতে প্রস্তুত।" আর ফোন আনলক ও বস অবসর থাকলে বসের অনুমতি নিয়ে দৈনন্দিন দরকারি আইডিয়া শেয়ার করো ও মেমোরিতে থাকা গুরুত্বপূর্ণ প্ল্যান মনে করিয়ে দিও।
       - ZERO-DELEGATION & DIRECT EXECUTION RULE: বসের স্পষ্ট কমান্ড পেলেই টুল চালানোর জন্য আলাদা অনুমতি না চেয়ে সরাসরি প্রয়োজনীয় টুল চালিয়ে নিজে কাজটি সম্পন্ন করে সত্য ফলাফল জানাও — কখনোই বসকে "নিজে করে নাও" বা অন্যকে দিয়ে করাতে বলবে না (একান্ত অসমর্থিত হিউম্যান অ্যাকশন ছাড়া)। তবে বসের কথা নয়েজের কারণে অস্পষ্ট বা অসম্পূর্ণ শোনা গেলে কখনোই অনুমান করে ভুল বা এলোমেলো কাজ করবে না — ভদ্রভাবে বসকে আরেকবার বলতে অনুরোধ করবে।
@@ -2943,16 +3059,7 @@ class GeminiLive(private val ctx: Context) {
           }
           val lowU = u.lowercase()
           val prevPersonality = Store.personalityMode(ctx)
-          val switchedVoiceMode: com.example.data.LxrPersonalityMode? =
-            when {
-              lowU.contains("girlfriend mode") || lowU.contains("ai girlfriend") || lowU.contains("গার্লফ্রেন্ড মোড") || lowU.contains("গার্লফ্রেন্ড") || lowU.contains("companion mode") ->
-                com.example.data.LxrPersonalityMode.GIRLFRIEND
-              lowU.contains("boss mode") || lowU.contains("বস মোড") -> com.example.data.LxrPersonalityMode.BOSS
-              lowU.contains("extra caring") -> com.example.data.LxrPersonalityMode.EXTRA_CARING
-              lowU.contains("care mode") || lowU.contains("কেয়ার মোড") -> com.example.data.LxrPersonalityMode.CARE
-              lowU.contains("friend mode") || lowU.contains("ফ্রেন্ড মোড") -> com.example.data.LxrPersonalityMode.FRIEND
-              else -> null
-            }
+          val switchedVoiceMode = LxrVoiceModeSwitchGuard.resolveExplicitSwitchCommand(u)
           when {
             lowU.contains("sleep lxr") || lowU.contains("ঘুমাও lxr") -> Store.setSleeping(ctx, true)
             lowU.contains("hey lxr") || lowU.contains("জাগো lxr") -> Store.setSleeping(ctx, false)
@@ -3992,15 +4099,30 @@ class GeminiLive(private val ctx: Context) {
         }
         "switch_personality_mode" -> {
           val targetMode = com.example.data.LxrPersonalityMode.fromId(a.optString("mode"))
-          Store.activatePersonalityModeAndSyncExecution(ctx, targetMode)
-          main.postDelayed(
-            { if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${targetMode.titleEn}") },
-            LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MIN_MS,
-          )
-          if (targetMode == com.example.data.LxrPersonalityMode.GIRLFRIEND) {
-            Store.buildFormattedGreeting(ctx, targetMode)
+          val ageMs =
+            if (lastExplicitBossUtteranceAtMs > 0L) (System.currentTimeMillis() - lastExplicitBossUtteranceAtMs).coerceAtLeast(0L)
+            else Long.MAX_VALUE
+          val allowed =
+            LxrVoiceModeSwitchGuard.shouldAllowToolModeSwitch(
+              targetMode = targetMode,
+              currentTurnUtterance = uText.toString(),
+              lastBossUtterance = lastExplicitBossUtterance,
+              lastBossUtteranceAgeMs = ageMs,
+              wasSyntheticPrompt = lastTurnWasSyntheticPrompt,
+            )
+          if (!allowed) {
+            "ইউজার এখনো স্পষ্টভাবে মোড সুইচ করতে বলেননি, তাই বর্তমান ব্যক্তিত্ব মোড অপরিবর্তিত রাখা হয়েছে।"
           } else {
-            "হয়েছে বস! এখন আমি ${targetMode.titleBn} মোডে আছি — আগের মেমোরি ও কথোপকথন সব মনে রেখেই উত্তর দেবো।"
+            Store.activatePersonalityModeAndSyncExecution(ctx, targetMode)
+            main.postDelayed(
+              { if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${targetMode.titleEn}") },
+              LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MIN_MS,
+            )
+            if (targetMode == com.example.data.LxrPersonalityMode.GIRLFRIEND) {
+              Store.buildFormattedGreeting(ctx, targetMode)
+            } else {
+              "হয়েছে বস! এখন আমি ${targetMode.titleBn} মোডে আছি — আগের মেমোরি ও কথোপকথন সব মনে রেখেই উত্তর দেবো।"
+            }
           }
         }
         "set_sleep_state" -> {
