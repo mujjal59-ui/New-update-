@@ -205,6 +205,9 @@ class MainActivity : ComponentActivity() {
   override fun onUserLeaveHint() {
     super.onUserLeaveHint()
     com.example.service.LockVaultManager.markHomeOrAppExitTransition()
+    if (RiyaState.running.value && Store.floatingOrbEnabled(applicationContext)) {
+      LxrFloatingOverlayManager.showForBackground(applicationContext)
+    }
   }
 
   override fun onPause() {
@@ -216,6 +219,9 @@ class MainActivity : ComponentActivity() {
   override fun onStop() {
     RiyaState.isUiForeground = false
     com.example.service.LockVaultManager.markHomeOrAppExitTransition()
+    if (RiyaState.running.value && Store.floatingOrbEnabled(applicationContext) && !isChangingConfigurations) {
+      LxrFloatingOverlayManager.showForBackground(applicationContext)
+    }
     super.onStop()
   }
 
@@ -223,6 +229,7 @@ class MainActivity : ComponentActivity() {
     super.onResume()
     RiyaState.isUiForeground = true
     Store.setAppClosedByUser(applicationContext, false)
+    LxrFloatingOverlayManager.onAppReturnedToForeground(applicationContext)
     RiyaState.resume.value++
     kotlinx.coroutines.CoroutineScope(Dispatchers.IO).launch {
       try {

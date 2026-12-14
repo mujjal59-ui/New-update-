@@ -279,7 +279,11 @@ class RiyaService : Service() {
       Store.setUserStoppedService(appCtx, true)
       Store.setAppClosedByUser(appCtx, true)
       RiyaState.setVisionCameraActive(false)
+      RiyaState.running.value = false
       LxrCameraVisionEngine.stopAll()
+      RiyaVoiceManager.shutdown()
+      LxrLipSyncEngine.resetToRest()
+      LxrFloatingOverlayManager.hide(appCtx)
       AccessibilityKeepAliveService.stop(appCtx)
       stopSelf()
       return START_NOT_STICKY
@@ -421,7 +425,11 @@ class RiyaService : Service() {
     serviceDestroyed = true
     Store.setAppClosedByUser(applicationContext, true)
     RiyaState.setVisionCameraActive(false)
+    RiyaState.running.value = false
     LxrCameraVisionEngine.stopAll()
+    RiyaVoiceManager.shutdown()
+    LxrLipSyncEngine.resetToRest()
+    LxrFloatingOverlayManager.hide(applicationContext)
     AccessibilityKeepAliveService.stop(applicationContext)
     stopSelf()
     super.onTaskRemoved(rootIntent)

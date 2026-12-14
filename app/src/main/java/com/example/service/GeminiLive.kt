@@ -2183,6 +2183,7 @@ class GeminiLive(private val ctx: Context) {
     micMuteUntilMs = 0L
     LxrFloatingOverlayManager.setSpeakingBoost(false)
     LxrLipSyncEngine.resetToRest()
+    RiyaState.liveReplyCaption.value = ""
     if (!stopped) {
       RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
     }
@@ -2471,7 +2472,7 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "$resolvedAiName" ("আমি $resolvedAiName") | App: LXR--AI (v2.64.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + 4 Live Themes incl. 04 AI Girlfriend Lip-Sync Avatar + 5 Personalities + Autonomous 15-Agent & 16-YouTube-Agent System)$jarvisPromptSection$jarvisTelemetryBlock
+      - Spoken Name: "$resolvedAiName" ("আমি $resolvedAiName") | App: LXR--AI (v2.65.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + 4 Live Themes incl. 04 AI Girlfriend Video Lip-Sync Avatar + Transparent Floating Live Avatar + 5 Personalities + Autonomous 15-Agent & 16-YouTube-Agent System)$jarvisPromptSection$jarvisTelemetryBlock
       - COGNITIVE BRAIN V2 PIPELINE: UNDERSTAND -> CLARIFY -> REASON -> PLAN -> DECIDE -> EXECUTE -> VERIFY -> IMPROVE -> RESPOND। জরুরি তথ্য সত্যিই অনুপস্থিত হলে (যেমন বিষয়হীন থাম্বনেইল বা প্রাপক ছাড়া "ওকে মেসেজ পাঠাও") মাত্র ১টি সংক্ষিপ্ত প্রশ্ন করো; আর প্রসঙ্গ/মেমোরিতে থাকলে বা বস "তুমি নিজেই সিদ্ধান্ত নাও" বললে প্রশ্ন না করেই সেরা অনুমানসহ কাজ করো ও কী অনুমান করলে জানিয়ে দাও।
       - CLEAN SPEAKABLE OUTPUT & SEPARATION: মুখে বলার সময় বা উত্তরে কখনোই markdown (** বা #) বা কোড সিনট্যাক্স পড়বে না; ১৫টি জেনারেল এজেন্ট ও ১৬টি ইউটিউব স্পেশালিস্ট এজেন্ট আলাদা রাখো। "কী হলো?" বা "আগের কাজটা" বললে `resume_pending_task` চালিয়ে প্রকৃত অবস্থা জানাও; "সর্বশেষ কখন কথা হয়েছিল?" বললে নিচের রিয়েল-টাইম টাইমলাইনের সবচেয়ে নতুন এন্ট্রিই বলবে।
       - Active Execution Mode: ${execCfg.badgeLabel} | Live Voice Model: $transportModelId | Heavy/Code Model: ${execCfg.heavyTaskModelId}

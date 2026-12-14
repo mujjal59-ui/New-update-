@@ -8,11 +8,14 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.RadialGradient
 import android.graphics.Rect
 import android.graphics.RectF
+import android.graphics.Shader
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -30,6 +33,7 @@ import com.example.data.Store
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.exp
 import kotlin.math.sin
 
 data class OrbTaskBadgeState(
@@ -57,16 +61,19 @@ data class OrbTaskBadgeState(
 }
 
 /**
- * Floating LXR--AI presence & live task/screen-reading orb displayed over ANY active screen/app:
- * - Hidden while LXR--AI listens quietly in background
- * - Appears immediately over any screen when Boss calls "LxR", taps Mic, OR LxR executes a task / reads the screen
- * - Shows BOTH the active task (`⚙️ ...`) AND live screen-reading indicator (`👁️ স্ক্রিন পড়ছে...`) beneath the rotating 1:1 globe
- * - Disappears automatically once the task & reply complete, while LXR--AI remains active 24/7 in background
+ * Floating L.X.R Live Female Avatar Overlay (`R.drawable.lxr_floating_avatar_orb`):
+ * - Completely replaces the legacy rotating globe Orb with the transparent-alpha PNG portrait
+ *   (`1280x1280`, untouched proportions, colors & 100% transparent background)
+ * - Floats smoothly above other apps when L.X.R moves to the background or when summoned by wake/task
+ * - Synchronizes lip/jaw/cheek articulation in real time with Gemini Live speech audio (`LxrLipSyncEngine`),
+ *   blinks naturally, tracks listening/idle state cleanly, and resets immediately on interruption
+ * - Draggable anywhere on screen; tapping opens/returns to L.X.R (`MainActivity`)
+ * - Removes itself and cleans up immediately when stopped or terminated
  */
 object LxrFloatingOverlayManager {
   private const val TAG = "LxrFloatingOverlay"
-  const val OVERLAY_ALPHA = 0.50f
-  const val ACTIVE_TASK_ALPHA = 0.86f
+  const val OVERLAY_ALPHA = 1.0f
+  const val ACTIVE_TASK_ALPHA = 1.0f
 
   private val mainHandler = Handler(Looper.getMainLooper())
   private var pendingHideRunnable: Runnable? = null
@@ -76,7 +83,7 @@ object LxrFloatingOverlayManager {
 
   @Volatile private var windowManager: WindowManager? = null
   @Volatile private var rootContainer: android.widget.LinearLayout? = null
-  @Volatile private var overlayView: LxrPlanetOrbitView? = null
+  @Volatile private var overlayView: LxrFloatingAvatarOrbView? = null
   @Volatile private var taskBadgeView: android.widget.TextView? = null
   @Volatile private var layoutParams: WindowManager.LayoutParams? = null
   @Volatile private var workBannerView: android.widget.TextView? = null
@@ -86,6 +93,8 @@ object LxrFloatingOverlayManager {
   @Volatile var isShowing: Boolean = false
     private set
   @Volatile var isSpeakingNow: Boolean = false
+    private set
+  @Volatile var isPinnedForBackground: Boolean = false
     private set
   internal fun activeAttachedViewCount(): Int = attachedContainers.size
   @Volatile var onInterruptSpeakRequest: (() -> Unit)? = null
@@ -114,9 +123,6 @@ object LxrFloatingOverlayManager {
 
   const val ORB_WAKE_GREETING_BN = "বস কেনোও ডেকেছ বলো কি করতে হবে"
 
-  /**
-   * Returns true if Gemini's own output transcription confirms Boss just woke LxR up.
-   */
   fun isAiWakeGreeting(reply: String): Boolean {
     val clean = reply.trim()
     if (clean.isEmpty()) return false
@@ -128,10 +134,6 @@ object LxrFloatingOverlayManager {
       (clean.contains("বস") && clean.contains("কি করতে হবে"))
   }
 
-  /**
-   * Returns true if the transcript is essentially just calling "LxR" / "LxR অরব" to summon the assistant
-   * (without a separate follow-up command attached yet).
-   */
   fun isPureWakeCall(transcript: String): Boolean {
     val clean = transcript.trim()
     if (!containsWakeWord(clean)) return false
@@ -153,10 +155,7 @@ object LxrFloatingOverlayManager {
     return true
   }
 
-  /**
-   * Computes an exact 1:1 square source crop [Rect] centered on the non-transparent planet pixels,
-   * eliminating horizontal/vertical egg-stretching when rendered inside a circular clip.
-   */
+  /** Computes clean centered 1:1 crop bounds without distorting non-transparent pixels. */
   fun computeCenteredSquareCrop(
     imgWidth: Int,
     imgHeight: Int,
@@ -193,11 +192,14 @@ object LxrFloatingOverlayManager {
     context: Context,
     delayMs: Long = com.example.data.LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MAX_MS,
   ) {
+    if (isPinnedForBackground) return
     val appCtx = context.applicationContext
     cancelPendingHide()
     val r = Runnable {
       pendingHideRunnable = null
-      hide(appCtx)
+      if (!isPinnedForBackground) {
+        hide(appCtx)
+      }
     }
     pendingHideRunnable = r
     mainHandler.postDelayed(
@@ -210,10 +212,12 @@ object LxrFloatingOverlayManager {
     context: Context,
     delayMs: Long = com.example.data.LxrTimingConfig.FLOATING_ORB_IDLE_MAX_MS,
   ) {
+    if (isPinnedForBackground) return
     val appCtx = context.applicationContext
     idleFailsafeRunnable?.let { mainHandler.removeCallbacks(it) }
     val r = Runnable {
       idleFailsafeRunnable = null
+      if (isPinnedForBackground) return@Runnable
       val cur = orbBadgeState.value
       if (!cur.isReadingScreen && !cur.isSpeaking) {
         completeTaskAndScheduleHide(
@@ -227,6 +231,44 @@ object LxrFloatingOverlayManager {
     mainHandler.postDelayed(r, delayMs.coerceAtLeast(1200L))
   }
 
+  /**
+   * Displays the transparent floating avatar above other apps when the user leaves L.X.R
+   * or moves it into the background while Gemini Live is active.
+   */
+  fun showForBackground(context: Context): Boolean {
+    val appCtx = context.applicationContext
+    if (!Store.floatingOrbEnabled(appCtx) || Store.userStoppedService(appCtx) || Store.appClosedByUser(appCtx)) {
+      return false
+    }
+    isPinnedForBackground = true
+    cancelPendingHide()
+    val cur = orbBadgeState.value
+    orbBadgeState.value =
+      cur.copy(
+        visible = true,
+        isSpeaking = isSpeakingNow,
+        overlayPermitted = Settings.canDrawOverlays(appCtx),
+      )
+    val shown = show(appCtx, openPermissionIfMissing = false, forceShow = false)
+    if (!shown) {
+      isPinnedForBackground = false
+      orbBadgeState.value = orbBadgeState.value.copy(visible = false)
+    }
+    return shown
+  }
+
+  /**
+   * Hides the background-pinned floating overlay once the user returns inside MainActivity.
+   */
+  fun onAppReturnedToForeground(context: Context) {
+    if (!isPinnedForBackground) return
+    isPinnedForBackground = false
+    val cur = orbBadgeState.value
+    if (cur.taskLabel == null && !cur.isReadingScreen) {
+      hide(context.applicationContext)
+    }
+  }
+
   fun showForWakeOrMic(context: Context): Boolean {
     cancelPendingHide()
     if (!Store.floatingOrbEnabled(context)) return false
@@ -237,7 +279,7 @@ object LxrFloatingOverlayManager {
         overlayPermitted = Settings.canDrawOverlays(context.applicationContext),
       )
     val shown = show(context, openPermissionIfMissing = false, forceShow = false)
-    if (shown && cur.taskLabel == null && !cur.isReadingScreen) {
+    if (shown && !isPinnedForBackground && cur.taskLabel == null && !cur.isReadingScreen) {
       scheduleIdleFailsafeHide(context, delayMs = com.example.data.LxrTimingConfig.FLOATING_ORB_IDLE_MAX_MS)
     }
     return shown
@@ -309,6 +351,7 @@ object LxrFloatingOverlayManager {
         isSpeaking = isSpeakingNow,
       )
     refreshBadgeUi(appCtx)
+    if (isPinnedForBackground) return
     val targetDelay =
       if (keepShowingForWake) maxOf(hideDelayMs, com.example.data.LxrTimingConfig.FLOATING_ORB_IDLE_MAX_MS)
       else hideDelayMs
@@ -322,7 +365,7 @@ object LxrFloatingOverlayManager {
       setColor(Color.parseColor("#D908142B"))
       setStroke(
         (1.4f * density).toInt().coerceAtLeast(2),
-        if (isReading) Color.parseColor("#00E5FF") else Color.parseColor("#7C4DFF"),
+        if (isReading) Color.parseColor("#00E5FF") else Color.parseColor("#FF4D9D"),
       )
     }
   }
@@ -395,7 +438,6 @@ object LxrFloatingOverlayManager {
         val existingContainer = rootContainer
         val existingOrb = overlayView
 
-        // Remove any orphaned duplicate containers if present
         if (attachedContainers.isNotEmpty()) {
           val stale = attachedContainers.filter { it !== existingContainer }
           for (orphan in stale) {
@@ -404,10 +446,8 @@ object LxrFloatingOverlayManager {
           }
         }
 
-        // Reuse existing single container EVEN if WindowManager hasn't completed attach traversal yet!
         if (existingContainer != null && existingOrb != null) {
-          existingOrb.alpha =
-            if (orbBadgeState.value.compactBadgeText != null) ACTIVE_TASK_ALPHA else OVERLAY_ALPHA
+          existingOrb.alpha = OVERLAY_ALPHA
           existingOrb.pulseWake()
           isShowing = true
           refreshBadgeUi(appCtx)
@@ -415,7 +455,7 @@ object LxrFloatingOverlayManager {
         }
 
         val dm = appCtx.resources.displayMetrics
-        val orbSizePx = (82f * dm.density).toInt().coerceAtLeast(164)
+        val avatarSizePx = (112f * dm.density).toInt().coerceAtLeast(224)
         val maxPillWidthPx = (186f * dm.density).toInt().coerceAtLeast(320)
         val type =
           if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -425,6 +465,8 @@ object LxrFloatingOverlayManager {
             WindowManager.LayoutParams.TYPE_PHONE
           }
 
+        val initX = (dm.widthPixels - avatarSizePx - (14f * dm.density).toInt()).coerceAtLeast(0)
+        val initY = (104f * dm.density).toInt()
         val params =
           WindowManager.LayoutParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
@@ -435,23 +477,24 @@ object LxrFloatingOverlayManager {
               WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
             PixelFormat.TRANSLUCENT,
           ).apply {
-            gravity = Gravity.TOP or Gravity.END
-            x = (14f * dm.density).toInt()
-            y = (104f * dm.density).toInt()
+            gravity = Gravity.TOP or Gravity.START
+            x = initX
+            y = initY
           }
 
         val container =
           android.widget.LinearLayout(appCtx).apply {
             orientation = android.widget.LinearLayout.VERTICAL
             gravity = Gravity.CENTER_HORIZONTAL
+            setBackgroundColor(Color.TRANSPARENT)
           }
 
         val orb =
-          LxrPlanetOrbitView(appCtx).apply {
-            alpha =
-              if (orbBadgeState.value.compactBadgeText != null) ACTIVE_TASK_ALPHA else OVERLAY_ALPHA
+          LxrFloatingAvatarOrbView(appCtx).apply {
+            alpha = OVERLAY_ALPHA
+            setBackgroundColor(Color.TRANSPARENT)
             layoutParams =
-              android.widget.LinearLayout.LayoutParams(orbSizePx, orbSizePx).apply {
+              android.widget.LinearLayout.LayoutParams(avatarSizePx, avatarSizePx).apply {
                 gravity = Gravity.CENTER_HORIZONTAL
               }
           }
@@ -501,7 +544,7 @@ object LxrFloatingOverlayManager {
         isShowing = true
         refreshBadgeUi(appCtx)
       } catch (t: Throwable) {
-        Log.w(TAG, "Unable to attach LxR floating overlay safely", t)
+        Log.w(TAG, "Unable to attach LxR floating avatar overlay safely", t)
       }
     }
     return true
@@ -515,10 +558,6 @@ object LxrFloatingOverlayManager {
     }
   }
 
-  /**
-   * Active task label is rendered inside the compact in-app status pill (`home_status_pill`)
-   * AND on the floating LxR Orb task pill while running tasks over other apps (without spawning a wide top-bar popup).
-   */
   fun updateActiveWorkBanner(context: Context, label: String?) {
     val appCtx = context.applicationContext
     val clean = label?.trim()?.ifBlank { null }
@@ -546,6 +585,7 @@ object LxrFloatingOverlayManager {
 
   fun hide(context: Context? = null) {
     overlayGeneration++
+    isPinnedForBackground = false
     cancelPendingHide()
     isShowing = false
     com.example.data.RiyaState.activeWorkLabel.value = null
@@ -584,79 +624,69 @@ object LxrFloatingOverlayManager {
     }
   }
 
-  private class LxrPlanetOrbitView(context: Context) : View(context) {
-    private val orbitColors =
-      intArrayOf(
-        0xFF00E5FF.toInt(), // Cyan
-        0xFFFF1744.toInt(), // Crimson Red
-        0xFF2979FF.toInt(), // Electric Blue
-        0xFF00E676.toInt(), // Emerald Green
-        0xFFFFB300.toInt(), // Solar Gold
-      )
-    private val fallbackOrbColor = 0xFFFF5722.toInt()
-    private val cyanRingColor = 0xFF00E5FF.toInt()
-
-    private val ringPaint =
+  /**
+   * Transparent-background live female avatar floating View driven by `R.drawable.lxr_floating_avatar_orb`
+   * with real-time Gemini Live lip-sync mesh articulation, eye blinking, breathing motion, and interruption reset.
+   * Preserves exact 1:1 image proportions, alpha channel, and 100% transparent backdrop (never adds box/circle fill).
+   */
+  private class LxrFloatingAvatarOrbView(context: Context) : View(context) {
+    private val avatarBitmap: Bitmap? = loadAvatarBitmap(context)
+    private val avatarPaint =
+      Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG or Paint.DITHER_FLAG)
+    private val mouthPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val eyelidPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
+    private val lashPaint =
       Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
+        color = Color.parseColor("#FF201014")
       }
-    private val orbPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { style = Paint.Style.FILL }
-    private val planetPaint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
-    private val clipPath = Path()
-    private val arcRect = RectF()
 
-    private val planetBitmap: Bitmap? = loadSquarePlanetBitmap(context)
-    private var phaseDeg = 0f
+    private val meshCols = 14
+    private val meshRows = 14
+    private val meshVerts = FloatArray((meshCols + 1) * (meshRows + 1) * 2)
+    private val drawRect = RectF()
+    private val slitPath = Path()
+    private val blinkPath = Path()
+
+    private var phaseRad = 0f
     private var speakingBoost = false
     private var screenReadingPulse = false
     private var pulseScale = 1f
+    private var smoothJaw = 0f
+    private var smoothWidth = 1f
+    private var smoothRound = 0f
+    private var smoothSmile = 0f
+    private var smoothTiltDeg = 0f
+    private var blinkProgress = 0f
+    private var lastBlinkAtMs = System.currentTimeMillis()
     private var animator: ValueAnimator? = null
 
-    private fun loadSquarePlanetBitmap(ctx: Context): Bitmap? {
+    private fun loadAvatarBitmap(ctx: Context): Bitmap? {
       return try {
-        val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-        val decoded = BitmapFactory.decodeResource(ctx.resources, R.drawable.lxr_globe_avatar, opts)
-          ?: return null
-        val w = decoded.width
-        val h = decoded.height
-        val pixels = IntArray(w * h)
-        decoded.getPixels(pixels, 0, w, 0, 0, w, h)
-        var minX = w
-        var minY = h
-        var maxX = -1
-        var maxY = -1
-        for (y in 0 until h) {
-          val rowOff = y * w
-          for (x in 0 until w) {
-            val a = (pixels[rowOff + x] ushr 24) and 0xFF
-            if (a > 16) {
-              if (x < minX) minX = x
-              if (x > maxX) maxX = x
-              if (y < minY) minY = y
-              if (y > maxY) maxY = y
-            }
+        val opts =
+          BitmapFactory.Options().apply {
+            inSampleSize = 2
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+            inScaled = false
           }
-        }
-        val crop = computeCenteredSquareCrop(w, h, minX, minY, maxX, maxY)
-        val cropped = Bitmap.createBitmap(decoded, crop.left, crop.top, crop.width(), crop.height())
-        if (cropped !== decoded) {
-          decoded.recycle()
-        }
-        cropped
+        BitmapFactory.decodeResource(ctx.resources, R.drawable.lxr_floating_avatar_orb, opts)
       } catch (_: Throwable) {
         null
       }
     }
 
     fun pulseWake() {
-      pulseScale = 1.12f
+      pulseScale = 1.07f
       invalidate()
     }
 
     fun setSpeakingBoost(speaking: Boolean) {
       speakingBoost = speaking
+      if (!speaking) {
+        // Immediate rest decay trigger on interruption
+        smoothJaw *= 0.25f
+      }
     }
 
     fun setScreenReadingPulse(reading: Boolean) {
@@ -668,7 +698,7 @@ object LxrFloatingOverlayManager {
 
     override fun onAttachedToWindow() {
       super.onAttachedToWindow()
-      alpha = if (orbBadgeState.value.compactBadgeText != null) ACTIVE_TASK_ALPHA else OVERLAY_ALPHA
+      alpha = OVERLAY_ALPHA
       startAnimation()
     }
 
@@ -680,23 +710,52 @@ object LxrFloatingOverlayManager {
     private fun startAnimation() {
       if (animator?.isRunning == true) return
       animator =
-        ValueAnimator.ofFloat(0f, 360f).apply {
-          duration = 4600L
+        ValueAnimator.ofFloat(0f, (2f * PI).toFloat()).apply {
+          duration = 3200L
           repeatCount = ValueAnimator.INFINITE
           interpolator = LinearInterpolator()
           addUpdateListener { anim ->
-            val step =
+            phaseRad = anim.animatedValue as Float
+            val nowMs = System.currentTimeMillis()
+            val lip = LxrLipSyncEngine.resolveVisibleFrame(nowMs)
+            val speakingActive = lip.isSpeakingActive && lip.jawOpen > 0.015f
+
+            val targetJaw = if (speakingActive) lip.jawOpen.coerceIn(0f, 1f) else 0f
+            val targetW = if (speakingActive) lip.lipWidth.coerceIn(0.84f, 1.14f) else 1f
+            val targetR = if (speakingActive) lip.lipRound.coerceIn(0f, 1f) else 0f
+            val targetSmile = if (speakingActive) lip.smileLift.coerceIn(0f, 1f) else 0f
+            val targetTilt =
               when {
-                screenReadingPulse -> 1.95f
-                speakingBoost -> 1.55f
-                else -> 1f
+                speakingActive -> lip.headNodOffset * 1.4f + sin(phaseRad * 1.5f) * 0.45f
+                speakingBoost -> sin(phaseRad * 1.3f) * 0.55f
+                else -> -lip.userMicLevel * 1.15f + sin(phaseRad) * 0.40f
               }
-            phaseDeg = ((anim.animatedValue as Float) * step) % 360f
+
+            val k = if (speakingActive) 0.48f else 0.58f
+            smoothJaw += (targetJaw - smoothJaw) * k
+            smoothWidth += (targetW - smoothWidth) * k
+            smoothRound += (targetR - smoothRound) * k
+            smoothSmile += (targetSmile - smoothSmile) * k
+            smoothTiltDeg += (targetTilt - smoothTiltDeg) * 0.28f
+
             if (pulseScale > 1.001f) {
-              pulseScale = 1f + (pulseScale - 1f) * 0.88f
+              pulseScale = 1f + (pulseScale - 1f) * 0.86f
             } else {
               pulseScale = 1f
             }
+
+            // Natural eyelid blink every ~3.7 seconds
+            val sinceBlink = nowMs - lastBlinkAtMs
+            blinkProgress =
+              when {
+                sinceBlink in 0L..90L -> (sinceBlink / 90f).coerceIn(0f, 1f)
+                sinceBlink in 91L..195L -> (1f - (sinceBlink - 90L) / 105f).coerceIn(0f, 1f)
+                sinceBlink > 3700L -> {
+                  lastBlinkAtMs = nowMs
+                  0.08f
+                }
+                else -> 0f
+              }
             invalidate()
           }
           start()
@@ -716,62 +775,184 @@ object LxrFloatingOverlayManager {
       val h = height.toFloat()
       if (w <= 0f || h <= 0f) return
 
-      val cx = w * 0.5f
-      val cy = h * 0.5f
-      val minSide = minOf(w, h)
-      val planetRadius = minSide * 0.255f * pulseScale
-      val density = resources.displayMetrics.density
+      val bmp = avatarBitmap
+      if (bmp == null || bmp.isRecycled) return
 
-      // 1. Background 5-color orbital rings + glowing orbiting colored spheres
-      for (i in orbitColors.indices) {
-        val color = orbitColors[i]
-        val orbitR = planetRadius + ((i + 1) * 3.1f + 1.8f) * density
-        if (orbitR + 4f * density > minSide * 0.49f) continue
-
-        ringPaint.color = color
-        ringPaint.alpha = 125
-        ringPaint.strokeWidth = 1.5f * density
-        arcRect.set(cx - orbitR, cy - orbitR, cx + orbitR, cy + orbitR)
-
-        val sweepStart = (phaseDeg * (if (i % 2 == 0) 1f else -1.25f) + i * 72f) % 360f
-        canvas.drawArc(arcRect, sweepStart, 130f, false, ringPaint)
-
-        val angleRad = (sweepStart + 130f) * (PI / 180.0)
-        val dotX = cx + (cos(angleRad) * orbitR).toFloat()
-        val dotY = cy + (sin(angleRad) * orbitR).toFloat()
-
-        glowPaint.color = color
-        glowPaint.alpha = 95
-        canvas.drawCircle(dotX, dotY, 4.4f * density, glowPaint)
-
-        orbPaint.color = color
-        orbPaint.alpha = 255
-        canvas.drawCircle(dotX, dotY, 2.4f * density, orbPaint)
-      }
-
-      // 2. Central rotating 1:1 circular Earth/planet image (`lxr_globe_avatar`)
-      canvas.save()
-      clipPath.reset()
-      clipPath.addCircle(cx, cy, planetRadius, Path.Direction.CW)
-      canvas.clipPath(clipPath)
-      canvas.rotate(phaseDeg, cx, cy)
-
-      val bmp = planetBitmap
-      if (bmp != null && !bmp.isRecycled) {
-        // Since bmp is already tightly cropped 1:1 square around the globe, 1.03x fills circle crisply with zero oval squish
-        val drawR = planetRadius * 1.03f
-        arcRect.set(cx - drawR, cy - drawR, cx + drawR, cy + drawR)
-        canvas.drawBitmap(bmp, null, arcRect, planetPaint)
+      // Preserve exact original image aspect ratio inside transparent view without clipping/background
+      val bmpRatio = bmp.width.toFloat() / bmp.height.toFloat().coerceAtLeast(1f)
+      val viewRatio = w / h
+      val targetW: Float
+      val targetH: Float
+      if (bmpRatio > viewRatio) {
+        targetW = w
+        targetH = w / bmpRatio
       } else {
-        orbPaint.color = fallbackOrbColor
-        canvas.drawCircle(cx, cy, planetRadius, orbPaint)
+        targetH = h
+        targetW = h * bmpRatio
       }
-      canvas.restore()
+      val left = (w - targetW) * 0.5f
+      val top = (h - targetH) * 0.5f
 
-      ringPaint.color = cyanRingColor
-      ringPaint.alpha = if (screenReadingPulse) 250 else 195
-      ringPaint.strokeWidth = (if (screenReadingPulse) 2.5f else 1.6f) * density
-      canvas.drawCircle(cx, cy, planetRadius, ringPaint)
+      val breathe = 1f + sin(phaseRad) * 0.011f
+      val totalScale = breathe * pulseScale
+      val cx = left + targetW * 0.5f
+      val cy = top + targetH * 0.55f
+
+      canvas.save()
+      canvas.scale(totalScale, totalScale, cx, cy)
+      canvas.rotate(smoothTiltDeg, cx, cy)
+
+      val needsMesh =
+        smoothJaw > 0.012f || abs(smoothWidth - 1f) > 0.01f || smoothRound > 0.01f || smoothSmile > 0.01f
+
+      // Measured anatomical center of lips on `lxr_floating_avatar_orb.png` (1280x1280)
+      val mouthCx = left + 0.583f * targetW
+      val mouthCy = top + 0.634f * targetH
+
+      if (!needsMesh) {
+        drawRect.set(left, top, left + targetW, top + targetH)
+        canvas.drawBitmap(bmp, null, drawRect, avatarPaint)
+      } else {
+        val mouthRx = 0.145f * targetW
+        val jawRy = 0.105f * targetH
+        val widthDelta = (smoothWidth - 1f) - smoothRound * 0.16f
+
+        var idx = 0
+        for (r in 0..meshRows) {
+          val v = r.toFloat() / meshRows.toFloat()
+          val yBase = top + v * targetH
+          for (c in 0..meshCols) {
+            val u = c.toFloat() / meshCols.toFloat()
+            val xBase = left + u * targetW
+            var dx = 0f
+            var dy = 0f
+
+            val nx = (xBase - mouthCx) / mouthRx
+            val ny = (yBase - mouthCy) / jawRy
+            if (abs(nx) < 1.85f && ny > -0.78f && ny < 1.72f) {
+              val gaussX = exp(-(nx * nx) * 0.90f)
+              val lowerMask =
+                when {
+                  ny >= -0.05f && ny <= 1.35f -> exp(-((ny - 0.36f) * (ny - 0.36f)) * 1.80f)
+                  ny < -0.05f -> -exp(-((ny + 0.10f) * (ny + 0.10f)) * 9.0f) * 0.16f
+                  else -> 0f
+                }
+              dy += smoothJaw * (0.042f * targetH) * gaussX * lowerMask
+              val cornerZone = exp(-(ny * ny) * 2.4f) * exp(-((abs(nx) - 0.65f) * (abs(nx) - 0.65f)) * 1.35f)
+              dx += (if (nx >= 0f) 1f else -1f) * widthDelta * (0.022f * targetW) * cornerZone
+              dy -= smoothSmile * (0.011f * targetH) * cornerZone
+            }
+
+            meshVerts[idx++] = xBase + dx
+            meshVerts[idx++] = yBase + dy
+          }
+        }
+
+        val meshDrawn =
+          runCatching {
+            canvas.drawBitmapMesh(bmp, meshCols, meshRows, meshVerts, 0, null, 0, avatarPaint)
+          }.isSuccess
+        if (!meshDrawn) {
+          drawRect.set(left, top, left + targetW, top + targetH)
+          canvas.drawBitmap(bmp, null, drawRect, avatarPaint)
+        }
+
+        // Feathered inner oral articulation & teeth gleam during open vowels
+        if (smoothJaw > 0.05f) {
+          val openH = (smoothJaw * 0.030f * targetH).coerceAtLeast(1.8f)
+          val openW = (0.088f * targetW * smoothWidth * (1f - smoothRound * 0.24f)).coerceAtLeast(5f)
+          canvas.save()
+          canvas.rotate(-8.5f, mouthCx, mouthCy)
+          slitPath.reset()
+          slitPath.moveTo(mouthCx - openW, mouthCy)
+          slitPath.quadTo(mouthCx, mouthCy - openH * 0.32f, mouthCx + openW, mouthCy)
+          slitPath.quadTo(mouthCx, mouthCy + openH * 1.05f, mouthCx - openW, mouthCy)
+          slitPath.close()
+          canvas.clipPath(slitPath)
+          mouthPaint.shader =
+            LinearGradient(
+              mouthCx,
+              mouthCy - openH,
+              mouthCx,
+              mouthCy + openH,
+              intArrayOf(
+                Color.argb((smoothJaw * 185).toInt().coerceIn(0, 195), 40, 9, 16),
+                Color.argb((smoothJaw * 160).toInt().coerceIn(0, 175), 72, 18, 30),
+              ),
+              null,
+              Shader.TileMode.CLAMP,
+            )
+          canvas.drawRect(mouthCx - openW, mouthCy - openH, mouthCx + openW, mouthCy + openH * 1.2f, mouthPaint)
+          mouthPaint.shader = null
+          if (smoothJaw > 0.16f && smoothRound < 0.48f) {
+            val teethAlpha = ((smoothJaw - 0.14f) * (1f - smoothRound * 0.65f) * 140f).toInt().coerceIn(0, 115)
+            mouthPaint.color = Color.argb(teethAlpha, 246, 236, 234)
+            canvas.drawOval(
+              mouthCx - openW * 0.65f,
+              mouthCy - openH * 0.30f,
+              mouthCx + openW * 0.65f,
+              mouthCy + openH * 0.32f,
+              mouthPaint,
+            )
+          }
+          canvas.restore()
+        }
+      }
+
+      // Natural soft eyelid blink over measured eye positions on `lxr_floating_avatar_orb.png`
+      if (blinkProgress > 0.04f) {
+        drawNaturalEyelidBlink(canvas, left + 0.442f * targetW, top + 0.465f * targetH, targetW * 0.072f, targetH * 0.036f, blinkProgress)
+        drawNaturalEyelidBlink(canvas, left + 0.654f * targetW, top + 0.429f * targetH, targetW * 0.070f, targetH * 0.035f, blinkProgress)
+      }
+
+      canvas.restore()
+    }
+
+    private fun drawNaturalEyelidBlink(
+      canvas: Canvas,
+      eyeCx: Float,
+      eyeCy: Float,
+      eyeRx: Float,
+      eyeRy: Float,
+      progress: Float,
+    ) {
+      val lidH = eyeRy * (0.4f + 1.4f * progress)
+      canvas.save()
+      canvas.rotate(-8.5f, eyeCx, eyeCy)
+      blinkPath.reset()
+      blinkPath.moveTo(eyeCx - eyeRx, eyeCy - eyeRy * 0.4f)
+      blinkPath.quadTo(eyeCx, eyeCy - eyeRy * 1.15f, eyeCx + eyeRx, eyeCy - eyeRy * 0.4f)
+      blinkPath.quadTo(eyeCx, eyeCy - eyeRy * 0.4f + lidH * 1.45f, eyeCx - eyeRx, eyeCy - eyeRy * 0.4f)
+      blinkPath.close()
+
+      eyelidPaint.shader =
+        RadialGradient(
+          eyeCx,
+          eyeCy,
+          eyeRx.coerceAtLeast(4f),
+          intArrayOf(
+            Color.argb((235 * progress).toInt().coerceIn(0, 240), 232, 180, 162),
+            Color.argb((195 * progress).toInt().coerceIn(0, 210), 208, 146, 130),
+          ),
+          null,
+          Shader.TileMode.CLAMP,
+        )
+      canvas.drawPath(blinkPath, eyelidPaint)
+      eyelidPaint.shader = null
+
+      lashPaint.strokeWidth = (eyeRy * 0.24f).coerceAtLeast(1.6f)
+      lashPaint.alpha = (225 * progress).toInt().coerceIn(0, 235)
+      canvas.drawArc(
+        eyeCx - eyeRx,
+        eyeCy - eyeRy * 0.55f,
+        eyeCx + eyeRx,
+        eyeCy - eyeRy * 0.55f + lidH * 1.2f,
+        15f,
+        150f,
+        false,
+        lashPaint,
+      )
+      canvas.restore()
     }
 
     @SuppressLint("ClickableViewAccessibility")
@@ -804,8 +985,11 @@ object LxrFloatingOverlayManager {
             val dy = ev.rawY - downRawY
             if (abs(dx) > 8f || abs(dy) > 8f) moved = true
             if (moved) {
-              params.x = (startX - dx.toInt()).coerceAtLeast(0)
-              params.y = (startY + dy.toInt()).coerceAtLeast(0)
+              val dm = appCtx.resources.displayMetrics
+              val maxX = (dm.widthPixels - container.width).coerceAtLeast(0)
+              val maxY = (dm.heightPixels - container.height).coerceAtLeast(0)
+              params.x = (startX + dx.toInt()).coerceIn(0, maxX)
+              params.y = (startY + dy.toInt()).coerceIn(0, maxY)
               try {
                 wm.updateViewLayout(container, params)
               } catch (_: Throwable) {}
@@ -815,22 +999,16 @@ object LxrFloatingOverlayManager {
           MotionEvent.ACTION_UP -> {
             val heldMs = System.currentTimeMillis() - downAt
             if (!moved) {
-              if (heldMs >= 650L) {
+              if (heldMs >= 750L) {
                 hide(appCtx)
                 Toast.makeText(
                   appCtx,
-                  "LxR অরব লুকানো হয়েছে — আবার 'LxR' বললেই দেখাবে",
-                  Toast.LENGTH_SHORT,
-                ).show()
-              } else if (isSpeakingNow && onInterruptSpeakRequest != null) {
-                onInterruptSpeakRequest?.invoke()
-                pulseWake()
-                Toast.makeText(
-                  appCtx,
-                  "শুনছি বস, বলো...",
+                  "LxR ফ্লোটিং অ্যাভাটার লুকানো হয়েছে — আবার 'LxR' বললেই দেখাবে",
                   Toast.LENGTH_SHORT,
                 ).show()
               } else {
+                // Tapping the floating avatar opens or returns to L.X.R interface
+                pulseWake()
                 try {
                   appCtx.startActivity(
                     Intent(appCtx, MainActivity::class.java)

@@ -337,3 +337,77 @@ object LxrLipSyncEngine {
 
   private data class Quad(val jaw: Float, val width: Float, val round: Float, val smile: Float)
 }
+
+data class GirlfriendVideoSyncPlan(
+  val windowStartMs: Int,
+  val windowEndMs: Int,
+  val playbackSpeed: Float,
+  val seekTargetMs: Int?,
+  val stateChangedToIdleOrListening: Boolean,
+)
+
+/**
+ * Computes real-time video segment bounds, audio-coupled playback speed, and seek transitions
+ * for the AI Girlfriend video avatar (`R.raw.ai_girlfriend_avatar`), keeping calm smiling
+ * segments active during IDLE/LISTENING/THINKING and instantly snapping out of speaking
+ * segments upon voice interruption.
+ */
+object LxrGirlfriendVideoSyncController {
+  const val SPEAK_WINDOW_START_MS = 120
+  const val SPEAK_WINDOW_END_MS = 9250
+  const val THINK_WINDOW_START_MS = 4750
+  const val THINK_WINDOW_END_MS = 5850
+  const val CALM_SMILE_START_MS = 9700
+  const val CALM_SMILE_END_MS = 10720
+
+  fun computePlan(
+    previousState: AvatarConversationState,
+    currentState: AvatarConversationState,
+    currentPositionMs: Int,
+    lipFrame: LxrLipSyncFrame,
+  ): GirlfriendVideoSyncPlan {
+    val (winStart, winEnd, speed) =
+      when (currentState) {
+        AvatarConversationState.SPEAKING -> {
+          val dynamicRate =
+            if (lipFrame.isSpeakingActive && lipFrame.rmsNormalized >= 0.08f) {
+              (0.86f + lipFrame.rmsNormalized * 0.48f).coerceIn(0.86f, 1.34f)
+            } else {
+              0.24f
+            }
+          Triple(SPEAK_WINDOW_START_MS, SPEAK_WINDOW_END_MS, dynamicRate)
+        }
+        AvatarConversationState.THINKING ->
+          Triple(THINK_WINDOW_START_MS, THINK_WINDOW_END_MS, 0.62f)
+        AvatarConversationState.LISTENING ->
+          Triple(
+            CALM_SMILE_START_MS,
+            CALM_SMILE_END_MS,
+            (0.55f + lipFrame.userMicLevel * 0.25f).coerceIn(0.55f, 0.80f),
+          )
+        AvatarConversationState.IDLE ->
+          Triple(CALM_SMILE_START_MS, CALM_SMILE_END_MS, 0.42f)
+      }
+
+    val stateFlipped = previousState != currentState
+    val outOfWindow = currentPositionMs < winStart || currentPositionMs >= winEnd
+    val seekTarget =
+      when {
+        previousState == AvatarConversationState.SPEAKING && currentState != AvatarConversationState.SPEAKING -> winStart
+        previousState != AvatarConversationState.SPEAKING && currentState == AvatarConversationState.SPEAKING && outOfWindow -> winStart
+        stateFlipped && outOfWindow -> winStart
+        outOfWindow -> winStart
+        else -> null
+      }
+
+    return GirlfriendVideoSyncPlan(
+      windowStartMs = winStart,
+      windowEndMs = winEnd,
+      playbackSpeed = speed,
+      seekTargetMs = seekTarget,
+      stateChangedToIdleOrListening =
+        previousState == AvatarConversationState.SPEAKING &&
+          (currentState == AvatarConversationState.LISTENING || currentState == AvatarConversationState.IDLE),
+    )
+  }
+}

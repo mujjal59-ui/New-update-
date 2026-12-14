@@ -2836,7 +2836,7 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       }
     }
 
-    // LxR 50%-Opacity Rotating Planet Wake Orb ON/OFF + quick test card
+    // LxR Floating Live Avatar (100% Transparent PNG + Gemini Live Lip-Sync) ON/OFF + preview card
     Row(
       modifier =
         Modifier
@@ -2845,33 +2845,33 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           .background(CYBER_CARD, RoundedCornerShape(18.dp))
           .border(
             1.dp,
-            if (floatingOrbOn) CYBER_AMBER.copy(alpha = 0.55f) else Color(0xFF3A4260),
+            if (floatingOrbOn) Color(0xFFFF4D9D).copy(alpha = 0.65f) else Color(0xFF3A4260),
             RoundedCornerShape(18.dp),
           )
           .clickable {
             if (!floatingOrbOn) {
-              note = "আগে ডানের সুইচ চালু করে ভাসমান অরব ON করুন।"
+              note = "আগে ডানের সুইচ চালু করে ফ্লোটিং লাইভ অ্যাভাটার ON করুন।"
             } else if (com.example.service.LxrFloatingOverlayManager.isShowing) {
               com.example.service.LxrFloatingOverlayManager.hide(ctx)
-              note = "LxR ভাসমান অরব লুকানো হয়েছে — 'LxR' বললেই আবার ভেসে উঠবে"
+              note = "LxR ফ্লোটিং অ্যাভাটার লুকানো হয়েছে — ব্যাকগ্রাউন্ডে গেলে বা 'LxR' বললেই দেখাবে"
             } else {
               val shown = com.example.service.LxrFloatingOverlayManager.show(ctx, openPermissionIfMissing = true)
               note =
-                if (shown) "LxR ৫০% স্বচ্ছ গোলাকার অরব প্রিভিউ চালু ✓"
-                else "অন্য অ্যাপের ওপর দেখাতে 'Display over apps' অনুমতি দিন"
+                if (shown) "LxR স্বচ্ছ ফ্লোটিং লাইভ অ্যাভাটার প্রিভিউ চালু ✓"
+                else "অন্য অ্যাপের ওপর দেখাতে 'Display over other apps' অনুমতি দিন"
             }
           }
           .padding(16.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      PremiumIconBadge(Icons.Filled.Layers, "LxR Wake Orb", listOf(CYBER_AMBER, CYBER_RED), sizeDp = 40)
+      PremiumIconBadge(Icons.Filled.Layers, "LxR Floating Live Avatar", listOf(Color(0xFFFF4D9D), CYBER_CYAN), sizeDp = 40)
       Spacer(Modifier.width(12.dp))
       Column(Modifier.weight(1f)) {
-        Text("LxR ভাসমান ঘূর্ণায়মান অরব (৫০% স্বচ্ছ)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("LxR ফ্লোটিং লাইভ অ্যাভাটার (স্বচ্ছ PNG)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Text(
-          if (floatingOrbOn) "'LxR' ডাকলে বা মাইকে ক্লিক করলে ভাসবে, কাজ শেষে চলে যাবে"
-          else "ভাসমান অরব বন্ধ আছে (ব্যাকগ্রাউন্ড সচল থাকবে)",
-          color = if (floatingOrbOn) CYBER_AMBER else Color(0xFFAAB4D0),
+          if (floatingOrbOn) "অন্য অ্যাপে গেলে বা 'LxR' ডাকলে ভাসবে এবং রিয়েল-টাইম কথা বলবে"
+          else "ফ্লোটিং অ্যাভাটার বন্ধ আছে (ব্যাকগ্রাউন্ড সচল থাকবে)",
+          color = if (floatingOrbOn) Color(0xFFFF80B5) else Color(0xFFAAB4D0),
           fontSize = 11.5.sp,
         )
       }
@@ -2883,13 +2883,19 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Store.setFloatingOrbEnabled(ctx, enabled)
           if (!enabled) {
             com.example.service.LxrFloatingOverlayManager.hide(ctx)
-            note = "ভাসমান অরব বন্ধ (OFF) করা হয়েছে ✓"
+            note = "ফ্লোটিং লাইভ অ্যাভাটার বন্ধ (OFF) করা হয়েছে ✓"
           } else {
-            note = "ভাসমান অরব চালু (ON) করা হয়েছে — 'LxR' ডাকলেই দেখাবে ✓"
+            val hasOverlayPerm = android.provider.Settings.canDrawOverlays(ctx)
+            if (!hasOverlayPerm) {
+              com.example.service.LxrFloatingOverlayManager.show(ctx, openPermissionIfMissing = true)
+              note = "চালু করতে 'Display over other apps' অনুমতি দিন"
+            } else {
+              note = "ফ্লোটিং লাইভ অ্যাভাটার চালু (ON) করা হয়েছে ✓"
+            }
           }
         },
         modifier = Modifier.testTag("floating_orb_toggle"),
-        colors = SwitchDefaults.colors(checkedTrackColor = CYBER_AMBER, checkedThumbColor = Color.White),
+        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFFFF4D9D), checkedThumbColor = Color.White),
       )
     }
 

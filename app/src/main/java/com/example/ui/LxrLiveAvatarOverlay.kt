@@ -1,7 +1,14 @@
 package com.example.ui
 
 import android.graphics.BitmapFactory
+import android.graphics.Matrix
 import android.graphics.Paint as AndroidPaint
+import android.graphics.SurfaceTexture
+import android.media.MediaPlayer
+import android.net.Uri
+import android.os.Build
+import android.view.Surface
+import android.view.TextureView
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
@@ -20,10 +27,13 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
@@ -44,12 +54,15 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
 import com.example.data.HomeTheme
 import com.example.service.AvatarConversationState
+import com.example.service.LxrGirlfriendVideoSyncController
 import com.example.service.LxrLipSyncEngine
 import com.example.service.LxrLipSyncFrame
 import kotlin.math.PI
@@ -769,13 +782,96 @@ private fun GirlfriendLiveAvatarScene(
   val meshRows = 20
   val meshVerts = remember { FloatArray((meshCols + 1) * (meshRows + 1) * 2) }
 
+  // Hardware-accelerated muted video playback (`R.raw.ai_girlfriend_avatar`) synchronized to live Gemini speech & interruption state
+  val mediaPlayerHolder = remember { arrayOfNulls<MediaPlayer>(1) }
+  val videoSurfaceHolder = remember { arrayOfNulls<Surface>(1) }
+  var videoPrepared by remember { mutableStateOf(false) }
+  var videoFrameReady by remember { mutableStateOf(false) }
+  var prevSyncState by remember { mutableStateOf(conversationState) }
+
+  fun applyVideoCenterCrop(tv: TextureView, vw: Int, vh: Int) {
+    val viewW = tv.width.toFloat()
+    val viewH = tv.height.toFloat()
+    if (viewW <= 0f || viewH <= 0f || vw <= 0 || vh <= 0) return
+    val scale = maxOf(viewW / vw.toFloat(), viewH / vh.toFloat())
+    val scaledW = vw * scale
+    val scaledH = vh * scale
+    val m = Matrix()
+    m.setScale(scaledW / viewW, scaledH / viewH, viewW * 0.5f, viewH * 0.5f)
+    tv.setTransform(m)
+  }
+
+  fun applyPlanToPlayer(mp: MediaPlayer, forceWindowCheck: Boolean) {
+    val curPos = runCatching { mp.currentPosition }.getOrDefault(0)
+    val plan =
+      LxrGirlfriendVideoSyncController.computePlan(
+        previousState = prevSyncState,
+        currentState = conversationState,
+        currentPositionMs = curPos,
+        lipFrame = lipFrame,
+      )
+    prevSyncState = conversationState
+    if (plan.seekTargetMs != null && (forceWindowCheck || plan.stateChangedToIdleOrListening || curPos < plan.windowStartMs || curPos >= plan.windowEndMs)) {
+      runCatching {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+          mp.seekTo(plan.seekTargetMs.toLong(), MediaPlayer.SEEK_CLOSEST)
+        } else {
+          mp.seekTo(plan.seekTargetMs)
+        }
+      }
+    }
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+      runCatching {
+        val currentSpeed = mp.playbackParams.speed
+        if (abs(currentSpeed - plan.playbackSpeed) > 0.05f) {
+          mp.playbackParams = mp.playbackParams.setSpeed(plan.playbackSpeed)
+        }
+      }
+    }
+    if (!mp.isPlaying) {
+      runCatching { mp.start() }
+    }
+  }
+
+  LaunchedEffect(videoPrepared, conversationState, lipFrame.updatedAtMs) {
+    val mp = mediaPlayerHolder[0] ?: return@LaunchedEffect
+    if (!videoPrepared) return@LaunchedEffect
+    applyPlanToPlayer(mp, forceWindowCheck = true)
+  }
+
+  LaunchedEffect(videoPrepared) {
+    if (!videoPrepared) return@LaunchedEffect
+    while (true) {
+      delay(160L)
+      val mp = mediaPlayerHolder[0] ?: break
+      runCatching { applyPlanToPlayer(mp, forceWindowCheck = false) }
+    }
+  }
+
+  DisposableEffect(Unit) {
+    onDispose {
+      runCatching {
+        mediaPlayerHolder[0]?.stop()
+      }
+      runCatching {
+        mediaPlayerHolder[0]?.release()
+      }
+      mediaPlayerHolder[0] = null
+      runCatching {
+        videoSurfaceHolder[0]?.release()
+      }
+      videoSurfaceHolder[0] = null
+    }
+  }
+
   Box(modifier = Modifier.fillMaxSize()) {
-    // 1. Live Portrait Surface (scaled 691x1536 matching full-bleed background) + synced blink & jaw articulation
+    // 1. Live Video + Fallback Portrait Surface (`R.raw.ai_girlfriend_avatar` synced to Gemini Live audio)
     Box(
       modifier =
         Modifier
           .offset(x = ox.dp, y = oy.dp)
           .size(width = dw.dp, height = dh.dp)
+          .testTag("gf_live_video_avatar")
           .graphicsLayer {
             transformOrigin = TransformOrigin(0.54f, 0.36f)
             scaleX = breathScale
@@ -785,11 +881,82 @@ private fun GirlfriendLiveAvatarScene(
             translationY = headTyDp * density
           }
     ) {
+      // Uploaded reference video (`TextureView` + muted `MediaPlayer` controlled by `LxrGirlfriendVideoSyncController`)
+      AndroidView(
+        factory = { viewCtx ->
+          TextureView(viewCtx).apply {
+            isOpaque = true
+            var cachedVideoW = 1080
+            var cachedVideoH = 1920
+            surfaceTextureListener =
+              object : TextureView.SurfaceTextureListener {
+                override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
+                  val s = Surface(surface)
+                  videoSurfaceHolder[0] = s
+                  val uri = Uri.parse("android.resource://${viewCtx.packageName}/${R.raw.ai_girlfriend_avatar}")
+                  val mp = MediaPlayer()
+                  mediaPlayerHolder[0] = mp
+                  runCatching {
+                    mp.setDataSource(viewCtx, uri)
+                    mp.setSurface(s)
+                    mp.setVolume(0f, 0f)
+                    mp.isLooping = true
+                    mp.setOnVideoSizeChangedListener { _, vw, vh ->
+                      if (vw > 0 && vh > 0) {
+                        cachedVideoW = vw
+                        cachedVideoH = vh
+                        applyVideoCenterCrop(this@apply, vw, vh)
+                      }
+                    }
+                    mp.setOnInfoListener { _, what, _ ->
+                      if (what == MediaPlayer.MEDIA_INFO_VIDEO_RENDERING_START) {
+                        videoFrameReady = true
+                      }
+                      false
+                    }
+                    mp.setOnPreparedListener { preparedMp ->
+                      videoPrepared = true
+                      applyVideoCenterCrop(this@apply, cachedVideoW, cachedVideoH)
+                      applyPlanToPlayer(preparedMp, forceWindowCheck = true)
+                      videoFrameReady = true
+                    }
+                    mp.prepareAsync()
+                  }
+                }
+
+                override fun onSurfaceTextureSizeChanged(surface: SurfaceTexture, width: Int, height: Int) {
+                  applyVideoCenterCrop(this@apply, cachedVideoW, cachedVideoH)
+                }
+
+                override fun onSurfaceTextureDestroyed(surface: SurfaceTexture): Boolean {
+                  videoPrepared = false
+                  videoFrameReady = false
+                  runCatching { mediaPlayerHolder[0]?.stop() }
+                  runCatching { mediaPlayerHolder[0]?.release() }
+                  mediaPlayerHolder[0] = null
+                  runCatching { videoSurfaceHolder[0]?.release() }
+                  videoSurfaceHolder[0] = null
+                  return true
+                }
+
+                override fun onSurfaceTextureUpdated(surface: SurfaceTexture) {
+                  if (!videoFrameReady) videoFrameReady = true
+                }
+              }
+          }
+        },
+        modifier =
+          Modifier
+            .fillMaxSize()
+            .graphicsLayer { alpha = if (videoFrameReady) 1f else 0f },
+      )
+
+      // Instant zero-black poster & Robolectric fallback + live audio-synchronized mouth articulation overlay
       val needsMeshWarp =
         gfBitmap != null &&
           (jawOpen > 0.01f || abs(lipWidth - 1f) > 0.01f || lipRound > 0.01f || smileLift > 0.01f)
 
-      if (gfBitmap != null) {
+      if (!videoFrameReady && gfBitmap != null) {
         Canvas(modifier = Modifier.fillMaxSize()) {
           val w = size.width
           val h = size.height
@@ -846,7 +1013,7 @@ private fun GirlfriendLiveAvatarScene(
                 }
               }
 
-              // Subtle micro-eyebrow lift on expressive warm phrases (matches 00:02-00:03 video motion)
+              // Subtle micro-eyebrow lift on expressive warm phrases
               val browNx = (xBase - (0.545f * w)) / (0.145f * w)
               val browNy = (yBase - (0.184f * h)) / (0.024f * h)
               if (browLift > 0.03f && abs(browNx) < 1.3f && abs(browNy) < 1.4f) {
@@ -929,17 +1096,65 @@ private fun GirlfriendLiveAvatarScene(
             }
           }
         }
-      } else {
+      } else if (!videoFrameReady) {
         Image(
           painter = painterResource(R.drawable.avatar_girlfriend),
           contentDescription = "AI Girlfriend Live Avatar",
           contentScale = ContentScale.FillBounds,
           modifier = Modifier.fillMaxSize(),
         )
+      } else if (effectiveSpeaking && jawOpen > 0.045f) {
+        // Real-time audio-driven syllable articulation overlay synced to active Gemini Live PCM speech over the video
+        Canvas(modifier = Modifier.fillMaxSize()) {
+          val w = size.width
+          val h = size.height
+          val mouthCx = 0.537f * w
+          val mouthCy = 0.296f * h
+          val openH = (jawOpen * 0.0115f * h).coerceAtLeast(1.2f)
+          val openW = (0.044f * w * lipWidth * (1f - lipRound * 0.24f)).coerceAtLeast(3.5f)
+          rotate(degrees = -5.5f, pivot = Offset(mouthCx, mouthCy)) {
+            val lipGlowAlpha = (jawOpen * 0.32f + lipFrame.rmsNormalized * 0.18f).coerceIn(0.08f, 0.45f)
+            drawOval(
+              brush =
+                Brush.radialGradient(
+                  listOf(
+                    Color(0xFFC94A6A).copy(alpha = lipGlowAlpha),
+                    Color.Transparent,
+                  ),
+                  center = Offset(mouthCx, mouthCy + openH * 0.25f),
+                  radius = openW * 1.35f,
+                ),
+              topLeft = Offset(mouthCx - openW * 1.3f, mouthCy - openH * 0.9f),
+              size = Size(openW * 2.6f, openH * 2.2f),
+            )
+            val slitPath =
+              Path().apply {
+                moveTo(mouthCx - openW, mouthCy)
+                quadraticTo(mouthCx, mouthCy - openH * 0.32f, mouthCx + openW, mouthCy)
+                quadraticTo(mouthCx, mouthCy + openH * 0.98f, mouthCx - openW, mouthCy)
+                close()
+              }
+            clipPath(slitPath) {
+              drawRect(
+                brush =
+                  Brush.verticalGradient(
+                    listOf(
+                      Color(0xFF280910).copy(alpha = (0.52f * jawOpen).coerceIn(0f, 0.58f)),
+                      Color(0xFF47121E).copy(alpha = (0.44f * jawOpen).coerceIn(0f, 0.50f)),
+                    ),
+                    startY = mouthCy - openH,
+                    endY = mouthCy + openH,
+                  ),
+                topLeft = Offset(mouthCx - openW, mouthCy - openH),
+                size = Size(openW * 2f, openH * 2.1f),
+              )
+            }
+          }
+        }
       }
 
-      // 2. Tilted photographic closed-eyelid blink sweep (`eye_blink_girlfriend`, 210x80 at (270,276) on 691x1536)
-      if (blinkEased > 0.02f) {
+      // 2. Tilted photographic closed-eyelid blink sweep (`eye_blink_girlfriend`) synced when poster/video renders
+      if (!videoFrameReady && blinkEased > 0.02f) {
         Image(
           painter = painterResource(R.drawable.eye_blink_girlfriend),
           contentDescription = null,
