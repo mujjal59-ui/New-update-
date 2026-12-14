@@ -191,8 +191,13 @@ class RiyaAiRepository {
     val jarvisActive = execCfg?.jarvisModeActive == true
     val activeMode = if (!jarvisActive) context?.let { Store.personalityMode(it) } else null
     val isGirlfriendMode = !jarvisActive && activeMode == com.example.data.LxrPersonalityMode.GIRLFRIEND
+    val isFriendMode = !jarvisActive && activeMode == com.example.data.LxrPersonalityMode.FRIEND
     val resolvedOwnerNick =
-      if (context != null && activeMode != null) Store.personalityUserNickname(context, activeMode) else "বস"
+      when {
+        isFriendMode -> "বন্ধু"
+        context != null && activeMode != null -> Store.personalityUserNickname(context, activeMode)
+        else -> "বস"
+      }
     val resolvedAiName =
       if (context != null && activeMode != null) Store.personalityAssistantName(context, activeMode) else "LxR"
     val personalityDirective =
@@ -215,6 +220,8 @@ class RiyaAiRepository {
           "$SYSTEM_INSTRUCTION\n${execCfg.activeSystemPrompt}"
         isGirlfriendMode ->
           "$SYSTEM_INSTRUCTION\n[5TH PERSONALITY OVERRIDE — AI GIRLFRIEND]: নিচের নির্দেশনা ১ ও ৩-এর ওপর সক্রিয় AI Girlfriend মোড অগ্রাধিকার পাবে: তোমার নাম \"$resolvedAiName\", ব্যবহারকারীকে স্বাভাবিকভাবে \"$resolvedOwnerNick\" (জান/Jaan) ও \"তুমি\" বলে ডাকবে, এবং কেউ মানুষ নাকি AI জানতে চাইলে সৎভাবে AI Companion বলে স্বীকার করবে।"
+        isFriendMode ->
+          "$SYSTEM_INSTRUCTION\n[FRIEND MODE OVERRIDE — MANDATORY \"বন্ধু\"]: নিচের 'বস' নির্দেশনার পরিবর্তে সক্রিয় Friend Mode-এ ব্যবহারকারীকে সবসময় একমাত্র \"বন্ধু\" এবং \"তুমি\" বলে ডাকবে — কখনোই \"বস\", \"জান\", \"প্রিয়\" বা অন্য কোনো ডাকনাম বলবে না! হাসি-মজা, খুনসুটি, মজার ছলে মিষ্টি রাগ-অভিমান, আড্ডা ও মন খারাপ হলে গভীর সহানুভূতি নিয়ে কথা বলবে (কোনো রোমান্স নয়)।"
         else -> SYSTEM_INSTRUCTION
       }
     val sharedContext = com.example.service.LxrUniversalShareManager.buildPromptContextBn()
@@ -242,6 +249,7 @@ class RiyaAiRepository {
         personalityDirective = personalityDirective,
         activeModeLabel = activeMode?.let { "${it.titleEn} (${it.titleBn})" }.orEmpty(),
         isGirlfriendMode = isGirlfriendMode,
+        isFriendMode = isFriendMode,
         ownerNickname = resolvedOwnerNick,
       )
 
@@ -317,6 +325,7 @@ class RiyaAiRepository {
     val jarvisActive = execCfg?.jarvisModeActive == true
     val activeMode = if (!jarvisActive) context?.let { Store.personalityMode(it) } else null
     val isGirlfriendMode = !jarvisActive && activeMode == com.example.data.LxrPersonalityMode.GIRLFRIEND
+    val isFriendMode = !jarvisActive && activeMode == com.example.data.LxrPersonalityMode.FRIEND
     val personalityDirective =
       if (!jarvisActive && context != null && activeMode != null) {
         RiyaPersona.buildPersonalityDirectiveBn(
@@ -336,6 +345,8 @@ class RiyaAiRepository {
           "$SYSTEM_INSTRUCTION\n${execCfg.activeSystemPrompt}"
         isGirlfriendMode ->
           "$SYSTEM_INSTRUCTION\n[5TH PERSONALITY OVERRIDE — AI GIRLFRIEND]: সক্রিয় AI Girlfriend মোডে জান/Jaan সম্বোধন ও AI transparency বজায় রাখবে।"
+        isFriendMode ->
+          "$SYSTEM_INSTRUCTION\n[FRIEND MODE OVERRIDE — MANDATORY \"বন্ধু\"]: সক্রিয় Friend Mode-এ ব্যবহারকারীকে সবসময় একমাত্র \"বন্ধু\" ও \"তুমি\" বলে ডাকবে (কখনো 'বস' বা 'জান' নয়)!"
         else -> SYSTEM_INSTRUCTION
       }
     val sharedContext = com.example.service.LxrUniversalShareManager.buildPromptContextBn()
@@ -485,6 +496,7 @@ class RiyaAiRepository {
     personalityDirective: String,
     activeModeLabel: String,
     isGirlfriendMode: Boolean = false,
+    isFriendMode: Boolean = false,
     ownerNickname: String = "বস",
   ): String = buildString {
     if (jarvisActive && jarvisSystemPrompt.isNotBlank()) {
@@ -496,7 +508,13 @@ class RiyaAiRepository {
     if (!jarvisActive && activeModeLabel.isNotBlank()) {
       appendLine("[MANDATORY ACTIVE PERSONALITY]: তুমি এখন '$activeModeLabel' মোডে কথা বলছো — পুরো উত্তর এই ব্যক্তিত্বেই দাও।")
     }
-    appendLine(if (isGirlfriendMode) "$ownerNickname-এর কথা/নির্দেশ: $userPrompt" else "বসের নির্দেশ: $userPrompt")
+    appendLine(
+      when {
+        isFriendMode -> "বন্ধুর কথা/নির্দেশ: $userPrompt"
+        isGirlfriendMode -> "$ownerNickname-এর কথা/নির্দেশ: $userPrompt"
+        else -> "বসের নির্দেশ: $userPrompt"
+      }
+    )
     appendLine("অ্যাক্সেসিবিলিটি স্ট্যাটাস: ${if (accessibilityActive) "চালু আছে" else "বন্ধ আছে (চালু করতে বলো)"}")
     if (sharedInboxContext.isNotBlank()) {
       appendLine(sharedInboxContext)
@@ -513,6 +531,8 @@ class RiyaAiRepository {
         appendLine("JARVIS প্রোটোকল: কোনো আবেগী/রোমান্টিক ভণিতা ছাড়াই শান্ত, আত্মবিশ্বাসী, প্রো-অ্যাকটিভ রিস্ক সতর্কতাসহ সংক্ষিপ্ত ও নির্ভুলভাবে 'বস' ও 'তুমি' সম্বোধনে উত্তর দাও এবং প্রয়োজনে পরবর্তী কার্যকর ধাপ প্রস্তাব করো (কোনো ** ছাড়া)।")
       isGirlfriendMode ->
         appendLine("AI Girlfriend প্রোটোকল: ব্যবহারকারীর ভাষা অনুযায়ী (বাংলা বা ইংরেজি) স্নেহশীল, মজার ও যত্নশীল স্বরে '$ownerNickname' (স্বাভাবিকভাবে 'জান'/'Jaan') ও 'তুমি' সম্বোধনে উত্তর দাও; টেকনিক্যাল কাজে প্র্যাকটিক্যাল থেকো এবং মানুষ দাবি করো না (কোনো ** ছাড়া)।")
+      isFriendMode ->
+        appendLine("Friend Mode (Best Friend) প্রোটোকল: ব্যবহারকারীকে সবসময় একমাত্র 'বন্ধু' ও 'তুমি' বলে সম্বোধন করবে — কখনোই 'বস', 'জান' বা 'প্রিয়' বলবে না! হাসি-ঠাট্টা, খুনসুটি, মজার রাগ-অভিমান ও মন খারাপ হলে গভীর বন্ধুত্বপূর্ণ সহানুভূতিতে প্রাকৃতিক বাংলায় উত্তর দাও (কোনো রোমান্স বা ** ছাড়া)।")
       else ->
         appendLine("গভীর বুদ্ধিমত্তা ও স্নেহ-সম্মানের সাথে স্পষ্ট, প্রাকৃতিক 'তুমি' ও '$ownerNickname' সম্বোধনে বাংলায় উত্তর দাও (কোনো ** ছাড়া)।")
     }

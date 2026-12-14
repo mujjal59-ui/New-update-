@@ -750,7 +750,7 @@ fun RiyaHomeScreen(
           HomeTheme.LXR_STUDIO -> R.drawable.home_bg
           HomeTheme.ARIA_CYBER_ROOM,
           HomeTheme.MITALI_CYBER_STUDIO -> R.drawable.bg_aria
-          HomeTheme.AI_GIRLFRIEND -> R.drawable.avatar_girlfriend
+          HomeTheme.AI_GIRLFRIEND -> R.drawable.ai_girlfriend_first_frame
         }
 
       Image(
@@ -1560,80 +1560,6 @@ fun RiyaHomeScreen(
       }
     }
 
-    // Subtle video-matched center-symmetric audio waveform bar while AI Girlfriend is speaking or listening
-    if (activeTheme == HomeTheme.AI_GIRLFRIEND &&
-      (avatarState == com.example.service.AvatarConversationState.SPEAKING ||
-        avatarState == com.example.service.AvatarConversationState.LISTENING)
-    ) {
-      val waveLevel =
-        if (avatarState == com.example.service.AvatarConversationState.SPEAKING) {
-          maxOf(lipSyncFrame.rmsNormalized, if (isSpeaking) 0.45f else 0f)
-        } else {
-          lipSyncFrame.userMicLevel
-        }.coerceIn(0.06f, 1f)
-      val waveInf = rememberInfiniteTransition(label = "gf_waveform")
-      val waveTick by
-        waveInf.animateFloat(
-          initialValue = 0f,
-          targetValue = 6.283185f,
-          animationSpec = infiniteRepeatable(tween(900), RepeatMode.Restart),
-          label = "gf_wave_tick",
-        )
-      val barTint =
-        if (avatarState == com.example.service.AvatarConversationState.SPEAKING) Color(0xFFFF4D9D)
-        else CYBER_CYAN
-      Canvas(
-        modifier =
-          Modifier
-            .align(Alignment.TopCenter)
-            .offset(y = (voiceStripTopY - 122f).coerceAtLeast(100f).dp)
-            .size(width = 188.dp, height = 24.dp)
-            .testTag("gf_waveform_visualizer"),
-      ) {
-        val barCount = 25
-        val centerIdx = barCount / 2
-        val gap = size.width / barCount
-        val barW = (gap * 0.52f).coerceAtLeast(2.dp.toPx())
-        for (i in 0 until barCount) {
-          val distNorm = 1f - (kotlin.math.abs(i - centerIdx).toFloat() / (centerIdx + 1f))
-          val mod = 0.55f + 0.45f * kotlin.math.abs(kotlin.math.sin(waveTick + i * 0.55f))
-          val barH = (size.height * (0.18f + 0.82f * waveLevel * distNorm * mod)).coerceIn(3.dp.toPx(), size.height)
-          val bx = i * gap + (gap - barW) * 0.5f
-          val by = (size.height - barH) * 0.5f
-          drawRoundRect(
-            color = if (i % 2 == 0) Color.White.copy(alpha = 0.88f) else barTint.copy(alpha = 0.90f),
-            topLeft = Offset(bx, by),
-            size = Size(barW, barH),
-            cornerRadius = CornerRadius(barW * 0.5f, barW * 0.5f),
-          )
-        }
-      }
-    }
-
-    // Subtle floating caption bar above Mute button ONLY when AI Girlfriend is actively speaking with caption text
-    if (activeTheme == HomeTheme.AI_GIRLFRIEND && liveReplyCaption.isNotBlank() &&
-      avatarState == com.example.service.AvatarConversationState.SPEAKING
-    ) {
-      Text(
-        text = liveReplyCaption.trim(),
-        color = Color.White,
-        fontSize = 11.5.sp,
-        fontWeight = FontWeight.Medium,
-        maxLines = 2,
-        overflow = TextOverflow.Ellipsis,
-        modifier =
-          Modifier
-            .align(Alignment.TopCenter)
-            .offset(y = (voiceStripTopY - 88f).coerceAtLeast(130f).dp)
-            .padding(horizontal = 24.dp)
-            .widthIn(max = 420.dp)
-            .testTag("gf_live_caption_pill")
-            .background(Color(0xD8200818), RoundedCornerShape(16.dp))
-            .border(1.dp, Color(0xFFFF4D9D).copy(alpha = 0.72f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 12.dp, vertical = 5.dp),
-      )
-    }
-
     // Compact animated Mute button centered directly above the Microphone orb across all themes
     val muteTopY = (voiceStripTopY - 46f).coerceAtLeast(170f)
     LxrMicMutePillButton(
@@ -1651,7 +1577,17 @@ fun RiyaHomeScreen(
             RiyaVoiceManager.stopSpeaking()
             if (running) RiyaState.status.value = "মাইক মিউট (Mute)"
           } else {
-            if (running) RiyaState.status.value = "শুনছি বস..."
+            if (running) {
+              val jarvisOn = Store.isJarvisModeActive(ctx)
+              val activePersonality = Store.personalityMode(ctx)
+              RiyaState.status.value =
+                when {
+                  jarvisOn -> "শুনছি বস..."
+                  activePersonality == LxrPersonalityMode.GIRLFRIEND -> "শুনছি জান..."
+                  activePersonality == LxrPersonalityMode.FRIEND -> "শুনছি বন্ধু..."
+                  else -> "শুনছি বস..."
+                }
+            }
           }
         }
       },

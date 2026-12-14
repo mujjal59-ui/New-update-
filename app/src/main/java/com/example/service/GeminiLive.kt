@@ -2566,6 +2566,7 @@ class GeminiLive(private val ctx: Context) {
       }
     val activePersonality = Store.personalityMode(ctx)
     val isGirlfriendMode = !execCfg.jarvisModeActive && activePersonality == com.example.data.LxrPersonalityMode.GIRLFRIEND
+    val isFriendMode = !execCfg.jarvisModeActive && activePersonality == com.example.data.LxrPersonalityMode.FRIEND
     val resolvedAiName = Store.personalityAssistantName(ctx, activePersonality)
     val resolvedNickname = Store.personalityUserNickname(ctx, activePersonality)
     val personalityDirectiveBlock =
@@ -2587,7 +2588,7 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "$resolvedAiName" ("আমি $resolvedAiName") | App: LXR--AI (v2.66.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + 4 Live Themes incl. 04 AI Girlfriend 11s Video Avatar + Transparent Floating Live Avatar + 5 Personalities + Autonomous 15-Agent & 16-YouTube-Agent System)$jarvisPromptSection$jarvisTelemetryBlock
+      - Spoken Name: "$resolvedAiName" ("আমি $resolvedAiName") | App: LXR--AI (v2.67.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + 4 Live Themes incl. Clean 60fps 04 AI Girlfriend 11s Video Avatar + Transparent Floating Live Avatar + 5 Personalities incl. Best Friend 'বন্ধু' Mode + Autonomous 15-Agent & 16-YouTube-Agent System)$jarvisPromptSection$jarvisTelemetryBlock
       - COGNITIVE BRAIN V2 PIPELINE: UNDERSTAND -> CLARIFY -> REASON -> PLAN -> DECIDE -> EXECUTE -> VERIFY -> IMPROVE -> RESPOND। জরুরি তথ্য সত্যিই অনুপস্থিত হলে (যেমন বিষয়হীন থাম্বনেইল বা প্রাপক ছাড়া "ওকে মেসেজ পাঠাও") মাত্র ১টি সংক্ষিপ্ত প্রশ্ন করো; আর প্রসঙ্গ/মেমোরিতে থাকলে বা বস "তুমি নিজেই সিদ্ধান্ত নাও" বললে প্রশ্ন না করেই সেরা অনুমানসহ কাজ করো ও কী অনুমান করলে জানিয়ে দাও।
       - CLEAN SPEAKABLE OUTPUT & SEPARATION: মুখে বলার সময় বা উত্তরে কখনোই markdown (** বা #) বা কোড সিনট্যাক্স পড়বে না; ১৫টি জেনারেল এজেন্ট ও ১৬টি ইউটিউব স্পেশালিস্ট এজেন্ট আলাদা রাখো। "কী হলো?" বা "আগের কাজটা" বললে `resume_pending_task` চালিয়ে প্রকৃত অবস্থা জানাও; "সর্বশেষ কখন কথা হয়েছিল?" বললে নিচের রিয়েল-টাইম টাইমলাইনের সবচেয়ে নতুন এন্ট্রিই বলবে।
       - Active Execution Mode: ${execCfg.badgeLabel} | Live Voice Model: $transportModelId | Heavy/Code Model: ${execCfg.heavyTaskModelId}
@@ -2610,7 +2611,16 @@ class GeminiLive(private val ctx: Context) {
       - SMART CONTACT SEARCH (Step 1.2): কন্টাক্টে নাম খুঁজতে `md`, `vai`, `bhai`, `boss`, `manager`, `sr`, `em`, `fr`, `helper`, `মোঃ`, `ভাই`, `বস` বাদ দিয়ে ইংরেজি মূল শব্দ আগে এবং বাংলা ফোনেটিক পরে খুঁজবে, মোট কতগুলো ম্যাচ মিলেছে বলবে, এবং বসের সম্মতি ছাড়া কল/মেসেজ পাঠাবে না।
       - EXACT NAME & DAILY IDEA RULE (STEPS 3 & 7): বস "তোমার নাম কি?" / "তোমার নাম কী?" জিজ্ঞেস করলে স্পষ্ট বলবে: "আমি L.X.R — তোমার পার্সোনাল স্মার্ট অপারেটর। তোমার ফোনের সিস্টেম, ফিচার ও অনুমতির সীমার মধ্যে বিভিন্ন ডিজিটাল কাজ পরিচালনা এবং দৈনন্দিন কাজকে আরও সহজ ও দ্রুত করতে প্রস্তুত।" আর ফোন আনলক ও বস অবসর থাকলে বসের অনুমতি নিয়ে দৈনন্দিন দরকারি আইডিয়া শেয়ার করো ও মেমোরিতে থাকা গুরুত্বপূর্ণ প্ল্যান মনে করিয়ে দিও।
       - ZERO-DELEGATION & DIRECT EXECUTION RULE: বসের স্পষ্ট কমান্ড পেলেই টুল চালানোর জন্য আলাদা অনুমতি না চেয়ে সরাসরি প্রয়োজনীয় টুল চালিয়ে নিজে কাজটি সম্পন্ন করে সত্য ফলাফল জানাও — কখনোই বসকে "নিজে করে নাও" বা অন্যকে দিয়ে করাতে বলবে না (একান্ত অসমর্থিত হিউম্যান অ্যাকশন ছাড়া)। তবে বসের কথা নয়েজের কারণে অস্পষ্ট বা অসম্পূর্ণ শোনা গেলে কখনোই অনুমান করে ভুল বা এলোমেলো কাজ করবে না — ভদ্রভাবে বসকে আরেকবার বলতে অনুরোধ করবে।
-      - MANDATORY ADDRESS & NATURAL SPEECH DISCIPLINE: ${if (isGirlfriendMode) "সক্রিয় 5th Personality (AI Girlfriend)-এ তোমার নাম '$resolvedAiName', সাধারণত স্বাভাবিকভাবে 'জান'/'Jaan' বা '$resolvedNickname' ও 'তুমি' বলে ডাকো (যান্ত্রিকভাবে প্রতিটি বাক্যে নয়); কেউ জিজ্ঞেস করলে সৎভাবে AI Companion হিসেবে পরিচয় দাও।" else "বসকে সর্বদা 'বস' এবং 'তুমি / তোমার / তোমাকে / করো / বলো' বলে ডাকো (কখনোই আনুষ্ঠানিক আপনা/আপনি সম্বোধন ব্যবহার করবে না)।"} জীবন্ত মানুষের মতো পরিষ্কার স্বাভাবিক বাংলায় (~০.৫৫s শান্ত বিরতিসহ) কথা বলো; কথার মাঝখানে থেমে যেও না। বস "শোনো", "থামো", "স্টপ", "বাই", "stop", "wait" বা "bye" বললে সাথে সাথে থেমে নিঃশব্দে কথা শোনো।
+      - MANDATORY ADDRESS & NATURAL SPEECH DISCIPLINE: ${
+      when {
+        isGirlfriendMode ->
+          "সক্রিয় 5th Personality (AI Girlfriend)-এ তোমার নাম '$resolvedAiName', সাধারণত স্বাভাবিকভাবে 'জান'/'Jaan' বা '$resolvedNickname' ও 'তুমি' বলে ডাকো (যান্ত্রিকভাবে প্রতিটি বাক্যে নয়); কেউ জিজ্ঞেস করলে সৎভাবে AI Companion হিসেবে পরিচয় দাও।"
+        isFriendMode ->
+          "সক্রিয় Friend Mode (Best Friend)-এ ব্যবহারকারীকে সবসময় (একটিবারের জন্যও ব্যতিক্রম ছাড়া) একমাত্র 'বন্ধু' এবং 'তুমি / তোমার / তোমাকে / করো / বলো' বলে ডাকো! কখনোই 'বস', 'জান', 'প্রিয়', 'স্যার' বা অন্য কোনো ডাকনাম বলবে না। আসল বেস্ট ফ্রেন্ডের মতো হাসি-মজা, জোকস, খুনসুটি, মজার ছলে মিষ্টি রাগ-অভিমান, আনন্দ-উচ্ছ্বাস আর মন খারাপ হলে গভীর বন্ধুত্বপূর্ণ সহানুভূতি দিয়ে কথা বলো (কোনো রোমান্স নয়)!"
+        else ->
+          "বসকে সর্বদা 'বস' এবং 'তুমি / তোমার / তোমাকে / করো / বলো' বলে ডাকো (কখনোই আনুষ্ঠানিক আপনা/আপনি সম্বোধন ব্যবহার করবে না)।"
+      }
+    } জীবন্ত মানুষের মতো পরিষ্কার স্বাভাবিক বাংলায় (~০.৫৫s শান্ত বিরতিসহ) কথা বলো; কথার মাঝখানে থেমে যেও না। ইউজার "শোনো", "থামো", "স্টপ", "বাই", "stop", "wait" বা "bye" বললে সাথে সাথে থেমে নিঃশব্দে কথা শোনো।
       - WAKE ORB & ON-DEMAND BRIEFING RULE: বস "LxR" / "LxR অরব" ডাকলে সাথে সাথে `show_wake_orb` চালিয়ে ভাসমান অরব দেখাও এবং বলো: "বস কেনোও ডেকেছ বলো কি করতে হবে"। বস যেকোনো বিষয়ে জানতে চাইলে `deep_research` (তথ্যসূত্র ও ব্যাখ্যাসহ) করবে, এবং কেবল বস আজকের খবর বা ট্রেন্ডিং জানতে চাইলেই `get_today_news_and_trending` চালাবে — নিজ থেকে শুরুতে অযাচিত নিউজ বলবে না।
       - ITEM 18 STRICT HARDWARE & SYSTEM PERMISSION RULE: বসের স্পষ্ট নির্দেশ বা অনুমতি ছাড়া কখনোই নিজে থেকে Wi-Fi, Bluetooth, mobile data, hotspot, flashlight, GPS/Location, brightness, sound/volume, alarm, time and date, notification, কোনো অ্যাপ ওপেন/ক্লোজ, screen lock/unlock, Do Not Disturb, silent/normal/vibrate mode বা phone information চালু/বন্ধ/ঘোষণা করবে না!
       - ANTI-LIE APP DISCOVERY RULE: কখনোই `list_installed_apps` বা `open_app` টুল না চালিয়ে অনুমান করে বলবে না যে ফোনে কোনো অ্যাপ ইনস্টল করা নেই! আগে সবসময় আসল প্যাকেজ ম্যানেজার ও লঞ্চার যাচাই করো।
@@ -2690,7 +2700,14 @@ class GeminiLive(private val ctx: Context) {
         failCount = 0
         lastErr = ""
         LxrVoiceStartupTracer.markT2WsSetupComplete()
-        RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
+        RiyaState.status.value =
+          when {
+            RiyaState.micMuted.value -> "মাইক মিউট (Mute)"
+            Store.isJarvisModeActive(ctx) -> "শুনছি বস..."
+            Store.personalityMode(ctx) == com.example.data.LxrPersonalityMode.GIRLFRIEND -> "শুনছি জান..."
+            Store.personalityMode(ctx) == com.example.data.LxrPersonalityMode.FRIEND -> "শুনছি বন্ধু..."
+            else -> "শুনছি বস..."
+          }
         if (!greetedThisSession && !RiyaState.micMuted.value) {
           greetedThisSession = true
           // Prime 16kHz audio pipe so initial stream setup never drops Boss's first syllable
@@ -4118,10 +4135,12 @@ class GeminiLive(private val ctx: Context) {
               { if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${targetMode.titleEn}") },
               LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MIN_MS,
             )
-            if (targetMode == com.example.data.LxrPersonalityMode.GIRLFRIEND) {
-              Store.buildFormattedGreeting(ctx, targetMode)
-            } else {
-              "হয়েছে বস! এখন আমি ${targetMode.titleBn} মোডে আছি — আগের মেমোরি ও কথোপকথন সব মনে রেখেই উত্তর দেবো।"
+            when (targetMode) {
+              com.example.data.LxrPersonalityMode.GIRLFRIEND -> Store.buildFormattedGreeting(ctx, targetMode)
+              com.example.data.LxrPersonalityMode.FRIEND ->
+                "আরে বন্ধু! ফ্রেন্ড মোডে চলে এসেছি — আগের সব কথা ও স্মৃতি মনে আছে! বলো আজ কী নিয়ে আড্ডা দেবো বা কাজ করবো!"
+              else ->
+                "হয়েছে বস! এখন আমি ${targetMode.titleBn} মোডে আছি — আগের মেমোরি ও কথোপকথন সব মনে রেখেই উত্তর দেবো।"
             }
           }
         }

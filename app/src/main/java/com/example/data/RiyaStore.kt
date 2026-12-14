@@ -195,9 +195,9 @@ enum class LxrPersonalityMode(
   FRIEND(
     id = "friend",
     titleEn = "Friend mode",
-    titleBn = "ফ্রেন্ড মোড (Best friend)",
-    subtitleEn = "A best friend with all the feelings: happy, sad, angry, jealous. No romance.",
-    subtitleBn = "সেরা বন্ধুর মতো হাসি-ঠাট্টা, রাগ, অভিমান ও খোলামেলা আড্ডা (কোনো রোমান্স নয়)।",
+    titleBn = "ফ্রেন্ড মোড (বেস্ট ফ্রেন্ড • বন্ধু)",
+    subtitleEn = "Real-life best friend: funny, playful anger & cute sulking, deeply caring. Always calls you বন্ধু.",
+    subtitleBn = "আসল বেস্ট ফ্রেন্ড: হাসি-মজা, খুনসুটি, মিষ্টি রাগ-অভিমান ও মন খুলে আড্ডা — সবসময় 'বন্ধু' বলে ডাকে (কোনো রোমান্স নয়)।",
   ),
   GIRLFRIEND(
     id = "girlfriend",
@@ -1745,6 +1745,7 @@ object Store {
   }
 
   fun personalityUserNickname(c: Context, mode: LxrPersonalityMode): String {
+    if (mode == LxrPersonalityMode.FRIEND) return "বন্ধু"
     val perMode = p(c).getString("personality_nickname_${mode.id}", "")?.trim().orEmpty()
     if (perMode.isNotBlank()) return perMode
     return if (mode == LxrPersonalityMode.GIRLFRIEND) "জান" else ownerDisplayName(c)
@@ -1762,7 +1763,7 @@ object Store {
     when (mode) {
       LxrPersonalityMode.GIRLFRIEND -> "Hi, {nickname} — I'm {assistant}. আজ মন কেমন আছে? কীভাবে সাহায্য করবো?"
       LxrPersonalityMode.BOSS -> "বস, আমি {assistant} প্রস্তুত। নির্দেশ দাও।"
-      LxrPersonalityMode.FRIEND -> "এই যে {nickname}! আমি {assistant} — কী খবর, আজ কী করতে হবে?"
+      LxrPersonalityMode.FRIEND -> "আরে বন্ধু! কী খবর? 😂 আমি {assistant} — বলো আজ কী নিয়ে আড্ডা দেবো বা কাজ করবো!"
       LxrPersonalityMode.EXTRA_CARING -> "{nickname}, আমি {assistant}। সব ঠিক আছে তো? বলো কী করতে হবে।"
       LxrPersonalityMode.CARE -> MIC_TAP_GREETING_BN
     }

@@ -259,28 +259,28 @@ class LxrV263GirlfriendLiveAvatarTest {
     composeTestRule.onNodeWithTag("cam_button").assertIsDisplayed()
     composeTestRule.onNodeWithTag("chat_button").assertIsDisplayed()
 
-    // Listening state
+    // Listening state (clean UI without floating waveform overlay)
     runningState.value = true
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("AI Girlfriend • Listening").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("gf_waveform_visualizer").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("gf_waveform_visualizer").assertDoesNotExist()
 
     // Thinking state
     RiyaState.waitingForReply.value = true
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("AI Girlfriend • Thinking").assertIsDisplayed()
 
-    // Speaking state with live caption + active PCM audio frame + waveform bar
+    // Speaking state with active PCM audio frame (clean UI without floating waveform or live caption box)
     RiyaState.waitingForReply.value = false
     RiyaState.liveReplyCaption.value = "আমি আছি তোমার পাশে, জান।"
     val vowelPcm = synthSinePcm(freqHz = 220.0, amplitude = 15000.0, samples = 480, sampleRateHz = 24000)
     LxrLipSyncEngine.onOutgoingPcmFrame(vowelPcm, sampleRateHz = 24000, recentTranscriptHint = "আ", nowMs = System.currentTimeMillis())
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithText("AI Girlfriend • Speaking").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("gf_live_caption_pill").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("gf_waveform_visualizer").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("gf_live_caption_pill").assertDoesNotExist()
+    composeTestRule.onNodeWithTag("gf_waveform_visualizer").assertDoesNotExist()
 
-    // Audio silence / reset restores non-speaking state and hides live caption cleanly
+    // Audio silence / reset restores non-speaking listening state cleanly
     LxrLipSyncEngine.resetToRest()
     RiyaState.liveReplyCaption.value = ""
     composeTestRule.waitForIdle()

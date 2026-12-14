@@ -442,7 +442,8 @@ object LxrCognitiveBrain {
       val greeting =
         when {
           jarvisActive -> Store.JARVIS_GREETING_BN
-          mode == com.example.data.LxrPersonalityMode.GIRLFRIEND -> Store.buildFormattedGreeting(ctx, mode)
+          mode == com.example.data.LxrPersonalityMode.GIRLFRIEND ||
+            mode == com.example.data.LxrPersonalityMode.FRIEND -> Store.buildFormattedGreeting(ctx, mode)
           else -> Store.MIC_TAP_GREETING_BN
         }
       return OpeningPolicyDecision(
@@ -511,13 +512,20 @@ object LxrCognitiveBrain {
     // 2. Check noisy / garbled fragment before acting blindly
     if (clean.isBlank() || LxrSpeechTranscriptSanitizer.isAmbiguousNoiseFragment(clean)) {
       trace += listOf(BrainPipelineStage.CLARIFY, BrainPipelineStage.RESPOND)
+      val noiseClarifyPrefix =
+        when {
+          Store.isJarvisModeActive(ctx) -> "বস"
+          Store.personalityMode(ctx) == com.example.data.LxrPersonalityMode.FRIEND -> "বন্ধু"
+          Store.personalityMode(ctx) == com.example.data.LxrPersonalityMode.GIRLFRIEND -> "জান"
+          else -> "বস"
+        }
       return CognitiveUnderstandingResult(
         rawInput = clean,
         pipelineTrace = trace,
         routeAction = CognitiveRouteAction.NOISE_RETRY,
         domainPool = AgentDomainPool.GENERAL_15,
         needsClarification = true,
-        clarificationQuestionBn = "বস, কথাটা একটু অস্পষ্ট ছিল — অনুমান করে ভুল কিছু করবো না, আরেকবার পরিষ্কার করে বলবে?",
+        clarificationQuestionBn = "$noiseClarifyPrefix, কথাটা একটু অস্পষ্ট ছিল — অনুমান করে ভুল কিছু করবো না, আরেকবার পরিষ্কার করে বলবে?",
         inferredAssumptionsBn = null,
         missingInputs = listOf("clear_command"),
         resumableTask = null,

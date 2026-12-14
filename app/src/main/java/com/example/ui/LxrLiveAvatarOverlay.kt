@@ -16,11 +16,17 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -88,6 +94,16 @@ fun LxrLiveAvatarOverlay(
   px: (Float) -> Dp,
   py: (Float) -> Dp,
 ) {
+  if (homeTheme == HomeTheme.AI_GIRLFRIEND) {
+    GirlfriendLiveAvatarScene(
+      ox = ox,
+      oy = oy,
+      dw = dw,
+      dh = dh,
+    )
+    return
+  }
+
   val inf = rememberInfiniteTransition(label = "lxr_master_scene")
 
   val continuousDeg by
@@ -183,28 +199,6 @@ fun LxrLiveAvatarOverlay(
         LxrLipSyncEngine.resetToRest()
       }
     }
-  }
-
-  if (homeTheme == HomeTheme.AI_GIRLFRIEND) {
-    GirlfriendLiveAvatarScene(
-      ox = ox,
-      oy = oy,
-      dw = dw,
-      dh = dh,
-      isRunning = isRunning,
-      isSpeaking = isSpeaking,
-      conversationState = conversationState,
-      lipFrame = rawLipFrame,
-      blinkEased = blinkEased,
-      breezePhase = breezePhase,
-      wavePhase = wavePhase,
-      auraPulse = auraPulse,
-      particleDrift = particleDrift,
-      petalFall = petalFall,
-      px = px,
-      py = py,
-    )
-    return
   }
 
   Box(modifier = Modifier.fillMaxSize()) {
@@ -674,23 +668,12 @@ private fun GirlfriendLiveAvatarScene(
   oy: Float,
   dw: Float,
   dh: Float,
-  isRunning: Boolean,
-  isSpeaking: Boolean,
-  conversationState: AvatarConversationState,
-  lipFrame: LxrLipSyncFrame,
-  blinkEased: Float,
-  breezePhase: Float,
-  wavePhase: Float,
-  auraPulse: Float,
-  particleDrift: Float,
-  petalFall: Float,
-  px: (Float) -> Dp,
-  py: (Float) -> Dp,
 ) {
-  // Muted full ~11-second reference video playback (`R.raw.ai_girlfriend_avatar`) — pure video without artificial mouth overlays
+  // Smooth 60fps ~11-second reference video playback (`R.raw.ai_girlfriend_avatar`, muted, full loop)
   val mediaPlayerHolder = remember { arrayOfNulls<MediaPlayer>(1) }
   val videoSurfaceHolder = remember { arrayOfNulls<Surface>(1) }
   var videoFrameReady by remember { mutableStateOf(false) }
+  val lifecycleOwner = LocalLifecycleOwner.current
 
   fun applyVideoCenterCrop(tv: TextureView, vw: Int, vh: Int) {
     val viewW = tv.width.toFloat()
@@ -704,8 +687,24 @@ private fun GirlfriendLiveAvatarScene(
     tv.setTransform(m)
   }
 
-  DisposableEffect(Unit) {
+  DisposableEffect(lifecycleOwner) {
+    val observer =
+      LifecycleEventObserver { _, event ->
+        val mp = mediaPlayerHolder[0] ?: return@LifecycleEventObserver
+        when (event) {
+          Lifecycle.Event.ON_PAUSE -> runCatching { if (mp.isPlaying) mp.pause() }
+          Lifecycle.Event.ON_RESUME -> runCatching { if (videoFrameReady && !mp.isPlaying) mp.start() }
+          Lifecycle.Event.ON_DESTROY -> {
+            runCatching { mp.stop() }
+            runCatching { mp.release() }
+            mediaPlayerHolder[0] = null
+          }
+          else -> Unit
+        }
+      }
+    lifecycleOwner.lifecycle.addObserver(observer)
     onDispose {
+      lifecycleOwner.lifecycle.removeObserver(observer)
       runCatching { mediaPlayerHolder[0]?.stop() }
       runCatching { mediaPlayerHolder[0]?.release() }
       mediaPlayerHolder[0] = null
@@ -715,7 +714,7 @@ private fun GirlfriendLiveAvatarScene(
   }
 
   Box(modifier = Modifier.fillMaxSize()) {
-    // 1. Clean 11-second portrait video surface (`R.raw.ai_girlfriend_avatar`, muted, full loop)
+    // 1. Hardware-accelerated 60fps portrait video surface (`R.raw.ai_girlfriend_avatar`, muted, seamless loop)
     Box(
       modifier =
         Modifier
@@ -727,8 +726,8 @@ private fun GirlfriendLiveAvatarScene(
         factory = { viewCtx ->
           TextureView(viewCtx).apply {
             isOpaque = true
-            var cachedVideoW = 1080
-            var cachedVideoH = 1920
+            var cachedVideoW = 720
+            var cachedVideoH = 1280
             surfaceTextureListener =
               object : TextureView.SurfaceTextureListener {
                 override fun onSurfaceTextureAvailable(surface: SurfaceTexture, width: Int, height: Int) {
@@ -742,6 +741,7 @@ private fun GirlfriendLiveAvatarScene(
                     mp.setSurface(s)
                     mp.setVolume(0f, 0f)
                     mp.isLooping = true
+                    runCatching { mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING) }
                     mp.setOnVideoSizeChangedListener { _, vw, vh ->
                       if (vw > 0 && vh > 0) {
                         cachedVideoW = vw
@@ -790,79 +790,34 @@ private fun GirlfriendLiveAvatarScene(
             .graphicsLayer { alpha = if (videoFrameReady) 1f else 0f },
       )
 
-      // Zero-black poster until the first decoded video frame renders (clean portrait, no fake mouth patch)
+      // Exact frame-0 poster from the video itself until the first decoded frame renders (ZERO old static image flash)
       if (!videoFrameReady) {
         Image(
-          painter = painterResource(R.drawable.avatar_girlfriend),
+          painter = painterResource(R.drawable.ai_girlfriend_first_frame),
           contentDescription = "AI Girlfriend Video Avatar",
-          contentScale = ContentScale.FillBounds,
+          contentScale = ContentScale.Crop,
           modifier = Modifier.fillMaxSize(),
         )
       }
     }
 
-    // 2. Subtle Edge Aura & Bottom Contrast Feather for sharp controls (never occluding center face)
-    Canvas(modifier = Modifier.fillMaxSize()) {
-      val d = this.density
-      fun fx(f: Float): Float = (ox + f * dw) * d
-      fun fyPx(f: Float): Float = (oy + f * dh) * d
-
-      val reactiveGlow =
-        when {
-          isSpeaking || (lipFrame.isSpeakingActive && lipFrame.jawOpen > 0.02f) -> 0.20f + lipFrame.rmsNormalized * 0.20f
-          conversationState == AvatarConversationState.LISTENING -> 0.12f + lipFrame.userMicLevel * 0.14f
-          conversationState == AvatarConversationState.THINKING -> 0.14f + auraPulse * 0.12f
-          else -> 0.08f + auraPulse * 0.06f
-        }
-      val auraColor =
-        when (conversationState) {
-          AvatarConversationState.SPEAKING -> Color(0xFFFF4D9D)
-          AvatarConversationState.LISTENING -> Color(0xFF00F0FF)
-          AvatarConversationState.THINKING -> Color(0xFFC084FC)
-          AvatarConversationState.IDLE -> Color(0xFFF472B6)
-        }
-
-      drawHoloAmbientGlow(fx(0.06f), fyPx(0.28f), (0.28f * dw) * d, auraColor, reactiveGlow)
-      drawHoloAmbientGlow(fx(0.94f), fyPx(0.26f), (0.28f * dw) * d, Color(0xFFC084FC), reactiveGlow * 0.9f)
-
-      drawRect(
-        brush =
-          Brush.verticalGradient(
-            listOf(
-              Color.Transparent,
-              Color(0x66060312),
-              Color(0xCC04020D),
-            ),
-            startY = fyPx(0.62f),
-            endY = fyPx(1.0f),
+    // 2. Static lightweight bottom scrim for dock/cards contrast (zero per-frame Canvas redraw lag over video)
+    Box(
+      modifier =
+        Modifier
+          .align(Alignment.BottomCenter)
+          .fillMaxWidth()
+          .height((dh * 0.36f).coerceAtLeast(180f).dp)
+          .background(
+            Brush.verticalGradient(
+              listOf(
+                Color.Transparent,
+                Color(0x55060312),
+                Color(0xCC04020D),
+              )
+            )
           ),
-        topLeft = Offset(0f, fyPx(0.62f)),
-        size = Size(size.width, (fyPx(1.0f) - fyPx(0.62f)).coerceAtLeast(1f)),
-      )
-
-      for (i in 0..9) {
-        val leftSide = i % 2 == 0
-        val seedX = if (leftSide) 0.04f + (i * 0.025f) else 0.96f - (i * 0.022f)
-        val baseY = ((i * 53 + 17) % 60) / 100f + 0.08f
-        val driftY = (baseY - particleDrift * 0.16f + 1f) % 0.65f
-        val swayX = sin(wavePhase + i * 1.1f) * 3.5.dp.toPx()
-        val pAlpha = 0.20f + 0.36f * abs(sin((particleDrift + i * 0.17f) * PI.toFloat()))
-        drawCircle(
-          color = if (i % 3 == 0) Color(0xFFF472B6).copy(alpha = pAlpha) else CYBER_CYAN.copy(alpha = pAlpha * 0.85f),
-          radius = (1.3f + (i % 3) * 0.55f).dp.toPx(),
-          center = Offset(fx(seedX) + swayX, fyPx(driftY)),
-        )
-      }
-
-      drawFallingPetalLayer(
-        petalFall = petalFall,
-        wavePhase = wavePhase,
-        isForeground = true,
-        avoidFaceRect = true,
-        fx = ::fx,
-        fyPx = ::fyPx,
-      )
-    }
+    )
   }
 }
 
