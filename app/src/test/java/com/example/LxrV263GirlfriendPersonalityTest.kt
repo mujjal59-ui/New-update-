@@ -64,10 +64,10 @@ class LxrV263GirlfriendPersonalityTest {
 
   @Test
   fun existingFourPersonalitiesAndJarvisMode_areUnchanged() {
-    assertEquals(5, LxrPersonalityMode.entries.size)
-    assertEquals("Care mode", LxrPersonalityMode.CARE.titleEn)
-    assertEquals("Extra caring partner", LxrPersonalityMode.EXTRA_CARING.titleEn)
-    assertEquals("Boss mode", LxrPersonalityMode.BOSS.titleEn)
+    assertEquals(12, LxrPersonalityMode.entries.size)
+    assertEquals("Dashing Lover Mode", LxrPersonalityMode.CARE.titleEn)
+    assertEquals("Wife Mode", LxrPersonalityMode.EXTRA_CARING.titleEn)
+    assertEquals("Boss Mode", LxrPersonalityMode.BOSS.titleEn)
     assertEquals("Friend mode", LxrPersonalityMode.FRIEND.titleEn)
     assertEquals("AI Girlfriend", LxrPersonalityMode.GIRLFRIEND.titleEn)
 
@@ -76,8 +76,8 @@ class LxrV263GirlfriendPersonalityTest {
     val bossDirective = RiyaPersona.buildPersonalityDirectiveBn(LxrPersonalityMode.BOSS)
     val friendDirective = RiyaPersona.buildPersonalityDirectiveBn(LxrPersonalityMode.FRIEND)
 
-    assertTrue(careDirective.contains("CARE MODE"))
-    assertTrue(extraDirective.contains("EXTRA CARING PARTNER"))
+    assertTrue(careDirective.contains("DASHING LOVER MODE"))
+    assertTrue(extraDirective.contains("WIFE MODE"))
     assertTrue(bossDirective.contains("BOSS MODE"))
     assertTrue(friendDirective.contains("FRIEND MODE"))
 
@@ -85,10 +85,10 @@ class LxrV263GirlfriendPersonalityTest {
     val rewrittenNonGf = RiyaVoiceManager.validateAndNormalizeSpeechOutput("আমি একজন AI", preserveAiTransparency = false)
     assertFalse(rewrittenNonGf.contains("AI"))
 
-    // Capability registry lists all 5 personalities
+    // Capability registry lists all 12 personalities
     val cap = LxrCapabilityRegistry.buildAllCapabilities(ctx).firstOrNull { it.id == "core_personality_modes" }
     assertNotNull(cap)
-    assertTrue(cap!!.titleEn.contains("5 Personality Modes"))
+    assertTrue(cap!!.titleEn.contains("12 Personality Modes"))
     assertTrue(cap.titleEn.contains("AI Girlfriend"))
   }
 

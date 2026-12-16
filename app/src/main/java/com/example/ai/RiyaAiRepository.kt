@@ -190,6 +190,8 @@ class RiyaAiRepository {
     val execCfg = context?.let { Store.resolveExecutionConfig(it, taskType = "reasoning") }
     val jarvisActive = execCfg?.jarvisModeActive == true
     val activeMode = if (!jarvisActive) context?.let { Store.personalityMode(it) } else null
+    val activeWifeSub = if (!jarvisActive && context != null) Store.wifeSubPersonality(context) else com.example.data.WifeSubPersonality.SWEET_CARING
+    val pendingIntro = if (!jarvisActive && context != null) Store.peekPendingModeIntroduction(context) else null
     val isGirlfriendMode = !jarvisActive && activeMode == com.example.data.LxrPersonalityMode.GIRLFRIEND
     val isFriendMode = !jarvisActive && activeMode == com.example.data.LxrPersonalityMode.FRIEND
     val resolvedOwnerNick =
@@ -209,6 +211,7 @@ class RiyaAiRepository {
           personalBio = Store.personalProfileBio(context),
           customInstructions = Store.personalityCustomInstructions(context, activeMode),
           greetingStyle = Store.personalityGreetingStyle(context, activeMode),
+          wifeSubPersonality = activeWifeSub,
         )
       } else {
         ""
@@ -231,11 +234,15 @@ class RiyaAiRepository {
           "\n[MOTIVATION CONTEXT (${area.titleBn})]: ${area.guidanceBn}"
         }.orEmpty()
       } else ""
+    val introSuppressNote =
+      if (!pendingIntro.isNullOrBlank()) {
+        "\n[MODE INTRO ALREADY SHOWN]: The UI/header already shows \"$pendingIntro\". Do NOT repeat that switch announcement line; answer the user's message directly in the active mode's tone."
+      } else ""
     val promptWithBrain =
       if (cogResult != null && cogResult.promptAugmentationBn.isNotBlank()) {
-        "$userPrompt\n\n${cogResult.promptAugmentationBn}$motivationHint"
+        "$userPrompt\n\n${cogResult.promptAugmentationBn}$motivationHint$introSuppressNote"
       } else {
-        "$userPrompt$motivationHint"
+        "$userPrompt$motivationHint$introSuppressNote"
       }
     val enrichedPrompt =
       buildChatPromptText(
@@ -247,7 +254,14 @@ class RiyaAiRepository {
         jarvisActive = jarvisActive,
         jarvisSystemPrompt = execCfg?.activeSystemPrompt.orEmpty(),
         personalityDirective = personalityDirective,
-        activeModeLabel = activeMode?.let { "${it.titleEn} (${it.titleBn})" }.orEmpty(),
+        activeModeLabel =
+          activeMode?.let {
+            if (it == com.example.data.LxrPersonalityMode.EXTRA_CARING) {
+              "${it.titleEn} — ${activeWifeSub.titleEn} (${activeWifeSub.titleBn})"
+            } else {
+              "${it.titleEn} (${it.titleBn})"
+            }
+          }.orEmpty(),
         isGirlfriendMode = isGirlfriendMode,
         isFriendMode = isFriendMode,
         ownerNickname = resolvedOwnerNick,
@@ -257,30 +271,46 @@ class RiyaAiRepository {
     var lastError: Exception? = null
     for (modelName in modelChain) {
       val accumulated = StringBuilder()
+      var consumedIntro: String? = null
       try {
         val activeModel = generativeModelFor(modelName, sysInstruction)
         withTimeout(30_000L) {
           activeModel.generateContentStream(enrichedPrompt).collect { chunk ->
             val part = chunk.text.orEmpty()
             if (part.isNotEmpty()) {
+              if (consumedIntro == null && pendingIntro != null && context != null) {
+                consumedIntro = Store.consumePendingModeIntroduction(context)
+              }
               accumulated.append(part)
-              emit(
+              val normalized =
                 com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(
                   accumulated.toString(),
                   preserveAiTransparency = isGirlfriendMode,
                 )
-              )
+              val withIntro =
+                if (!consumedIntro.isNullOrBlank() && !normalized.startsWith(consumedIntro!!.take(18))) {
+                  "$consumedIntro\n\n$normalized"
+                } else {
+                  normalized
+                }
+              emit(withIntro)
             }
           }
         }
         if (accumulated.isNotEmpty()) {
           if (context != null) {
             val convId = Store.activeConversationId(context).ifBlank { "chat_default" }
-            val cleanReply =
+            val normalizedReply =
               com.example.service.RiyaVoiceManager.validateAndNormalizeSpeechOutput(
                 accumulated.toString(),
                 preserveAiTransparency = isGirlfriendMode,
               )
+            val cleanReply =
+              if (!consumedIntro.isNullOrBlank() && !normalizedReply.startsWith(consumedIntro!!.take(18))) {
+                "$consumedIntro\n\n$normalizedReply"
+              } else {
+                normalizedReply
+              }
             runCatching {
               com.example.data.LxrStructuredMemoryManager.appendConversationTurn(
                 context = context,
@@ -335,6 +365,7 @@ class RiyaAiRepository {
           personalBio = Store.personalProfileBio(context),
           customInstructions = Store.personalityCustomInstructions(context, activeMode),
           greetingStyle = Store.personalityGreetingStyle(context, activeMode),
+          wifeSubPersonality = Store.wifeSubPersonality(context),
         )
       } else {
         ""
@@ -534,7 +565,7 @@ class RiyaAiRepository {
       isFriendMode ->
         appendLine("Friend Mode (Best Friend) প্রোটোকল: ব্যবহারকারীকে সবসময় একমাত্র 'বন্ধু' ও 'তুমি' বলে সম্বোধন করবে — কখনোই 'বস', 'জান' বা 'প্রিয়' বলবে না! হাসি-ঠাট্টা, খুনসুটি, মজার রাগ-অভিমান ও মন খারাপ হলে গভীর বন্ধুত্বপূর্ণ সহানুভূতিতে প্রাকৃতিক বাংলায় উত্তর দাও (কোনো রোমান্স বা ** ছাড়া)।")
       else ->
-        appendLine("গভীর বুদ্ধিমত্তা ও স্নেহ-সম্মানের সাথে স্পষ্ট, প্রাকৃতিক 'তুমি' ও '$ownerNickname' সম্বোধনে বাংলায় উত্তর দাও (কোনো ** ছাড়া)।")
+        appendLine("সক্রিয় ব্যক্তিত্ব মোড ($activeModeLabel) কঠোরভাবে মেনে '$ownerNickname' ও 'তুমি' সম্বোধনে স্পষ্ট বাংলা/ইংরেজিতে উত্তর দাও — অন্য কোনো মোডের আচরণ, ডাকনাম বা অপ্রাসঙ্গিক ফ্লার্টিং মিশাবে না (কোনো ** ছাড়া)।")
     }
   }
 }

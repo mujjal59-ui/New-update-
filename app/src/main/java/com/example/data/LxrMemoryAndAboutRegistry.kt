@@ -858,14 +858,14 @@ object LxrCapabilityRegistry {
       LxrDynamicCapabilityEntry(
         id = "core_personality_modes",
         section = AboutSectionGroup.A_CORE_BRAIN,
-        titleEn = "4 Live Themes + 5 Personality Modes (incl. AI Girlfriend & Best Friend 'বন্ধু')",
-        titleBn = "৪টি লাইভ থিম (ক্লিন 60fps 04 AI Girlfriend ভিডিও অবতারসহ), ৫টি ব্যক্তিত্ব ('বন্ধু' বেস্ট ফ্রেন্ড মোডসহ) ও JARVIS মোড",
+        titleEn = "4 Live Themes + 12 Personality Modes (incl. 5 Wife Sub-Personalities, AI Girlfriend & Best Friend 'বন্ধু')",
+        titleBn = "৪টি লাইভ থিম (ক্লিন 60fps 04 AI Girlfriend ভিডিও + মাউথ-ট্র্যাকড লিপ-সিঙ্ক), ১২টি ব্যক্তিত্ব (৫টি ওয়াইফ সাব-মোড ও 'বন্ধু' মোডসহ) ও JARVIS মোড",
         appLocation = "Menu > Settings (Extra Themes) / প্রোফাইল ও ব্যক্তিত্ব",
         requiredPermission = "None",
         confirmationRequired = false,
         lifecycle = FeatureLifecycleStatus.TESTED,
         availability = CapabilityAvailabilityStatus.AVAILABLE_VERIFIED,
-        limitationsBn = "৪টি থিম, ৫টি ব্যক্তিত্ব ও JARVIS মোডের মেমোরি আলাদা থাকে; কমান্ড ছাড়া অটো-মোড সুইচ হয় না এবং ফ্রেন্ড মোডে সবসময় 'বন্ধু' সম্বোধন বজায় থাকে।",
+        limitationsBn = "১২টি ব্যক্তিত্ব, ৫টি ওয়াইফ সাব-পার্সোনালিটি ও JARVIS মোডের মেমোরি আলাদা থাকে; কমান্ড ছাড়া অটো-মোড সুইচ হয় না এবং ফ্রেন্ড মোডে সবসময় 'বন্ধু' সম্বোধন বজায় থাকে।",
       ),
       // B. 6-Category Memory & Recall
       LxrDynamicCapabilityEntry(

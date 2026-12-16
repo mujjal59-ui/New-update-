@@ -38,12 +38,15 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -51,8 +54,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Cameraswitch
@@ -64,6 +69,8 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -108,6 +115,7 @@ import com.example.data.RiyaRepository
 import com.example.data.RiyaSettings
 import com.example.data.RiyaState
 import com.example.data.Store
+import com.example.data.WifeSubPersonality
 import com.example.service.AccessibilityStatusMonitor
 import com.example.service.IncomingReplyStatus
 import com.example.service.Keep
@@ -476,6 +484,7 @@ fun RiyaApp(
     RiyaState.replyDelaySeconds.value = Store.replyDelaySeconds(ctx)
     RiyaState.replyLimitMax.value = Store.replyLimitMax(ctx)
     RiyaState.personalityMode.value = Store.personalityMode(ctx)
+    RiyaState.wifeSubPersonality.value = Store.wifeSubPersonality(ctx)
     RiyaState.isSleeping.value = Store.isSleeping(ctx)
     RiyaState.automationState.value = Store.automationControlState(ctx)
     RiyaState.voicePitch.value = Store.voicePitch(ctx)
@@ -695,6 +704,7 @@ fun RiyaHomeScreen(
   val activeWorkLabel by RiyaState.activeWorkLabel.collectAsState()
   val micMuted by RiyaState.micMuted.collectAsState()
   val activePersonality by RiyaState.personalityMode.collectAsState()
+  val activeWifeSub by RiyaState.wifeSubPersonality.collectAsState()
   val avatarState =
     com.example.service.LxrLipSyncEngine.resolveConversationState(
       isRunning = running,
@@ -853,6 +863,7 @@ fun RiyaHomeScreen(
           modifier =
             Modifier
               .fillMaxWidth()
+              .heightIn(max = 580.dp)
               .testTag("home_personality_dialog")
               .lxrAnimatedGlowBorder(
                 cornerRadiusDp = 22.dp,
@@ -861,65 +872,85 @@ fun RiyaHomeScreen(
               )
               .clip(RoundedCornerShape(22.dp))
               .background(CYBER_SURFACE)
-              .padding(18.dp),
+              .padding(16.dp),
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Filled.AutoAwesome, contentDescription = "Personality mode", tint = CYBER_CYAN)
             Text(
-              "Personality mode",
+              "Personality mode (১২টি মোড)",
               color = Color(0xFF60A5FA),
               fontWeight = FontWeight.Bold,
-              fontSize = 18.sp,
+              fontSize = 17.sp,
             )
           }
-          LxrPersonalityMode.entries.forEach { mode ->
-            val selected = activePersonality == mode
-            val spec = com.example.ui.personalityModeVisualSpec(mode)
-            Row(
-              modifier =
-                Modifier
-                  .fillMaxWidth()
-                  .testTag("home_personality_mode_${mode.id}")
-                  .lxrAnimatedGlowBorder(
-                    cornerRadiusDp = 14.dp,
-                    colors = spec.glowColors,
-                    strokeWidthDp = if (selected) 2.1.dp else 0.9.dp,
-                  )
-                  .clip(RoundedCornerShape(14.dp))
-                  .background(if (selected) Color(0xFF102A49) else Color(0xFF081A33))
-                  .clickable {
-                    Store.activatePersonalityModeAndSyncExecution(ctx, mode)
-                    RiyaState.live?.reconnectPreservingMemory("ব্যক্তিত্ব: ${mode.titleEn}")
-                    Toast.makeText(ctx, "ব্যক্তিত্ব মোড: ${mode.titleBn} ✓", Toast.LENGTH_SHORT).show()
-                    showPersonalityDialog = false
-                  }
-                  .padding(horizontal = 12.dp, vertical = 10.dp),
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              com.example.ui.PersonalityModeGlowIconBadge(
-                spec = spec,
-                selected = selected,
-                contentDescription = mode.titleEn,
-              )
-              Spacer(Modifier.width(12.dp))
-              Column(Modifier.weight(1f)) {
-                val customName = Store.personalityAssistantName(ctx, mode)
-                val titleDisplay =
-                  if (!customName.equals("LxR", ignoreCase = true) && mode == LxrPersonalityMode.GIRLFRIEND) {
-                    "${mode.titleEn} ($customName)"
-                  } else {
-                    mode.titleEn
-                  }
-                Text(
-                  titleDisplay,
-                  color = if (selected) spec.accentColor else Color.White,
-                  fontWeight = FontWeight.Bold,
-                  fontSize = 14.sp,
+          Column(
+            modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
+            LxrPersonalityMode.entries.forEach { mode ->
+              val selected = activePersonality == mode
+              val spec = com.example.ui.personalityModeVisualSpec(mode)
+              Row(
+                modifier =
+                  Modifier
+                    .fillMaxWidth()
+                    .testTag("home_personality_mode_${mode.id}")
+                    .lxrAnimatedGlowBorder(
+                      cornerRadiusDp = 14.dp,
+                      colors = spec.glowColors,
+                      strokeWidthDp = if (selected) 2.1.dp else 0.9.dp,
+                    )
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(if (selected) Color(0xFF102A49) else Color(0xFF081A33))
+                    .clickable {
+                      Store.activatePersonalityModeAndSyncExecution(ctx, mode)
+                      RiyaState.live?.reconnectPreservingMemory("ব্যক্তিত্ব: ${mode.titleEn}")
+                      Toast.makeText(ctx, "ব্যক্তিত্ব মোড: ${mode.titleBn} ✓", Toast.LENGTH_SHORT).show()
+                      if (mode != LxrPersonalityMode.EXTRA_CARING) {
+                        showPersonalityDialog = false
+                      }
+                    }
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                com.example.ui.PersonalityModeGlowIconBadge(
+                  spec = spec,
+                  selected = selected,
+                  contentDescription = mode.titleEn,
                 )
-                Text(mode.subtitleBn, color = Color(0xFFB7C4E0), fontSize = 11.sp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f)) {
+                  val customName = Store.personalityAssistantName(ctx, mode)
+                  val titleDisplay =
+                    when {
+                      !customName.equals("LxR", ignoreCase = true) && mode == LxrPersonalityMode.GIRLFRIEND ->
+                        "${mode.titleEn} ($customName)"
+                      mode == LxrPersonalityMode.EXTRA_CARING ->
+                        "${mode.titleEn} • ${activeWifeSub.titleBn}"
+                      else -> mode.titleEn
+                    }
+                  Text(
+                    titleDisplay,
+                    color = if (selected) spec.accentColor else Color.White,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 13.5.sp,
+                  )
+                  Text(mode.subtitleBn, color = Color(0xFFB7C4E0), fontSize = 11.sp)
+                }
+                if (selected) Icon(Icons.Filled.Check, contentDescription = "সক্রিয়", tint = spec.accentColor)
               }
-              if (selected) Icon(Icons.Filled.Check, contentDescription = "সক্রিয়", tint = spec.accentColor)
+              if (mode == LxrPersonalityMode.EXTRA_CARING && activePersonality == LxrPersonalityMode.EXTRA_CARING) {
+                WifeModeSubChipsRow(
+                  selectedSub = activeWifeSub,
+                  onSelect = { sub ->
+                    Store.selectWifeSubPersonalityAndSync(ctx, sub)
+                    RiyaState.live?.reconnectPreservingMemory("Wife: ${sub.titleEn}")
+                    Toast.makeText(ctx, "Wife Mode — ${sub.titleBn} ✓", Toast.LENGTH_SHORT).show()
+                    showPersonalityDialog = false
+                  },
+                )
+              }
             }
           }
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
@@ -1641,6 +1672,60 @@ fun RiyaHomeScreen(
         },
         onDismiss = { showVoiceModelDialog = false },
       )
+    }
+  }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun WifeModeSubChipsRow(
+  selectedSub: WifeSubPersonality,
+  onSelect: (WifeSubPersonality) -> Unit,
+) {
+  Column(
+    modifier =
+      Modifier
+        .fillMaxWidth()
+        .padding(start = 6.dp, top = 2.dp, bottom = 4.dp)
+        .clip(RoundedCornerShape(12.dp))
+        .background(Color(0xFF130B29))
+        .border(1.dp, Color(0xFFFF4D94).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+        .padding(8.dp),
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+  ) {
+    Text(
+      "Wife Mode — ৫টি সাব-পার্সোনালিটি:",
+      color = Color(0xFFFF8AC6),
+      fontSize = 11.5.sp,
+      fontWeight = FontWeight.Bold,
+    )
+    FlowRow(
+      horizontalArrangement = Arrangement.spacedBy(6.dp),
+      verticalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+      WifeSubPersonality.entries.forEach { sub ->
+        val active = selectedSub == sub
+        FilterChip(
+          selected = active,
+          onClick = { onSelect(sub) },
+          label = {
+            Text(
+              "${sub.titleEn} • ${sub.titleBn}",
+              fontSize = 10.5.sp,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+            )
+          },
+          modifier = Modifier.testTag("wife_sub_chip_${sub.id}"),
+          colors =
+            FilterChipDefaults.filterChipColors(
+              selectedContainerColor = Color(0xFFFF4D94).copy(alpha = 0.30f),
+              selectedLabelColor = Color.White,
+              containerColor = Color(0xFF0B1C38),
+              labelColor = Color(0xFFCBD5E1),
+            ),
+        )
+      }
     }
   }
 }

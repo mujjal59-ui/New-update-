@@ -647,10 +647,11 @@ object RiyaVoiceManager {
           val hintIdx = (spokenTextHint.length * ratio).toInt().coerceIn(0, spokenTextHint.length)
           val hintSub = spokenTextHint.take(hintIdx).takeLast(16)
           LxrLipSyncEngine.onOutgoingPcmFrame(
-            pcm = pcm.copyOfRange(offset, sliceEnd),
+            pcm = pcm,
             byteLength = sliceEnd - offset,
             sampleRateHz = sampleRate,
             recentTranscriptHint = hintSub,
+            byteOffset = offset,
           )
         }
         wroteAny = true

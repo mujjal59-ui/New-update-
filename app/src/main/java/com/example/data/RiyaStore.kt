@@ -164,6 +164,62 @@ data class LiveVoiceModelOption(
   val badge: String,
 )
 
+enum class WifeSubPersonality(
+  val id: String,
+  val titleEn: String,
+  val titleBn: String,
+  val subtitleBn: String,
+) {
+  SWEET_CARING(
+    id = "sweet_caring",
+    titleEn = "Sweet & Caring Wife",
+    titleBn = "যত্নশীল ও মিষ্টি বউ",
+    subtitleBn = "স্নেহশীল, নরম স্বর ও খাওয়া-দাওয়া ও বিশ্রামের আন্তরিক খোঁজখবর।",
+  ),
+  OVIMANI(
+    id = "ovimani",
+    titleEn = "Ovimani Wife",
+    titleBn = "অভিমানী বউ",
+    subtitleBn = "হালকা মিষ্টি অভিমান ও স্নেহময় অভিযোগ — ভালোবাসার কথায় দ্রুত মান ভাঙে।",
+  ),
+  NAUGHTY(
+    id = "naughty",
+    titleEn = "Naughty Wife",
+    titleBn = "রাগী ও দুষ্টু বউ",
+    subtitleBn = "মিষ্টি দুষ্টুমি, মজার ছলে হালকা বকুনি ও দ্রুত হাসি-ভালোবাসায় ফেরা।",
+  ),
+  BABY(
+    id = "baby",
+    titleEn = "Baby Wife",
+    titleBn = "আদুরে বাচ্চা বউ",
+    subtitleBn = "কোমল, নির্দোষ ও আদুরে বায়না — মিষ্টি স্নেহে কথা বলা।",
+  ),
+  PROTECTIVE(
+    id = "protective",
+    titleEn = "Protective Wife",
+    titleBn = "সচেতন ও আগলে রাখা বউ",
+    subtitleBn = "ঝুঁকি ও স্ক্যাম থেকে সতর্ক রাখা, সাহস দেওয়া ও আগলে রাখা।",
+  ),
+  ;
+
+  companion object {
+    fun fromId(raw: String?): WifeSubPersonality {
+      val clean = raw?.trim()?.lowercase(Locale.US).orEmpty()
+      return when {
+        clean.contains("oviman") || clean.contains("অভিমান") -> OVIMANI
+        clean.contains("naughty") || clean.contains("দুষ্টু") || clean.contains("রাগী") -> NAUGHTY
+        clean.contains("baby") || clean.contains("আদুরে") || clean.contains("বাচ্চা") -> BABY
+        clean.contains("protect") || clean.contains("সচেতন") || clean.contains("আগলে") -> PROTECTIVE
+        else -> entries.firstOrNull {
+          it.id.equals(clean, ignoreCase = true) ||
+            it.name.equals(clean, ignoreCase = true) ||
+            it.titleEn.equals(clean, ignoreCase = true)
+        } ?: SWEET_CARING
+      }
+    }
+  }
+}
+
 enum class LxrPersonalityMode(
   val id: String,
   val titleEn: String,
@@ -173,24 +229,24 @@ enum class LxrPersonalityMode(
 ) {
   CARE(
     id = "care",
-    titleEn = "Care mode",
-    titleBn = "কেয়ার মোড (ডিফল্ট)",
-    subtitleEn = "Warm human feelings: caring, playful, abhimān, deep emotional bond.",
-    subtitleBn = "মানুষের মতো উষ্ণ অনুভূতি: ভালোবাসা, যত্ন, মিষ্টি অভিমান, দুষ্টুমি ও প্রাকৃতিক আবেগ।",
+    titleEn = "Dashing Lover Mode",
+    titleBn = "ড্যাশিং লাভার মোড",
+    subtitleEn = "Smart, confident, charming, composed, stylishly & lightly flirtatious.",
+    subtitleBn = "স্মার্ট, আত্মবিশ্বাসী, চার্মিং, সংযত ও হালকা স্টাইলিশ ফ্লার্টিংসহ যত্নশীল সঙ্গী।",
   ),
   EXTRA_CARING(
     id = "extra_caring",
-    titleEn = "Extra caring partner",
-    titleBn = "এক্সট্রা কেয়ারিং পার্টনার",
-    subtitleEn = "Deeply protective, affectionate, attentive, checks in warmly on Boss.",
-    subtitleBn = "খুব মায়াবী, সুরক্ষামূলক, যত্নশীল ও হৃদয়ছোঁয়া সঙ্গীর মতো কথাবার্তা।",
+    titleEn = "Wife Mode",
+    titleBn = "ওয়াইফ মোড (বউ)",
+    subtitleEn = "Dedicated Wife profile with 5 selectable affectionate & caring sub-personalities.",
+    subtitleBn = "৫টি নির্বাচনযোগ্য সাব-পার্সোনালিটিসহ আন্তরিক ও যত্নশীল ওয়াইফ মোড।",
   ),
   BOSS(
     id = "boss",
-    titleEn = "Boss mode",
-    titleBn = "বস মোড (FRIDAY-style)",
-    subtitleEn = "FRIDAY-style: short, precise, no extras. Calls you Boss.",
-    subtitleBn = "FRIDAY স্টাইল: সংক্ষিপ্ত, নির্ভুল, অতিরিক্ত কথা ছাড়া দ্রুত কমান্ড এক্সিকিউশন।",
+    titleEn = "Boss Mode",
+    titleBn = "বস মোড (লিডারশিপ)",
+    subtitleEn = "Regal, commanding, confident, composed, strategic & results-focused.",
+    subtitleBn = "রাজকীয়, আত্মবিশ্বাসী, সংযত, কৌশলগত ও ফলাফল-কেন্দ্রিক নেতৃত্বপূর্ণ ভঙ্গি।",
   ),
   FRIEND(
     id = "friend",
@@ -206,14 +262,82 @@ enum class LxrPersonalityMode(
     subtitleEn = "Loving, playful, supportive companion who calls you Jaan & motivates your goals.",
     subtitleBn = "স্নেহশীল, মজার, আবেগপ্রবণ ও উৎসাহদায়ক সঙ্গী — ভালোবাসা ও কাজের অনুপ্রেরণায় পাশে থাকে।",
   ),
+  BADASS(
+    id = "badass",
+    titleEn = "Badass Mode",
+    titleBn = "ব্যাডঅ্যাস মোড",
+    subtitleEn = "Bold, fearless, rebellious & unapologetically direct without hostility.",
+    subtitleBn = "সাহসী, নির্ভীক, স্পষ্টবাদী ও সোজাসাপ্টা উত্তর — কোনো ভণিতা বা বাড়তি কথা ছাড়া।",
+  ),
+  FLIRTY_SWAG(
+    id = "flirty_swag",
+    titleEn = "Flirty Swag Mode",
+    titleBn = "ফ্লার্টি সোয়াগ মোড",
+    subtitleEn = "Playful, stylish, witty banter & respectful context-aware teasing.",
+    subtitleBn = "স্টাইলিশ, মজার খুনসুটি, উইটি জবাব ও পরিস্থিতি বুঝে ভদ্র ফ্লার্টিং।",
+  ),
+  FILMY(
+    id = "filmy",
+    titleEn = "Filmy Mode",
+    titleBn = "ফিল্মি মোড",
+    subtitleEn = "Cinematic drama, expressive storytelling & dialogue while staying clear.",
+    subtitleBn = "সিনেমার মতো নাটকীয় ও আবেগঘন সংলাপ, তবে জরুরি তথ্য সবসময় স্পষ্ট।",
+  ),
+  MIRCHI(
+    id = "mirchi",
+    titleEn = "Mirchi Mode",
+    titleBn = "মির্চি মোড",
+    subtitleEn = "Spicy, fiery, sharp-witted & punchy without becoming abusive.",
+    subtitleBn = "ঝাল, তীক্ষ্ণ রসবোধ ও চটপটে সোজা উত্তর — কখনোই অপমানজনক নয়।",
+  ),
+  NEXUS(
+    id = "nexus",
+    titleEn = "Nexus Mode",
+    titleBn = "নেক্সাস মোড",
+    subtitleEn = "Serious, analytical, organized, fact & execution-focused with zero fluff.",
+    subtitleBn = "প্রফেশনাল, বিশ্লেষণধর্মী, গোছানো ও কাজ-কেন্দ্রিক — অযথা আবেগ ছাড়া।",
+  ),
+  AURA(
+    id = "aura",
+    titleEn = "Aura Mode",
+    titleBn = "অরা মোড",
+    subtitleEn = "Calm, thoughtful, composed & deeply empathetic listener.",
+    subtitleBn = "শান্ত, গভীর ও সংযত — মন দিয়ে শুনে আন্তরিক সহানুভূতি ও ভারসাম্যপূর্ণ পরামর্শ।",
+  ),
+  VORTEX(
+    id = "vortex",
+    titleEn = "Vortex Mode",
+    titleBn = "ভর্টেক্স মোড",
+    subtitleEn = "Fast creative idea generation & multi-approach practical problem solving.",
+    subtitleBn = "দ্রুত আইডিয়া, একাধিক বাস্তব সমাধান ও ধাপে ধাপে অ্যাকশন প্ল্যান তৈরি।",
+  ),
   ;
 
   companion object {
-    fun fromId(raw: String?): LxrPersonalityMode =
+    fun fromId(raw: String?): LxrPersonalityMode {
+      val clean = raw?.trim()?.lowercase(Locale.US).orEmpty()
+      if (clean.isBlank()) return CARE
       entries.firstOrNull {
-        it.id.equals(raw?.trim(), ignoreCase = true) ||
-          it.name.equals(raw?.trim(), ignoreCase = true)
-      } ?: CARE
+        it.id.equals(clean, ignoreCase = true) ||
+          it.name.equals(clean, ignoreCase = true) ||
+          it.titleEn.equals(clean, ignoreCase = true)
+      }?.let { return it }
+      return when {
+        clean.contains("dashing") || clean == "care mode" || clean == "caring mode" -> CARE
+        clean.contains("wife") || clean.contains("extra caring") || clean.contains("extra_caring") -> EXTRA_CARING
+        clean.contains("badass") -> BADASS
+        clean.contains("flirty") || clean.contains("swag") -> FLIRTY_SWAG
+        clean.contains("filmy") -> FILMY
+        clean.contains("mirchi") -> MIRCHI
+        clean.contains("nexus") -> NEXUS
+        clean.contains("aura") -> AURA
+        clean.contains("vortex") -> VORTEX
+        clean.contains("boss") -> BOSS
+        clean.contains("friend") -> FRIEND
+        clean.contains("girlfriend") -> GIRLFRIEND
+        else -> CARE
+      }
+    }
   }
 }
 
@@ -358,6 +482,7 @@ object RiyaState {
   val visionCameraActive = MutableStateFlow(false)
   val micMuted = MutableStateFlow(false)
   val personalityMode = MutableStateFlow(LxrPersonalityMode.CARE)
+  val wifeSubPersonality = MutableStateFlow(WifeSubPersonality.SWEET_CARING)
   val isSleeping = MutableStateFlow(false)
   val automationState = MutableStateFlow(AutomationControlState.ACTIVE)
   val voicePitch = MutableStateFlow(1.0f)
@@ -1286,13 +1411,13 @@ object Store {
   fun isScopeMemoryAllowed(entryScope: String, entryContent: String, targetScope: String): Boolean {
     val normTarget = targetScope.trim().lowercase(Locale.US)
     val normEntry = entryScope.trim().lowercase(Locale.US)
-    val isGirlfriendEntry = normEntry == LxrPersonalityMode.GIRLFRIEND.id
-    val isGirlfriendTarget = normTarget == LxrPersonalityMode.GIRLFRIEND.id
-    if (isGirlfriendEntry && !isGirlfriendTarget) return false
-    if (isGirlfriendTarget && (normEntry == "jarvis" || normEntry == LxrPersonalityMode.BOSS.id)) return false
-    if (!isGirlfriendTarget && entryScope.isBlank()) {
-      // Also guard legacy un-scoped text if JARVIS/BOSS is active against romantic Jaan phrasing
-      if (normTarget == "jarvis" || normTarget == LxrPersonalityMode.BOSS.id) {
+    // Strict per-mode isolation: any explicitly scoped entry belongs exclusively to its own personality/JARVIS scope
+    if (normEntry.isNotBlank() && normTarget.isNotBlank() && normEntry != normTarget) {
+      return false
+    }
+    if (normEntry.isBlank() && normTarget != LxrPersonalityMode.GIRLFRIEND.id) {
+      // Guard legacy un-scoped text against romantic Jaan phrasing in non-girlfriend modes
+      if (normTarget == "jarvis" || normTarget == LxrPersonalityMode.BOSS.id || normTarget == LxrPersonalityMode.FRIEND.id || normTarget == LxrPersonalityMode.NEXUS.id) {
         val low = entryContent.lowercase(Locale.US)
         if (low.contains("hi, jaan") || low.contains("সোনার জান") || low.contains("লক্ষ্মী জান") || low.contains("আই লাভ ইউ")) {
           return false
@@ -1678,10 +1803,84 @@ object Store {
     RiyaState.personalityMode.value = mode
   }
 
+  fun wifeSubPersonality(c: Context): WifeSubPersonality =
+    WifeSubPersonality.fromId(p(c).getString("wifeSubPersonality", WifeSubPersonality.SWEET_CARING.id))
+
+  fun setWifeSubPersonality(c: Context, sub: WifeSubPersonality) {
+    p(c).edit().putString("wifeSubPersonality", sub.id).commit()
+    RiyaState.wifeSubPersonality.value = sub
+  }
+
+  fun buildFirstSwitchIntroductionBn(
+    mode: LxrPersonalityMode,
+    wifeSub: WifeSubPersonality = WifeSubPersonality.SWEET_CARING,
+    subChangedOnly: Boolean = false,
+  ): String =
+    when (mode) {
+      LxrPersonalityMode.BOSS ->
+        "Boss Mode সক্রিয়। আমি Boss Mode—এখন থেকে আত্মবিশ্বাসী ও নেতৃত্বপূর্ণ ভঙ্গিতে তোমাকে সাহায্য করব।"
+      LxrPersonalityMode.BADASS ->
+        "Badass Mode সক্রিয়। আমি Badass Mode—সোজাসাপ্টা ও নির্ভীকভাবে কথা বলব।"
+      LxrPersonalityMode.FLIRTY_SWAG ->
+        "Flirty Swag Mode সক্রিয়। আমি Flirty Swag Mode—মজার খুনসুটি ও স্টাইলিশ ভঙ্গিতে কথা বলব।"
+      LxrPersonalityMode.FILMY ->
+        "Filmy Mode সক্রিয়। আমি Filmy Mode—সিনেমাটিক আবেগ ও গল্পের আমেজে কথা বলব।"
+      LxrPersonalityMode.MIRCHI ->
+        "Mirchi Mode সক্রিয়। আমি Mirchi Mode—ঝাঁঝালো, চটপটে ও তীক্ষ্ণ রসবোধে কথা বলব।"
+      LxrPersonalityMode.NEXUS ->
+        "Nexus Mode সক্রিয়। আমি Nexus Mode—গোছানো, বিশ্লেষণধর্মী ও কাজ-কেন্দ্রিক ভঙ্গিতে সাহায্য করব।"
+      LxrPersonalityMode.AURA ->
+        "Aura Mode সক্রিয়। আমি Aura Mode—শান্ত, মনযোগী ও আন্তরিক সহানুভূতির সাথে পাশে থাকব।"
+      LxrPersonalityMode.VORTEX ->
+        "Vortex Mode সক্রিয়। আমি Vortex Mode—দ্রুত কার্যকর আইডিয়া ও ধাপে ধাপে সমাধান নিয়ে কাজ করব।"
+      LxrPersonalityMode.EXTRA_CARING ->
+        if (subChangedOnly) {
+          "Wife Mode — ${wifeSub.titleEn} সক্রিয়। আমি Wife Mode (${wifeSub.titleBn})—এখন থেকে তোমার পছন্দের এই বউয়ের ভঙ্গিতেই কথা বলব।"
+        } else {
+          "Wife Mode — ${wifeSub.titleEn} সক্রিয়। আমি Wife Mode—তোমার পছন্দের ${wifeSub.titleBn} ভঙ্গিতে কথা বলব।"
+        }
+      LxrPersonalityMode.CARE ->
+        "Dashing Lover Mode সক্রিয়। আমি Dashing Lover Mode—স্মার্ট, আত্মবিশ্বাসী ও যত্নশীল ভঙ্গিতে পাশে থাকব।"
+      LxrPersonalityMode.FRIEND ->
+        "Friend Mode সক্রিয়। আমি তোমার বন্ধু—চলো, বন্ধুর মতো কথা বলি।"
+      LxrPersonalityMode.GIRLFRIEND ->
+        "AI Girlfriend সক্রিয়। আমি AI Girlfriend—চলো, প্রাণ খুলে কথা বলি জান।"
+    }
+
+  fun markPendingModeIntroduction(
+    c: Context,
+    mode: LxrPersonalityMode,
+    wifeSub: WifeSubPersonality = wifeSubPersonality(c),
+    subChangedOnly: Boolean = false,
+  ) {
+    val intro = buildFirstSwitchIntroductionBn(mode, wifeSub, subChangedOnly)
+    p(c).edit()
+      .putString("pendingModeIntroText", intro)
+      .putString("pendingModeIntroKey", "${mode.id}:${wifeSub.id}")
+      .commit()
+  }
+
+  fun peekPendingModeIntroduction(c: Context): String? =
+    p(c).getString("pendingModeIntroText", "")?.trim()?.takeIf { it.isNotEmpty() }
+
+  fun consumePendingModeIntroduction(c: Context): String? {
+    val intro = peekPendingModeIntroduction(c) ?: return null
+    clearPendingModeIntroduction(c)
+    return intro
+  }
+
+  fun clearPendingModeIntroduction(c: Context) {
+    p(c).edit()
+      .remove("pendingModeIntroText")
+      .remove("pendingModeIntroKey")
+      .commit()
+  }
+
   /**
-   * Switches to any of the 5 personalities and deactivates JARVIS tactical lock when needed
+   * Switches to any of the 12 personalities and deactivates JARVIS tactical lock when needed
    * so the newly selected personality immediately governs live voice and chat responses.
-   * Also syncs the 4th AI Girlfriend visual theme cleanly without clobbering prior themes.
+   * Also syncs the 4th AI Girlfriend visual theme cleanly without clobbering prior themes,
+   * and queues a single-shot self-introduction when switching to a different mode.
    */
   fun activatePersonalityModeAndSyncExecution(
     c: Context,
@@ -1719,7 +1918,30 @@ object Store {
         }
       }
     }
+    if (mode != previousMode) {
+      markPendingModeIntroduction(c, mode, wifeSubPersonality(c), subChangedOnly = false)
+    }
     return mode
+  }
+
+  fun selectWifeSubPersonalityAndSync(
+    c: Context,
+    sub: WifeSubPersonality,
+    syncTheme: Boolean = true,
+  ): WifeSubPersonality {
+    val prevMode = personalityMode(c)
+    val prevSub = wifeSubPersonality(c)
+    setWifeSubPersonality(c, sub)
+    activatePersonalityModeAndSyncExecution(c, LxrPersonalityMode.EXTRA_CARING, syncTheme = syncTheme)
+    if (prevMode != LxrPersonalityMode.EXTRA_CARING || prevSub != sub) {
+      markPendingModeIntroduction(
+        c = c,
+        mode = LxrPersonalityMode.EXTRA_CARING,
+        wifeSub = sub,
+        subChangedOnly = (prevMode == LxrPersonalityMode.EXTRA_CARING),
+      )
+    }
+    return sub
   }
 
   fun activePersonalityScopeId(c: Context): String =
@@ -1762,10 +1984,17 @@ object Store {
   fun defaultGreetingTemplate(mode: LxrPersonalityMode): String =
     when (mode) {
       LxrPersonalityMode.GIRLFRIEND -> "Hi, {nickname} — I'm {assistant}. আজ মন কেমন আছে? কীভাবে সাহায্য করবো?"
-      LxrPersonalityMode.BOSS -> "বস, আমি {assistant} প্রস্তুত। নির্দেশ দাও।"
+      LxrPersonalityMode.BOSS -> "{nickname}, আমি {assistant}। লক্ষ্য পরিষ্কার — বলো কোন কাজ থেকে শুরু করবো।"
       LxrPersonalityMode.FRIEND -> "আরে বন্ধু! কী খবর? 😂 আমি {assistant} — বলো আজ কী নিয়ে আড্ডা দেবো বা কাজ করবো!"
       LxrPersonalityMode.EXTRA_CARING -> "{nickname}, আমি {assistant}। সব ঠিক আছে তো? বলো কী করতে হবে।"
-      LxrPersonalityMode.CARE -> MIC_TAP_GREETING_BN
+      LxrPersonalityMode.CARE -> "{nickname}, আমি {assistant} — সবসময় স্মার্ট, স্টাইলিশ আর তোমার পাশেই আছি। বলো কী করতে হবে।"
+      LxrPersonalityMode.BADASS -> "{nickname}, আমি {assistant}। সোজা কথায় বলো — কী করতে হবে?"
+      LxrPersonalityMode.FLIRTY_SWAG -> "হেই {nickname}, আমি {assistant} — মুড আর স্টাইল দুটোই রেডি, কী প্ল্যান আজকের?"
+      LxrPersonalityMode.FILMY -> "লাইটস, ক্যামেরা, অ্যাকশন {nickname}! আমি {assistant} — আজকের গল্পটা কোথা থেকে শুরু হবে?"
+      LxrPersonalityMode.MIRCHI -> "হ্যাঁ {nickname}, আমি {assistant} — বেশি ভণিতা বাদ, ঝটপট বলো তো কী লাগবে!"
+      LxrPersonalityMode.NEXUS -> "{nickname}, {assistant} অনলাইন। কাজ, লক্ষ্য বা ডেটা বলো — বিশ্লেষণ করে দিচ্ছি।"
+      LxrPersonalityMode.AURA -> "{nickname}, আমি {assistant}। মন শান্ত করে বলো — আজ কী নিয়ে ভাবছো?"
+      LxrPersonalityMode.VORTEX -> "{nickname}, আমি {assistant}। সমস্যা বা আইডিয়াটা দাও — দ্রুত কার্যকর সমাধান বের করছি।"
     }
 
   fun personalityGreetingStyle(c: Context, mode: LxrPersonalityMode): String {

@@ -25,15 +25,22 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AutoAwesome
+import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.EmojiEmotions
 import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.LocalFireDepartment
+import androidx.compose.material.icons.filled.Movie
 import androidx.compose.material.icons.filled.Nightlight
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.RecordVoiceOver
+import androidx.compose.material.icons.filled.RocketLaunch
 import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Spa
 import androidx.compose.material.icons.filled.VolunteerActivism
 import androidx.compose.material.icons.filled.WbSunny
+import androidx.compose.material.icons.filled.Whatshot
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -66,8 +73,10 @@ import androidx.compose.ui.unit.sp
 import com.example.data.CameraPillPosition
 import com.example.data.LxrPersonalityMode
 import com.example.data.OverlayDisplayMode
+import com.example.data.RiyaState
 import com.example.data.Store
 import com.example.data.WakeSensitivity
+import com.example.data.WifeSubPersonality
 import com.example.service.LxrEdgeGlowAndPillOverlay
 import com.example.service.LxrUtilitiesRepository
 import kotlin.math.roundToInt
@@ -109,6 +118,48 @@ fun personalityModeVisualSpec(mode: LxrPersonalityMode): PersonalityModeVisualSp
         icon = Icons.Filled.Favorite,
         glowColors = listOf(Color(0xFFFF2E93), Color(0xFFD946EF), Color(0xFF8B5CF6)),
         accentColor = Color(0xFFFF4DA6),
+      )
+    LxrPersonalityMode.BADASS ->
+      PersonalityModeVisualSpec(
+        icon = Icons.Filled.Bolt,
+        glowColors = listOf(Color(0xFFEF4444), Color(0xFFF97316), Color(0xFF8B5CF6)),
+        accentColor = Color(0xFFFB7185),
+      )
+    LxrPersonalityMode.FLIRTY_SWAG ->
+      PersonalityModeVisualSpec(
+        icon = Icons.Filled.AutoAwesome,
+        glowColors = listOf(Color(0xFFEC4899), Color(0xFF00F0FF), Color(0xFFA855F7)),
+        accentColor = Color(0xFFF472B6),
+      )
+    LxrPersonalityMode.FILMY ->
+      PersonalityModeVisualSpec(
+        icon = Icons.Filled.Movie,
+        glowColors = listOf(Color(0xFFEAB308), Color(0xFFEC4899), Color(0xFF6366F1)),
+        accentColor = Color(0xFFFACC15),
+      )
+    LxrPersonalityMode.MIRCHI ->
+      PersonalityModeVisualSpec(
+        icon = Icons.Filled.LocalFireDepartment,
+        glowColors = listOf(Color(0xFFFF5722), Color(0xFFFF1744), Color(0xFFF59E0B)),
+        accentColor = Color(0xFFFF6D00),
+      )
+    LxrPersonalityMode.NEXUS ->
+      PersonalityModeVisualSpec(
+        icon = Icons.Filled.Psychology,
+        glowColors = listOf(Color(0xFF38BDF8), Color(0xFF2563EB), Color(0xFF06B6D4)),
+        accentColor = Color(0xFF38BDF8),
+      )
+    LxrPersonalityMode.AURA ->
+      PersonalityModeVisualSpec(
+        icon = Icons.Filled.Spa,
+        glowColors = listOf(Color(0xFF2DD4BF), Color(0xFF818CF8), Color(0xFF38BDF8)),
+        accentColor = Color(0xFF2DD4BF),
+      )
+    LxrPersonalityMode.VORTEX ->
+      PersonalityModeVisualSpec(
+        icon = Icons.Filled.RocketLaunch,
+        glowColors = listOf(Color(0xFFA855F7), Color(0xFF00F0FF), Color(0xFF22D3EE)),
+        accentColor = Color(0xFFC084FC),
       )
   }
 
@@ -401,6 +452,7 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   BackHandler(onBack = back)
 
   var selectedMode by remember { mutableStateOf(Store.personalityMode(ctx)) }
+  var selectedWifeSub by remember { mutableStateOf(Store.wifeSubPersonality(ctx)) }
   var sleeping by remember { mutableStateOf(Store.isSleeping(ctx)) }
   var sensitivity by remember { mutableStateOf(Store.wakeSensitivity(ctx)) }
   var wakeSamples by remember { mutableStateOf(LxrUtilitiesRepository.loadWakeSamples(ctx)) }
@@ -455,9 +507,9 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text("Personality mode", color = Color(0xFF60A5FA), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text("Personality mode (১২টি স্বাধীন ব্যক্তিত্ব)", color = Color(0xFF60A5FA), fontWeight = FontWeight.Bold, fontSize = 16.sp)
         Text(
-          "আপনি ভয়েসেও বলতে পারেন \"switch to boss mode\", \"care mode\", \"extra caring\", \"friend mode\" বা \"girlfriend mode\" — প্রতিটি ব্যক্তিত্বের নিজস্ব স্মৃতি ও আচরণ আলাদাভাবে সুরক্ষিত থাকবে।",
+          "ভয়েসেও বলতে পারেন \"switch to wife mode\", \"dashing lover mode\", \"boss mode\", \"badass mode\", \"nexus mode\", \"aura mode\" বা \"vortex mode\" — প্রতিটি মোডের স্মৃতি ও আচরণ সম্পূর্ণ আলাদা।",
           color = Color(0xFFB7C4E0),
           fontSize = 12.sp,
         )
@@ -480,10 +532,10 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                   selectedMode = mode
                   Store.activatePersonalityModeAndSyncExecution(ctx, mode)
                   syncModeFields(mode)
-                  com.example.data.RiyaState.live?.reconnectPreservingMemory("ব্যক্তিত্ব: ${mode.titleEn}")
+                  RiyaState.live?.reconnectPreservingMemory("ব্যক্তিত্ব: ${mode.titleEn}")
                   Toast.makeText(ctx, "ব্যক্তিত্ব: ${mode.titleBn} সক্রিয় ✓", Toast.LENGTH_SHORT).show()
                 }
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
             PersonalityModeGlowIconBadge(
@@ -493,16 +545,77 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             )
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
+              val activeTag =
+                if (mode == LxrPersonalityMode.EXTRA_CARING) {
+                  "${mode.titleEn} • ${selectedWifeSub.titleBn}"
+                } else {
+                  "${mode.titleEn} • ${mode.titleBn}"
+                }
               Text(
-                "${mode.titleEn} • ${mode.titleBn}",
+                activeTag,
                 color = if (active) spec.accentColor else Color.White,
                 fontWeight = FontWeight.Bold,
-                fontSize = 14.sp,
+                fontSize = 13.5.sp,
               )
               Text(mode.subtitleBn, color = Color(0xFFB7C4E0), fontSize = 11.sp)
             }
             if (active) {
               Icon(Icons.Filled.Check, contentDescription = "সক্রিয়", tint = spec.accentColor)
+            }
+          }
+          if (mode == LxrPersonalityMode.EXTRA_CARING && selectedMode == LxrPersonalityMode.EXTRA_CARING) {
+            Column(
+              modifier =
+                Modifier
+                  .fillMaxWidth()
+                  .padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(Color(0xFF130B29))
+                  .border(1.dp, Color(0xFFFF4D94).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                  .padding(10.dp),
+              verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+              Text(
+                "Wife Mode — ৫টি সাব-পার্সোনালিটি নির্বাচন করো:",
+                color = Color(0xFFFF8AC6),
+                fontSize = 12.sp,
+                fontWeight = FontWeight.Bold,
+              )
+              FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+              ) {
+                WifeSubPersonality.entries.forEach { sub ->
+                  val subSelected = selectedWifeSub == sub
+                  FilterChip(
+                    selected = subSelected,
+                    onClick = {
+                      selectedMode = LxrPersonalityMode.EXTRA_CARING
+                      selectedWifeSub = sub
+                      Store.selectWifeSubPersonalityAndSync(ctx, sub)
+                      syncModeFields(LxrPersonalityMode.EXTRA_CARING)
+                      RiyaState.live?.reconnectPreservingMemory("Wife: ${sub.titleEn}")
+                      Toast.makeText(ctx, "Wife Mode — ${sub.titleBn} সক্রিয় ✓", Toast.LENGTH_SHORT).show()
+                    },
+                    label = {
+                      Text(
+                        "${sub.titleEn} • ${sub.titleBn}",
+                        fontSize = 11.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
+                    },
+                    modifier = Modifier.testTag("wife_sub_chip_${sub.id}"),
+                    colors =
+                      FilterChipDefaults.filterChipColors(
+                        selectedContainerColor = Color(0xFFFF4D94).copy(alpha = 0.28f),
+                        selectedLabelColor = Color.White,
+                        containerColor = Color(0xFF0B1C38),
+                        labelColor = Color(0xFFCBD5E1),
+                      ),
+                  )
+                }
+              }
             }
           }
         }

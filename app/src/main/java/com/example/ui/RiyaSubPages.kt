@@ -3380,7 +3380,7 @@ fun AboutPage(
               RiyaVoiceManager.initialize(ctx)
               RiyaVoiceManager.speakUrgent(
                 ctx,
-                "আমি এল এক্স আর, সংস্করণ ২.৬৭.০ — তোমার এ টু জেড ব্যক্তিগত এআই অপারেটর। আমার নির্মাতা মোঃ উজ্জল হোসেন। ৪টি লাইভ থিম, ক্লিন ও স্মুথ ৬০এফপিএস ১১ সেকেন্ডের এআই গার্লফ্রেন্ড ভিডিও অবতার, ট্রান্সপারেন্ট ভাসমান লাইভ অরব, ৫টি ব্যক্তিত্ব ('বন্ধু' বেস্ট ফ্রেন্ড মোডসহ), জার্ভিস মোড, ২৯১ প্লাস অ্যাপ কন্ট্রোল, ক্যামেরা ভিশন, অটো রিপ্লাই, ১৫টি জেনারেল ও ১৬টি ইউটিউব এজেন্টসহ সব কাজে আমি প্রস্তুত!",
+                "আমি এল এক্স আর, সংস্করণ ২.৬৮.০ — তোমার এ টু জেড ব্যক্তিগত এআই অপারেটর। আমার নির্মাতা মোঃ উজ্জল হোসেন। ৪টি লাইভ থিম, ক্লিন ও স্মুথ ৬০এফপিএস এআই গার্লফ্রেন্ড ভিডিও অবতারে মাউথ-ট্র্যাকড রিয়েল-টাইম লিপ-সিঙ্ক, ট্রান্সপারেন্ট ভাসমান লাইভ অরব, ১২টি ব্যক্তিত্ব (৫টি ওয়াইফ সাব-পার্সোনালিটি ও 'বন্ধু' বেস্ট ফ্রেন্ড মোডসহ), জার্ভিস মোড, ২৯১ প্লাস অ্যাপ কন্ট্রোল, ক্যামেরা ভিশন, অটো রিপ্লাই, ১৫টি জেনারেল ও ১৬টি ইউটিউব এজেন্টসহ সব কাজে আমি প্রস্তুত!",
               )
             },
             modifier = Modifier.height(48.dp).testTag("about_read_aloud_btn"),
@@ -3473,7 +3473,7 @@ fun AboutPage(
               "Loan tracker (হাওলাতের হিসাব)" to "Tracks whom you lent or borrowed money from, partial payments, due dates and one-tap WhatsApp reminders (Menu > Loan Tracker).",
                 "LxR YouTube Channel & Inbox" to "1-tap Google Connect, persistent Lxrai306611@gmail.com Gmail Inbox & accepted Studio invitations across restarts, 16 YouTube Agents, analytics, draft plans & confirmation-gated uploads.",
                 "Mess Bazar (মেসের বাজারের হিসাব)" to "Shared mess grocery ledger: add expenses by voice or UI, auto-compute who pays whom, share or close period (Menu > Mess Bazar).",
-                "Moods & 4 Live Themes" to "4 live themes (Master Studio, Aria, Mitali & 04 — AI Girlfriend ❤️ running smooth 60fps 11s video without old photo flash or screen overlays) + 5 Personalities (incl. upgraded 'বন্ধু' Best Friend mode & AI Girlfriend) + JARVIS Mode, with strict no-auto-mode-switch & isolated memories.",
+                "Moods & 4 Live Themes" to "4 live themes (Master Studio, Aria, Mitali & 04 — AI Girlfriend ❤️ running smooth 60fps video with untouched eyes/hands & angle-tracked mouth-only Gemini Live lip-sync) + 12 Personalities (incl. Dashing Lover, Wife Mode with 5 sub-personalities, upgraded 'বন্ধু' Best Friend mode & AI Girlfriend) + JARVIS Mode, with one-time switch intros, strict no-auto-mode-switch & isolated memories.",
                 "Phone & System settings" to "Controls brightness, volume, Wi-Fi, Bluetooth, DND, flashlight and reads live screen & hardware specs only when Accessibility/app state is genuinely active.",
                 "Profile & Wake by voice" to "Customize per-mode assistant name, nickname, greeting style, custom instructions, personal bio (up to 3000 chars), and Sleep LxR / Hey LxR wake trainer (5 voice samples).",
                 "Root tools" to "On a rooted phone runs read-only privilege checks safely when explicitly requested.",

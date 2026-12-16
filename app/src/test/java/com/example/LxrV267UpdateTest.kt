@@ -82,10 +82,10 @@ class LxrV267UpdateTest {
 
   @Test
   fun version267_metadataAndFirstVideoFramePosterExistCleanly() {
-    assertEquals(85, BuildConfig.VERSION_CODE)
-    assertEquals("2.67.0", BuildConfig.VERSION_NAME)
-    assertTrue(RiyaPersona.TEXT.contains("v2.67.0"))
-    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.67.0"))
+    assertEquals(86, BuildConfig.VERSION_CODE)
+    assertEquals("2.68.0", BuildConfig.VERSION_NAME)
+    assertTrue(RiyaPersona.TEXT.contains("v2.68.0"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.68.0"))
 
     // 60fps ~11s video resource & matching frame-0 poster drawable both exist cleanly
     val videoBytes = ctx.resources.openRawResource(R.raw.ai_girlfriend_avatar).use { it.available() }
@@ -144,8 +144,8 @@ class LxrV267UpdateTest {
 
   @Test
   fun friendModeUpgrade_enforcesBondhuAddressingPlayfulSulkingAndPreservesFiveModes() {
-    // Still strictly 5 modes (no 6th mode added)
-    assertEquals(5, LxrPersonalityMode.entries.size)
+    // Upgraded to 12 independent personality modes preserving Friend Mode & AI Girlfriend
+    assertEquals(12, LxrPersonalityMode.entries.size)
     assertEquals("Friend mode", LxrPersonalityMode.FRIEND.titleEn)
 
     // Even if someone tries setting another nickname, Friend mode enforces "বন্ধু"
@@ -216,7 +216,7 @@ class LxrV267UpdateTest {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("about_page_root").assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_version_badge").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Version 2.67.0 (build 85)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version 2.68.0 (build 86)").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_a_to_z_card").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_back_button").performClick()
     composeTestRule.waitForIdle()

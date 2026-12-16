@@ -442,13 +442,46 @@ object LxrVoiceModeSwitchGuard {
     return ENGLISH_SWITCH_VERB_REGEX.containsMatchIn(clean) || BENGALI_SWITCH_INTENTS.any { clean.contains(it) }
   }
 
+  fun resolveWifeSubPersonalityCommand(rawUtterance: String): com.example.data.WifeSubPersonality? {
+    val clean = rawUtterance.trim().lowercase(java.util.Locale.US).replace(Regex("\\s+"), " ")
+    if (!hasExplicitSwitchIntent(clean)) return null
+    return when {
+      clean.contains("ovimani") || clean.contains("অভিমান") -> com.example.data.WifeSubPersonality.OVIMANI
+      clean.contains("naughty") || clean.contains("দুষ্টু") || clean.contains("রাগী") -> com.example.data.WifeSubPersonality.NAUGHTY
+      clean.contains("baby wife") || clean.contains("আদুরে") || clean.contains("বাচ্চা বউ") -> com.example.data.WifeSubPersonality.BABY
+      clean.contains("protective") || clean.contains("সচেতন") || clean.contains("আগলে রাখা") -> com.example.data.WifeSubPersonality.PROTECTIVE
+      clean.contains("sweet & caring") || clean.contains("sweet and caring") || clean.contains("sweet caring") ||
+        clean.contains("মিষ্টি বউ") || (clean.contains("যত্নশীল") && clean.contains("বউ")) -> com.example.data.WifeSubPersonality.SWEET_CARING
+      else -> null
+    }
+  }
+
   fun resolveExplicitSwitchCommand(rawUtterance: String): com.example.data.LxrPersonalityMode? {
     val clean = rawUtterance.trim().lowercase(java.util.Locale.US).replace(Regex("\\s+"), " ")
     if (!hasExplicitSwitchIntent(clean)) return null
     val mentionsModeWord = clean.contains("mode") || clean.contains("মোড") || clean.contains("মোডে")
     return when {
-      clean.contains("extra caring") || clean.contains("extra_caring") || clean.contains("এক্সট্রা কেয়ারিং") || clean.contains("এক্সট্রা কেয়ারিং") ->
+      clean.contains("flirty swag") || clean.contains("flirty_swag") || clean.contains("ফ্লার্টি সোয়াগ") ->
+        com.example.data.LxrPersonalityMode.FLIRTY_SWAG
+      clean.contains("dashing lover") || clean.contains("ড্যাশিং লাভার") ||
+        clean.contains("care mode") || clean.contains("কেয়ার মোড") || clean.contains("কেয়ার মোড") || clean.contains("কেয়ার মোডে") || clean.contains("কেয়ার মোডে") || clean.contains("normal mode") ->
+        com.example.data.LxrPersonalityMode.CARE
+      clean.contains("wife mode") || clean.contains("ওয়াইফ মোড") || clean.contains("ওয়াইফ মোড") || clean.contains("বউ মোড") ||
+        clean.contains("extra caring") || clean.contains("extra_caring") || clean.contains("এক্সট্রা কেয়ারিং") || clean.contains("এক্সট্রা কেয়ারিং") ||
+        resolveWifeSubPersonalityCommand(clean) != null ->
         com.example.data.LxrPersonalityMode.EXTRA_CARING
+      clean.contains("badass mode") || clean.contains("ব্যাডঅ্যাস মোড") || (clean.contains("badass") && mentionsModeWord) ->
+        com.example.data.LxrPersonalityMode.BADASS
+      clean.contains("filmy mode") || clean.contains("ফিল্মি মোড") || (clean.contains("filmy") && mentionsModeWord) ->
+        com.example.data.LxrPersonalityMode.FILMY
+      clean.contains("mirchi mode") || clean.contains("মির্চি মোড") || (clean.contains("mirchi") && mentionsModeWord) ->
+        com.example.data.LxrPersonalityMode.MIRCHI
+      clean.contains("nexus mode") || clean.contains("নেক্সাস মোড") || (clean.contains("nexus") && mentionsModeWord) ->
+        com.example.data.LxrPersonalityMode.NEXUS
+      clean.contains("aura mode") || clean.contains("অরা মোড") || (clean.contains("aura") && mentionsModeWord) ->
+        com.example.data.LxrPersonalityMode.AURA
+      clean.contains("vortex mode") || clean.contains("ভর্টেক্স মোড") || (clean.contains("vortex") && mentionsModeWord) ->
+        com.example.data.LxrPersonalityMode.VORTEX
       clean.contains("girlfriend mode") ||
         clean.contains("companion mode") ||
         clean.contains("গার্লফ্রেন্ড মোড") ||
@@ -457,8 +490,6 @@ object LxrVoiceModeSwitchGuard {
         com.example.data.LxrPersonalityMode.GIRLFRIEND
       clean.contains("boss mode") || clean.contains("বস মোড") || clean.contains("বস মোডে") || clean.contains("professional mode") || clean.contains("প্রফেশনাল মোড") ->
         com.example.data.LxrPersonalityMode.BOSS
-      clean.contains("care mode") || clean.contains("কেয়ার মোড") || clean.contains("কেয়ার মোড") || clean.contains("কেয়ার মোডে") || clean.contains("কেয়ার মোডে") || clean.contains("normal mode") ->
-        com.example.data.LxrPersonalityMode.CARE
       clean.contains("friend mode") || clean.contains("ফ্রেন্ড মোড") || clean.contains("ফ্রেন্ড মোডে") || clean.contains("বন্ধু মোড") || clean.contains("বন্ধু মোডে") ->
         com.example.data.LxrPersonalityMode.FRIEND
       else -> null
@@ -959,7 +990,7 @@ class GeminiLive(private val ctx: Context) {
       {"name":"organize_downloads_files","description":"Download ফোল্ডারের ছড়ানো PDF ও অন্যান্য ফাইল নিরাপদে LxR_Organized ফোল্ডারে সাজাও (কখনো ফাইল ওভাররাইট করে না, Scoped Storage সীমাবদ্ধতা থাকলে সৎভাবে BLOCKED জানায়)।","parameters":{"type":"OBJECT","properties":{"only_pdf":{"type":"BOOLEAN","description":"শুধু PDF ফাইল সাজাতে চাইলে true"},"dry_run":{"type":"BOOLEAN","description":"আগে ফাইল সরানো ছাড়া প্রিভিউ চাইলে true"}},"required":[]}},
       {"name":"analyze_youtube_url_seo","description":"YouTube ভিডিও লিংক বা টপিক বিশ্লেষণ করে Search Intent, Competitor Insights, Title/Keywords/Hashtags, Thumbnail Prompt, Chapters ও ০-১০০ SEO Quality Score তৈরি করো।","parameters":{"type":"OBJECT","properties":{"topic":{"type":"STRING","description":"ভিডিওর বিষয় বা শিরোনাম"},"video_url":{"type":"STRING","description":"YouTube ভিডিও URL বা ID (ঐচ্ছিক)"},"audience_goal":{"type":"STRING","description":"দর্শক লক্ষ্য (ঐচ্ছিক)"}},"required":[]}},
       {"name":"search_github_open_source","description":"GitHub থেকে Kotlin/Compose ও ওপেন-সোর্স প্রজেক্ট ও লাইব্রেরি স্টার ও লাইসেন্সসহ খুঁজে আনো।","parameters":{"type":"OBJECT","properties":{"query":{"type":"STRING","description":"যে লাইব্রেরি বা ফিচার খুঁজতে হবে"},"language":{"type":"STRING","description":"প্রোগ্রামিং ভাষা, ডিফল্ট Kotlin"}},"required":["query"]}},
-      {"name":"switch_personality_mode","description":"শুধুমাত্র ইউজার স্পষ্টভাবে মোড পরিবর্তন/সুইচ করতে বললেই LxR-এর ৫টি ব্যক্তিত্ব মোড বদল করো (care, extra_caring, boss, friend, girlfriend); কখনোই নিজ থেকে অটোমেটিক সুইচ করবে না।","parameters":{"type":"OBJECT","properties":{"mode":{"type":"STRING","enum":["care","extra_caring","boss","friend","girlfriend"]}},"required":["mode"]}},
+      {"name":"switch_personality_mode","description":"শুধুমাত্র ইউজার স্পষ্টভাবে মোড পরিবর্তন/সুইচ করতে বললেই LxR-এর ১২টি ব্যক্তিত্ব মোড ও Wife Mode-এর ৫টি সাব-পার্সোনালিটি বদল করো; কখনোই নিজ থেকে অটোমেটিক সুইচ করবে না।","parameters":{"type":"OBJECT","properties":{"mode":{"type":"STRING","enum":["care","extra_caring","boss","friend","girlfriend","badass","flirty_swag","filmy","mirchi","nexus","aura","vortex"]},"wife_sub_personality":{"type":"STRING","enum":["sweet_caring","ovimani","naughty","baby","protective"]}},"required":["mode"]}},
       {"name":"set_sleep_state","description":"LxR-কে ঘুমাতে পাঠাও (sleep=true) অথবা ঘুম থেকে জাগাও (sleep=false)।","parameters":{"type":"OBJECT","properties":{"sleeping":{"type":"BOOLEAN"}},"required":["sleeping"]}},
       {"name":"manage_loan_tracker","description":"হাওলাতের হিসাব (কাকে দিয়েছি বা কার থেকে নিয়েছি, আংশিক পরিশোধ ও summary) পরিচালনা করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["add_gave","add_took","part_pay","summary"]},"person":{"type":"STRING"},"amount":{"type":"NUMBER"},"phone":{"type":"STRING"},"note":{"type":"STRING"}},"required":["action"]}},
       {"name":"manage_mess_bazar","description":"মেসের বাজারের দৈনিক খরচ যোগ করো, কে কাকে কত দেবে হিসাব করো অথবা পিরিয়ড ক্লোজ করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["add","summary","close"]},"member":{"type":"STRING"},"amount":{"type":"NUMBER"},"item":{"type":"STRING"}},"required":["action"]}},
@@ -2565,13 +2596,14 @@ class GeminiLive(private val ctx: Context) {
         ""
       }
     val activePersonality = Store.personalityMode(ctx)
+    val activeWifeSub = Store.wifeSubPersonality(ctx)
     val isGirlfriendMode = !execCfg.jarvisModeActive && activePersonality == com.example.data.LxrPersonalityMode.GIRLFRIEND
     val isFriendMode = !execCfg.jarvisModeActive && activePersonality == com.example.data.LxrPersonalityMode.FRIEND
     val resolvedAiName = Store.personalityAssistantName(ctx, activePersonality)
     val resolvedNickname = Store.personalityUserNickname(ctx, activePersonality)
     val personalityDirectiveBlock =
       if (execCfg.jarvisModeActive) {
-        "- [JARVIS STRICT VOICE & STYLE LOCK]: CARE/EXTRA_CARING/GIRLFRIEND আবেগী/রোমান্টিক/দুষ্টু কথাবার্তা সম্পূর্ণ বন্ধ। সর্বদা শান্ত, সংযত, আত্মবিশ্বাসী, তীক্ষ্ণ, কমান্ড-ওরিয়েন্টেড ও প্রো-অ্যাকটিভ রিস্ক-সতর্কতাসহ পয়েন্ট-টু-পয়েন্ট উত্তর দাও; পরবর্তী কার্যকর অ্যাকশন প্রস্তাব করো এবং সর্বদা 'বস' ও 'তুমি' বলো।"
+        "- [JARVIS STRICT VOICE & STYLE LOCK]: CARE/Dashing Lover/Wife/GIRLFRIEND আবেগী/রোমান্টিক/দুষ্টু কথাবার্তা সম্পূর্ণ বন্ধ। সর্বদা শান্ত, সংযত, আত্মবিশ্বাসী, তীক্ষ্ণ, কমান্ড-ওরিয়েন্টেড ও প্রো-অ্যাকটিভ রিস্ক-সতর্কতাসহ পয়েন্ট-টু-পয়েন্ট উত্তর দাও; পরবর্তী কার্যকর অ্যাকশন প্রস্তাব করো এবং সর্বদা 'বস' ও 'তুমি' বলো।"
       } else {
         RiyaPersona.buildPersonalityDirectiveBn(
           mode = activePersonality,
@@ -2580,6 +2612,7 @@ class GeminiLive(private val ctx: Context) {
           personalBio = Store.personalProfileBio(ctx),
           customInstructions = Store.personalityCustomInstructions(ctx, activePersonality),
           greetingStyle = Store.personalityGreetingStyle(ctx, activePersonality),
+          wifeSubPersonality = activeWifeSub,
         )
       }
     val scopedRecentMemory = Store.recentForScope(ctx, Store.activePersonalityScopeId(ctx), 1400)
@@ -2588,7 +2621,7 @@ class GeminiLive(private val ctx: Context) {
     val sys =
       """
       [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "$resolvedAiName" ("আমি $resolvedAiName") | App: LXR--AI (v2.67.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + 4 Live Themes incl. Clean 60fps 04 AI Girlfriend 11s Video Avatar + Transparent Floating Live Avatar + 5 Personalities incl. Best Friend 'বন্ধু' Mode + Autonomous 15-Agent & 16-YouTube-Agent System)$jarvisPromptSection$jarvisTelemetryBlock
+      - Spoken Name: "$resolvedAiName" ("আমি $resolvedAiName") | App: LXR--AI (v2.68.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + 4 Live Themes incl. Clean 60fps 04 AI Girlfriend Video & Angle-Tracked Mouth-Only Gemini Live Lip-Sync + Transparent Floating Live Avatar + 12 Personalities incl. 5 Wife Sub-Personalities & Best Friend 'বন্ধু' Mode + Autonomous 15-Agent & 16-YouTube-Agent System)$jarvisPromptSection$jarvisTelemetryBlock
       - COGNITIVE BRAIN V2 PIPELINE: UNDERSTAND -> CLARIFY -> REASON -> PLAN -> DECIDE -> EXECUTE -> VERIFY -> IMPROVE -> RESPOND। জরুরি তথ্য সত্যিই অনুপস্থিত হলে (যেমন বিষয়হীন থাম্বনেইল বা প্রাপক ছাড়া "ওকে মেসেজ পাঠাও") মাত্র ১টি সংক্ষিপ্ত প্রশ্ন করো; আর প্রসঙ্গ/মেমোরিতে থাকলে বা বস "তুমি নিজেই সিদ্ধান্ত নাও" বললে প্রশ্ন না করেই সেরা অনুমানসহ কাজ করো ও কী অনুমান করলে জানিয়ে দাও।
       - CLEAN SPEAKABLE OUTPUT & SEPARATION: মুখে বলার সময় বা উত্তরে কখনোই markdown (** বা #) বা কোড সিনট্যাক্স পড়বে না; ১৫টি জেনারেল এজেন্ট ও ১৬টি ইউটিউব স্পেশালিস্ট এজেন্ট আলাদা রাখো। "কী হলো?" বা "আগের কাজটা" বললে `resume_pending_task` চালিয়ে প্রকৃত অবস্থা জানাও; "সর্বশেষ কখন কথা হয়েছিল?" বললে নিচের রিয়েল-টাইম টাইমলাইনের সবচেয়ে নতুন এন্ট্রিই বলবে।
       - Active Execution Mode: ${execCfg.badgeLabel} | Live Voice Model: $transportModelId | Heavy/Code Model: ${execCfg.heavyTaskModelId}
@@ -2708,7 +2741,21 @@ class GeminiLive(private val ctx: Context) {
             Store.personalityMode(ctx) == com.example.data.LxrPersonalityMode.FRIEND -> "শুনছি বন্ধু..."
             else -> "শুনছি বস..."
           }
-        if (!greetedThisSession && !RiyaState.micMuted.value) {
+        val pendingModeIntro =
+          if (!Store.isJarvisModeActive(ctx) && !RiyaState.micMuted.value) {
+            Store.consumePendingModeIntroduction(ctx)
+          } else {
+            null
+          }
+        if (!pendingModeIntro.isNullOrBlank()) {
+          greetedThisSession = true
+          runCatching {
+            val primeLen = activeTimingProfile().micChunkBytes.coerceIn(640, 6400)
+            val primeB64 = Base64.encodeToString(ByteArray(primeLen), Base64.NO_WRAP)
+            ws?.send("""{"realtimeInput":{"audio":{"data":"$primeB64","mimeType":"audio/pcm;rate=16000"}}}""")
+          }
+          sendGreetingTurn(pendingModeIntro, isModeSwitchIntro = true)
+        } else if (!greetedThisSession && !RiyaState.micMuted.value) {
           greetedThisSession = true
           // Prime 16kHz audio pipe so initial stream setup never drops Boss's first syllable
           runCatching {
@@ -2931,13 +2978,30 @@ class GeminiLive(private val ctx: Context) {
                                   if (lastObservedPlaybackHeadMoveMs == 0L) {
                                     lastObservedPlaybackHeadMoveMs = nowWrite
                                   }
-                                  var wrote = activeT.write(pcm, 0, pcm.size)
-                                  if (wrote <= 0 && !stopped && !RiyaState.micMuted.value && turnEpoch == audioPlaybackEpoch.get()) {
-                                    activeT = rebuildWritableTrackLocked()
-                                    if (activeT != null && activeT.state == AudioTrack.STATE_INITIALIZED) {
-                                      runCatching { activeT.play() }
-                                      wrote = activeT.write(pcm, 0, pcm.size)
+                                  val sliceLen = LxrLipSyncEngine.sliceLengthBytesForSampleRate(24000, 40)
+                                  var wrote = 0
+                                  var off = 0
+                                  while (off < pcm.size && !stopped && !RiyaState.micMuted.value && !activeTurnBlockedByLimit && !isSuppressingStaleAudio() && turnEpoch == audioPlaybackEpoch.get()) {
+                                    val chunkLen = minOf(sliceLen, pcm.size - off)
+                                    var chunkWrote = activeT!!.write(pcm, off, chunkLen)
+                                    if (chunkWrote <= 0 && !stopped && !RiyaState.micMuted.value && turnEpoch == audioPlaybackEpoch.get()) {
+                                      activeT = rebuildWritableTrackLocked()
+                                      if (activeT != null && activeT.state == AudioTrack.STATE_INITIALIZED) {
+                                        runCatching { activeT.play() }
+                                        chunkWrote = activeT.write(pcm, off, chunkLen)
+                                      }
                                     }
+                                    if (chunkWrote <= 0) break
+                                    wrote += chunkWrote
+                                    LxrVoiceStartupTracer.markT8FirstAudiblePlayback()
+                                    LxrLipSyncEngine.onOutgoingPcmFrame(
+                                      pcm = pcm,
+                                      byteLength = chunkWrote.coerceAtMost(chunkLen),
+                                      sampleRateHz = 24000,
+                                      recentTranscriptHint = pText.toString().takeLast(32),
+                                      byteOffset = off,
+                                    )
+                                    off += chunkWrote
                                   }
                                   // Detect truly dead BT SCO pipe only after 2.2s real elapsed time without hardware head movement
                                   if (wrote > 0 && usingBtAudio && RiyaState.isBtCommOutputVerified.value && !btScoFallbackToMediaDone) {
@@ -2978,13 +3042,6 @@ class GeminiLive(private val ctx: Context) {
                                     }
                                   }
                                   if (wrote > 0 && !RiyaState.micMuted.value && turnEpoch == audioPlaybackEpoch.get()) {
-                                    LxrVoiceStartupTracer.markT8FirstAudiblePlayback()
-                                    LxrLipSyncEngine.onOutgoingPcmFrame(
-                                      pcm = pcm,
-                                      byteLength = wrote.coerceAtMost(pcm.size),
-                                      sampleRateHz = 24000,
-                                      recentTranscriptHint = pText.toString().takeLast(24),
-                                    )
                                     val activeStream =
                                       if (usingBtAudio && RiyaState.isBtCommOutputVerified.value) AudioManager.STREAM_VOICE_CALL
                                       else AudioManager.STREAM_MUSIC
@@ -3076,12 +3133,20 @@ class GeminiLive(private val ctx: Context) {
           }
           val lowU = u.lowercase()
           val prevPersonality = Store.personalityMode(ctx)
+          val prevWifeSub = Store.wifeSubPersonality(ctx)
           val switchedVoiceMode = LxrVoiceModeSwitchGuard.resolveExplicitSwitchCommand(u)
+          val switchedWifeSub = LxrVoiceModeSwitchGuard.resolveWifeSubPersonalityCommand(u)
           when {
             lowU.contains("sleep lxr") || lowU.contains("ঘুমাও lxr") -> Store.setSleeping(ctx, true)
             lowU.contains("hey lxr") || lowU.contains("জাগো lxr") -> Store.setSleeping(ctx, false)
           }
-          if (switchedVoiceMode != null && switchedVoiceMode != prevPersonality) {
+          if (switchedWifeSub != null && (prevPersonality != com.example.data.LxrPersonalityMode.EXTRA_CARING || switchedWifeSub != prevWifeSub)) {
+            Store.selectWifeSubPersonalityAndSync(ctx, switchedWifeSub)
+            main.postDelayed(
+              { if (!stopped) reconnectPreservingMemory("Wife মোড: ${switchedWifeSub.titleEn}") },
+              LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MIN_MS,
+            )
+          } else if (switchedVoiceMode != null && switchedVoiceMode != prevPersonality) {
             Store.activatePersonalityModeAndSyncExecution(ctx, switchedVoiceMode)
             main.postDelayed(
               { if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${switchedVoiceMode.titleEn}") },
@@ -4116,6 +4181,13 @@ class GeminiLive(private val ctx: Context) {
         }
         "switch_personality_mode" -> {
           val targetMode = com.example.data.LxrPersonalityMode.fromId(a.optString("mode"))
+          val requestedWifeSubRaw = a.optString("wife_sub_personality").trim()
+          val utteranceWifeSub =
+            LxrVoiceModeSwitchGuard.resolveWifeSubPersonalityCommand(uText.toString())
+              ?: LxrVoiceModeSwitchGuard.resolveWifeSubPersonalityCommand(lastExplicitBossUtterance)
+          val resolvedWifeSub =
+            if (requestedWifeSubRaw.isNotBlank()) com.example.data.WifeSubPersonality.fromId(requestedWifeSubRaw)
+            else utteranceWifeSub
           val ageMs =
             if (lastExplicitBossUtteranceAtMs > 0L) (System.currentTimeMillis() - lastExplicitBossUtteranceAtMs).coerceAtLeast(0L)
             else Long.MAX_VALUE
@@ -4126,22 +4198,20 @@ class GeminiLive(private val ctx: Context) {
               lastBossUtterance = lastExplicitBossUtterance,
               lastBossUtteranceAgeMs = ageMs,
               wasSyntheticPrompt = lastTurnWasSyntheticPrompt,
-            )
+            ) || (resolvedWifeSub != null && !lastTurnWasSyntheticPrompt && LxrVoiceModeSwitchGuard.hasExplicitSwitchIntent(uText.toString()))
           if (!allowed) {
             "ইউজার এখনো স্পষ্টভাবে মোড সুইচ করতে বলেননি, তাই বর্তমান ব্যক্তিত্ব মোড অপরিবর্তিত রাখা হয়েছে।"
           } else {
-            Store.activatePersonalityModeAndSyncExecution(ctx, targetMode)
+            if (targetMode == com.example.data.LxrPersonalityMode.EXTRA_CARING && resolvedWifeSub != null) {
+              Store.selectWifeSubPersonalityAndSync(ctx, resolvedWifeSub)
+            } else {
+              Store.activatePersonalityModeAndSyncExecution(ctx, targetMode)
+            }
             main.postDelayed(
               { if (!stopped) reconnectPreservingMemory("ব্যক্তিত্ব পরিবর্তন: ${targetMode.titleEn}") },
-              LxrTimingConfig.FLOATING_ORB_HIDE_DELAY_MIN_MS,
+              120L,
             )
-            when (targetMode) {
-              com.example.data.LxrPersonalityMode.GIRLFRIEND -> Store.buildFormattedGreeting(ctx, targetMode)
-              com.example.data.LxrPersonalityMode.FRIEND ->
-                "আরে বন্ধু! ফ্রেন্ড মোডে চলে এসেছি — আগের সব কথা ও স্মৃতি মনে আছে! বলো আজ কী নিয়ে আড্ডা দেবো বা কাজ করবো!"
-              else ->
-                "হয়েছে বস! এখন আমি ${targetMode.titleBn} মোডে আছি — আগের মেমোরি ও কথোপকথন সব মনে রেখেই উত্তর দেবো।"
-            }
+            "মোড সুইচ সম্পন্ন হচ্ছে — ${targetMode.titleEn} সক্রিয়।"
           }
         }
         "set_sleep_state" -> {
@@ -4438,7 +4508,10 @@ class GeminiLive(private val ctx: Context) {
     } catch (_: Throwable) {}
   }
 
-  private fun sendGreetingTurn(greetingOverride: String? = null) {
+  private fun sendGreetingTurn(
+    greetingOverride: String? = null,
+    isModeSwitchIntro: Boolean = false,
+  ) {
     if (stopped || RiyaState.micMuted.value) return
     val prevWriteMs = lastSpeakerWriteMs
     // Keep Boss mic unmuted (0ms guard) so Boss can speak or barge in immediately without waiting
@@ -4447,10 +4520,13 @@ class GeminiLive(private val ctx: Context) {
     val isJarvis = Store.isJarvisModeActive(ctx)
     val greeting = greetingOverride ?: if (isJarvis) Store.JARVIS_GREETING_BN else Store.MIC_TAP_GREETING_BN
     val prompt =
-      if (isJarvis) {
-        "[SESSION START GREETING - JARVIS MODE] বস মাইক সক্রিয় করেছেন। অযথা আবেগ বা ভূমিকা ছাড়াই শান্ত, আত্মবিশ্বাসী ও জার্ভিস-স্টাইলে ঠিক এই অভ্যর্থনাটি বলো (পুনরাবৃত্তি বা অযাচিত খবর ছাড়া): \"$greeting\""
-      } else {
-        "[SESSION START GREETING - MANDATORY] বস এইমাত্র মাইক অন করেছেন। সাথে সাথে কোনো দেরি না করে ঠিক এই মধুর অভ্যর্থনাটি বাংলায় স্পষ্টভাবে বলো (সেশনের মাঝখানে আর পুনরাবৃত্তি করবে না এবং নিজের থেকে কোনো খবর বা ট্রেন্ডিং শুরু করবে না): \"$greeting\""
+      when {
+        isModeSwitchIntro ->
+          "[MODE SWITCH SELF-INTRODUCTION - SPEAK ONCE]: ব্যবহারকারী এইমাত্র ব্যক্তিত্ব মোড পরিবর্তন করেছেন। অন্য কোনো পুরনো ভূমিকা, অতিরিক্ত filler বা পূর্বের মোডের কথা না বলে ঠিক এই নতুন মোডের পরিচয়টি একবার স্বাভাবিক ও স্পষ্টভাবে বলো: \"$greeting\""
+        isJarvis ->
+          "[SESSION START GREETING - JARVIS MODE] বস মাইক সক্রিয় করেছেন। অযথা আবেগ বা ভূমিকা ছাড়াই শান্ত, আত্মবিশ্বাসী ও জার্ভিস-স্টাইলে ঠিক এই অভ্যর্থনাটি বলো (পুনরাবৃত্তি বা অযাচিত খবর ছাড়া): \"$greeting\""
+        else ->
+          "[SESSION START GREETING - MANDATORY] বস এইমাত্র মাইক অন করেছেন। সাথে সাথে কোনো দেরি না করে ঠিক এই মধুর অভ্যর্থনাটি বাংলায় স্পষ্টভাবে বলো (সেশনের মাঝখানে আর পুনরাবৃত্তি করবে না এবং নিজের থেকে কোনো খবর বা ট্রেন্ডিং শুরু করবে না): \"$greeting\""
       }
     try {
       val turnPayload =

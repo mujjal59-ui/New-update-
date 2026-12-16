@@ -76,9 +76,9 @@ import kotlinx.coroutines.delay
  * 3. Extra Animated Theme Character Layer (`ARIA_CYBER_ROOM`, `MITALI_CYBER_STUDIO`) —
  *    renders above bottom controls with breathing motion & pixel-exact synchronized tilted eyelid blinking
  *    (`eye_blink_aria`, `eye_blink_mitali`), ZERO floating ovals & ZERO talking.
- * 4. 4th Theme (`AI_GIRLFRIEND`) — renders the preserved 691x1536 photographic portrait (`avatar_girlfriend`)
- *    with real-time audio-driven jaw/lip/cheek `drawBitmapMesh` lip-sync (`LxrLipSyncEngine`), tilted blinking
- *    (`eye_blink_girlfriend`), breathing/listening head micro-motion, and subtle studio lighting.
+ * 4. 4th Theme (`AI_GIRLFRIEND`) — plays the clean 60fps 9.75s video (`R.raw.ai_girlfriend_avatar`)
+ *    continuously across all states while preserving eyes/hands/hair/body 100%, overlaying ONLY the
+ *    transparent audio-driven mouth lip-sync rig (`LxrGirlfriendLiveAvatarView` + `gf_live_lips`) tracked to every head angle.
  * 5. Foreground Falling Flower Petals Layer — pink, purple & subtle blue petals avoiding static occlusion over faces/buttons.
  */
 @Composable
@@ -100,6 +100,7 @@ fun LxrLiveAvatarOverlay(
       oy = oy,
       dw = dw,
       dh = dh,
+      conversationState = conversationState,
     )
     return
   }
@@ -668,12 +669,36 @@ private fun GirlfriendLiveAvatarScene(
   oy: Float,
   dw: Float,
   dh: Float,
+  conversationState: AvatarConversationState,
 ) {
-  // Smooth 60fps ~11-second reference video playback (`R.raw.ai_girlfriend_avatar`, muted, full loop)
+  // Smooth 60fps reference video playback (`R.raw.ai_girlfriend_avatar`, muted, full continuous loop)
   val mediaPlayerHolder = remember { arrayOfNulls<MediaPlayer>(1) }
   val videoSurfaceHolder = remember { arrayOfNulls<Surface>(1) }
   var videoFrameReady by remember { mutableStateOf(false) }
   val lifecycleOwner = LocalLifecycleOwner.current
+
+  val rawLipFrame by LxrLipSyncEngine.frame.collectAsState()
+  LaunchedEffect(rawLipFrame.isSpeakingActive, rawLipFrame.updatedAtMs) {
+    if (rawLipFrame.isSpeakingActive) {
+      delay(210L)
+      val checked = LxrLipSyncEngine.resolveVisibleFrame()
+      if (!checked.isSpeakingActive) {
+        LxrLipSyncEngine.resetToRest()
+      }
+    }
+  }
+  val lipFrame = remember(rawLipFrame) { LxrLipSyncEngine.resolveVisibleFrame() }
+  val isSpeakingNow = lipFrame.isSpeakingActive || conversationState == AvatarConversationState.SPEAKING
+  var lipViewRef by remember { mutableStateOf<LxrGirlfriendLiveAvatarView?>(null) }
+  val lipInf = rememberInfiniteTransition(label = "gf_lip_sync_clock")
+  val lipSyncClock by
+    lipInf.animateFloat(
+      initialValue = 0f,
+      targetValue = 1f,
+      animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing)),
+      label = "gf_lip_tick",
+    )
+  val lipSyncTick = if (isSpeakingNow || lipViewRef?.isOverlayVisibleOrFading() == true) lipSyncClock else 0f
 
   fun applyVideoCenterCrop(tv: TextureView, vw: Int, vh: Int) {
     val viewW = tv.width.toFloat()
@@ -790,7 +815,7 @@ private fun GirlfriendLiveAvatarScene(
             .graphicsLayer { alpha = if (videoFrameReady) 1f else 0f },
       )
 
-      // Exact frame-0 poster from the video itself until the first decoded frame renders (ZERO old static image flash)
+      // Exact frame-0 poster from the video itself until the first decoded frame renders
       if (!videoFrameReady) {
         Image(
           painter = painterResource(R.drawable.ai_girlfriend_first_frame),
@@ -801,7 +826,37 @@ private fun GirlfriendLiveAvatarScene(
       }
     }
 
-    // 2. Static lightweight bottom scrim for dock/cards contrast (zero per-frame Canvas redraw lag over video)
+    // 2. Transparent video-tracked mouth-only Gemini Live lip-sync overlay (`gf_live_lips`)
+    AndroidView(
+      factory = { viewCtx ->
+        LxrGirlfriendLiveAvatarView(viewCtx).apply {
+          videoPositionProvider = {
+            runCatching { mediaPlayerHolder[0]?.currentPosition ?: 0 }.getOrDefault(0)
+          }
+          lipViewRef = this
+        }
+      },
+      update = { view ->
+        @Suppress("UNUSED_VARIABLE")
+        val frameTick = lipSyncTick
+        lipViewRef = view
+        view.videoPositionProvider = {
+          runCatching { mediaPlayerHolder[0]?.currentPosition ?: 0 }.getOrDefault(0)
+        }
+        view.updateState(lipFrame, conversationState)
+      },
+      onRelease = { view ->
+        if (lipViewRef === view) lipViewRef = null
+        view.release()
+      },
+      modifier =
+        Modifier
+          .offset(x = ox.dp, y = oy.dp)
+          .size(width = dw.dp, height = dh.dp)
+          .testTag("gf_live_rig_avatar"),
+    )
+
+    // 3. Static lightweight bottom scrim for dock/cards contrast (zero floating waveform/caption clutter)
     Box(
       modifier =
         Modifier
