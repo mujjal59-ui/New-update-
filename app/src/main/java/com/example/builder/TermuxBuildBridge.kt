@@ -375,6 +375,66 @@ object TermuxBuildBridge {
     }
   }
 
+  /**
+   * Dispatches a shell command from the LxR-Termux terminal into Termux RunCommandService
+   * with a callback PendingIntent returning stdout/stderr/exitCode to [liveResults].
+   */
+  fun dispatchCommandToTermux(
+    context: Context,
+    commandLine: String,
+    requestId: String = "termux_cmd",
+    workingDir: String = "/data/data/com.termux/files/home",
+    runInBackground: Boolean = false,
+  ): Result<String> {
+    if (!isPackageInstalled(context, TERMUX_PACKAGE)) {
+      return Result.failure(IllegalStateException("Termux ইনস্টল করা নেই (com.termux পাওয়া যায়নি)।"))
+    }
+    if (!hasRunCommandPermission(context)) {
+      return Result.failure(SecurityException("Termux RUN_COMMAND পারমিশন দেওয়া নেই।"))
+    }
+    val cleanCmd = commandLine.trim()
+    if (cleanCmd.isBlank()) {
+      return Result.failure(IllegalArgumentException("খালি কমান্ড পাঠানো যাবে না।"))
+    }
+
+    val callbackIntent =
+      Intent(context, TermuxBuildResultReceiver::class.java).apply {
+        putExtra("lxr_project_id", requestId)
+      }
+    val pendingFlags =
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_MUTABLE
+      } else {
+        PendingIntent.FLAG_UPDATE_CURRENT
+      }
+    val reqCode = ((requestId + cleanCmd).hashCode() and 0x7FFFFFFF)
+    val pending = PendingIntent.getBroadcast(context, reqCode, callbackIntent, pendingFlags)
+
+    val intent =
+      Intent(TERMUX_ACTION_RUN).apply {
+        component = ComponentName(TERMUX_PACKAGE, TERMUX_SERVICE_CLASS)
+        putExtra("com.termux.RUN_COMMAND_PATH", "/data/data/com.termux/files/usr/bin/bash")
+        putExtra("com.termux.RUN_COMMAND_ARGUMENTS", arrayOf("-lc", cleanCmd))
+        putExtra("com.termux.RUN_COMMAND_WORKDIR", workingDir)
+        putExtra("com.termux.RUN_COMMAND_BACKGROUND", runInBackground)
+        putExtra("com.termux.RUN_COMMAND_SESSION_ACTION", "0")
+        putExtra("com.termux.RUN_COMMAND_PENDING_INTENT", pending)
+      }
+
+    return runCatching {
+      context.startService(intent)
+      "Termux RUN_COMMAND চালু হয়েছে: $cleanCmd"
+    }.recoverCatching { firstErr ->
+      if (runInBackground) {
+        ContextCompat.startForegroundService(context, intent)
+        "Termux ব্যাকগ্রাউন্ড কমান্ড চালু হয়েছে: $cleanCmd"
+      } else {
+        openTermuxApp(context)
+        "Termux খোলা হয়েছে — কমান্ড চালানোর জন্য প্রস্তুত (${firstErr.message?.take(40).orEmpty()})"
+      }
+    }
+  }
+
   fun parseBuildResultStatus(jsonRaw: String?): TermuxResultJson? {
     if (jsonRaw.isNullOrBlank()) return null
     return runCatching {

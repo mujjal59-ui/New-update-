@@ -959,14 +959,14 @@ object LxrCapabilityRegistry {
       LxrDynamicCapabilityEntry(
         id = "termux_app_builder_osint",
         section = AboutSectionGroup.F_BUILDER_ENGINEERING,
-        titleEn = "11-Step Termux App Builder, AI Auto-Fix, 51 Public APIs & OSINT",
-        titleBn = "১৫ এজেন্ট অ্যাপ বিল্ডার, Termux AI Auto-Fix, ৫১ Public API ও OSINT রিসার্চ",
-        appLocation = "Home > অ্যাপস তৈরি / Menu > Extra Logic",
+        titleEn = "LxR-Termux Terminal, 11-Step App Builder, Live Monitoring & Command Auto-Fix",
+        titleBn = "অ্যাপস তৈরি সেকশনে LxR-Termux টার্মিনাল, ১৫ এজেন্ট বিল্ডার, লাইভ মনিটরিং ও কমান্ড অটো-ফিক্স",
+        appLocation = "Home > অ্যাপস তৈরি > LxR- Termux / Menu > Extra Logic",
         requiredPermission = "Internet + Termux (on device)",
         confirmationRequired = false,
         lifecycle = FeatureLifecycleStatus.TESTED,
         availability = CapabilityAvailabilityStatus.AVAILABLE_VERIFIED,
-        limitationsBn = "অ্যাডভান্সড Termux APK কম্পাইলেশন ফোনের Termux পরিবেশের ওপর নির্ভরশীল।",
+        limitationsBn = "লাইভ Termux প্যাকেজ ও Gradle কম্পাইলেশন ফোনের Termux পরিবেশের ওপর নির্ভরশীল।",
       ),
       // G. Personal Ledger, Briefings, Lock & Visual Overlays
       LxrDynamicCapabilityEntry(

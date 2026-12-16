@@ -164,28 +164,37 @@ fun LxrAppBuilderWorkspace(
         }
       }
 
-      // IDE Tab Switcher + Quick Save
+      // IDE Tab Switcher (4 Tabs incl. LxR- Termux)
       Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         IdeWorkspaceTab.entries.forEach { tab ->
           val active = state.activeTab == tab
+          val activeGrad =
+            if (tab == IdeWorkspaceTab.LXR_TERMUX) listOf(Color(0xFF10B981), Color(0xFF06B6D4))
+            else listOf(Color(0xFFA855F7), CYBER_BLUE)
           Box(
             modifier =
               Modifier
-                .weight(1f)
+                .widthIn(min = 96.dp)
                 .heightIn(min = 48.dp)
                 .testTag("builder_tab_${tab.name.lowercase()}")
                 .clip(RoundedCornerShape(12.dp))
                 .background(
-                  if (active) Brush.linearGradient(listOf(Color(0xFFA855F7), CYBER_BLUE))
+                  if (active) Brush.linearGradient(activeGrad)
                   else Brush.linearGradient(listOf(CYBER_CARD, CYBER_CARD))
                 )
-                .border(1.dp, if (active) CYBER_CYAN else Color(0xFF334155), RoundedCornerShape(12.dp))
+                .border(
+                  1.dp,
+                  if (active && tab == IdeWorkspaceTab.LXR_TERMUX) Color(0xFF34D399)
+                  else if (active) CYBER_CYAN
+                  else Color(0xFF334155),
+                  RoundedCornerShape(12.dp),
+                )
                 .clickable { vm.selectTab(tab) }
-                .padding(horizontal = 6.dp, vertical = 10.dp),
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             contentAlignment = Alignment.Center,
           ) {
             Text(
@@ -194,7 +203,6 @@ fun LxrAppBuilderWorkspace(
               fontSize = 12.sp,
               fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
               maxLines = 1,
-              overflow = TextOverflow.Ellipsis,
             )
           }
         }
@@ -209,6 +217,7 @@ fun LxrAppBuilderWorkspace(
           )
         IdeWorkspaceTab.EDITOR -> IdeCodeEditorTab(state = state, vm = vm)
         IdeWorkspaceTab.BUILD -> IdeBuildAndTermuxTab(state = state, vm = vm)
+        IdeWorkspaceTab.LXR_TERMUX -> LxrTermuxTerminalTab(state = state, vm = vm)
       }
 
       OutlinedButton(

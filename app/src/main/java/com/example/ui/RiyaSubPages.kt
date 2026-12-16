@@ -3380,7 +3380,7 @@ fun AboutPage(
               RiyaVoiceManager.initialize(ctx)
               RiyaVoiceManager.speakUrgent(
                 ctx,
-                "আমি এল এক্স আর, সংস্করণ ২.৬৯.০ — তোমার এ টু জেড ব্যক্তিগত এআই অপারেটর। আমার নির্মাতা মোঃ উজ্জল হোসেন। ৪টি লাইভ থিম, ক্লিন ও স্মুথ ৬০এফপিএস এআই গার্লফ্রেন্ড ভিডিও অবতারে লিপ-সিঙ্ক ও স্ক্রিন লেখা ছাড়া প্রাণবন্ত ভিউ, ট্রান্সপারেন্ট ভাসমান লাইভ অরব, ১২টি ব্যক্তিত্ব (৫টি ওয়াইফ সাব-পার্সোনালিটি ও 'বন্ধু' বেস্ট ফ্রেন্ড মোডসহ), জার্ভিস মোড, ২৯১ প্লাস অ্যাপ কন্ট্রোল, ক্যামেরা ভিশন, অটো রিপ্লাই, ১৫টি জেনারেল ও ১৬টি ইউটিউব এজেন্টসহ সব কাজে আমি প্রস্তুত!",
+                "আমি এল এক্স আর, সংস্করণ ২.৭০.০ — তোমার এ টু জেড ব্যক্তিগত এআই অপারেটর। আমার নির্মাতা মোঃ উজ্জল হোসেন। অ্যাপস তৈরি সেকশনে নতুন এল এক্স আর টার্মাক্স টার্মিনাল দিয়ে ফাইল ম্যানেজ, প্যাকেজ ইনস্টল, লাইভ মনিটরিং ও কমান্ডের মাধ্যমে স্বয়ংক্রিয় ত্রুটি ফিক্সসহ ৪টি লাইভ থিম, ক্লিন ও স্মুথ ৬০এফপিএস এআই গার্লফ্রেন্ড ভিডিও অবতার, ট্রান্সপারেন্ট ভাসমান লাইভ অরব, ১২টি ব্যক্তিত্ব (৫টি ওয়াইফ সাব-পার্সোনালিটি ও 'বন্ধু' বেস্ট ফ্রেন্ড মোডসহ), জার্ভিস মোড, ২৯১ প্লাস অ্যাপ কন্ট্রোল, ক্যামেরা ভিশন, অটো রিপ্লাই, ১৫টি জেনারেল ও ১৬টি ইউটিউব এজেন্টসহ সব কাজে আমি প্রস্তুত!",
               )
             },
             modifier = Modifier.height(48.dp).testTag("about_read_aloud_btn"),
@@ -3458,7 +3458,7 @@ fun AboutPage(
             listOf(
               "Alarms & reminders" to "Say \"remind me at 7 pm\" or \"wake me at 6\". Repeat daily, on weekdays or weekly (Menu > Reminders & Briefings).",
               "API key & AI model" to "Use 7 unified models (3.8 Live, 3.1 Flash Live, 2.5 Native Audio, 3.8 Flash, Jarvis Mode, 3.1 Flash Lite, 3.1 TTS) with 15-category ultra-fast timings: Instant 0ms, Fast 16ms, Normal 30ms & 1600B (~50ms) live audio.",
-              "App builder & AI Auto-Fix" to "Design, generate, compile and install Android apps step by step using Termux + automatic build error repair & Gemini AI auto-fix.",
+              "App builder & LxR-Termux Terminal" to "Dedicated LxR-Termux terminal inside অ্যাপস তৈরি for managing files, installing packages, LxR Live Monitoring & command-based self-repair + 11-stage Android APK compiler & Gemini AI auto-fix.",
               "Auto-reply" to "Reads WhatsApp, imo & Messenger notifications and replies naturally when Accessibility & LxR are active, pausing silently when Accessibility is Off or the app is closed.",
               "Briefings" to "Good morning, noon and night Bengali greetings with live Open-Meteo weather, reminders and helpful thoughts (Menu > Reminders & Briefings).",
               "Calls & SMS" to "Search contacts cleanly with BD +880 helper and place calls or read notifications on your command (background automation pauses whenever Accessibility is turned Off).",

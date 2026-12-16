@@ -29,6 +29,7 @@ enum class IdeWorkspaceTab(val titleBn: String) {
   DASHBOARD("ড্যাশবোর্ড"),
   EDITOR("কোড এডিটর"),
   BUILD("বিল্ড ও Termux"),
+  LXR_TERMUX("LxR- Termux"),
 }
 
 data class AppBuilderUiState(
@@ -68,6 +69,10 @@ data class AppBuilderUiState(
   val githubSearchLoading: Boolean = false,
   val githubSearchResults: List<GitHubRepoResult> = emptyList(),
   val githubSearchStatusBn: String = "",
+  val lxrTermuxLiveMonitorEnabled: Boolean = true,
+  val terminalLines: List<LxrTerminalLine> = emptyList(),
+  val terminalCommandInput: String = "",
+  val lastTerminalAutoFixSummary: String = "",
 )
 
 class AppBuilderViewModel(application: Application) : AndroidViewModel(application) {
@@ -122,6 +127,21 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
             lastErrorSignature = snap.lastErrorSignature,
             autoFixAttempts = snap.autoFixAttempts,
             statusBanner = snap.statusBanner ?: state.statusBanner,
+            terminalLines =
+              if (state.lxrTermuxLiveMonitorEnabled && snap.termuxStepLabel.isNotBlank()) {
+                val monitorLine =
+                  LxrTerminalLine(
+                    kind = LxrTerminalLineKind.MONITOR,
+                    text = "[LxR-LIVE] ${snap.termuxStepLabel}",
+                    timestampLabel = dhakaTimeLabel(),
+                  )
+                val base =
+                  if (state.terminalLines.isEmpty()) LxrTermuxTerminalEngine.defaultWelcomeLines(proj)
+                  else state.terminalLines
+                if (base.lastOrNull()?.text == monitorLine.text) base else (base + monitorLine).takeLast(120)
+              } else {
+                state.terminalLines
+              },
           )
         }
       }
@@ -170,18 +190,46 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
   private fun observeTermuxCallbacks() {
     viewModelScope.launch {
       TermuxBuildBridge.liveResults.collect { res ->
-        val project = _uiState.value.activeProject ?: return@collect
-        if (res.projectId.isNotBlank() && res.projectId != project.id) return@collect
-        if (_uiState.value.isBuilding) {
-          // AppBuilderRuntimeBridge is already handling the active Termux poll/callback cycle
-          return@collect
-        }
         val combinedLog =
           buildString {
             if (res.stdout.isNotBlank()) appendLine(res.stdout)
             if (res.stderr.isNotBlank()) appendLine(res.stderr)
             if (res.errmsg.isNotBlank()) appendLine(res.errmsg)
           }.trim()
+
+        if (res.projectId == "lxr_termux_terminal") {
+          val kind = if (res.exitCode == 0) LxrTerminalLineKind.SUCCESS else LxrTerminalLineKind.ERROR
+          val lines =
+            if (combinedLog.isBlank()) {
+              listOf(
+                LxrTerminalLine(
+                  kind = kind,
+                  text = "Termux Exit=${res.exitCode}",
+                  timestampLabel = dhakaTimeLabel(),
+                )
+              )
+            } else {
+              combinedLog.lines().filter { it.isNotBlank() }.takeLast(30).map { line ->
+                LxrTerminalLine(
+                  kind = kind,
+                  text = LxrSecretRedactor.redactSecrets(line),
+                  timestampLabel = dhakaTimeLabel(),
+                )
+              }
+            }
+          appendTerminalLines(lines)
+          if (res.exitCode != 0 && _uiState.value.lxrTermuxLiveMonitorEnabled) {
+            runCommandAutoFixAndRebuild(rebuildAfterFix = false)
+          }
+          return@collect
+        }
+
+        val project = _uiState.value.activeProject ?: return@collect
+        if (res.projectId.isNotBlank() && res.projectId != project.id) return@collect
+        if (_uiState.value.isBuilding) {
+          // AppBuilderRuntimeBridge is already handling the active Termux poll/callback cycle
+          return@collect
+        }
 
         if (res.exitCode == 0) {
           verifyAndFinalizeSharedBuild(extraLog = combinedLog)
@@ -920,6 +968,256 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
           statusBanner = redactedResult.take(120),
         )
       }
+    }
+  }
+
+  fun updateLxrTermuxInput(commandText: String) {
+    _uiState.update { it.copy(terminalCommandInput = commandText) }
+  }
+
+  fun setLxrLiveMonitoring(enabled: Boolean) {
+    _uiState.update { cur ->
+      val line =
+        LxrTerminalLine(
+          kind = LxrTerminalLineKind.MONITOR,
+          text =
+            if (enabled) "LxR Live Monitoring সক্রিয় ✓ — বিল্ড ও ত্রুটি স্বয়ংক্রিয়ভাবে পর্যবেক্ষণ চলছে"
+            else "LxR Live Monitoring সাময়িকভাবে বন্ধ করা হয়েছে",
+          timestampLabel = dhakaTimeLabel(),
+        )
+      val base = if (cur.terminalLines.isEmpty()) LxrTermuxTerminalEngine.defaultWelcomeLines(cur.activeProject) else cur.terminalLines
+      cur.copy(
+        lxrTermuxLiveMonitorEnabled = enabled,
+        terminalLines = (base + line).takeLast(120),
+        statusBanner = line.text,
+      )
+    }
+  }
+
+  fun openWorkspaceFileManagerSummary() {
+    runLxrTermuxCommand("ls")
+  }
+
+  fun installTermuxRequiredPackages() {
+    runLxrTermuxCommand("pkg install")
+  }
+
+  fun runLxrTermuxCommand(rawCommand: String) {
+    val cmd = rawCommand.trim()
+    if (cmd.isBlank()) {
+      _uiState.update { it.copy(statusBanner = "LxR- Termux টার্মিনালে চালানোর জন্য একটি কমান্ড লিখুন।") }
+      return
+    }
+    val safePrompt = LxrSecretRedactor.redactSecrets(cmd)
+    val promptLine =
+      LxrTerminalLine(
+        kind = LxrTerminalLineKind.PROMPT,
+        text = "$ $safePrompt",
+        timestampLabel = dhakaTimeLabel(),
+      )
+    val s = _uiState.value
+    val activeProj = s.activeProject
+    val sharedDir = activeProj?.let { repo.sharedWorkspaceDir(it.slug) }
+    val action =
+      LxrTermuxTerminalEngine.interpretCommand(
+        rawCommand = cmd,
+        project = activeProj,
+        termuxStatus = s.termuxStatus,
+        sharedDir = sharedDir,
+        liveMonitoringEnabled = s.lxrTermuxLiveMonitorEnabled,
+      )
+
+    _uiState.update { cur ->
+      val seed =
+        if (cur.terminalLines.isEmpty()) LxrTermuxTerminalEngine.defaultWelcomeLines(cur.activeProject)
+        else cur.terminalLines
+      val nextLines =
+        if (action is LxrTerminalCommandAction.LocalOutput && action.clearFirst) {
+          action.lines
+        } else {
+          (seed + promptLine).takeLast(120)
+        }
+      cur.copy(
+        terminalCommandInput = "",
+        terminalLines = nextLines,
+      )
+    }
+
+    when (action) {
+      is LxrTerminalCommandAction.LocalOutput -> {
+        if (!action.clearFirst) {
+          appendTerminalLines(action.lines)
+        }
+      }
+      is LxrTerminalCommandAction.ToggleLiveMonitoring -> setLxrLiveMonitoring(action.enabled)
+      is LxrTerminalCommandAction.TriggerVerifyApk -> {
+        appendTerminalLines(
+          listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, "APK ও build.log যাচাই শুরু হয়েছে...", dhakaTimeLabel()))
+        )
+        verifyAndFinalizeSharedBuild()
+      }
+      is LxrTerminalCommandAction.TriggerAiDeepFix -> {
+        appendTerminalLines(
+          listOf(LxrTerminalLine(LxrTerminalLineKind.AUTO_FIX, "🤖 Gemini AI দিয়ে গভীর ত্রুটি বিশ্লেষণ ও অটো-ফিক্স চলছে...", dhakaTimeLabel()))
+        )
+        requestAiAutoRepair(rebuildAfterFix = false)
+      }
+      is LxrTerminalCommandAction.TriggerCommandAutoFix -> runCommandAutoFixAndRebuild(rebuildAfterFix = true)
+      is LxrTerminalCommandAction.TriggerSyncAndBuildDebug -> {
+        val proj = _uiState.value.activeProject
+        if (proj == null) {
+          appendTerminalLines(
+            listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "কোনো সক্রিয় প্রজেক্ট নেই — প্রথমে Dashboard থেকে তৈরি করুন।", dhakaTimeLabel()))
+          )
+        } else {
+          if (proj.buildMode != ApkBuildMode.DEBUG) {
+            _uiState.update { it.copy(buildMode = ApkBuildMode.DEBUG, activeProject = proj.copy(buildMode = ApkBuildMode.DEBUG)) }
+          }
+          appendTerminalLines(
+            listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, "▶ LxR Live Monitoring সহ Debug APK বিল্ড শুরু হচ্ছে...", dhakaTimeLabel()))
+          )
+          syncAndBuildViaTermux()
+        }
+      }
+      is LxrTerminalCommandAction.TriggerSyncAndBuildRelease -> {
+        val proj = _uiState.value.activeProject
+        if (proj == null) {
+          appendTerminalLines(
+            listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "কোনো সক্রিয় প্রজেক্ট নেই — প্রথমে Dashboard থেকে তৈরি করুন।", dhakaTimeLabel()))
+          )
+        } else {
+          if (proj.buildMode != ApkBuildMode.RELEASE) {
+            _uiState.update { it.copy(buildMode = ApkBuildMode.RELEASE, activeProject = proj.copy(buildMode = ApkBuildMode.RELEASE)) }
+          }
+          appendTerminalLines(
+            listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, "▶ LxR Live Monitoring সহ Release APK বিল্ড শুরু হচ্ছে...", dhakaTimeLabel()))
+          )
+          syncAndBuildViaTermux()
+        }
+      }
+      is LxrTerminalCommandAction.DispatchTermuxShell -> {
+        dispatchShellCommandWithLiveFeedback(action.shellCommand, action.descriptionBn)
+      }
+    }
+  }
+
+  fun runCommandAutoFixAndRebuild(rebuildAfterFix: Boolean = false) {
+    val project = _uiState.value.activeProject
+    if (project == null) {
+      appendTerminalLines(
+        listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "সক্রিয় প্রজেক্ট না থাকায় অটো-ফিক্স চালানো যাচ্ছে না।", dhakaTimeLabel()))
+      )
+      return
+    }
+    val nextAttempt = _uiState.value.autoFixAttempts + 1
+    viewModelScope.launch(Dispatchers.IO) {
+      val outcome =
+        LxrTermuxTerminalEngine.diagnoseAndBuildFixCommand(
+          project = project,
+          consoleLogs = _uiState.value.consoleLogs,
+          existingDiagnosis = _uiState.value.errorDiagnosis,
+          termuxStatus = _uiState.value.termuxStatus,
+          attemptCount = nextAttempt,
+        )
+      val savedProj =
+        if (outcome.updatedFiles != project.files) {
+          val p = repo.saveProject(project.copy(files = outcome.updatedFiles, lastDiagnosis = outcome.diagnosis))
+          TermuxBuildBridge.syncProjectToSharedWorkspace(repo, p)
+          p
+        } else {
+          project
+        }
+      val fixLines =
+        listOf(
+          LxrTerminalLine(LxrTerminalLineKind.AUTO_FIX, "🔧 [AUTO-FIX] ${outcome.summaryBn}", dhakaTimeLabel()),
+          LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "$ ${outcome.repairCommand}", dhakaTimeLabel()),
+        )
+      _uiState.update { cur ->
+        val seed = if (cur.terminalLines.isEmpty()) LxrTermuxTerminalEngine.defaultWelcomeLines(savedProj) else cur.terminalLines
+        cur.copy(
+          activeProject = savedProj,
+          errorDiagnosis = outcome.diagnosis,
+          autoFixAttempts = nextAttempt,
+          lastTerminalAutoFixSummary = outcome.summaryBn,
+          terminalLines = (seed + fixLines).takeLast(120),
+          statusBanner = outcome.summaryBn,
+        )
+      }
+      dispatchShellCommandWithLiveFeedback(
+        shellCommand = outcome.repairCommand,
+        descriptionBn = "স্বয়ংক্রিয় সমাধান কমান্ড Termux-এ পাঠানো হয়েছে",
+        suppressRebuild = !rebuildAfterFix || outcome.repairCommand.contains("lxr_termux_build.sh"),
+      )
+    }
+  }
+
+  private fun dispatchShellCommandWithLiveFeedback(
+    shellCommand: String,
+    descriptionBn: String,
+    suppressRebuild: Boolean = true,
+  ) {
+    val safePreview = LxrSecretRedactor.redactSecrets(shellCommand.take(110))
+    appendTerminalLines(
+      listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, descriptionBn, dhakaTimeLabel()))
+    )
+    viewModelScope.launch(Dispatchers.IO) {
+      val termux = TermuxBuildBridge.inspectEnvironment(ctx, repo, _uiState.value.activeProject)
+      val outcomeLine: LxrTerminalLine =
+        if (!termux.termuxInstalled) {
+          LxrTerminalLine(
+            kind = LxrTerminalLineKind.ERROR,
+            text = "⚠ ডিভাইসে Termux ইনস্টল নেই — কমান্ডটি ইন-অ্যাপ প্রিভিউ ও ক্লিপবোর্ডের জন্য প্রস্তুত: $safePreview",
+            timestampLabel = dhakaTimeLabel(),
+          )
+        } else if (termux.runCommandPermissionGranted) {
+          val res =
+            TermuxBuildBridge.dispatchCommandToTermux(
+              context = ctx,
+              commandLine = shellCommand,
+              requestId = "lxr_termux_terminal",
+              runInBackground = false,
+            )
+          res.fold(
+            onSuccess = { msg ->
+              LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "✓ $msg", dhakaTimeLabel())
+            },
+            onFailure = { err ->
+              val acc = com.example.service.RiyaAccessibilityService.instance
+              if (acc != null && com.example.service.Keep.accessibilityOn(ctx)) {
+                val uiOut = acc.executeTermuxCommandViaUi(ctx, shellCommand)
+                LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "✓ Termux UI Execution: $uiOut", dhakaTimeLabel())
+              } else {
+                LxrTerminalLine(LxrTerminalLineKind.ERROR, "✗ কমান্ড পাঠানো যায়নি: ${err.message}", dhakaTimeLabel())
+              }
+            },
+          )
+        } else {
+          val acc = com.example.service.RiyaAccessibilityService.instance
+          if (acc != null && com.example.service.Keep.accessibilityOn(ctx)) {
+            val uiOut = acc.executeTermuxCommandViaUi(ctx, shellCommand)
+            LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "✓ Termux UI Execution: $uiOut", dhakaTimeLabel())
+          } else {
+            LxrTerminalLine(
+              kind = LxrTerminalLineKind.MONITOR,
+              text = "⚠ RUN_COMMAND বা Accessibility চালু করুন — কমান্ড রেডি: $safePreview",
+              timestampLabel = dhakaTimeLabel(),
+            )
+          }
+        }
+      appendTerminalLines(listOf(outcomeLine))
+      if (!suppressRebuild && _uiState.value.activeProject != null && termux.termuxInstalled) {
+        withContext(Dispatchers.Main) { syncAndBuildViaTermux() }
+      }
+    }
+  }
+
+  private fun appendTerminalLines(lines: List<LxrTerminalLine>) {
+    if (lines.isEmpty()) return
+    _uiState.update { cur ->
+      val seed =
+        if (cur.terminalLines.isEmpty()) LxrTermuxTerminalEngine.defaultWelcomeLines(cur.activeProject)
+        else cur.terminalLines
+      cur.copy(terminalLines = (seed + lines).takeLast(120))
     }
   }
 

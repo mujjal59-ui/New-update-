@@ -81,7 +81,7 @@ class LxrV265UpdateTest {
   @Test
   fun version265_assetsBundledWithAlphaTransparency_andOldGlobeRemoved() {
     assertTrue(BuildConfig.VERSION_CODE >= 83)
-    assertTrue(BuildConfig.VERSION_NAME.startsWith("2.6"))
+    assertTrue(BuildConfig.VERSION_NAME.startsWith("2."))
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertTrue(RiyaPersona.TEXT.contains("v2.65.0"))
 

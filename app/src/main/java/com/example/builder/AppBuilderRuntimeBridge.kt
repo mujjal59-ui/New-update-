@@ -460,8 +460,30 @@ object AppBuilderRuntimeBridge {
   ) {
     val prevSig = _snapshot.value.lastErrorSignature
     val nextAttempt = attempt + 1
-    val (diagnosis, repairedFiles) =
+    var (diagnosis, repairedFiles) =
       AutoErrorFixer.diagnoseAndRepair(project, errorLog, prevSig, nextAttempt)
+
+    if (!diagnosis.autoFixApplied && !diagnosis.isRepeatedSameError && attempt < MAX_AUTO_FIX_RETRIES) {
+      val termuxStatus = TermuxBuildBridge.inspectEnvironment(ctx, repo, project)
+      val cmdOutcome =
+        LxrTermuxTerminalEngine.diagnoseAndBuildFixCommand(
+          project = project,
+          consoleLogs = _snapshot.value.consoleLogs + errorLog.lines().takeLast(20),
+          existingDiagnosis = diagnosis,
+          termuxStatus = termuxStatus,
+          attemptCount = nextAttempt,
+        )
+      if (cmdOutcome.applied && cmdOutcome.diagnosis != null) {
+        diagnosis = cmdOutcome.diagnosis
+        repairedFiles = cmdOutcome.updatedFiles
+        TermuxBuildBridge.dispatchCommandToTermux(
+          context = ctx,
+          commandLine = cmdOutcome.repairCommand,
+          requestId = "lxr_termux_terminal",
+          runInBackground = false,
+        )
+      }
+    }
 
     val signature =
       errorLog.lineSequence().firstOrNull {

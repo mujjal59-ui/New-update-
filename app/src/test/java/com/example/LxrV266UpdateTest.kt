@@ -61,7 +61,7 @@ class LxrV266UpdateTest {
   @Test
   fun version266_metadataAnd11SecondGirlfriendVideoAssetAreReady() {
     assertTrue(BuildConfig.VERSION_CODE >= 84)
-    assertTrue(BuildConfig.VERSION_NAME.startsWith("2.6"))
+    assertTrue(BuildConfig.VERSION_NAME.startsWith("2."))
     assertTrue(RiyaPersona.TEXT.contains("v2.66.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.66.0"))
     val videoBytes = ctx.resources.openRawResource(R.raw.ai_girlfriend_avatar).use { it.available() }

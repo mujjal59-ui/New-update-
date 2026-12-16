@@ -3768,7 +3768,11 @@ class GeminiLive(private val ctx: Context) {
         "check_termux_build_status" -> AppBuilderRuntimeBridge.readLiveStatusSummaryForAi(ctx)
         "run_termux_command" ->
           acc?.executeTermuxCommandViaUi(ctx, a.optString("command"))
-            ?: noAcc
+            ?: com.example.builder.TermuxBuildBridge.dispatchCommandToTermux(
+              context = ctx,
+              commandLine = a.optString("command"),
+              requestId = "lxr_termux_terminal",
+            ).getOrElse { noAcc }
         "find_and_open_item" -> {
           val rawItemName = a.optString("name")
           if (lastTurnWasSyntheticPrompt) {

@@ -55,7 +55,7 @@ class LxrV264UpdateTest {
   @Test
   fun version264_inPlacePackageAndMetadata_preserveExistingInstallCompatibility() {
     assertTrue(BuildConfig.VERSION_CODE >= 82)
-    assertTrue(BuildConfig.VERSION_NAME.startsWith("2.6"))
+    assertTrue(BuildConfig.VERSION_NAME.startsWith("2."))
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertTrue(RiyaPersona.TEXT.contains("v2.64.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.64.0"))

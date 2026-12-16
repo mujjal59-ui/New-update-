@@ -94,7 +94,7 @@ class LxrV263UpdateTest {
   @Test
   fun version263_inPlaceMetadata_andFullBleedAboutPageWithoutTopHeaderBar() {
     assertTrue(BuildConfig.VERSION_CODE >= 81)
-    assertTrue(BuildConfig.VERSION_NAME.startsWith("2.6"))
+    assertTrue(BuildConfig.VERSION_NAME.startsWith("2."))
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertTrue(RiyaPersona.TEXT.contains("v2.63.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.63.0"))
