@@ -30,7 +30,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -59,8 +58,6 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.example.R
 import com.example.data.HomeTheme
 import com.example.service.AvatarConversationState
-import com.example.service.LxrLipSyncEngine
-import com.example.service.LxrLipSyncFrame
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
@@ -76,9 +73,8 @@ import kotlinx.coroutines.delay
  * 3. Extra Animated Theme Character Layer (`ARIA_CYBER_ROOM`, `MITALI_CYBER_STUDIO`) —
  *    renders above bottom controls with breathing motion & pixel-exact synchronized tilted eyelid blinking
  *    (`eye_blink_aria`, `eye_blink_mitali`), ZERO floating ovals & ZERO talking.
- * 4. 4th Theme (`AI_GIRLFRIEND`) — plays the clean 60fps 9.75s video (`R.raw.ai_girlfriend_avatar`)
- *    continuously across all states while preserving eyes/hands/hair/body 100%, overlaying ONLY the
- *    transparent audio-driven mouth lip-sync rig (`LxrGirlfriendLiveAvatarView` + `gf_live_lips`) tracked to every head angle.
+ * 4. 4th Theme (`AI_GIRLFRIEND`) — plays the clean silky-smooth 60fps video (`R.raw.ai_girlfriend_avatar`)
+ *    continuously in a pure hardware-accelerated `TextureView` without any extra lip-sync overlay layer or text clutter.
  * 5. Foreground Falling Flower Petals Layer — pink, purple & subtle blue petals avoiding static occlusion over faces/buttons.
  */
 @Composable
@@ -190,17 +186,6 @@ fun LxrLiveAvatarOverlay(
   val blinkVal = blink.value
   val blinkEased = sin(blinkVal.coerceIn(0f, 1f) * PI.toFloat() * 0.5f).coerceIn(0f, 1f)
   val robotBlinkVal = robotBlink.value
-
-  val rawLipFrame by LxrLipSyncEngine.frame.collectAsState()
-  LaunchedEffect(rawLipFrame.isSpeakingActive, rawLipFrame.updatedAtMs) {
-    if (rawLipFrame.isSpeakingActive) {
-      delay(210L)
-      val checked = LxrLipSyncEngine.resolveVisibleFrame()
-      if (!checked.isSpeakingActive) {
-        LxrLipSyncEngine.resetToRest()
-      }
-    }
-  }
 
   Box(modifier = Modifier.fillMaxSize()) {
     // LAYER 1: Studio Background Animations + Background-Depth Falling Petals
@@ -669,36 +654,13 @@ private fun GirlfriendLiveAvatarScene(
   oy: Float,
   dw: Float,
   dh: Float,
-  conversationState: AvatarConversationState,
+  @Suppress("UNUSED_PARAMETER") conversationState: AvatarConversationState,
 ) {
-  // Smooth 60fps reference video playback (`R.raw.ai_girlfriend_avatar`, muted, full continuous loop)
+  // Smooth 60fps reference video playback (`R.raw.ai_girlfriend_avatar`, muted, seamless continuous loop, zero lip-sync layer)
   val mediaPlayerHolder = remember { arrayOfNulls<MediaPlayer>(1) }
   val videoSurfaceHolder = remember { arrayOfNulls<Surface>(1) }
   var videoFrameReady by remember { mutableStateOf(false) }
   val lifecycleOwner = LocalLifecycleOwner.current
-
-  val rawLipFrame by LxrLipSyncEngine.frame.collectAsState()
-  LaunchedEffect(rawLipFrame.isSpeakingActive, rawLipFrame.updatedAtMs) {
-    if (rawLipFrame.isSpeakingActive) {
-      delay(210L)
-      val checked = LxrLipSyncEngine.resolveVisibleFrame()
-      if (!checked.isSpeakingActive) {
-        LxrLipSyncEngine.resetToRest()
-      }
-    }
-  }
-  val lipFrame = remember(rawLipFrame) { LxrLipSyncEngine.resolveVisibleFrame() }
-  val isSpeakingNow = lipFrame.isSpeakingActive || conversationState == AvatarConversationState.SPEAKING
-  var lipViewRef by remember { mutableStateOf<LxrGirlfriendLiveAvatarView?>(null) }
-  val lipInf = rememberInfiniteTransition(label = "gf_lip_sync_clock")
-  val lipSyncClock by
-    lipInf.animateFloat(
-      initialValue = 0f,
-      targetValue = 1f,
-      animationSpec = infiniteRepeatable(tween(1000, easing = LinearEasing)),
-      label = "gf_lip_tick",
-    )
-  val lipSyncTick = if (isSpeakingNow || lipViewRef?.isOverlayVisibleOrFading() == true) lipSyncClock else 0f
 
   fun applyVideoCenterCrop(tv: TextureView, vw: Int, vh: Int) {
     val viewW = tv.width.toFloat()
@@ -766,9 +728,8 @@ private fun GirlfriendLiveAvatarScene(
                     mp.setSurface(s)
                     mp.setVolume(0f, 0f)
                     mp.isLooping = true
-                    runCatching { mp.setVideoScalingMode(MediaPlayer.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING) }
                     mp.setOnVideoSizeChangedListener { _, vw, vh ->
-                      if (vw > 0 && vh > 0) {
+                      if (vw > 0 && vh > 0 && (vw != cachedVideoW || vh != cachedVideoH)) {
                         cachedVideoW = vw
                         cachedVideoH = vh
                         applyVideoCenterCrop(this@apply, vw, vh)
@@ -826,37 +787,7 @@ private fun GirlfriendLiveAvatarScene(
       }
     }
 
-    // 2. Transparent video-tracked mouth-only Gemini Live lip-sync overlay (`gf_live_lips`)
-    AndroidView(
-      factory = { viewCtx ->
-        LxrGirlfriendLiveAvatarView(viewCtx).apply {
-          videoPositionProvider = {
-            runCatching { mediaPlayerHolder[0]?.currentPosition ?: 0 }.getOrDefault(0)
-          }
-          lipViewRef = this
-        }
-      },
-      update = { view ->
-        @Suppress("UNUSED_VARIABLE")
-        val frameTick = lipSyncTick
-        lipViewRef = view
-        view.videoPositionProvider = {
-          runCatching { mediaPlayerHolder[0]?.currentPosition ?: 0 }.getOrDefault(0)
-        }
-        view.updateState(lipFrame, conversationState)
-      },
-      onRelease = { view ->
-        if (lipViewRef === view) lipViewRef = null
-        view.release()
-      },
-      modifier =
-        Modifier
-          .offset(x = ox.dp, y = oy.dp)
-          .size(width = dw.dp, height = dh.dp)
-          .testTag("gf_live_rig_avatar"),
-    )
-
-    // 3. Static lightweight bottom scrim for dock/cards contrast (zero floating waveform/caption clutter)
+    // 2. Static lightweight bottom scrim for dock/cards contrast (zero floating waveform/caption/lip-sync clutter)
     Box(
       modifier =
         Modifier

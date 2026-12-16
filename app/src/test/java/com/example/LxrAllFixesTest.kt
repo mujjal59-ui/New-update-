@@ -275,7 +275,7 @@ class LxrAllFixesTest {
       RiyaVoiceManager.ALLOW_ANDROID_SYSTEM_TTS_FALLBACK,
     )
     assertEquals("START_SENSITIVITY_HIGH", LiveVadConfig.START_SENSITIVITY)
-    assertEquals("END_SENSITIVITY_LOW", LiveVadConfig.END_SENSITIVITY)
+    assertEquals("END_SENSITIVITY_HIGH", LiveVadConfig.END_SENSITIVITY)
     assertTrue(
       "Silence window should stay in configured low-latency window (240..700ms)",
       LiveVadConfig.SILENCE_DURATION_MS in 240..700,

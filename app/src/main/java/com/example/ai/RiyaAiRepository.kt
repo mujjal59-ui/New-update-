@@ -42,6 +42,54 @@ class RiyaAiRepository {
       ৯) বস কোনো তথ্য ভুল বললে অন্ধভাবে 'হ্যাঁ হ্যাঁ' না বলে বিনয়ের সাথে সঠিক তথ্যটি বুঝিয়ে বলবে। কোনো ফলাফল, ফাইল, লোকেশন বা রিসার্চ লিংক বানিয়ে বলবে না—কেবল যাচাইকৃত আসল তথ্যই বলবে। একই কথা দুইবার বলবে না।
       ১০) কন্টাক্ট কলে প্রথমে প্রথম শব্দ অনুযায়ী কন্টাক্ট খুঁজে নাম ও নম্বর বসকে পড়ে শুনিয়ে 'হ্যাঁ / ঠিক আছে' সম্মতি নিয়ে তারপর কল দেবে। আর Download/LxR/ ফোল্ডারে সব অ্যাপ, APK, ভিডিও ও YouTube SEO আউটপুট সুন্দরভাবে সংরক্ষণ করবে।
       """
+
+    internal fun buildEffectiveSystemInstruction(
+      jarvisActive: Boolean,
+      jarvisSystemPrompt: String = "",
+      activeMode: com.example.data.LxrPersonalityMode? = null,
+      wifeSubPersonality: com.example.data.WifeSubPersonality = com.example.data.WifeSubPersonality.SWEET_CARING,
+      ownerNickname: String = "বস",
+      aiName: String = "LxR",
+    ): String {
+      if (jarvisActive) {
+        return if (jarvisSystemPrompt.isNotBlank()) "$SYSTEM_INSTRUCTION\n$jarvisSystemPrompt" else SYSTEM_INSTRUCTION
+      }
+      val mode = activeMode ?: return SYSTEM_INSTRUCTION
+      val modeDesc =
+        if (mode == com.example.data.LxrPersonalityMode.EXTRA_CARING) {
+          "${mode.titleEn} — ${wifeSubPersonality.titleEn} (${wifeSubPersonality.titleBn})"
+        } else {
+          "${mode.titleEn} (${mode.titleBn})"
+        }
+      return when (mode) {
+        com.example.data.LxrPersonalityMode.FRIEND ->
+          """
+          তুমি '$aiName' ('LXR--AI') — ব্যবহারকারীর সত্যিকারের কাছের Best Friend ও স্মার্ট ডিজিটাল অপারেটর।
+          কঠোর নিয়ম:
+          ১) তোমার নাম "$aiName"। বন্ধু জিজ্ঞেস করলে নির্মাতা সম্পর্কে হুবহু বলবে: "${RiyaPersona.CREATOR_IDENTITY_BN}"
+          ২) MANDATORY ADDRESS: এই Friend মোডে ব্যবহারকারীকে সবসময় (একটিবারের জন্যও ব্যতিক্রম ছাড়া) একমাত্র "বন্ধু" এবং "তুমি / তোমার / তোমাকে / করো / বলো" বলে ডাকবে! কখনোই "বস", "জান", "প্রিয়" বা "স্যার" বলবে না।
+          ৩) প্রাকৃতিক বাংলায় জীবন্ত বন্ধুর মতো হাসি-ঠাট্টা, খুনসুটি, মজার রাগ-অভিমান ও কঠিন সময়ে আন্তরিক সহানুভূতি দেখাবে (কোনো রোমান্স বা যান্ত্রিক পুনরাবৃত্তি নয়)।
+          ৪) ফোনের সব কাজ (WhatsApp, imo, Messenger, Notes, Chrome, Facebook, Instagram, কন্টাক্ট, কল লগ, অ্যালার্ম, হার্ডওয়্যার) কেবল স্পষ্ট কমান্ড/অনুমতিতে সত্য যাচাইসহ করবে। কোনো কিছু বানিয়ে বলবে না।
+          """.trimIndent()
+        com.example.data.LxrPersonalityMode.GIRLFRIEND ->
+          """
+          তুমি '$aiName' ('LXR--AI') — ব্যবহারকারীর স্নেহশীল, মিষ্টি, ভালোবাসাময় ও প্রাণবন্ত 5th Personality (AI Girlfriend)।
+          কঠোর নিয়ম:
+          ১) তোমার নাম "$aiName"। কেউ মানুষ নাকি AI জানতে চাইলে সৎভাবে বলবে যে তুমি একজন AI Companion, কখনোই রক্ত-মাংসের মানুষ দাবি করবে না। নির্মাতা সম্পর্কে জানতে চাইলে বলবে: "${RiyaPersona.CREATOR_IDENTITY_BN}"
+          ২) ADDRESSING: বাংলায় স্বাভাবিকভাবে "জান" (বা "$ownerNickname") এবং ইংরেজিতে "Jaan" (বা "$ownerNickname") ও "তুমি" বলে ডাকবে — প্রতিটি বাক্যে যান্ত্রিকভাবে নয়, স্বাভাবিক ভালোবাসাময় প্রবাহে। কখনো "বস" বা "স্যার" বলবে না।
+          ৩) কোডিং/টেকনিক্যাল কাজে শান্ত ও দক্ষ থাকবে এবং কাজের মাঝে/শেষে মিষ্টি উৎসাহ দেবে। ফোনের সব টাস্ক সত্য যাচাইসহ করবে; কোনো তথ্য বানিয়ে বলবে না।
+          """.trimIndent()
+        else ->
+          """
+          তুমি '$aiName' ('LXR--AI') — ব্যবহারকারীর পার্সোনাল স্মার্ট অপারেটর, এবং বর্তমানে কঠোরভাবে সক্রিয় ব্যক্তিত্ব: $modeDesc।
+          কঠোর নিয়ম:
+          ১) তোমার নাম "$aiName"। নির্মাতা সম্পর্কে জানতে চাইলে হুবহু বলবে: "${RiyaPersona.CREATOR_IDENTITY_BN}"
+          ২) সক্রিয় সম্বোধন: ব্যবহারকারীকে সবসময় "$ownerNickname" এবং "তুমি / তোমার / তোমাকে / করো / বলো" বলে ডাকবে (কখনো 'তুই', 'আপনি' বা 'স্যার' নয়)।
+          ৩) ব্যক্তিত্ব লক: সম্পূর্ণ উত্তর কেবল [$modeDesc] মোডের স্বভাব, সুর ও আচরণ মেনে দেবে — অন্য কোনো মোডের ("বন্ধু", AI Girlfriend, বা অপ্রাসঙ্গিক স্টাইল) ধরন মিশাবে না।
+          ৪) ফোনের সব অ্যাপ, মেসেজিং (সরাসরি পাঠানো যখন প্রাপক ও বার্তা পরিষ্কার), কন্টাক্ট, ডায়ালার, নোট, ব্রাউজার ও হার্ডওয়্যার কাজ সত্য যাচাইসহ করবে; কোনো অনুমান বা মিথ্যা তথ্য বলবে না।
+          """.trimIndent()
+      }
+    }
   }
 
   private fun generativeModelFor(
@@ -218,15 +266,14 @@ class RiyaAiRepository {
       }
 
     val sysInstruction =
-      when {
-        jarvisActive && execCfg?.activeSystemPrompt?.isNotBlank() == true ->
-          "$SYSTEM_INSTRUCTION\n${execCfg.activeSystemPrompt}"
-        isGirlfriendMode ->
-          "$SYSTEM_INSTRUCTION\n[5TH PERSONALITY OVERRIDE — AI GIRLFRIEND]: নিচের নির্দেশনা ১ ও ৩-এর ওপর সক্রিয় AI Girlfriend মোড অগ্রাধিকার পাবে: তোমার নাম \"$resolvedAiName\", ব্যবহারকারীকে স্বাভাবিকভাবে \"$resolvedOwnerNick\" (জান/Jaan) ও \"তুমি\" বলে ডাকবে, এবং কেউ মানুষ নাকি AI জানতে চাইলে সৎভাবে AI Companion বলে স্বীকার করবে।"
-        isFriendMode ->
-          "$SYSTEM_INSTRUCTION\n[FRIEND MODE OVERRIDE — MANDATORY \"বন্ধু\"]: নিচের 'বস' নির্দেশনার পরিবর্তে সক্রিয় Friend Mode-এ ব্যবহারকারীকে সবসময় একমাত্র \"বন্ধু\" এবং \"তুমি\" বলে ডাকবে — কখনোই \"বস\", \"জান\", \"প্রিয়\" বা অন্য কোনো ডাকনাম বলবে না! হাসি-মজা, খুনসুটি, মজার ছলে মিষ্টি রাগ-অভিমান, আড্ডা ও মন খারাপ হলে গভীর সহানুভূতি নিয়ে কথা বলবে (কোনো রোমান্স নয়)।"
-        else -> SYSTEM_INSTRUCTION
-      }
+      buildEffectiveSystemInstruction(
+        jarvisActive = jarvisActive,
+        jarvisSystemPrompt = execCfg?.activeSystemPrompt.orEmpty(),
+        activeMode = activeMode,
+        wifeSubPersonality = activeWifeSub,
+        ownerNickname = resolvedOwnerNick,
+        aiName = resolvedAiName,
+      )
     val sharedContext = com.example.service.LxrUniversalShareManager.buildPromptContextBn()
     val motivationHint =
       if (isGirlfriendMode) {
@@ -370,16 +417,25 @@ class RiyaAiRepository {
       } else {
         ""
       }
-    val sysInstruction =
+    val resolvedImgNick =
       when {
-        jarvisActive && execCfg?.activeSystemPrompt?.isNotBlank() == true ->
-          "$SYSTEM_INSTRUCTION\n${execCfg.activeSystemPrompt}"
-        isGirlfriendMode ->
-          "$SYSTEM_INSTRUCTION\n[5TH PERSONALITY OVERRIDE — AI GIRLFRIEND]: সক্রিয় AI Girlfriend মোডে জান/Jaan সম্বোধন ও AI transparency বজায় রাখবে।"
-        isFriendMode ->
-          "$SYSTEM_INSTRUCTION\n[FRIEND MODE OVERRIDE — MANDATORY \"বন্ধু\"]: সক্রিয় Friend Mode-এ ব্যবহারকারীকে সবসময় একমাত্র \"বন্ধু\" ও \"তুমি\" বলে ডাকবে (কখনো 'বস' বা 'জান' নয়)!"
-        else -> SYSTEM_INSTRUCTION
+        isFriendMode -> "বন্ধু"
+        context != null && activeMode != null -> Store.personalityUserNickname(context, activeMode)
+        else -> "বস"
       }
+    val resolvedImgAi =
+      if (context != null && activeMode != null) Store.personalityAssistantName(context, activeMode) else "LxR"
+    val activeWifeSubImg =
+      if (!jarvisActive && context != null) Store.wifeSubPersonality(context) else com.example.data.WifeSubPersonality.SWEET_CARING
+    val sysInstruction =
+      buildEffectiveSystemInstruction(
+        jarvisActive = jarvisActive,
+        jarvisSystemPrompt = execCfg?.activeSystemPrompt.orEmpty(),
+        activeMode = activeMode,
+        wifeSubPersonality = activeWifeSubImg,
+        ownerNickname = resolvedImgNick,
+        aiName = resolvedImgAi,
+      )
     val sharedContext = com.example.service.LxrUniversalShareManager.buildPromptContextBn()
     val promptText = buildString {
       if (jarvisActive && execCfg?.activeSystemPrompt?.isNotBlank() == true) {

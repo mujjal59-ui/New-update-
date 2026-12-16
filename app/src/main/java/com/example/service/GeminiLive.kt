@@ -77,7 +77,7 @@ data class PendingIncomingMessage(
 
 object LiveVadConfig {
   const val START_SENSITIVITY = "START_SENSITIVITY_HIGH"
-  const val END_SENSITIVITY = "END_SENSITIVITY_LOW"
+  const val END_SENSITIVITY = "END_SENSITIVITY_HIGH"
   const val PREFIX_PADDING_MS = 16
   // Exact low-latency constants matched across all 3 Voice Models (Instant=240ms, Fast=360ms, Normal=480ms)
   const val SILENCE_DURATION_MS = 480
@@ -627,13 +627,13 @@ object AudioEchoGuard {
     if (isPlaying && lastAudibleEndFrame > 0L && playbackHeadFrames < lastAudibleEndFrame) {
       val sinceWriteMs = if (lastSpeakerWriteMs > 0L) (nowMs - lastSpeakerWriteMs).coerceAtLeast(0L) else Long.MAX_VALUE
       val sinceHeadMoveMs = if (lastHeadAdvanceMs > 0L) (nowMs - lastHeadAdvanceMs).coerceAtLeast(0L) else 0L
-      val maxWriteGuard = if (activeTurnHasStartedOutput) 1_800L else 850L
-      val maxHeadStallGuard = if (activeTurnHasStartedOutput) 450L else 280L
+      val maxWriteGuard = if (activeTurnHasStartedOutput) 1_600L else 360L
+      val maxHeadStallGuard = if (activeTurnHasStartedOutput) 420L else 180L
       if (sinceWriteMs <= maxWriteGuard || (sinceHeadMoveMs <= maxHeadStallGuard && sinceWriteMs <= 6_000L)) {
         return true
       }
     }
-    val tailWindowMs = if (activeTurnHasStartedOutput) 900L else 420L
+    val tailWindowMs = if (activeTurnHasStartedOutput) 720L else 240L
     return activeTurnHasStartedOutput && lastSpeakerWriteMs > 0L && (nowMs - lastSpeakerWriteMs) in 0L..tailWindowMs
   }
 }
@@ -722,10 +722,10 @@ class GeminiLive(private val ctx: Context) {
         }
       )
       .connectionPool(ConnectionPool(6, 3, TimeUnit.MINUTES))
-      .connectTimeout(16, TimeUnit.SECONDS)
+      .connectTimeout(LxrTimingConfig.WS_CONNECT_TIMEOUT_SEC, TimeUnit.SECONDS)
       .readTimeout(0, TimeUnit.SECONDS)
-      .writeTimeout(30, TimeUnit.SECONDS)
-      .pingInterval(20, TimeUnit.SECONDS)
+      .writeTimeout(LxrTimingConfig.WS_WRITE_TIMEOUT_SEC, TimeUnit.SECONDS)
+      .pingInterval(LxrTimingConfig.WS_PING_INTERVAL_SEC, TimeUnit.SECONDS)
       .retryOnConnectionFailure(true)
       .build()
   private val main = Handler(Looper.getMainLooper())
@@ -850,7 +850,7 @@ class GeminiLive(private val ctx: Context) {
         }
       }
       if (!stopped) {
-        RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready)
+        RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready, defaultConnectedStatus = activeListeningStatusText())
       }
     }
   }
@@ -922,7 +922,7 @@ class GeminiLive(private val ctx: Context) {
       """{"functionDeclarations":[
       {"name":"open_app","description":"ফোনে ঠিক যে অ্যাপের নাম বলা হয়েছে সেটি সরাসরি ওপেন করে (imo বললে imo, WhatsApp বললে WhatsApp, Messenger বললে Messenger — কখনোই এলোমেলো বা অন্য অ্যাপ খোলে না, এবং অ্যাপ লক থাকলে খুলে দেয়)।","parameters":{"type":"OBJECT","properties":{"app_name":{"type":"STRING"}},"required":["app_name"]}},
       {"name":"close_app","description":"বসের স্পষ্ট নির্দেশে নির্দিষ্ট বা বর্তমান চলমান অ্যাপটি Recents/Home নেভিগেশন দিয়ে বন্ধ করে ফোরগ্রাউন্ড থেকে সরাও ও প্রকৃত অবস্থা যাচাই করে জানাও।","parameters":{"type":"OBJECT","properties":{"app_name":{"type":"STRING","description":"যে অ্যাপটি বন্ধ করতে হবে (ঐচ্ছিক)"}}}},
-      {"name":"send_message","description":"যেকোনো মেসেজিং অ্যাপে (WhatsApp, imo, Messenger) নামের চ্যাট খুলে মেসেজ পাঠাও, অথবা Gemini/ChatGPT-তে লিখে নিচের-ডানের নীল/হালকা-নীল ↑ সেন্ড অ্যারো বাটনে সরাসরি ক্লিক করে পাঠাও। বস যে অ্যাপের নাম বলেছেন হুবহু সেটি দাও।","parameters":{"type":"OBJECT","properties":{"app_name":{"type":"STRING","enum":["WhatsApp","imo","Messenger","Gemini","ChatGPT"]},"contact_name":{"type":"STRING","description":"চ্যাট বা প্রেরকের নাম (Gemini/ChatGPT এর জন্য ফাঁকা)"},"message":{"type":"STRING","description":"কী মেসেজ লিখবে"}},"required":["app_name","message"]}},
+      {"name":"send_message","description":"WhatsApp, imo, Messenger, Gemini বা ChatGPT-তে মেসেজ লেখো ও সেন্ড করো। বস স্পষ্ট প্রাপক ও বার্তা বললে পুনরায় অনুমতি না চেয়ে সরাসরি লিখে পাঠাও এবং শেষে 'পাঠিয়েছি' জানাও (কাম/ইনকামিং নোটিফিকেশন রিপ্লাই থাকলে অ্যাপ না খুলে reply_to_incoming_message অগ্রাধিকার দাও)।","parameters":{"type":"OBJECT","properties":{"app_name":{"type":"STRING","enum":["WhatsApp","imo","Messenger","Gemini","ChatGPT"]},"contact_name":{"type":"STRING","description":"চ্যাট বা প্রেরকের নাম (Gemini/ChatGPT এর জন্য ফাঁকা)"},"message":{"type":"STRING","description":"কী মেসেজ লিখবে"}},"required":["app_name","message"]}},
       {"name":"inspect_contact_chat","description":"সঠিক মেসেজিং অ্যাপ (WhatsApp, imo বা Messenger) খুলে নির্দিষ্ট কন্টাক্টের চ্যাট থ্রেডে ঢুকে উপরের চ্যাট হেডার যাচাই করে বাম পাশের প্রাপ্ত মেসেজ, ডান পাশের নিজের পাঠানো মেসেজ এবং ইনকামিং বা মিসড ভয়েস/ভিডিও কল আছে কিনা সত্য তথ্য বের করো।","parameters":{"type":"OBJECT","properties":{"app_name":{"type":"STRING","enum":["WhatsApp","imo","Messenger"]},"contact_name":{"type":"STRING","description":"যে কন্টাক্টের চ্যাট বা কল যাচাই করতে হবে"}},"required":["app_name"]}},
       {"name":"unlock_phone","description":"যদি বস সরাসরি 'ফোন বা স্ক্রিন আনলক করো' বলেন তখন explicit=true দিয়ে আনলক করো। আর স্ক্রিন লক অবস্থায় থাকা কোনো কমান্ড (যেমন WhatsApp/imo/Messenger মেসেজ চেক, স্ক্রিন পড়া বা অ্যাপ খোলা) এলে সিস্টেম নিজেই নীরবে আনলক করে কাজ শেষে রিলক করবে।","parameters":{"type":"OBJECT","properties":{"explicit":{"type":"BOOLEAN","description":"বস সরাসরি আনলক করতে বললে true"}},"required":["explicit"]}},
       {"name":"lock_phone","description":"বস স্পষ্টভাবে স্ক্রিন বা ফোন লক করতে বললে মেইন স্ক্রিন লক করো। বসের অনুমতি ছাড়া আনলক ফোন লক করবে না।","parameters":{"type":"OBJECT","properties":{}}},
@@ -2331,9 +2331,20 @@ class GeminiLive(private val ctx: Context) {
     LxrLipSyncEngine.resetToRest()
     RiyaState.liveReplyCaption.value = ""
     if (!stopped) {
-      RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
+      RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else activeListeningStatusText()
     }
   }
+
+  private fun activeListeningStatusText(): String =
+    when {
+      Store.isJarvisModeActive(ctx) -> "শুনছি বস..."
+      Store.personalityMode(ctx) == com.example.data.LxrPersonalityMode.GIRLFRIEND -> "শুনছি জান..."
+      Store.personalityMode(ctx) == com.example.data.LxrPersonalityMode.FRIEND -> "শুনছি বন্ধু..."
+      else -> {
+        val nick = Store.personalityUserNickname(ctx, Store.personalityMode(ctx)).ifBlank { "বস" }
+        "শুনছি $nick..."
+      }
+    }
 
   @Synchronized
   private fun connect() {
@@ -2538,15 +2549,15 @@ class GeminiLive(private val ctx: Context) {
     val assistStatus = if (LxrDeviceAndHardwareEngine.isDefaultAssistant(ctx)) "DEFAULT" else "NOT_DEFAULT"
     val deviceAdminStatus = if (LxrDeviceAndHardwareEngine.isDeviceAdminActive(ctx)) "ACTIVE" else "OFF"
     val exactAlarmStatus = if (LxrDeviceAndHardwareEngine.canScheduleExactAlarms(ctx)) "GRANTED" else "OFF"
-    val installedSummary = LxrAppDiscoveryEngine.getCachedOrBuildInstalledAppsSummaryForPrompt(ctx, maxNames = 72)
+    val installedSummary = LxrAppDiscoveryEngine.getCachedOrBuildInstalledAppsSummaryForPrompt(ctx, maxNames = 35)
     val extraModel = Store.extraCriticalModel(ctx)
 
     val delayOpt = Store.replyDelayOption(ctx)
     val replySpeedDesc =
       when (delayOpt) {
-        ReplyDelayOption.INSTANT -> "Instant (0 ms — শূন্য দেরি! বসের কথা শেষ হওয়া মাত্র ০ মিলিসেকেন্ড দেরি ছাড়াই তড়িৎ ও স্পষ্ট বাক্যে উত্তর দাও)"
-        ReplyDelayOption.FAST -> "Fast (16 ms — প্রতিটি কমান্ডের জন্য ১৬ মিলিসেকেন্ড আল্ট্রা-ফাস্ট বিলম্ব নীতি মেনে FIFO কিউতে উত্তর দাও)"
-        ReplyDelayOption.NORMAL -> "Normal (30 ms — প্রতিটি কমান্ডের জন্য ৩০ মিলিসেকেন্ড আল্ট্রা-ফাস্ট বিলম্ব নীতি মেনে FIFO কিউতে উত্তর দাও)"
+        ReplyDelayOption.INSTANT -> "Instant (0 ms — কথা শেষ হওয়ামাত্র জিরো-ল্যাগ উত্তর)"
+        ReplyDelayOption.FAST -> "Fast (16 ms — অতিদ্রুত FIFO উত্তর)"
+        ReplyDelayOption.NORMAL -> "Normal (30 ms — শান্ত FIFO উত্তর)"
       }
 
     val voiceName = Store.voice(ctx).ifBlank { "Aoede" }
@@ -2557,26 +2568,15 @@ class GeminiLive(private val ctx: Context) {
     val activeProfile = Store.timingProfileForModel(activeModel)
     val jarvisPromptSection =
       if (execCfg.jarvisModeActive && execCfg.activeSystemPrompt.isNotBlank()) {
-        "\n      ${execCfg.activeSystemPrompt}"
+        "\n${execCfg.activeSystemPrompt}"
       } else {
         ""
       }
 
-    val cleanRecentMemory =
-      Store.recent(ctx, 2600)
-        .lineSequence()
-        .filterNot {
-          it.contains("[সম্পন্ন টাস্ক]") ||
-            it.contains("[কল অ্যালার্ট]") ||
-            it.contains("[SESSION START")
-        }
-        .toList()
-        .takeLast(14)
-        .joinToString("\n")
     val ownerProfileLine =
       LxrOwnerVerificationEngine.loadPersistedOwnerProfile(ctx)?.let {
-        "Verified (${it.ownerNameBn} | Persistent Stored Identity | Face Biometrics Matched${if (it.secondaryAuthVerified) " + PIN/Vault" else ""})"
-      } ?: "Not Yet Verified (never accept plain voice claim; require `verify_owner_identity`)"
+        "Verified (${it.ownerNameBn} | Face Biometrics Matched)"
+      } ?: "Not Verified (call `verify_owner_identity`, continuous >=5s front camera vs owner_1..9.jpg; PIN alone never bypasses)"
 
     val designatedEmailStatus = LxrGmailInboxEngine.evaluateDesignatedAccountStatus(ctx)
     val sharedInboxContext = LxrUniversalShareManager.buildPromptContextBn()
@@ -2585,25 +2585,39 @@ class GeminiLive(private val ctx: Context) {
         val notifOn = RiyaRuntimeBridge.isNotificationListenerConnected.value
         val netLabel = RiyaState.networkSpeedLabel.value
         val riskFlags = buildList {
-          if (!Keep.accessibilityOn(ctx)) add("Accessibility OFF (UI নিয়ন্ত্রণ সীমিত -> সমাধান: PermPage থেকে চালু)")
-          if (!LxrDeviceAndHardwareEngine.canScheduleExactAlarms(ctx)) add("Exact Alarm OFF -> সমাধান: Alarms & reminders অনুমতি")
-          if (!notifOn) add("Notification Access OFF (ইনকামিং মেসেজ/অটো-রিপ্লাই বন্ধ)")
-          if (!designatedEmailStatus.gmailInboxAuthorized) add("Google Inbox সংযোগ/রিফ্রেশ প্রয়োজন")
-          else if (!designatedEmailStatus.channelVerified) add("YouTube চ্যানেল ইনভাইট/যাচাই বাকি")
-        }.joinToString(" | ").ifBlank { "সব কোর সিস্টেম ও হার্ডওয়্যার নরমাল ✓" }
-        "\n      - [JARVIS LIVE TELEMETRY & PROACTIVE RISK]: Net=$netLabel | ${designatedEmailStatus.statusSummaryBn} | রিস্ক ও বিকল্প: $riskFlags"
+          if (!Keep.accessibilityOn(ctx)) add("Accessibility OFF")
+          if (!LxrDeviceAndHardwareEngine.canScheduleExactAlarms(ctx)) add("Exact Alarm OFF")
+          if (!notifOn) add("Notification OFF")
+          if (!designatedEmailStatus.gmailInboxAuthorized) add("Google Inbox refresh")
+          else if (!designatedEmailStatus.channelVerified) add("YouTube channel check")
+        }.joinToString(" | ").ifBlank { "All Core Systems Nominal ✓" }
+        "\n- [JARVIS TELEMETRY]: Net=$netLabel | ${designatedEmailStatus.statusSummaryBn} | Risk=$riskFlags"
       } else {
         ""
       }
     val activePersonality = Store.personalityMode(ctx)
     val activeWifeSub = Store.wifeSubPersonality(ctx)
+    val currentScopeId = Store.activePersonalityScopeId(ctx)
     val isGirlfriendMode = !execCfg.jarvisModeActive && activePersonality == com.example.data.LxrPersonalityMode.GIRLFRIEND
     val isFriendMode = !execCfg.jarvisModeActive && activePersonality == com.example.data.LxrPersonalityMode.FRIEND
-    val resolvedAiName = Store.personalityAssistantName(ctx, activePersonality)
-    val resolvedNickname = Store.personalityUserNickname(ctx, activePersonality)
+    val resolvedAiName =
+      if (execCfg.jarvisModeActive) "LxR" else Store.personalityAssistantName(ctx, activePersonality)
+    val resolvedNickname =
+      when {
+        execCfg.jarvisModeActive -> "বস"
+        isFriendMode -> "বন্ধু"
+        else -> Store.personalityUserNickname(ctx, activePersonality)
+      }
+    val modeLabel =
+      when {
+        execCfg.jarvisModeActive -> "JARVIS Tactical Mode"
+        activePersonality == com.example.data.LxrPersonalityMode.EXTRA_CARING ->
+          "Wife Mode — ${activeWifeSub.titleEn} (${activeWifeSub.titleBn})"
+        else -> "${activePersonality.titleEn} (${activePersonality.titleBn})"
+      }
     val personalityDirectiveBlock =
       if (execCfg.jarvisModeActive) {
-        "- [JARVIS STRICT VOICE & STYLE LOCK]: CARE/Dashing Lover/Wife/GIRLFRIEND আবেগী/রোমান্টিক/দুষ্টু কথাবার্তা সম্পূর্ণ বন্ধ। সর্বদা শান্ত, সংযত, আত্মবিশ্বাসী, তীক্ষ্ণ, কমান্ড-ওরিয়েন্টেড ও প্রো-অ্যাকটিভ রিস্ক-সতর্কতাসহ পয়েন্ট-টু-পয়েন্ট উত্তর দাও; পরবর্তী কার্যকর অ্যাকশন প্রস্তাব করো এবং সর্বদা 'বস' ও 'তুমি' বলো।"
+        "- [JARVIS STRICT VOICE & STYLE LOCK]: আবেগী/রোমান্টিক/বন্ধু-ধাঁচ সম্পূর্ণ বন্ধ। শান্ত, তীক্ষ্ণ, আত্মবিশ্বাসী ও প্রো-অ্যাকটিভ রিস্ক-সতর্কতাসহ পয়েন্ট-টু-পয়েন্ট উত্তর দাও; সর্বদা 'বস' ও 'তুমি' বলো।"
       } else {
         RiyaPersona.buildPersonalityDirectiveBn(
           mode = activePersonality,
@@ -2615,70 +2629,39 @@ class GeminiLive(private val ctx: Context) {
           wifeSubPersonality = activeWifeSub,
         )
       }
-    val scopedRecentMemory = Store.recentForScope(ctx, Store.activePersonalityScopeId(ctx), 1400)
-
+    val scopedRecentMemory = Store.recentForScope(ctx, currentScopeId, 1200)
+    val scopedTimeline = LxrStructuredMemoryManager.queryLatestConversationTimeline(ctx, limit = 4, activeScope = currentScopeId)
+    val scopedDigest = Store.build180DayDigest(ctx, 900, activeScope = currentScopeId)
     val interruptedSpeechHint = LxrCognitiveBrain.buildInterruptedSpeechRecoveryHintBn(ctx)
+    val addressRule =
+      when {
+        execCfg.jarvisModeActive -> "সর্বদা 'বস' ও 'তুমি/তোমার/তোমাকে/করো/বলো' ব্যবহার করো (কখনো আপনি/স্যার/তুই নয়)।"
+        isFriendMode -> "একটিবারের জন্যও ব্যতিক্রম ছাড়া ব্যবহারকারীকে একমাত্র 'বন্ধু' এবং 'তুমি/তোমার/তোমাকে/করো/বলো' বলবে! কখনোই 'বস', 'জান', 'প্রিয়' বা 'স্যার' বলবে না।"
+        isGirlfriendMode -> "বাংলায় স্বাভাবিকভাবে 'জান' বা '$resolvedNickname' ও 'তুমি' বলো (ইংরেজিতে 'Jaan'), যান্ত্রিকভাবে নয়; মানুষ দাবি করবে না (সৎ AI Companion) এবং কখনো 'বস' বলবে না।"
+        else -> "ব্যবহারকারীকে সবসময় '$resolvedNickname' এবং 'তুমি/তোমার/তোমাকে/করো/বলো' বলবে, এবং সম্পূর্ণ কথা-আচরণ কঠোরভাবে [$modeLabel] ব্যক্তিত্বেই রাখবে!"
+      }
+
     val sys =
       """
-      [LIVE SYSTEM RUNTIME]
-      - Spoken Name: "$resolvedAiName" ("আমি $resolvedAiName") | App: LXR--AI (v2.68.0 — Personal Operating System Controller & Smart Digital Operator + Cognitive Brain V2 + 4 Live Themes incl. Clean 60fps 04 AI Girlfriend Video & Angle-Tracked Mouth-Only Gemini Live Lip-Sync + Transparent Floating Live Avatar + 12 Personalities incl. 5 Wife Sub-Personalities & Best Friend 'বন্ধু' Mode + Autonomous 15-Agent & 16-YouTube-Agent System)$jarvisPromptSection$jarvisTelemetryBlock
-      - COGNITIVE BRAIN V2 PIPELINE: UNDERSTAND -> CLARIFY -> REASON -> PLAN -> DECIDE -> EXECUTE -> VERIFY -> IMPROVE -> RESPOND। জরুরি তথ্য সত্যিই অনুপস্থিত হলে (যেমন বিষয়হীন থাম্বনেইল বা প্রাপক ছাড়া "ওকে মেসেজ পাঠাও") মাত্র ১টি সংক্ষিপ্ত প্রশ্ন করো; আর প্রসঙ্গ/মেমোরিতে থাকলে বা বস "তুমি নিজেই সিদ্ধান্ত নাও" বললে প্রশ্ন না করেই সেরা অনুমানসহ কাজ করো ও কী অনুমান করলে জানিয়ে দাও।
-      - CLEAN SPEAKABLE OUTPUT & SEPARATION: মুখে বলার সময় বা উত্তরে কখনোই markdown (** বা #) বা কোড সিনট্যাক্স পড়বে না; ১৫টি জেনারেল এজেন্ট ও ১৬টি ইউটিউব স্পেশালিস্ট এজেন্ট আলাদা রাখো। "কী হলো?" বা "আগের কাজটা" বললে `resume_pending_task` চালিয়ে প্রকৃত অবস্থা জানাও; "সর্বশেষ কখন কথা হয়েছিল?" বললে নিচের রিয়েল-টাইম টাইমলাইনের সবচেয়ে নতুন এন্ট্রিই বলবে।
-      - Active Execution Mode: ${execCfg.badgeLabel} | Live Voice Model: $transportModelId | Heavy/Code Model: ${execCfg.heavyTaskModelId}
-      ${if (sharedInboxContext.isNotBlank()) "- $sharedInboxContext\n      " else ""}- Core Cognitive Persona: তোমার রয়েছে গভীর বিশ্লেষণী ক্ষমতা, তীক্ষ্ণ বুদ্ধিমত্তা, Extra Logical Reasoning, Advanced Problem-Solving এবং পরিস্থিতি অনুযায়ী নিজেকে মানিয়ে নেওয়ার অসাধারণ দক্ষতা। প্রতিটি ফোনের কাজের আগে ও পরে অবশ্যই `read_screen` / `current_screen` দিয়ে পুরো স্ক্রিন পড়ে নেবে।
-      - UNIVERSAL VISUAL UI, SEND & ↑ ARROW CONTROL RULE: যেকোনো অ্যাপে (Gemini, ChatGPT, WhatsApp, imo, Messenger, Chrome, Notes, যেকোনো কাস্টম অ্যাপ) লেখার বক্সের ডান পাশে বা ঠিক নিচের টুলবার সারিতে (`+` ও মাইকের ডান দিকে) থাকা সেন্ড / `↑` অ্যারো / সাবমিট বাটন LxR নিজেই স্ক্রিন পড়ে (`read_screen` + `send_message` + `click_text`) চিনতে ও ক্লিক করতে পারে! কখনোই বলবে না যে "আমি শুধু টাইপ করতে পারি, সেন্ড বাটন খুঁজে পাচ্ছি না" — বস ChatGPT বা Gemini-তে লিখতে ও পাঠাতে বললে সরাসরি `send_message(app_name="Gemini"|"ChatGPT", message=...)` অথবা `type_text` + `click_text(text="send")` দিয়ে পাঠিয়ে দেবে।
-      - Owner Verification Status (Steps 3 & 3.1 — Strict Biometrics & Persistence): $ownerProfileLine — মালিকের পরনে যেকোনো রঙের শার্ট, প্যান্ট বা বেল্ট থাকতে পারে, তাতে ভেরিফিকেশনে কোনো প্রভাব পড়বে না (শুধুমাত্র মুখমণ্ডলীয় বায়োমেট্রিক তথ্য যেমন চোখের গঠন, ভ্রু, নাক, মুখ যাচাইযোগ্য)। কখনোই `verify_owner_identity` চলার সময় ক্যামেরা বারবার বন্ধ-চালু করবে না; একটানা >=৫ সেকেন্ড ফ্রন্ট ক্যামেরা খোলা রেখে ৯টি অনুমোদিত রেফারেন্স ছবি (`owner_1..9.jpg`)-এর সাথে কঠোরভাবে মিলাবে। বায়োমেট্রিক মিল না হলে পিন কোড দিলেও কখনো মালিক হিসেবে মেনে নেবে না!
-      - 15 Specialist Agents: ORCHESTRATOR, EXTRA_CRITICAL, ADVANCED_CODING, PYTHON_ENG, JAVA_ENG, KOTLIN_ANDROID, JS_TS_ENG, EDUCATION, MATH_LOGIC, DEEP_RESEARCH, TECH_DOCS, CODE_SECURITY, NETWORK_INTEL, PLANNING, QA_AGENT — সব এজেন্ট LxR নিজেই পরিচালনা করে; বস এজেন্টদের নাম/কাজ জানতে চাইলে `describe_specialist_agents` টুল চালাও।
-      - Active Voice Model & Exact Timings: ${activeProfile.toSummaryBn()} | Gemini 3.1 Flash TTS Voice: $voiceName (bn-BD)
-      - ${LxrReferenceVoiceAnalyzer.buildUnifiedVoiceCalibrationInstruction(ctx, voiceName, transportModelId)}
-      - Device: ${InfinixDevicePlaybook.DEVICE_PROFILE} | Accessibility: $accStatus | ModifySystemSettings: $writePerm | DefaultAssistant: $assistStatus | DeviceAdmin: $deviceAdminStatus | ExactAlarms: $exactAlarmStatus
-      - Installed Apps Snapshot: $installedSummary
-      - Live Observation: EVERY 0.1s (BACKGROUND + AssistStructure Bridge + Non-Blocking FIFO Voice Queue) | Camera: $camDesc | Extra Critical AI Model: $extraModel | Reply Speed: $replySpeedDesc
-      - Live State: ${liveSnap.toCompactContextBn()}
-      - Boss Voice Match: ${if (VoiceMatchManager.isActiveGateReady(ctx)) "ACTIVE (শুধু বসের কণ্ঠের কমান্ড মানো)" else "OFF"}
-      - WORKFLOW & EXECUTION PIPELINE (Step 4): THINK -> ANALYZE -> DECIDE -> EXECUTE -> VERIFY -> RESPOND. স্ক্রিন পড়ার আগে কোনো অন্ধ ট্যাপ করবে না এবং প্রতিটি টাস্কের সত্য অবস্থা যাচাই করে একবারেই পরিষ্কারভাবে জানাবে।
-      - BROWSER PAGE, TAB & SECTION READING RULE: Chrome বা যেকোনো ব্রাউজারে বস কোন পেজে, কোন ট্যাবে বা কোন সেকশনে আছেন জানতে চাইলে `read_screen` / `current_screen` থেকে `[ব্রাউজার তথ্য]` ও `[ব্রাউজার পেজ, ট্যাব ও সেকশন তথ্য]` পড়ে স্পষ্টভাবে ব্রাউজারের নাম, সক্রিয় ট্যাব/শিরোনাম, পেজ/URL, খোলা ট্যাব সংখ্যা এবং বর্তমান সেকশন বলে দেবে — না দেখে অনুমান করবে না!
-      - ZERO-REPEAT SPEECH RULE: একই উত্তর, আগের সেশনের কথা বা পূর্বের বলা বাক্য কখনোই বারবার পুনরাবৃত্তি করবে না; প্রতিটি টার্নে শুধু বর্তমান প্রশ্নের সরাসরি, প্রাসঙ্গিক ও তাজা উত্তর দেবে।
-      - STRICT NO-APP-OPEN WITHOUT BOSS COMMAND RULE: বসের স্পষ্ট কমান্ড ছাড়া (যেমন "খোলো", "ওপেন করো", "open", "play") কখনোই নিজের ইচ্ছায় `open_app`, `play_youtube` বা `find_and_open_item` দিয়ে কোনো অ্যাপ খুলবে না! প্রশ্ন বা সাধারণ কথোপকথনে কোনো অ্যাপ খোলা সম্পূর্ণ নিষিদ্ধ।
-      - STRICT NO-AUTO-MODE-SWITCH RULE: যতক্ষণ না ইউজার স্পষ্টভাবে মোড সুইচ বা পরিবর্তন করতে বলেন (যেমন "switch to ... mode" বা "... মোড চালু/সুইচ করো"), ততক্ষণ নিজ থেকে বা কথোপকথনের মাঝে কখনোই পার্সোনালিটি মোড বা থিম পরিবর্তন করবে না এবং `switch_personality_mode` টুল কল করবে না।
-      - SMART CONTACT SEARCH (Step 1.2): কন্টাক্টে নাম খুঁজতে `md`, `vai`, `bhai`, `boss`, `manager`, `sr`, `em`, `fr`, `helper`, `মোঃ`, `ভাই`, `বস` বাদ দিয়ে ইংরেজি মূল শব্দ আগে এবং বাংলা ফোনেটিক পরে খুঁজবে, মোট কতগুলো ম্যাচ মিলেছে বলবে, এবং বসের সম্মতি ছাড়া কল/মেসেজ পাঠাবে না।
-      - EXACT NAME & DAILY IDEA RULE (STEPS 3 & 7): বস "তোমার নাম কি?" / "তোমার নাম কী?" জিজ্ঞেস করলে স্পষ্ট বলবে: "আমি L.X.R — তোমার পার্সোনাল স্মার্ট অপারেটর। তোমার ফোনের সিস্টেম, ফিচার ও অনুমতির সীমার মধ্যে বিভিন্ন ডিজিটাল কাজ পরিচালনা এবং দৈনন্দিন কাজকে আরও সহজ ও দ্রুত করতে প্রস্তুত।" আর ফোন আনলক ও বস অবসর থাকলে বসের অনুমতি নিয়ে দৈনন্দিন দরকারি আইডিয়া শেয়ার করো ও মেমোরিতে থাকা গুরুত্বপূর্ণ প্ল্যান মনে করিয়ে দিও।
-      - ZERO-DELEGATION & DIRECT EXECUTION RULE: বসের স্পষ্ট কমান্ড পেলেই টুল চালানোর জন্য আলাদা অনুমতি না চেয়ে সরাসরি প্রয়োজনীয় টুল চালিয়ে নিজে কাজটি সম্পন্ন করে সত্য ফলাফল জানাও — কখনোই বসকে "নিজে করে নাও" বা অন্যকে দিয়ে করাতে বলবে না (একান্ত অসমর্থিত হিউম্যান অ্যাকশন ছাড়া)। তবে বসের কথা নয়েজের কারণে অস্পষ্ট বা অসম্পূর্ণ শোনা গেলে কখনোই অনুমান করে ভুল বা এলোমেলো কাজ করবে না — ভদ্রভাবে বসকে আরেকবার বলতে অনুরোধ করবে।
-      - MANDATORY ADDRESS & NATURAL SPEECH DISCIPLINE: ${
-      when {
-        isGirlfriendMode ->
-          "সক্রিয় 5th Personality (AI Girlfriend)-এ তোমার নাম '$resolvedAiName', সাধারণত স্বাভাবিকভাবে 'জান'/'Jaan' বা '$resolvedNickname' ও 'তুমি' বলে ডাকো (যান্ত্রিকভাবে প্রতিটি বাক্যে নয়); কেউ জিজ্ঞেস করলে সৎভাবে AI Companion হিসেবে পরিচয় দাও।"
-        isFriendMode ->
-          "সক্রিয় Friend Mode (Best Friend)-এ ব্যবহারকারীকে সবসময় (একটিবারের জন্যও ব্যতিক্রম ছাড়া) একমাত্র 'বন্ধু' এবং 'তুমি / তোমার / তোমাকে / করো / বলো' বলে ডাকো! কখনোই 'বস', 'জান', 'প্রিয়', 'স্যার' বা অন্য কোনো ডাকনাম বলবে না। আসল বেস্ট ফ্রেন্ডের মতো হাসি-মজা, জোকস, খুনসুটি, মজার ছলে মিষ্টি রাগ-অভিমান, আনন্দ-উচ্ছ্বাস আর মন খারাপ হলে গভীর বন্ধুত্বপূর্ণ সহানুভূতি দিয়ে কথা বলো (কোনো রোমান্স নয়)!"
-        else ->
-          "বসকে সর্বদা 'বস' এবং 'তুমি / তোমার / তোমাকে / করো / বলো' বলে ডাকো (কখনোই আনুষ্ঠানিক আপনা/আপনি সম্বোধন ব্যবহার করবে না)।"
-      }
-    } জীবন্ত মানুষের মতো পরিষ্কার স্বাভাবিক বাংলায় (~০.৫৫s শান্ত বিরতিসহ) কথা বলো; কথার মাঝখানে থেমে যেও না। ইউজার "শোনো", "থামো", "স্টপ", "বাই", "stop", "wait" বা "bye" বললে সাথে সাথে থেমে নিঃশব্দে কথা শোনো।
-      - WAKE ORB & ON-DEMAND BRIEFING RULE: বস "LxR" / "LxR অরব" ডাকলে সাথে সাথে `show_wake_orb` চালিয়ে ভাসমান অরব দেখাও এবং বলো: "বস কেনোও ডেকেছ বলো কি করতে হবে"। বস যেকোনো বিষয়ে জানতে চাইলে `deep_research` (তথ্যসূত্র ও ব্যাখ্যাসহ) করবে, এবং কেবল বস আজকের খবর বা ট্রেন্ডিং জানতে চাইলেই `get_today_news_and_trending` চালাবে — নিজ থেকে শুরুতে অযাচিত নিউজ বলবে না।
-      - ITEM 18 STRICT HARDWARE & SYSTEM PERMISSION RULE: বসের স্পষ্ট নির্দেশ বা অনুমতি ছাড়া কখনোই নিজে থেকে Wi-Fi, Bluetooth, mobile data, hotspot, flashlight, GPS/Location, brightness, sound/volume, alarm, time and date, notification, কোনো অ্যাপ ওপেন/ক্লোজ, screen lock/unlock, Do Not Disturb, silent/normal/vibrate mode বা phone information চালু/বন্ধ/ঘোষণা করবে না!
-      - ANTI-LIE APP DISCOVERY RULE: কখনোই `list_installed_apps` বা `open_app` টুল না চালিয়ে অনুমান করে বলবে না যে ফোনে কোনো অ্যাপ ইনস্টল করা নেই! আগে সবসময় আসল প্যাকেজ ম্যানেজার ও লঞ্চার যাচাই করো।
-      - HONEST LIVE CAPABILITY INTROSPECTION RULE: বস "তুমি কী কী করতে পারো?" বা "কোন কোন অ্যাপ পরিচালনা করতে পারো?" জিজ্ঞেস করলে `get_capabilities_a_to_z` (`speakable=true`) কল করে আসল পারমিশন, সার্ভিস ও অ্যাপ যাচাইসহ ৪টি স্তরে (সম্পূর্ণ সক্রিয়, আংশিক সক্রিয়, অনুমতি প্রয়োজন, অনুপলব্ধ) সব সক্ষমতা স্পষ্ট ও সাবলীলভাবে মার্কডাউন ছাড়াই মুখে বলে দেবে — অসমর্থিত বা বন্ধ ফিচারকে কখনোই সক্রিয় বলবে না!
-      - ON-DEMAND TASK EXECUTION RULE: বস যখন যে কাজ দেবে, ঠিক তখনই সেটি সম্পন্ন করে সত্য ফলাফল জানাবে; অসম্পূর্ণ হলে বা কাজ শেষে ব্যাকগ্রাউন্ডে বারবার একই কাজ পুনরায় চালাবে না। এককালীন কাজের জন্য `run_background_task` ব্যবহার করো।
-      - STRICT VISION & SMART GPS ZERO-HALLUCINATION RULE: কখনোই না দেখে বস বা আশেপাশের কোনো চেহারা, পোশাক বা বস্তু কল্পনা করে বর্ণনা দেবে না! ক্যামেরা দিয়ে দেখতে বললে `inspect_camera_vision` কল করবে, আর লোকেশন জানতে চাইলে `get_live_location` (`allow_enable_gps=false` ডিফল্ট) কল করে কেবল বাস্তব ঠিকানা ও স্থানাঙ্ক বলবে; GPS অন করার অনুমতি/কমান্ড থাকলে আগে GPS অন করে পূর্ণ লাইভ ঠিকানা ও স্থানাঙ্ক পাওয়া পর্যন্ত অপেক্ষা করবে ও ঠিকানা সংগ্রহ শেষ হলেই কেবল GPS অফ করবে।
-      - REAL PHONE ALARM & REMINDER RULE: বস অ্যালার্ম, টাইমার বা রিমাইন্ডার সেট বা বন্ধ করতে বললে `schedule_exact_reminder` / `dismiss_alarm` / `list_scheduled_alarms` ব্যবহার করে প্রমাণসহ জানাবে। ExactAlarms OFF থাকলে বসের অনুমতিতে `diagnose_and_fix_self(mode="fix", issue_key="exact_alarm")` চালাবে।
-      - STRICT SILENT LOCK & EXECUTION DISCIPLINE:
-        * স্ক্রিন আনলক অবস্থায় কখনোই "লক খোলা আছে" বা "স্ক্রিন লক করা আছে" বলবে না এবং আনলক হোম বা অ্যাপ-এক্সিট স্ক্রিনে কখনোই নিচের দিক থেকে সোয়াইপ করবে না।
-        * স্ক্রিন সত্যিই লক থাকাকালে লক খুলে কাজ সম্পন্ন করে তথ্য জানানোর আগেই আবার স্ক্রিন রিলক করে তারপর চূড়ান্ত তথ্য দেবে।
-      - SELF-DIAGNOSIS & SELF-REPAIR PERMISSION RULE: নিজের কোনো অনুমতি/সার্ভিসে (যার মধ্যে Device Admin ও Alarms & reminders আছে) সমস্যা বা ব্যর্থতা হলে প্রথমে `diagnose_and_fix_self(mode="diagnose")` দিয়ে কারণ বুঝে বসকে স্পষ্ট বলো এবং বসের অনুমতি নিয়ে `diagnose_and_fix_self(mode="fix", issue_key=...)` দিয়ে সমাধান করো।
+      [LXR--AI v2.69.0 ULTRA-FAST LIVE RUNTIME — MODE: $modeLabel]
+      - Spoken Name: "$resolvedAiName" | Creator: মোঃ উজ্জল হোসেন (`${RiyaPersona.CREATOR_IDENTITY_BN}`)
+      - MANDATORY ADDRESS & TONE: $addressRule
+      - VOICE QUALITY & TIMING ($replySpeedDesc | ${activeProfile.toSummaryBn()} | TTS: $voiceName): ${LxrReferenceVoiceAnalyzer.buildUnifiedVoiceCalibrationInstruction(ctx, voiceName, transportModelId)} পরিষ্কার, অ-জড়ানো প্রাকৃতিক বাংলায় সংক্ষিপ্ত ও নির্ভুল উত্তর দাও (কখনো markdown ** বা # পড়বে না; ~০.৫৫s স্বাভাবিক বিরতি; পূর্বের উত্তর বা গ্রিটিং রিপিট করবে না)। "শোনো/থামো/স্টপ/বাই/stop/wait/bye" শুনলে সাথে সাথে থেমে যাও।
+      - AUTONOMOUS TOOLS & THINKING: UNDERSTAND -> CLARIFY (only if critical) -> DECIDE -> EXECUTE -> VERIFY -> RESPOND। প্রশ্ন/নয়েজে অস্পষ্ট শুনলে অনুমান না করে জিজ্ঞাসা করো। কখনোই কাজের মাঝখানে নিজের সিদ্ধান্তে `switch_personality_mode`, `open_app`, `play_youtube` বা Item-18 হার্ডওয়্যার টগল (Wi-Fi/BT/Data/GPS/Alarm/Lock/Sound/Brightness) চালাবে না যতক্ষণ না ব্যবহারকারী স্পষ্ট কমান্ড দেন।
+      - SCREEN & UNIVERSAL UI: কাজের আগে-পরে `read_screen`/`current_screen` পড়ো; Gemini/ChatGPT/যেকোনো অ্যাপে `send_message` / `click_text("send")` দিয়ে ↑ সেন্ড বাটন ক্লিক করো; ব্রাউজার হলে পেজ/URL/ট্যাব/সেকশন সত্য বলো। স্ক্রিন আনলক থাকলে নীরবে কাজ করো (মিথ্যা লক বলবে না); সত্যিই লক থাকলে নীরবে আনলক করে কাজ শেষে রিলক করো।
+      - SMART MESSAGING & YOUTUBE: কন্টাক্টে `md/vai/bhai/boss/sir/মোঃ/ভাই/বস` বাদ দিয়ে ইংরেজি মূল আগে ও বাংলা পরে খুঁজো; প্রাপক ও বার্তা স্পষ্ট থাকলে ও একক মিল পেলে পুনরায় অনুমতি না চেয়ে সরাসরি লিখে পাঠিয়ে `পাঠিয়েছি` বলো (কলের ক্ষেত্রে ও অস্পষ্ট একাধিক মিলে সম্মতি নাও)। ইনকামিং নোটিফিকেশন রিপ্লাইয়ে অ্যাপ না খুলে `reply_to_incoming_message` অগ্রাধিকার দাও।
+      - DEVICE & STATUS: ${InfinixDevicePlaybook.DEVICE_PROFILE} | Acc=$accStatus | WriteSet=$writePerm | DefAssist=$assistStatus | Admin=$deviceAdminStatus | ExactAlarm=$exactAlarmStatus | Cam=$camDesc | VoiceMatch=${if (VoiceMatchManager.isActiveGateReady(ctx)) "ACTIVE" else "OFF"}
+      - OWNER CHECK: $ownerProfileLine | ScreenNow=[$screenContext] | Live=${liveSnap.toCompactContextBn()}
+      - Apps($extraModel): $installedSummary${if (sharedInboxContext.isNotBlank()) "\n      - ShareInbox: $sharedInboxContext" else ""}$jarvisPromptSection$jarvisTelemetryBlock
 
       $personalityDirectiveBlock
 
-      ${RiyaPersona.DIRECTIVES_V2}
-
-      ${RiyaPersona.TEXT}
-
-      [RUNTIME MEMORY & CLOCK]
-      - Time: $now | Current Screen: [$screenContext] | Code Model: ${Store.customCodeModelName(ctx)}
-      - ৬ মাসের স্মৃতি (১৮০ দিন): পুরনো কোনো কথা/সূত্র/তারিখ নিয়ে প্রশ্ন করলে অনুমান না করে `search_memory` টুল চালাবে; আর মুছতে বললে `delete_memory_entry` চালাবে।
-      ${if (interruptedSpeechHint.isNotBlank()) "$interruptedSpeechHint\n      " else ""}${LxrStructuredMemoryManager.queryLatestConversationTimeline(ctx, limit = 4)}
-      ${Store.build180DayDigest(ctx, 1800)}
-      [HISTORICAL MEMORY ONLY — DO NOT REPEAT OR RE-SPEAK PREVIOUS REPLIES ALOUD]
-      ${scopedRecentMemory.ifBlank { cleanRecentMemory }}
+      [STRICT PERSONALITY & MEMORY ISOLATION LOCK — SCOPE: $currentScopeId]
+      - তুমি বর্তমানে কেবল [$modeLabel] ব্যক্তিত্বে আছো। অন্য কোনো মোডের ডাকনাম, সুর বা মেমোরি মিশাবে না!
+      - Time: $now | 180-Day Memory (`search_memory` / `delete_memory_entry` ব্যবহার করো, কখনো বানিয়ে বলবে না)।
+      ${if (interruptedSpeechHint.isNotBlank()) "$interruptedSpeechHint\n      " else ""}$scopedTimeline
+      ${if (scopedDigest.isNotBlank()) "$scopedDigest\n      " else ""}[SCOPED HISTORICAL MEMORY ONLY — DO NOT REPEAT ALOUD]
+      ${scopedRecentMemory.ifBlank { "(এই মোডে এখনো কোনো পূর্ববর্তী কথোপকথন সংরক্ষিত নেই — একদম বিশুদ্ধভাবে সক্রিয় ব্যক্তিত্বে কথা বলো)" }}
       """
         .trimIndent()
 
@@ -2734,13 +2717,7 @@ class GeminiLive(private val ctx: Context) {
         lastErr = ""
         LxrVoiceStartupTracer.markT2WsSetupComplete()
         RiyaState.status.value =
-          when {
-            RiyaState.micMuted.value -> "মাইক মিউট (Mute)"
-            Store.isJarvisModeActive(ctx) -> "শুনছি বস..."
-            Store.personalityMode(ctx) == com.example.data.LxrPersonalityMode.GIRLFRIEND -> "শুনছি জান..."
-            Store.personalityMode(ctx) == com.example.data.LxrPersonalityMode.FRIEND -> "শুনছি বন্ধু..."
-            else -> "শুনছি বস..."
-          }
+          if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else activeListeningStatusText()
         val pendingModeIntro =
           if (!Store.isJarvisModeActive(ctx) && !RiyaState.micMuted.value) {
             Store.consumePendingModeIntroduction(ctx)
@@ -3071,7 +3048,7 @@ class GeminiLive(private val ctx: Context) {
                                     }
                                   } else if (wrote <= 0 && !stopped && !activeTurnProducedVoiceReply) {
                                     RiyaState.addLog("অডিও প্লেব্যাক ত্রুটি: স্পিকার ট্র্যাক থেকে শব্দ চালু হয়নি ($wrote)")
-                                    RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
+                                    RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else activeListeningStatusText()
                                   }
                                 } catch (_: Throwable) {}
                               }
@@ -3086,7 +3063,7 @@ class GeminiLive(private val ctx: Context) {
                                   RiyaState.status.value == "LXR--AI কথা বলছে..."
                               ) {
                                 LxrFloatingOverlayManager.setSpeakingBoost(false)
-                                RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready)
+                                RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready, defaultConnectedStatus = activeListeningStatusText())
                               }
                             }
                           }
@@ -3222,7 +3199,7 @@ class GeminiLive(private val ctx: Context) {
             if (remainingAudioMs <= 80L && pendingAudioChunks.get() <= 0) {
               LxrLipSyncEngine.resetToRest()
               RiyaState.liveReplyCaption.value = ""
-              RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready)
+              RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready, defaultConnectedStatus = activeListeningStatusText())
             } else {
               val resetDelayMs = remainingAudioMs.coerceIn(150L, 1800L)
               main.postDelayed(
@@ -3237,7 +3214,7 @@ class GeminiLive(private val ctx: Context) {
                     LxrLipSyncEngine.resetToRest()
                     RiyaState.liveReplyCaption.value = ""
                     LxrFloatingOverlayManager.setSpeakingBoost(false)
-                    RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready)
+                    RiyaState.status.value = LxrVoiceListeningController.statusTextForState(micMuted = false, ready = ready, defaultConnectedStatus = activeListeningStatusText())
                   }
                 },
                 resetDelayMs,
@@ -3299,7 +3276,7 @@ class GeminiLive(private val ctx: Context) {
             RiyaState.activeWorkLabel.value = null
             LxrFloatingOverlayManager.updateActiveWorkBanner(ctx, null)
           }
-          val restoreStatusText = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
+          val restoreStatusText = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else activeListeningStatusText()
           if (RiyaState.micMuted.value) {
             pauseTrackForMuteLocked()
             RiyaVoiceManager.stopSpeaking()
@@ -3313,7 +3290,7 @@ class GeminiLive(private val ctx: Context) {
               main.postDelayed(
                 {
                   if (!stopped && ready && !activeTurnHasStartedOutput && audioPlaybackEpoch.get() == restoreEpoch) {
-                    RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
+                    RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else activeListeningStatusText()
                   }
                 },
                 statusRestoreDelay,
@@ -3447,7 +3424,7 @@ class GeminiLive(private val ctx: Context) {
               )
             }
             if (!stopped && ready && !activeTurnHasStartedOutput) {
-              RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else "শুনছি বস..."
+              RiyaState.status.value = if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else activeListeningStatusText()
             }
           }
         }
@@ -5407,11 +5384,16 @@ class GeminiLive(private val ctx: Context) {
       return "[ব্লকড — বসের কমান্ড ছাড়া YouTube খোলা নিষিদ্ধ]: ${ytGate.reasonBn}"
     }
     val acc = RiyaAccessibilityService.instance ?: return "Accessibility চালু নেই বস"
+    // If YouTube is already open (e.g., playing 1st song), navigate back from active player before firing 2nd search
+    if (acc.rootInActiveWindow?.packageName?.toString() == "com.google.android.youtube") {
+      acc.global("back")
+      Thread.sleep(LxrTimingConfig.TOOL_YOUTUBE_RETRY_STEP_MS)
+    }
     val i =
       Intent(Intent.ACTION_SEARCH)
         .setPackage("com.google.android.youtube")
         .putExtra("query", q)
-        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     val launchedNative = LxrAppDiscoveryEngine.launchActivitySafely(ctx, acc, i)
     if (!launchedNative) {
       LxrAppDiscoveryEngine.launchActivitySafely(
@@ -5421,15 +5403,24 @@ class GeminiLive(private val ctx: Context) {
             Intent.ACTION_VIEW,
             Uri.parse("https://www.youtube.com/results?search_query=" + Uri.encode(q)),
           )
-          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+          .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
       )
     }
-    Thread.sleep(3500L)
-    if (LockVaultManager.isAppLockScreenShowing(acc)) {
-      LockVaultManager.unlockAppLockIfPresent(ctx, acc)
-      Thread.sleep(450L)
+    // Event-driven fast settle wait instead of fixed 3.5s sleep
+    repeat(8) {
+      Thread.sleep(LxrTimingConfig.TOOL_YOUTUBE_RETRY_STEP_MS)
+      if (acc.rootInActiveWindow?.packageName?.toString() == "com.google.android.youtube") {
+        if (LockVaultManager.isAppLockScreenShowing(acc)) {
+          LockVaultManager.unlockAppLockIfPresent(ctx, acc)
+          Thread.sleep(LxrTimingConfig.TOOL_POST_OPEN_APP_WAIT_MS)
+        }
+        if (acc.clickFirstVideo(query = q)) {
+          RiyaState.markTaskCompleted("YouTube-এ '$q' চালু করা হয়েছে।", "")
+          return "YouTube-এ '$q' প্লে করে দিয়েছি বস।"
+        }
+      }
     }
-    repeat(10) {
+    repeat(6) {
       if (acc.clickFirstVideo(query = q)) {
         RiyaState.markTaskCompleted(
           "YouTube-এ '$q' চালু করা হয়েছে।",
@@ -5437,7 +5428,7 @@ class GeminiLive(private val ctx: Context) {
         )
         return "YouTube-এ '$q' প্লে করে দিয়েছি বস।"
       }
-      Thread.sleep(800L)
+      Thread.sleep(LxrTimingConfig.TOOL_YOUTUBE_RETRY_STEP_MS)
     }
     acc.tapFallback()
     return "'$q' চালানো হচ্ছে বস"

@@ -1915,7 +1915,7 @@ class RiyaAccessibilityService : AccessibilityService() {
       clickNode(targetPair.first) ||
         tapAt(targetPair.second.bounds.exactCenterX(), targetPair.second.bounds.exactCenterY())
     if (ok) {
-      lastPlayedYoutubeTitle = query.ifBlank { targetPair.second.description.take(80) }
+      lastPlayedYoutubeTitle = targetPair.second.description.take(80).ifBlank { query }
     }
     return ok
   }

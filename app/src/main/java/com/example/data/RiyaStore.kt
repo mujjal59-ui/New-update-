@@ -110,7 +110,7 @@ enum class HomeTheme(
   AI_GIRLFRIEND(
     id = 3,
     titleBn = "04 — AI Girlfriend ❤️",
-    subtitleBn = "রিয়েল-টাইম অডিও লিপ-সিঙ্ক ও লাইভ ফেসিয়াল অ্যানিমেশন অ্যাভাটার",
+    subtitleBn = "নিরবচ্ছিন্ন স্মুথ ৬০এফপিএস ভিডিও অ্যাভাটার (ক্লিন লেয়ার-মুক্ত ভিউ)",
   ),
   ;
 
@@ -1269,11 +1269,13 @@ object Store {
 
   @Volatile private var cachedDigestAtMs: Long = 0L
   @Volatile private var cachedDigestMaxChars: Int = -1
+  @Volatile private var cachedDigestScope: String = ""
   @Volatile private var cachedDigestText: String = ""
 
   fun invalidateDigestCache() {
     cachedDigestAtMs = 0L
     cachedDigestMaxChars = -1
+    cachedDigestScope = ""
     cachedDigestText = ""
   }
 
@@ -1411,15 +1413,19 @@ object Store {
   fun isScopeMemoryAllowed(entryScope: String, entryContent: String, targetScope: String): Boolean {
     val normTarget = targetScope.trim().lowercase(Locale.US)
     val normEntry = entryScope.trim().lowercase(Locale.US)
-    // Strict per-mode isolation: any explicitly scoped entry belongs exclusively to its own personality/JARVIS scope
+    // Strict per-mode + per-wife-sub-mode isolation: scoped entries belong exclusively to their own personality scope
     if (normEntry.isNotBlank() && normTarget.isNotBlank() && normEntry != normTarget) {
       return false
     }
-    if (normEntry.isBlank() && normTarget != LxrPersonalityMode.GIRLFRIEND.id) {
-      // Guard legacy un-scoped text against romantic Jaan phrasing in non-girlfriend modes
-      if (normTarget == "jarvis" || normTarget == LxrPersonalityMode.BOSS.id || normTarget == LxrPersonalityMode.FRIEND.id || normTarget == LxrPersonalityMode.NEXUS.id) {
-        val low = entryContent.lowercase(Locale.US)
-        if (low.contains("hi, jaan") || low.contains("সোনার জান") || low.contains("লক্ষ্মী জান") || low.contains("আই লাভ ইউ")) {
+    if (normEntry.isBlank() && normTarget.isNotBlank()) {
+      val low = entryContent.lowercase(Locale.US)
+      if (normTarget != LxrPersonalityMode.GIRLFRIEND.id) {
+        if (low.contains("hi, jaan") || low.contains("সোনার জান") || low.contains("লক্ষ্মী জান") || low.contains("আই লাভ ইউ") || low.contains("girlfriend")) {
+          return false
+        }
+      }
+      if (normTarget == LxrPersonalityMode.FRIEND.id) {
+        if (low.contains("বস:") || low.contains("my wife") || low.contains("আমার বউ") || low.contains("baby wife")) {
           return false
         }
       }
@@ -1432,11 +1438,12 @@ object Store {
     maxChars: Int = 4500,
     days: Int = RETENTION_DAYS,
     nowMs: Long = System.currentTimeMillis(),
-  ): String = build30DayDigest(c, maxChars, days, nowMs)
+    activeScope: String = activePersonalityScopeId(c),
+  ): String = build30DayDigest(c, maxChars, days, nowMs, activeScope)
 
   /**
    * Builds a compact day-by-day awareness digest across the past [days] days (default 180 days / 6 months)
-   * so LXR--AI remembers key events right at session startup.
+   * filtered strictly by [activeScope] so personalities never leak context into each other.
    */
   @Synchronized
   fun build30DayDigest(
@@ -1444,13 +1451,16 @@ object Store {
     maxChars: Int = 4500,
     days: Int = RETENTION_DAYS,
     nowMs: Long = System.currentTimeMillis(),
+    activeScope: String = activePersonalityScopeId(c),
   ): String {
-    if (days == RETENTION_DAYS && cachedDigestMaxChars == maxChars && (nowMs - cachedDigestAtMs) in 0L..45_000L && cachedDigestText.isNotEmpty()) {
+    val normScope = activeScope.trim().lowercase(Locale.US)
+    if (days == RETENTION_DAYS && cachedDigestMaxChars == maxChars && cachedDigestScope == normScope && (nowMs - cachedDigestAtMs) in 0L..45_000L && cachedDigestText.isNotEmpty()) {
       return cachedDigestText
     }
     val file = f(c)
     if (!file.exists()) return ""
     val cutoffMs = nowMs - (days.toLong() * MILLIS_PER_DAY)
+    val scopeRegex = Regex("\\[SCOPE:([a-z0-9_]+)]", RegexOption.IGNORE_CASE)
     // Fast bounded read (max 256 KB tail) so 64MiB logs never stall live WebSocket setup()
     val tailText =
       if (file.length() <= 262_144L) {
@@ -1466,10 +1476,16 @@ object Store {
       }
     val lines =
       tailText.lineSequence().filter { line ->
-        if (line.isBlank()) false
-        else {
+        if (line.isBlank()) {
+          false
+        } else {
           val ts = parseLineTimestampMs(line)
-          ts == null || ts >= cutoffMs
+          val inWindow = ts == null || ts >= cutoffMs
+          if (!inWindow) false
+          else {
+            val entryScope = scopeRegex.find(line)?.groupValues?.getOrNull(1)?.lowercase(Locale.US).orEmpty()
+            isScopeMemoryAllowed(entryScope, line, normScope)
+          }
         }
       }.toList()
     if (lines.isEmpty()) return ""
@@ -1504,6 +1520,7 @@ object Store {
     if (days == RETENTION_DAYS) {
       cachedDigestAtMs = nowMs
       cachedDigestMaxChars = maxChars
+      cachedDigestScope = normScope
       cachedDigestText = built
     }
     return built
@@ -1944,8 +1961,15 @@ object Store {
     return sub
   }
 
-  fun activePersonalityScopeId(c: Context): String =
-    if (isJarvisModeActive(c)) "jarvis" else personalityMode(c).id
+  fun activePersonalityScopeId(c: Context): String {
+    if (isJarvisModeActive(c)) return "jarvis"
+    val mode = personalityMode(c)
+    return if (mode == LxrPersonalityMode.EXTRA_CARING) {
+      "extra_caring_${wifeSubPersonality(c).id}"
+    } else {
+      mode.id
+    }
+  }
 
   fun personalityCustomInstructions(c: Context, mode: LxrPersonalityMode): String =
     p(c).getString("personality_custom_inst_${mode.id}", "")?.trim()?.take(2000) ?: ""
