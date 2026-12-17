@@ -6,6 +6,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -65,6 +66,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -99,18 +102,16 @@ fun IdeCodeEditorTab(
       modifier =
         Modifier
           .fillMaxWidth()
-          .clip(RoundedCornerShape(16.dp))
-          .background(CYBER_CARD)
-          .border(1.dp, CYBER_PURPLE.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
           .padding(18.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Icon(Icons.Filled.Code, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(34.dp))
-      Text("এখনো কোনো প্রজেক্ট কোড তৈরি হয়নি", color = Color.White, fontWeight = FontWeight.Bold)
+      Icon(Icons.Filled.Code, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(34.dp))
+      Text("এখনো কোনো প্রজেক্ট কোড তৈরি হয়নি", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold)
       Text(
         "প্রথমে ড্যাশবোর্ড থেকে অ্যাপের বিবরণ দিয়ে 'স্বয়ংক্রিয় অ্যাপ তৈরি করুন' চাপুন অথবা History থেকে পুরনো প্রজেক্ট খুলুন।",
-        color = Color(0xFFAAB4D0),
+        color = LXR_FROST_SUBTEXT,
         fontSize = 12.sp,
       )
     }
@@ -122,33 +123,37 @@ fun IdeCodeEditorTab(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(CYBER_CARD)
-        .border(1.dp, CYBER_PURPLE.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = Color(0xFFA855F7))
         .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
-    Text("📋 Requirement Analysis ও Architecture", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-    Text(project.analysisReport, color = Color(0xFFD8E2FF), fontSize = 11.5.sp, lineHeight = 16.sp)
+    Text("📋 Requirement Analysis ও Architecture", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+    Text(project.analysisReport, color = LXR_FROST_NAVY, fontSize = 11.5.sp, lineHeight = 16.sp)
     if (project.architecturePlan.isNotBlank()) {
-      Text(project.architecturePlan, color = Color(0xFFAAB4D0), fontSize = 11.sp, lineHeight = 15.sp)
+      Text(project.architecturePlan, color = LXR_FROST_SUBTEXT, fontSize = 11.sp, lineHeight = 15.sp)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
       OutlinedButton(
         onClick = { vm.downloadSourceCodeZip() },
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_download_source_zip_btn"),
       ) {
-        Icon(Icons.Filled.Download, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+        Icon(Icons.Filled.Download, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text("Source ZIP", color = Color.White, fontSize = 12.sp)
+        Text("Source ZIP", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 12.sp)
       }
       OutlinedButton(
         onClick = { vm.backupProjectZip() },
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_backup_zip_btn"),
       ) {
-        Icon(Icons.Filled.Archive, contentDescription = null, tint = Color(0xFFA855F7), modifier = Modifier.size(16.dp))
+        Icon(Icons.Filled.Archive, contentDescription = null, tint = LXR_FROST_PURPLE_TEXT, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text("Backup ZIP", color = Color.White, fontSize = 12.sp)
+        Text("Backup ZIP", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 12.sp)
       }
     }
   }
@@ -158,27 +163,25 @@ fun IdeCodeEditorTab(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(Color(0xFF0C1226))
-        .border(1.dp, Color(0xFF283459), RoundedCornerShape(16.dp))
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_BLUE)
         .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(18.dp))
+      Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(18.dp))
       Spacer(Modifier.width(6.dp))
-      Text("প্রজেক্ট ফাইলসমূহ (${project.files.size})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+      Text("প্রজেক্ট ফাইলসমূহ (${project.files.size})", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
       IconButton(
         onClick = { showAddFileDialog = true },
         modifier = Modifier.size(48.dp).testTag("builder_add_file_btn"),
       ) {
-        Icon(Icons.Filled.Add, contentDescription = "Add File", tint = CYBER_GREEN)
+        Icon(Icons.Filled.Add, contentDescription = "Add File", tint = LXR_FROST_GREEN_TEXT)
       }
       IconButton(
         onClick = { vm.requestDeleteCodeFile(state.selectedFilePath) },
         modifier = Modifier.size(48.dp).testTag("builder_delete_file_btn"),
       ) {
-        Icon(Icons.Filled.Delete, contentDescription = "Delete Selected File", tint = CYBER_RED)
+        Icon(Icons.Filled.Delete, contentDescription = "Delete Selected File", tint = LXR_FROST_RED_TEXT)
       }
     }
 
@@ -193,16 +196,16 @@ fun IdeCodeEditorTab(
           modifier =
             Modifier
               .clip(RoundedCornerShape(10.dp))
-              .background(if (selected) CYBER_PURPLE.copy(alpha = 0.35f) else Color(0xFF151E3B))
-              .border(1.dp, if (selected) CYBER_CYAN else Color(0xFF2D3961), RoundedCornerShape(10.dp))
+              .background(if (selected) Color(0xFFDBEAFE) else LXR_FROST_CHIP_BG)
+              .border(1.2.dp, if (selected) LXR_GLOW_BLUE else LXR_FROST_BLUE, RoundedCornerShape(10.dp))
               .clickable { vm.selectEditorFile(path) }
               .padding(horizontal = 10.dp, vertical = 7.dp),
         ) {
           Text(
             text = shortName,
-            color = if (selected) CYBER_CYAN else Color(0xFFCBD5E1),
+            color = if (selected) LXR_GLOW_BLUE else LXR_FROST_NAVY,
             fontSize = 11.5.sp,
-            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
           )
         }
       }
@@ -210,7 +213,7 @@ fun IdeCodeEditorTab(
 
     Text(
       text = "ফাইল পাথ: ${state.selectedFilePath}",
-      color = Color(0xFF94A3B8),
+      color = LXR_FROST_SUBTEXT,
       fontSize = 10.5.sp,
       fontFamily = FontFamily.Monospace,
     )
@@ -245,8 +248,9 @@ fun IdeCodeEditorTab(
       Button(
         onClick = { vm.requestSaveEditedFile() },
         enabled = state.editorModified,
+        shape = RoundedCornerShape(999.dp),
         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_save_file_btn"),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+        colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_GREEN_TEXT, contentColor = Color.White),
       ) {
         Icon(Icons.Filled.Save, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
@@ -254,11 +258,14 @@ fun IdeCodeEditorTab(
       }
       OutlinedButton(
         onClick = { vm.runCodeSecurityScan() },
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
         modifier = Modifier.heightIn(min = 48.dp).testTag("builder_security_scan_btn"),
       ) {
-        Icon(Icons.Filled.Security, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(16.dp))
+        Icon(Icons.Filled.Security, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
-        Text("Security Scan", color = Color.White, fontSize = 11.5.sp)
+        Text("Security Scan", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
       }
     }
   }
@@ -270,16 +277,14 @@ fun IdeCodeEditorTab(
         Modifier
           .fillMaxWidth()
           .testTag("builder_security_audit_card")
-          .clip(RoundedCornerShape(16.dp))
-          .background(CYBER_CARD)
-          .border(1.dp, if (audit.score >= 80) CYBER_GREEN.copy(alpha = 0.6f) else CYBER_AMBER, RoundedCornerShape(16.dp))
+          .lxrFrostedCard(cornerRadius = 16.dp, glowColor = if (audit.score >= 80) LXR_FROST_GREEN_TEXT else LXR_FROST_AMBER_TEXT)
           .padding(12.dp),
       verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-      Text("🛡️ কোড নিরাপত্তা ও মান যাচাই (${audit.score}/100)", color = if (audit.score >= 80) CYBER_GREEN else CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-      Text(audit.summaryBn, color = Color(0xFFE2E8F0), fontSize = 11.5.sp)
+      Text("🛡️ কোড নিরাপত্তা ও মান যাচাই (${audit.score}/100)", color = if (audit.score >= 80) LXR_FROST_GREEN_TEXT else LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+      Text(audit.summaryBn, color = LXR_FROST_NAVY, fontSize = 11.5.sp)
       audit.findings.take(4).forEach { f ->
-        Text("• [${f.severity}] ${f.filePath}: ${f.messageBn}", color = Color(0xFFFCA5A5), fontSize = 11.sp)
+        Text("• [${f.severity}] ${f.filePath}: ${f.messageBn}", color = LXR_FROST_RED_TEXT, fontSize = 11.sp)
       }
     }
   }
@@ -289,13 +294,11 @@ fun IdeCodeEditorTab(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(CYBER_CARD)
-        .border(1.dp, CYBER_BLUE.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+        .lxrFrostedCard(cornerRadius = 16.dp, glowColor = LXR_GLOW_BLUE)
         .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Text("🐙 GitHub Open-Source Search & Integration", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    Text("🐙 GitHub Open-Source Search & Integration", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
       OutlinedTextField(
         value = state.githubSearchQuery,
@@ -304,41 +307,52 @@ fun IdeCodeEditorTab(
         singleLine = true,
         modifier = Modifier.weight(1f).testTag("builder_github_search_input"),
         colors = OutlinedTextFieldDefaults.colors(
-          focusedBorderColor = CYBER_CYAN,
-          unfocusedBorderColor = Color(0xFF334155),
-          focusedTextColor = Color.White,
-          unfocusedTextColor = Color.White,
+          focusedBorderColor = LXR_GLOW_BLUE,
+          unfocusedBorderColor = LXR_FROST_BLUE,
+          focusedTextColor = LXR_FROST_NAVY,
+          unfocusedTextColor = LXR_FROST_NAVY,
+          focusedContainerColor = Color.White,
+          unfocusedContainerColor = Color(0xFFF8FBFF),
+          focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+          unfocusedLabelColor = LXR_FROST_SUBTEXT,
         ),
       )
       Button(
         onClick = { vm.searchGitHubOpenSourceProjects() },
         enabled = !state.githubSearchLoading,
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier.heightIn(min = 48.dp).testTag("builder_github_search_btn"),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_BLUE, contentColor = Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
       ) {
         Icon(Icons.Filled.Search, contentDescription = "Search GitHub", modifier = Modifier.size(18.dp))
       }
     }
     if (state.githubSearchStatusBn.isNotBlank()) {
-      Text(state.githubSearchStatusBn, color = Color(0xFFCBD5E1), fontSize = 11.sp)
+      Text(state.githubSearchStatusBn, color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
     }
     state.githubSearchResults.forEach { repoItem ->
       Row(
         modifier = Modifier
           .fillMaxWidth()
-          .clip(RoundedCornerShape(10.dp))
-          .background(Color(0xFF0E1530))
-          .border(1.dp, Color(0xFF283459), RoundedCornerShape(10.dp))
+          .clip(RoundedCornerShape(12.dp))
+          .background(LXR_FROST_INNER_CARD_BRUSH)
+          .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(12.dp))
           .padding(8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-          Text("${repoItem.fullName} (★${repoItem.stars})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
-          Text("${repoItem.language} • ${repoItem.licenseName} — ${repoItem.description.take(70)}", color = Color(0xFF94A3B8), fontSize = 10.5.sp)
+          Text("${repoItem.fullName} (★${repoItem.stars})", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+          Text("${repoItem.language} • ${repoItem.licenseName} — ${repoItem.description.take(70)}", color = LXR_FROST_SUBTEXT, fontSize = 10.5.sp)
         }
         Spacer(Modifier.width(6.dp))
-        OutlinedButton(onClick = { vm.integrateGitHubRepoIntoProject(repoItem) }, modifier = Modifier.heightIn(min = 40.dp)) {
-          Text("যুক্ত করুন", color = CYBER_GREEN, fontSize = 10.5.sp)
+        OutlinedButton(
+          onClick = { vm.integrateGitHubRepoIntoProject(repoItem) },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.2.dp, LXR_FROST_GREEN_TEXT),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_GREEN_TEXT),
+          modifier = Modifier.heightIn(min = 40.dp),
+        ) {
+          Text("যুক্ত করুন", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
         }
       }
     }
@@ -375,26 +389,24 @@ fun IdeBuildAndTermuxTab(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(CYBER_CARD)
-        .border(1.2.dp, CYBER_CYAN.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
         .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      Icon(Icons.Filled.Build, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(20.dp))
+      Icon(Icons.Filled.Build, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(20.dp))
       Spacer(Modifier.width(8.dp))
       Text(
         text = state.activeProject?.buildStatus?.labelBn ?: BuildStatus.IDLE.labelBn,
-        color = Color.White,
+        color = LXR_FROST_NAVY,
         fontWeight = FontWeight.Bold,
         fontSize = 14.sp,
         modifier = Modifier.weight(1f),
       )
       Text(
         text = "${(state.pipelineProgress * 100).toInt()}%",
-        color = CYBER_CYAN,
-        fontWeight = FontWeight.Bold,
+        color = LXR_FROST_ACCENT_TEXT,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 12.5.sp,
       )
     }
@@ -402,23 +414,24 @@ fun IdeBuildAndTermuxTab(
     LinearProgressIndicator(
       progress = { state.pipelineProgress.coerceIn(0f, 1f) },
       modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(6.dp)).testTag("builder_progress_bar"),
-      color = CYBER_CYAN,
-      trackColor = Color(0xFF1F2A48),
+      color = LXR_GLOW_BLUE,
+      trackColor = LXR_FROST_ICE,
     )
 
     state.currentStage?.let { stage ->
       Text(
         text = "চলমান ধাপ (${stage.stepNumber}/10): ${stage.titleBn}",
-        color = CYBER_GREEN,
+        color = LXR_FROST_GREEN_TEXT,
         fontSize = 12.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
       )
     }
     if (state.termuxStepLabel.isNotBlank()) {
       Text(
         text = "Termux লাইভ অবস্থা: ${state.termuxStepLabel}",
-        color = Color(0xFF93C5FD),
+        color = LXR_FROST_ACCENT_TEXT,
         fontSize = 11.5.sp,
+        fontWeight = FontWeight.Medium,
       )
     }
   }
@@ -429,23 +442,22 @@ fun IdeBuildAndTermuxTab(
       Modifier
         .fillMaxWidth()
         .testTag("builder_replica_stage_strip")
-        .clip(RoundedCornerShape(16.dp))
-        .background(Color(0xFF0B1225))
-        .border(1.dp, CYBER_PURPLE.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = Color(0xFFA855F7))
         .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
       Text(
         text = "Replica 11-Stage Pipeline (${state.replicaStage.stepNumber}/11: ${state.replicaStage.titleEn})",
-        color = CYBER_CYAN,
+        color = LXR_FROST_ACCENT_TEXT,
         fontWeight = FontWeight.Bold,
         fontSize = 12.sp,
         modifier = Modifier.weight(1f),
       )
       Text(
         text = state.replicaStage.titleBn,
-        color = Color(0xFFE2E8F0),
+        color = LXR_FROST_NAVY,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 10.5.sp,
       )
     }
@@ -458,16 +470,16 @@ fun IdeBuildAndTermuxTab(
         val active = st == state.replicaStage
         val bg =
           when {
-            done -> CYBER_GREEN.copy(alpha = 0.22f)
-            active -> CYBER_CYAN.copy(alpha = 0.22f)
-            else -> Color(0xFF151E3B)
+            done -> Color(0xFFE7FFF4)
+            active -> Color(0xFFDFF2FF)
+            else -> LXR_FROST_CHIP_BG
           }
         val borderCol =
           when {
-            done -> CYBER_GREEN
-            active -> CYBER_CYAN
-            st.requiresApproval -> CYBER_AMBER.copy(alpha = 0.7f)
-            else -> Color(0xFF283459)
+            done -> LXR_FROST_GREEN_TEXT
+            active -> LXR_GLOW_BLUE
+            st.requiresApproval -> LXR_FROST_AMBER_TEXT.copy(alpha = 0.7f)
+            else -> LXR_FROST_BLUE
           }
         Box(
           modifier =
@@ -479,9 +491,9 @@ fun IdeBuildAndTermuxTab(
         ) {
           Text(
             text = "${st.stepNumber}.${st.titleEn}${if (done) " ✓" else ""}",
-            color = if (done) CYBER_GREEN else if (active) CYBER_CYAN else Color(0xFFCBD5E1),
+            color = if (done) LXR_FROST_GREEN_TEXT else if (active) LXR_GLOW_BLUE else LXR_FROST_NAVY,
             fontSize = 10.sp,
-            fontWeight = if (active || done) FontWeight.Bold else FontWeight.Normal,
+            fontWeight = if (active || done) FontWeight.Bold else FontWeight.Medium,
           )
         }
       }
@@ -489,11 +501,14 @@ fun IdeBuildAndTermuxTab(
     if (state.activeProject != null) {
       OutlinedButton(
         onClick = { vm.requestDeployProject() },
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.6f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_AMBER_TEXT),
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("builder_deploy_approval_btn"),
       ) {
-        Icon(Icons.Filled.InstallMobile, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(16.dp))
+        Icon(Icons.Filled.InstallMobile, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text("Stage 11 Deploy / Install (অনুমতিসহ)", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+        Text("Stage 11 Deploy / Install (অনুমতিসহ)", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
       }
     }
   }
@@ -515,18 +530,19 @@ fun IdeBuildAndTermuxTab(
       Modifier
         .fillMaxWidth()
         .testTag("builder_termux_card")
-        .clip(RoundedCornerShape(16.dp))
-        .background(Color(0xFF0C152B))
-        .border(1.2.dp, (if (termux.termuxInstalled && termux.runCommandPermissionGranted) CYBER_GREEN else CYBER_AMBER).copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+        .lxrFrostedCard(
+          cornerRadius = 18.dp,
+          glowColor = if (termux.termuxInstalled && termux.runCommandPermissionGranted) LXR_FROST_GREEN_TEXT else LXR_FROST_AMBER_TEXT,
+        )
         .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      Icon(Icons.Filled.Terminal, contentDescription = null, tint = CYBER_GREEN, modifier = Modifier.size(20.dp))
+      Icon(Icons.Filled.Terminal, contentDescription = null, tint = LXR_FROST_GREEN_TEXT, modifier = Modifier.size(20.dp))
       Spacer(Modifier.width(8.dp))
-      Text("Termux ও ফ্রি ওপেন-সোর্স বিল্ড সিস্টেম", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+      Text("Termux ও ফ্রি ওপেন-সোর্স বিল্ড সিস্টেম", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
       IconButton(onClick = { vm.refreshHistoryAndTermux() }, modifier = Modifier.size(48.dp)) {
-        Icon(Icons.Filled.Refresh, contentDescription = "Refresh Termux Status", tint = CYBER_CYAN)
+        Icon(Icons.Filled.Refresh, contentDescription = "Refresh Termux Status", tint = LXR_FROST_ACCENT_TEXT)
       }
     }
 
@@ -535,44 +551,44 @@ fun IdeBuildAndTermuxTab(
         "Termux: ${if (termux.termuxInstalled) "ইনস্টল আছে ✓" else "পাওয়া যায়নি ✗"} • " +
           "RUN_COMMAND: ${if (termux.runCommandPermissionGranted) "চালু ✓" else "বন্ধ ⚠"} • " +
           "Download এক্সেস: ${termux.safFolderLabel.ifBlank { "চেকিং..." }}",
-      color = if (termux.termuxInstalled && termux.runCommandPermissionGranted) CYBER_GREEN else CYBER_AMBER,
+      color = if (termux.termuxInstalled && termux.runCommandPermissionGranted) LXR_FROST_GREEN_TEXT else LXR_FROST_AMBER_TEXT,
       fontSize = 11.5.sp,
-      fontWeight = FontWeight.SemiBold,
+      fontWeight = FontWeight.Bold,
     )
-    Text(termux.setupSummaryBn, color = Color(0xFFCBD5E1), fontSize = 11.5.sp)
+    Text(termux.setupSummaryBn, color = LXR_FROST_SUBTEXT, fontSize = 11.5.sp)
     val tel = state.termuxTelemetry
     val telStateColor =
       when (tel.state) {
-        TermuxExecutionState.SUCCEEDED -> CYBER_GREEN
-        TermuxExecutionState.FAILED, TermuxExecutionState.CANCELLED -> CYBER_RED
-        TermuxExecutionState.RUNNING, TermuxExecutionState.QUEUED -> CYBER_CYAN
-        TermuxExecutionState.IDLE -> Color(0xFF94A3B8)
+        TermuxExecutionState.SUCCEEDED -> LXR_FROST_GREEN_TEXT
+        TermuxExecutionState.FAILED, TermuxExecutionState.CANCELLED -> LXR_FROST_RED_TEXT
+        TermuxExecutionState.RUNNING, TermuxExecutionState.QUEUED -> LXR_FROST_ACCENT_TEXT
+        TermuxExecutionState.IDLE -> LXR_FROST_SUBTEXT
       }
     Column(
       modifier =
         Modifier
           .fillMaxWidth()
           .testTag("builder_termux_telemetry_box")
-          .clip(RoundedCornerShape(10.dp))
-          .background(Color(0xFF070C1A))
-          .border(1.dp, Color(0xFF233052), RoundedCornerShape(10.dp))
+          .clip(RoundedCornerShape(12.dp))
+          .background(LXR_FROST_INNER_CARD_BRUSH)
+          .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(12.dp))
           .padding(9.dp),
       verticalArrangement = Arrangement.spacedBy(3.dp),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text("Execution State: ${tel.state.labelBn}", color = telStateColor, fontWeight = FontWeight.Bold, fontSize = 11.sp, modifier = Modifier.weight(1f))
-        Text("Exit: ${tel.exitCode?.toString() ?: "—"} • ${tel.outputMode}", color = Color(0xFFCBD5E1), fontSize = 10.sp)
+        Text("Exit: ${tel.exitCode?.toString() ?: "—"} • ${tel.outputMode}", color = LXR_FROST_NAVY, fontSize = 10.sp)
       }
-      Text("Working Dir: ${tel.workingDir}", color = Color(0xFF94A3B8), fontSize = 10.sp, fontFamily = FontFamily.Monospace)
-      Text("Variant: ${tel.apkVariantLabel} • Changed: ${tel.changedFilesSummary}", color = CYBER_CYAN, fontSize = 10.sp)
+      Text("Working Dir: ${tel.workingDir}", color = LXR_FROST_SUBTEXT, fontSize = 10.sp, fontFamily = FontFamily.Monospace)
+      Text("Variant: ${tel.apkVariantLabel} • Changed: ${tel.changedFilesSummary}", color = LXR_FROST_ACCENT_TEXT, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
       if (tel.startedAtLabel.isNotBlank()) {
-        Text("Started: ${tel.startedAtLabel}${if (tel.finishedAtLabel.isNotBlank()) " • Finished: ${tel.finishedAtLabel}" else ""}", color = Color(0xFF94A3B8), fontSize = 10.sp)
+        Text("Started: ${tel.startedAtLabel}${if (tel.finishedAtLabel.isNotBlank()) " • Finished: ${tel.finishedAtLabel}" else ""}", color = LXR_FROST_SUBTEXT, fontSize = 10.sp)
       }
     }
     if (termux.sharedDownloadDirPath.isNotBlank()) {
       Text(
         text = "Shared Download Folder:\n${termux.sharedDownloadDirPath}",
-        color = Color(0xFF94A3B8),
+        color = LXR_FROST_SUBTEXT,
         fontSize = 10.5.sp,
         fontFamily = FontFamily.Monospace,
       )
@@ -582,9 +598,12 @@ fun IdeBuildAndTermuxTab(
       if (!termux.runCommandPermissionGranted) {
         OutlinedButton(
           onClick = { termuxPermLauncher.launch(TermuxBuildBridge.TERMUX_RUN_COMMAND_PERMISSION) },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.2.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.6f)),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_AMBER_TEXT),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         ) {
-          Text("Termux অনুমতি দিন", color = CYBER_AMBER, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+          Text("Termux অনুমতি দিন", color = LXR_FROST_AMBER_TEXT, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
         }
       }
       if (!termux.hasSafAccess) {
@@ -602,9 +621,12 @@ fun IdeBuildAndTermuxTab(
               safTreeLauncher.launch(initialUri)
             }
           },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_ACCENT_TEXT),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_grant_saf_btn"),
         ) {
-          Text("Download এক্সেস", color = CYBER_CYAN, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+          Text("Download এক্সেস", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
         }
       }
       OutlinedButton(
@@ -616,11 +638,14 @@ fun IdeBuildAndTermuxTab(
           Toast.makeText(ctx, "Termux সেটআপ ও বিল্ড কমান্ড কপি হয়েছে!", Toast.LENGTH_SHORT).show()
           TermuxBuildBridge.openTermuxApp(ctx)
         },
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_copy_termux_cmd_btn"),
       ) {
-        Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(15.dp))
+        Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(15.dp))
         Spacer(Modifier.width(5.dp))
-        Text("কমান্ড কপি ও Termux", color = Color.White, fontSize = 11.sp)
+        Text("কমান্ড কপি ও Termux", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.sp)
       }
     }
 
@@ -628,8 +653,9 @@ fun IdeBuildAndTermuxTab(
       Button(
         onClick = { vm.syncAndBuildViaTermux() },
         enabled = state.activeProject != null && !state.isBuilding && !state.isGenerating,
+        shape = RoundedCornerShape(999.dp),
         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_run_termux_build_btn"),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN, contentColor = Color.Black),
+        colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
       ) {
         Icon(Icons.Filled.Build, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
@@ -641,11 +667,14 @@ fun IdeBuildAndTermuxTab(
           vm.verifyAndFinalizeSharedBuild()
         },
         enabled = state.activeProject != null && !state.isVerifyingApk,
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_verify_apk_btn"),
       ) {
-        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = CYBER_GREEN, modifier = Modifier.size(16.dp))
+        Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = LXR_FROST_GREEN_TEXT, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(5.dp))
-        Text(if (state.isVerifyingApk) "যাচাই চলছে..." else "APK ও লগ যাচাই", color = Color.White, fontSize = 12.sp)
+        Text(if (state.isVerifyingApk) "যাচাই চলছে..." else "APK ও লগ যাচাই", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 12.sp)
       }
     }
 
@@ -662,22 +691,25 @@ fun IdeBuildAndTermuxTab(
         onValueChange = { directTermuxCmd = it },
         label = { Text("Direct Termux Command", fontSize = 11.sp) },
         singleLine = true,
-        textStyle = TextStyle(color = Color.White, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace),
+        textStyle = TextStyle(color = LXR_FROST_NAVY, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace),
         colors =
           OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = CYBER_CYAN,
-            unfocusedBorderColor = Color(0xFF334155),
-            focusedTextColor = Color.White,
-            unfocusedTextColor = Color.White,
-            focusedLabelColor = CYBER_CYAN,
-            unfocusedLabelColor = Color(0xFF94A3B8),
+            focusedBorderColor = LXR_GLOW_BLUE,
+            unfocusedBorderColor = LXR_FROST_BLUE,
+            focusedTextColor = LXR_FROST_NAVY,
+            unfocusedTextColor = LXR_FROST_NAVY,
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color(0xFFF8FBFF),
+            focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+            unfocusedLabelColor = LXR_FROST_SUBTEXT,
           ),
         modifier = Modifier.weight(1f).testTag("builder_direct_termux_cmd_input"),
       )
       Button(
         onClick = { vm.runDirectTermuxCommand(directTermuxCmd) },
+        shape = RoundedCornerShape(14.dp),
         modifier = Modifier.heightIn(min = 48.dp).testTag("builder_run_direct_termux_cmd_btn"),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+        colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_GREEN_TEXT, contentColor = Color.White),
       ) {
         Text("Run", fontWeight = FontWeight.Bold, fontSize = 12.sp)
       }
@@ -688,16 +720,16 @@ fun IdeBuildAndTermuxTab(
   state.errorDiagnosis?.let { diag ->
     val statusBadgeColor =
       when (diag.repairStatus) {
-        com.example.builder.RepairLifecycleStatus.VERIFIED -> CYBER_GREEN
+        com.example.builder.RepairLifecycleStatus.VERIFIED -> LXR_FROST_GREEN_TEXT
         com.example.builder.RepairLifecycleStatus.PATCH_PREPARED,
         com.example.builder.RepairLifecycleStatus.VALIDATING,
-        com.example.builder.RepairLifecycleStatus.REBUILDING -> CYBER_CYAN
+        com.example.builder.RepairLifecycleStatus.REBUILDING -> LXR_FROST_ACCENT_TEXT
         com.example.builder.RepairLifecycleStatus.NEEDS_APPROVAL,
         com.example.builder.RepairLifecycleStatus.ROOT_CAUSE_FOUND,
-        com.example.builder.RepairLifecycleStatus.FIXING -> CYBER_AMBER
+        com.example.builder.RepairLifecycleStatus.FIXING -> LXR_FROST_AMBER_TEXT
         com.example.builder.RepairLifecycleStatus.BLOCKED,
-        com.example.builder.RepairLifecycleStatus.FAILED -> CYBER_RED
-        else -> Color(0xFF93C5FD)
+        com.example.builder.RepairLifecycleStatus.FAILED -> LXR_FROST_RED_TEXT
+        else -> LXR_FROST_ACCENT_TEXT
       }
     Column(
       modifier =
@@ -706,11 +738,11 @@ fun IdeBuildAndTermuxTab(
           .testTag("builder_error_panel")
           .lxrAnimatedGlowBorder(
             cornerRadiusDp = 16.dp,
-            colors = listOf(statusBadgeColor, CYBER_AMBER, CYBER_RED),
+            colors = listOf(statusBadgeColor, LXR_FROST_AMBER_TEXT, LXR_FROST_RED_TEXT),
             strokeWidthDp = 1.4.dp,
           )
           .clip(RoundedCornerShape(16.dp))
-          .background(Color(0xFF2B0915))
+          .background(Brush.verticalGradient(listOf(Color(0xFFFFF5F6), Color(0xFFFEE2E2))))
           .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -719,8 +751,8 @@ fun IdeBuildAndTermuxTab(
         Spacer(Modifier.width(8.dp))
         Text(
           text = "Error Diagnosis (প্রচেষ্টা ${diag.attemptCount})",
-          color = Color.White,
-          fontWeight = FontWeight.Bold,
+          color = LXR_FROST_NAVY,
+          fontWeight = FontWeight.ExtraBold,
           fontSize = 13.5.sp,
           modifier = Modifier.weight(1f),
         )
@@ -729,8 +761,8 @@ fun IdeBuildAndTermuxTab(
             Modifier
               .testTag("builder_repair_status_badge")
               .clip(RoundedCornerShape(999.dp))
-              .background(statusBadgeColor.copy(alpha = 0.2f))
-              .border(1.dp, statusBadgeColor, RoundedCornerShape(999.dp))
+              .background(Color.White)
+              .border(1.2.dp, statusBadgeColor, RoundedCornerShape(999.dp))
               .padding(horizontal = 8.dp, vertical = 3.dp),
         ) {
           Text(
@@ -744,19 +776,21 @@ fun IdeBuildAndTermuxTab(
 
       Text(
         text = "ক্যাটাগরি: ${diag.errorCategory.labelEn}${if (diag.errorFingerprint.isNotBlank()) " • FP: ${diag.errorFingerprint}" else ""}",
-        color = Color(0xFF93C5FD),
+        color = LXR_FROST_ACCENT_TEXT,
         fontSize = 10.5.sp,
+        fontWeight = FontWeight.SemiBold,
         fontFamily = FontFamily.Monospace,
       )
-      Text("কারণ: ${diag.rootCauseBn}", color = Color(0xFFFFD1DC), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-      Text("সমাধান: ${diag.suggestedFixBn}", color = Color(0xFFCBD5E1), fontSize = 11.5.sp)
+      Text("কারণ: ${diag.rootCauseBn}", color = LXR_FROST_RED_TEXT, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+      Text("সমাধান: ${diag.suggestedFixBn}", color = LXR_FROST_NAVY, fontSize = 11.5.sp)
 
       if (!diag.affectedFile.isNullOrBlank()) {
         val lineStr = if (diag.lineNumber != null) ":${diag.lineNumber}" else ""
         Text(
           text = "ফাইল: ${diag.affectedFile}$lineStr",
-          color = CYBER_AMBER,
+          color = LXR_FROST_AMBER_TEXT,
           fontSize = 11.sp,
+          fontWeight = FontWeight.SemiBold,
           fontFamily = FontFamily.Monospace,
         )
       }
@@ -764,7 +798,7 @@ fun IdeBuildAndTermuxTab(
       if (diag.networkReportSummary.isNotBlank()) {
         Text(
           text = "নেটওয়ার্ক স্তর পরীক্ষা: ${diag.networkReportSummary}",
-          color = Color(0xFFBAE6FD),
+          color = LXR_FROST_ACCENT_TEXT,
           fontSize = 11.sp,
         )
       }
@@ -799,8 +833,9 @@ fun IdeBuildAndTermuxTab(
       if (diag.autoFixApplied && diag.repairStatus != com.example.builder.RepairLifecycleStatus.BLOCKED && !diag.isRepeatedSameError) {
         Button(
           onClick = { vm.syncAndBuildViaTermux() },
+          shape = RoundedCornerShape(999.dp),
           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("builder_retry_autofix_btn"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_AMBER, contentColor = Color.Black),
+          colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_AMBER_TEXT, contentColor = Color.White),
         ) {
           Icon(Icons.Filled.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(6.dp))
@@ -815,27 +850,36 @@ fun IdeBuildAndTermuxTab(
             vm.requestAiAutoRepair(rebuildAfterFix = false)
           },
           enabled = diag.repairStatus != com.example.builder.RepairLifecycleStatus.BLOCKED,
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_ACCENT_TEXT),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_ai_autofix_btn"),
         ) {
-          Icon(Icons.Filled.AutoFixHigh, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+          Icon(Icons.Filled.AutoFixHigh, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(5.dp))
-          Text("AI Root-Cause Fix", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+          Text("AI Root-Cause Fix", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
         }
 
         OutlinedButton(
           onClick = { vm.runNetworkDiagnostics(logToTerminal = false) },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_network_diag_btn"),
         ) {
-          Text("Net & Repo Check", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+          Text("Net & Repo Check", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
         }
       }
 
       if (state.fileBackups.isNotEmpty()) {
         OutlinedButton(
           onClick = { vm.rollbackLastBackup() },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.2.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.6f)),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_AMBER_TEXT),
           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("builder_rollback_patch_btn"),
         ) {
-          Text("↩ পূর্বের ফাইল ব্যাকআপে Rollback করুন (${state.fileBackups.last().filePath})", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+          Text("↩ পূর্বের ফাইল ব্যাকআপে Rollback করুন (${state.fileBackups.last().filePath})", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
         }
       }
     }
@@ -850,18 +894,22 @@ fun IdeBuildAndTermuxTab(
         .testTag("builder_apk_result_card")
         .lxrAnimatedGlowBorder(
           cornerRadiusDp = 16.dp,
-          colors = if (apk?.exists == true) listOf(CYBER_GREEN, CYBER_CYAN) else listOf(CYBER_BLUE, CYBER_PURPLE),
+          colors = if (apk?.exists == true) listOf(LXR_FROST_GREEN_TEXT, LXR_GLOW_SKY) else listOf(LXR_GLOW_BLUE, Color(0xFFA855F7)),
           strokeWidthDp = 1.4.dp,
         )
+        .shadow(8.dp, RoundedCornerShape(16.dp), spotColor = LXR_GLOW_SKY.copy(alpha = 0.25f))
         .clip(RoundedCornerShape(16.dp))
-        .background(if (apk?.exists == true) Color(0xFF07231C) else CYBER_CARD)
+        .background(
+          if (apk?.exists == true) Brush.verticalGradient(listOf(Color(0xFFEDFFF6), Color(0xFFD8FCEE)))
+          else LXR_FROST_CARD_BRUSH
+        )
         .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      Icon(Icons.Filled.Android, contentDescription = null, tint = if (apk?.exists == true) CYBER_GREEN else Color(0xFF94A3B8), modifier = Modifier.size(22.dp))
+      Icon(Icons.Filled.Android, contentDescription = null, tint = if (apk?.exists == true) LXR_FROST_GREEN_TEXT else LXR_FROST_SUBTEXT, modifier = Modifier.size(22.dp))
       Spacer(Modifier.width(8.dp))
-      Text("APK Result Card", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+      Text("APK Result Card", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
       Text(
         text =
           when {
@@ -870,7 +918,7 @@ fun IdeBuildAndTermuxTab(
             state.isBuilding -> "বিল্ড চলছে..."
             else -> "প্রস্তুত / অপেক্ষমান"
           },
-        color = if (apk?.exists == true) CYBER_GREEN else CYBER_AMBER,
+        color = if (apk?.exists == true) LXR_FROST_GREEN_TEXT else LXR_FROST_AMBER_TEXT,
         fontWeight = FontWeight.Bold,
         fontSize = 12.sp,
       )
@@ -879,15 +927,15 @@ fun IdeBuildAndTermuxTab(
     if (state.isVerifyingApk || state.apkVerifySummaryBn.isNotBlank()) {
       val inlineBg =
         when {
-          state.isVerifyingApk -> Color(0xFF172554)
-          apk?.exists == true -> Color(0xFF064E3B)
-          else -> Color(0xFF1E293B)
+          state.isVerifyingApk -> Color(0xFFE0F2FE)
+          apk?.exists == true -> Color(0xFFD1FAE5)
+          else -> LXR_FROST_CHIP_BG
         }
       val inlineColor =
         when {
-          state.isVerifyingApk -> CYBER_CYAN
-          apk?.exists == true -> CYBER_GREEN
-          else -> CYBER_AMBER
+          state.isVerifyingApk -> LXR_FROST_ACCENT_TEXT
+          apk?.exists == true -> LXR_FROST_GREEN_TEXT
+          else -> LXR_FROST_AMBER_TEXT
         }
       Text(
         text = if (state.isVerifyingApk) "⏳ APK ও বিল্ড লগ যাচাই চলছে..." else state.apkVerifySummaryBn,
@@ -900,6 +948,7 @@ fun IdeBuildAndTermuxTab(
             .testTag("builder_apk_verify_inline_status")
             .clip(RoundedCornerShape(10.dp))
             .background(inlineBg)
+            .border(1.dp, inlineColor.copy(alpha = 0.35f), RoundedCornerShape(10.dp))
             .padding(horizontal = 10.dp, vertical = 7.dp),
       )
     }
@@ -909,14 +958,16 @@ fun IdeBuildAndTermuxTab(
       val sizeLabel = if (kb >= 1024) String.format("%.2f MB", kb / 1024.0) else String.format("%.1f KB", kb)
       Text(
         text = "ফাইল: ${apk.apkFileName} ($sizeLabel) • মোড: ${apk.buildMode.labelBn}\nডাউনলোড পাথ: ${apk.downloadExportPath}",
-        color = Color(0xFFD1FAE5),
+        color = LXR_FROST_GREEN_TEXT,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 11.5.sp,
       )
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Button(
           onClick = { vm.downloadApkToPublicFolder() },
+          shape = RoundedCornerShape(999.dp),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_download_apk_btn"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN, contentColor = Color.Black),
+          colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
         ) {
           Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(6.dp))
@@ -927,8 +978,9 @@ fun IdeBuildAndTermuxTab(
             val err = vm.installBuiltApk()
             if (err != null) Toast.makeText(ctx, err, Toast.LENGTH_LONG).show()
           },
+          shape = RoundedCornerShape(999.dp),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_install_apk_btn"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+          colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_GREEN_TEXT, contentColor = Color.White),
         ) {
           Icon(Icons.Filled.InstallMobile, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(6.dp))
@@ -941,7 +993,7 @@ fun IdeBuildAndTermuxTab(
         text =
           if (state.isBuilding) "Termux-এ এখন APK কম্পাইল হচ্ছে... বিল্ড শেষ হওয়ামাত্র এখানে APK সাইজ, Download ও Install বাটন সক্রিয় হয়ে যাবে।"
           else "ফোল্ডার: Downloads/LXR-AppBuilder/$activeSlug/\nTermux-এ 'Termux-এ APK Build' চালালে বা শেষ হলে 'APK ও লগ যাচাই' চাপলে এখানে Download ও Install বাটন সক্রিয় হবে।",
-        color = Color(0xFFAAB4D0),
+        color = LXR_FROST_SUBTEXT,
         fontSize = 11.5.sp,
       )
     }
@@ -953,16 +1005,14 @@ fun IdeBuildAndTermuxTab(
       Modifier
         .fillMaxWidth()
         .testTag("builder_console_card")
-        .clip(RoundedCornerShape(16.dp))
-        .background(Color(0xFF050811))
-        .border(1.dp, Color(0xFF283459), RoundedCornerShape(16.dp))
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
         .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
       Text(
         text = "🖥 Build Console (${state.consoleLogs.size} lines)",
-        color = CYBER_CYAN,
+        color = LXR_FROST_NAVY,
         fontWeight = FontWeight.Bold,
         fontSize = 12.5.sp,
         modifier = Modifier.weight(1f),
@@ -971,10 +1021,10 @@ fun IdeBuildAndTermuxTab(
         onClick = { vm.verifyAndFinalizeSharedBuild() },
         enabled = state.activeProject != null,
       ) {
-        Text("Refresh Log", color = CYBER_GREEN, fontSize = 11.sp)
+        Text("Refresh Log", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.sp)
       }
       TextButton(onClick = { vm.clearConsoleLogs() }) {
-        Text("Clear", color = CYBER_AMBER, fontSize = 11.sp)
+        Text("Clear", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.sp)
       }
     }
     val logText =
@@ -986,6 +1036,13 @@ fun IdeBuildAndTermuxTab(
       fontSize = 10.5.sp,
       fontFamily = FontFamily.Monospace,
       lineHeight = 15.sp,
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .clip(RoundedCornerShape(12.dp))
+          .background(Color(0xFF060B18))
+          .border(1.dp, LXR_FROST_BLUE.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
+          .padding(10.dp),
     )
   }
 }
@@ -1001,26 +1058,26 @@ fun BuilderConfirmationDialog(
     containerColor = CYBER_SURFACE,
     title = {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.Warning, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(22.dp))
+        Icon(Icons.Filled.Warning, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(22.dp))
         Spacer(Modifier.width(8.dp))
-        Text(request.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text(request.title, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 16.sp)
       }
     },
     text = {
-      Text(request.message, color = Color(0xFFD1D5DB), fontSize = 13.sp, lineHeight = 18.sp)
+      Text(request.message, color = LXR_FROST_SUBTEXT, fontSize = 13.sp, lineHeight = 18.sp)
     },
     confirmButton = {
       Button(
         onClick = onConfirm,
         modifier = Modifier.testTag("builder_confirm_action_btn"),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED, contentColor = Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_RED_TEXT, contentColor = Color.White),
       ) {
-        Text("অনুমতি দিন")
+        Text("অনুমতি দিন", fontWeight = FontWeight.Bold)
       }
     },
     dismissButton = {
       TextButton(onClick = onDismiss) {
-        Text("বাতিল", color = CYBER_CYAN)
+        Text("বাতিল", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
       }
     },
   )
@@ -1035,7 +1092,7 @@ private fun AddCodeFileDialog(
   AlertDialog(
     onDismissRequest = onDismiss,
     containerColor = CYBER_SURFACE,
-    title = { Text("নতুন ফাইল তৈরি করুন", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+    title = { Text("নতুন ফাইল তৈরি করুন", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
     text = {
       OutlinedTextField(
         value = path,
@@ -1044,18 +1101,25 @@ private fun AddCodeFileDialog(
         singleLine = true,
         colors =
           OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color.White,
-            unfocusedTextColor = Color.White,
-            focusedBorderColor = CYBER_CYAN,
-            unfocusedBorderColor = Color(0xFF475073),
+            focusedTextColor = LXR_FROST_NAVY,
+            unfocusedTextColor = LXR_FROST_NAVY,
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color(0xFFF8FBFF),
+            focusedBorderColor = LXR_GLOW_BLUE,
+            unfocusedBorderColor = LXR_FROST_BLUE,
+            focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+            unfocusedLabelColor = LXR_FROST_SUBTEXT,
           ),
       )
     },
     confirmButton = {
-      Button(onClick = { onAdd(path) }) { Text("যোগ করুন") }
+      Button(
+        onClick = { onAdd(path) },
+        colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
+      ) { Text("যোগ করুন", fontWeight = FontWeight.Bold) }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) { Text("বাতিল", color = CYBER_CYAN) }
+      TextButton(onClick = onDismiss) { Text("বাতিল", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold) }
     },
   )
 }

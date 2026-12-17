@@ -65,18 +65,27 @@ val LXR_FROST_WHITE = Color(0xFFF6FAFF)
 val LXR_FROST_ICE = Color(0xFFDCEEFF)
 val LXR_FROST_BLUE = Color(0xFFB7DAFF)
 val LXR_FROST_NAVY = Color(0xFF0F2147)
-val LXR_FROST_SUBTEXT = Color(0xFF445A82)
+val LXR_FROST_SUBTEXT = Color(0xFF3E5680)
+val LXR_FROST_ACCENT_TEXT = Color(0xFF0369A1)
+val LXR_FROST_GREEN_TEXT = Color(0xFF047857)
+val LXR_FROST_AMBER_TEXT = Color(0xFFB45309)
+val LXR_FROST_RED_TEXT = Color(0xFFB91C1C)
+val LXR_FROST_PURPLE_TEXT = Color(0xFF6D28D9)
+val LXR_FROST_CHIP_BG = Color(0xFFEAF3FF)
 val LXR_GLOW_BLUE = Color(0xFF2F80FF)
 val LXR_GLOW_SKY = Color(0xFF38BDF8)
 
 val LXR_FROST_HEADER_BRUSH =
-  Brush.horizontalGradient(listOf(Color(0xFFF5FAFF), Color(0xFFD9ECFF), Color(0xFFEFF6FF)))
+  Brush.horizontalGradient(listOf(Color(0xFFF6FAFF), Color(0xFFD9ECFF), Color(0xFFEFF6FF)))
 
 val LXR_FROST_SURFACE_BRUSH =
-  Brush.verticalGradient(listOf(Color(0xFFF4F9FF), Color(0xFFE3F0FF), Color(0xFFD5E8FF)))
+  Brush.verticalGradient(listOf(Color(0xFFF5FAFF), Color(0xFFE2F0FF), Color(0xFFD2E6FF)))
 
 val LXR_FROST_CARD_BRUSH =
-  Brush.verticalGradient(listOf(Color(0xFAFFFFFF), Color(0xF2EBF5FF)))
+  Brush.verticalGradient(listOf(Color(0xFCFFFFFF), Color(0xF5ECF5FF)))
+
+val LXR_FROST_INNER_CARD_BRUSH =
+  Brush.verticalGradient(listOf(Color(0xFFF7FBFF), Color(0xFFE5F1FF)))
 
 val LXR_DARK_FROST_SURFACE_BRUSH =
   Brush.verticalGradient(listOf(Color(0xFF0E1B3A), Color(0xFF091229), Color(0xFF050A18)))
@@ -365,3 +374,72 @@ fun LxrGlossyPillButton(
     )
   }
 }
+
+/**
+ * Frosted white/ice-blue glass pill button for secondary actions on light-blue frosted panels.
+ */
+@Composable
+fun LxrGlossyOutlinedButton(
+  text: String,
+  onClick: () -> Unit,
+  modifier: Modifier = Modifier,
+  accentColor: Color = LXR_FROST_ACCENT_TEXT,
+  enabled: Boolean = true,
+  leadingContent: (@Composable () -> Unit)? = null,
+) {
+  val interaction = remember { MutableInteractionSource() }
+  val pressed by interaction.collectIsPressedAsState()
+  val scale by animateFloatAsState(
+    targetValue = if (pressed && enabled) 0.96f else 1f,
+    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+    label = "lxr_outline_pill_scale",
+  )
+
+  Row(
+    modifier =
+      modifier
+        .defaultMinSize(minHeight = 48.dp)
+        .scale(scale)
+        .shadow(
+          elevation = if (enabled) 5.dp else 0.dp,
+          shape = RoundedCornerShape(999.dp),
+          spotColor = accentColor.copy(alpha = 0.25f),
+        )
+        .clip(RoundedCornerShape(999.dp))
+        .background(LXR_FROST_CARD_BRUSH)
+        .border(1.3.dp, accentColor.copy(alpha = if (enabled) 0.55f else 0.22f), RoundedCornerShape(999.dp))
+        .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
+        .padding(horizontal = 16.dp, vertical = 10.dp),
+    verticalAlignment = Alignment.CenterVertically,
+    horizontalArrangement = Arrangement.Center,
+  ) {
+    if (leadingContent != null) {
+      leadingContent()
+      Spacer(Modifier.width(6.dp))
+    }
+    Text(
+      text = text,
+      color = if (enabled) accentColor else LXR_FROST_SUBTEXT,
+      fontWeight = FontWeight.Bold,
+      fontSize = 12.5.sp,
+    )
+  }
+}
+
+/**
+ * Reusable glossy bounce scale for clickable cards and controls.
+ */
+fun Modifier.lxrPressBounce(
+  enabled: Boolean = true,
+  pressedScale: Float = 0.965f,
+): Modifier = composed {
+  val interaction = remember { MutableInteractionSource() }
+  val pressed by interaction.collectIsPressedAsState()
+  val scale by animateFloatAsState(
+    targetValue = if (pressed && enabled) pressedScale else 1f,
+    animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy),
+    label = "lxr_bounce_scale",
+  )
+  this.scale(scale)
+}
+

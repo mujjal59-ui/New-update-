@@ -568,35 +568,46 @@ fun PermPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     Column(
       Modifier
         .fillMaxWidth()
-        .background(CYBER_CARD, RoundedCornerShape(14.dp))
-        .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+        .lxrFrostedCard(cornerRadius = 16.dp, glowColor = LXR_GLOW_SKY)
         .padding(12.dp),
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       val selfHealOn = remember(stamp) { Keep.canSelfEnable(ctx) }
       Text(
         "🛡️ Accessibility অটো-বন্ধ প্রতিরোধ গার্ড",
-        color = CYBER_CYAN,
-        fontWeight = FontWeight.Bold,
-        fontSize = 13.sp,
+        color = LXR_FROST_NAVY,
+        fontWeight = FontWeight.ExtraBold,
+        fontSize = 13.5.sp,
       )
       Text(
         if (selfHealOn)
           "অটো-রিপেয়ার সক্রিয় ✓ — OS বন্ধ করলেও LXR--AI নিজেই সাথে সাথে চালু করে নেবে।"
         else
           "ফোন যেন Accessibility বন্ধ না করে সেজন্য Battery Unrestricted + Restricted Settings চালু রাখুন।",
-        color = Color(0xFFC5CEE6),
+        color = LXR_FROST_SUBTEXT,
         fontSize = 11.5.sp,
       )
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = batGo, modifier = Modifier.weight(1f)) {
-          Text("Battery", color = Color.White, fontSize = 11.sp)
+        OutlinedButton(
+          onClick = batGo,
+          modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
+        ) {
+          Text("Battery", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.sp)
         }
-        OutlinedButton(onClick = { Keep.openAppInfo(ctx) }, modifier = Modifier.weight(1f)) {
-          Text("Restricted", color = Color.White, fontSize = 11.sp)
+        OutlinedButton(
+          onClick = { Keep.openAppInfo(ctx) },
+          modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
+        ) {
+          Text("Restricted", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.sp)
         }
-        OutlinedButton(onClick = oemGo, modifier = Modifier.weight(1f)) {
-          Text("Autostart", color = Color.White, fontSize = 11.sp)
+        OutlinedButton(
+          onClick = oemGo,
+          modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
+        ) {
+          Text("Autostart", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.sp)
         }
       }
     }
@@ -608,11 +619,11 @@ fun PermPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Column(
           Modifier
             .fillMaxWidth()
-            .background(CYBER_CARD, RoundedCornerShape(16.dp))
+            .lxrFrostedCard(cornerRadius = 18.dp, glowColor = if (p.ok) Color(0xFF10B981) else CYBER_RED)
             .border(
-              1.dp,
-              if (p.ok) CYBER_GREEN.copy(alpha = 0.35f) else CYBER_RED.copy(alpha = 0.35f),
-              RoundedCornerShape(16.dp),
+              1.1.dp,
+              if (p.ok) Color(0xFF10B981).copy(alpha = 0.45f) else CYBER_RED.copy(alpha = 0.45f),
+              RoundedCornerShape(18.dp),
             )
             .padding(14.dp)
         ) {
@@ -620,21 +631,21 @@ fun PermPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             PremiumIconBadge(p.icon, p.name, p.colors, sizeDp = 38)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-              Text(p.name, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-              Text(p.why, color = Color(0xFFAAB4D0), fontSize = 12.sp)
+              Text(p.name, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+              Text(p.why, color = LXR_FROST_SUBTEXT, fontSize = 12.sp)
             }
             if (p.ok) {
-              Text("✓ ON", color = CYBER_GREEN, fontWeight = FontWeight.Bold)
+              Text("✓ ON", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.ExtraBold)
             } else {
-              Button(p.go, colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED)) {
-                Text("Allow")
+              Button(p.go, colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED, contentColor = Color.White)) {
+                Text("Allow", fontWeight = FontWeight.Bold)
               }
             }
           }
           if (p.hint != null && !p.ok) {
-            Text(p.hint, color = Color.LightGray, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
+            Text(p.hint, color = LXR_FROST_SUBTEXT, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
             if (p.hintGo != null) {
-              TextButton(p.hintGo) { Text(p.hintLabel, color = CYBER_CYAN) }
+              TextButton(p.hintGo) { Text(p.hintLabel, color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold) }
             }
           }
         }
@@ -808,12 +819,14 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
 
   val fieldColors =
     OutlinedTextFieldDefaults.colors(
-      focusedTextColor = Color.White,
-      unfocusedTextColor = Color.White,
-      focusedBorderColor = CYBER_CYAN,
-      unfocusedBorderColor = Color(0xFF475073),
-      focusedLabelColor = CYBER_CYAN,
-      unfocusedLabelColor = Color(0xFFAAB4D0),
+      focusedTextColor = LXR_FROST_NAVY,
+      unfocusedTextColor = LXR_FROST_NAVY,
+      focusedContainerColor = Color.White,
+      unfocusedContainerColor = Color(0xFFF8FBFF),
+      focusedBorderColor = LXR_GLOW_BLUE,
+      unfocusedBorderColor = LXR_FROST_BLUE,
+      focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+      unfocusedLabelColor = LXR_FROST_SUBTEXT,
     )
 
   fun applyVoiceSettings() {
@@ -895,12 +908,12 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     )
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
       TextButton({ show = !show }, modifier = Modifier.heightIn(min = 48.dp)) {
-        Text(if (show) "Hide Key" else "Show Key", color = CYBER_CYAN)
+        Text(if (show) "Hide Key" else "Show Key", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
       }
       Text(
         "Google AI Studio ফ্রি কী",
-        color = Color(0xFFAAB4D0),
-        fontSize = 11.sp,
+        color = LXR_FROST_SUBTEXT,
+        fontSize = 11.5.sp,
       )
     }
     Column(
@@ -909,9 +922,8 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           .fillMaxWidth()
           .heightIn(min = 48.dp)
           .testTag("gemini_api_key_link")
-          .clip(RoundedCornerShape(12.dp))
-          .background(CYBER_CYAN.copy(alpha = 0.10f))
-          .border(1.dp, CYBER_CYAN.copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+          .lxrFrostedCard(cornerRadius = 14.dp, glowColor = LXR_GLOW_SKY)
+          .border(1.dp, LXR_GLOW_BLUE.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
           .clickable {
             try {
               ctx.startActivity(
@@ -927,27 +939,26 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     ) {
       Text(
         "Gemini API key সংগ্রহ করুন:",
-        color = Color.White,
+        color = LXR_FROST_NAVY,
         fontSize = 12.sp,
         fontWeight = FontWeight.Bold,
       )
       Text(
         "https://aistudio.google.com/api-keys",
-        color = CYBER_CYAN,
+        color = LXR_FROST_ACCENT_TEXT,
         fontSize = 12.sp,
         fontWeight = FontWeight.SemiBold,
         textDecoration = TextDecoration.Underline,
       )
     }
 
-    // Models Card matching screenshot (Select ready models with ⚡ + custom Live & Code model fields)
+    // Models Card (Frosted Glass)
     Column(
       modifier =
         Modifier
           .fillMaxWidth()
           .testTag("custom_models_card")
-          .background(Color(0xFF07132B), RoundedCornerShape(18.dp))
-          .border(1.dp, Color(0xFF1E3A6E), RoundedCornerShape(18.dp))
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_BLUE)
           .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -958,8 +969,8 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       ) {
         Text(
           "Models",
-          color = Color(0xFF38BDF8),
-          fontWeight = FontWeight.Bold,
+          color = LXR_FROST_NAVY,
+          fontWeight = FontWeight.ExtraBold,
           fontSize = 16.sp,
         )
         Text(
@@ -970,17 +981,17 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           },
           color =
             when {
-              jarvisMode -> Color(0xFFFCD34D)
-              thinkingMode -> CYBER_GREEN
-              else -> Color(0xFFF5B041)
+              jarvisMode -> LXR_FROST_AMBER_TEXT
+              thinkingMode -> LXR_FROST_GREEN_TEXT
+              else -> LXR_FROST_AMBER_TEXT
             },
           fontSize = 11.5.sp,
-          fontWeight = FontWeight.SemiBold,
+          fontWeight = FontWeight.Bold,
         )
       }
       Text(
         "Pick the ready models with the ⚡ button at the top. Use the fields below only for a custom name.",
-        color = Color(0xFFF3C669),
+        color = LXR_FROST_AMBER_TEXT,
         fontSize = 12.sp,
         lineHeight = 16.sp,
       )
@@ -1008,9 +1019,10 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             label = { Text(shortName, fontSize = 11.sp) },
             colors =
               FilterChipDefaults.filterChipColors(
-                selectedContainerColor = CYBER_BLUE,
+                selectedContainerColor = LXR_GLOW_BLUE,
                 selectedLabelColor = Color.White,
-                labelColor = Color(0xFFD5DEF5),
+                containerColor = LXR_FROST_CHIP_BG,
+                labelColor = LXR_FROST_NAVY,
               ),
           )
         }
@@ -1028,9 +1040,10 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           label = { Text("3.8 Thinking", fontSize = 11.sp) },
           colors =
             FilterChipDefaults.filterChipColors(
-              selectedContainerColor = CYBER_GREEN,
-              selectedLabelColor = Color.Black,
-              labelColor = Color(0xFFD5DEF5),
+              selectedContainerColor = Color(0xFF059669),
+              selectedLabelColor = Color.White,
+              containerColor = LXR_FROST_CHIP_BG,
+              labelColor = LXR_FROST_NAVY,
             ),
         )
         FilterChip(
@@ -1048,9 +1061,10 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           label = { Text("JARVIS Mode", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
           colors =
             FilterChipDefaults.filterChipColors(
-              selectedContainerColor = CYBER_AMBER,
-              selectedLabelColor = Color.Black,
-              labelColor = Color(0xFFFCD34D),
+              selectedContainerColor = Color(0xFFD97706),
+              selectedLabelColor = Color.White,
+              containerColor = Color(0xFFFEF3C7),
+              labelColor = LXR_FROST_AMBER_TEXT,
             ),
         )
       }
@@ -1081,20 +1095,19 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Modifier
           .fillMaxWidth()
           .testTag("extra_critical_model_card")
-          .background(CYBER_CARD, RoundedCornerShape(16.dp))
-          .border(1.dp, CYBER_PURPLE.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_FROST_PURPLE_TEXT)
           .padding(12.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Text(
         "এক্সট্রা ক্রিটিক্যাল টাস্ক AI মডেল (Deep Reasoning)",
-        color = Color.White,
-        fontWeight = FontWeight.Bold,
+        color = LXR_FROST_NAVY,
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 13.5.sp,
       )
       Text(
         "জটিল কোডিং, পরিকল্পনা ও গভীর বিশ্লেষণের জন্য লাইভ ভয়েস মডেলের পাশাপাশি অতিরিক্ত শক্তিশালী মডেল",
-        color = Color(0xFFAAB4D0),
+        color = LXR_FROST_SUBTEXT,
         fontSize = 11.sp,
       )
       Store.EXTRA_CRITICAL_MODEL_OPTIONS.forEach { opt ->
@@ -1104,12 +1117,13 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             Modifier
               .fillMaxWidth()
               .heightIn(min = 48.dp)
+              .lxrPressBounce()
               .testTag("extra_model_option_${opt.id}")
               .clip(RoundedCornerShape(12.dp))
-              .background(if (selected) CYBER_PURPLE.copy(alpha = 0.22f) else Color(0xFF0E152E))
+              .background(if (selected) Color(0xFFEDE9FE) else Color.White.copy(alpha = 0.85f))
               .border(
-                1.dp,
-                if (selected) CYBER_PURPLE else Color(0xFF2D3759),
+                1.2.dp,
+                if (selected) LXR_FROST_PURPLE_TEXT else LXR_FROST_BLUE,
                 RoundedCornerShape(12.dp),
               )
               .clickable {
@@ -1120,11 +1134,11 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Column(Modifier.weight(1f)) {
-            Text(opt.title, color = if (selected) Color.White else Color(0xFFD5DEF5), fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-            Text("${opt.modelId} • ${opt.badge}", color = CYBER_CYAN, fontSize = 10.5.sp)
+            Text(opt.title, color = if (selected) LXR_FROST_PURPLE_TEXT else LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+            Text("${opt.modelId} • ${opt.badge}", color = LXR_FROST_ACCENT_TEXT, fontSize = 10.5.sp)
           }
           if (selected) {
-            Icon(Icons.Filled.CheckCircle, contentDescription = "Selected extra model", tint = CYBER_GREEN, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.CheckCircle, contentDescription = "Selected extra model", tint = LXR_FROST_GREEN_TEXT, modifier = Modifier.size(18.dp))
           }
         }
       }
@@ -1135,9 +1149,9 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Modifier
           .fillMaxWidth()
           .heightIn(min = 56.dp)
+          .lxrPressBounce()
           .testTag("key_open_extra_logic_card")
-          .background(CYBER_CARD, RoundedCornerShape(14.dp))
-          .border(1.dp, CYBER_PURPLE.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+          .lxrFrostedCard(cornerRadius = 16.dp, glowColor = LXR_FROST_PURPLE_TEXT)
           .clickable { onNavigate("extra_logic") }
           .padding(12.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -1145,8 +1159,8 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       PremiumIconBadge(Icons.Filled.Hub, "Extra Logic", listOf(CYBER_PURPLE, CYBER_RED), sizeDp = 34)
       Spacer(Modifier.width(10.dp))
       Column {
-        Text("Extra Logic (15 Agents)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Text("স্বয়ংক্রিয় ১৫ স্পেশালিস্ট এজেন্ট প্যানেল খুলুন", color = CYBER_CYAN, fontSize = 11.sp)
+        Text("Extra Logic (15 Agents)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("স্বয়ংক্রিয় ১৫ স্পেশালিস্ট এজেন্ট প্যানেল খুলুন", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp)
       }
     }
 
@@ -1155,8 +1169,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       modifier =
         Modifier
           .fillMaxWidth()
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.dp, CYBER_CYAN.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
           .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -1164,10 +1177,10 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         PremiumIconBadge(Icons.Filled.RecordVoiceOver, "Google Free TTS", listOf(CYBER_CYAN, CYBER_BLUE), sizeDp = 36)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-          Text(Store.TTS_MODEL_LABEL, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          Text(Store.TTS_MODEL_LABEL, color = LXR_FROST_NAVY, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
           Text(
             "${Store.TTS_LOCALE_LABEL} (${Store.TTS_LOCALE_TAG}) • ফ্রি ভয়েস ইঞ্জিন",
-            color = CYBER_CYAN,
+            color = LXR_FROST_ACCENT_TEXT,
             fontSize = 11.5.sp,
           )
         }
@@ -1181,7 +1194,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         )
       }
 
-      Text("সক্রিয় ভয়েস: $ttsStatus", color = Color(0xFFD5DEF5), fontSize = 11.5.sp)
+      Text("সক্রিয় ভয়েস: $ttsStatus", color = LXR_FROST_NAVY, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
 
       // Gender filter: All / Female / Male
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1189,19 +1202,19 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           selected = genderFilter == null,
           onClick = { genderFilter = null },
           label = { Text("সব (১১টি)") },
-          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_BLUE, selectedLabelColor = Color.White, labelColor = Color(0xFFB8C4E0)),
+          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = LXR_GLOW_BLUE, selectedLabelColor = Color.White, containerColor = LXR_FROST_CHIP_BG, labelColor = LXR_FROST_NAVY),
         )
         FilterChip(
           selected = genderFilter == VoiceGender.FEMALE,
           onClick = { genderFilter = VoiceGender.FEMALE },
           label = { Text("মেয়ে ভয়েস") },
-          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_RED, selectedLabelColor = Color.White, labelColor = Color(0xFFB8C4E0)),
+          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFDB2777), selectedLabelColor = Color.White, containerColor = LXR_FROST_CHIP_BG, labelColor = LXR_FROST_NAVY),
         )
         FilterChip(
           selected = genderFilter == VoiceGender.MALE,
           onClick = { genderFilter = VoiceGender.MALE },
           label = { Text("ছেলের ভয়েস") },
-          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_CYAN, selectedLabelColor = Color.Black, labelColor = Color(0xFFB8C4E0)),
+          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFF0284C7), selectedLabelColor = Color.White, containerColor = LXR_FROST_CHIP_BG, labelColor = LXR_FROST_NAVY),
         )
       }
 
@@ -1217,16 +1230,17 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       ) {
         filteredVoices.forEach { option ->
           val selected = voice.equals(option.id, ignoreCase = true)
-          val accent = if (option.gender == VoiceGender.FEMALE) CYBER_RED else CYBER_CYAN
+          val accent = if (option.gender == VoiceGender.FEMALE) Color(0xFFDB2777) else LXR_FROST_ACCENT_TEXT
           Column(
             modifier =
               Modifier
+                .lxrPressBounce()
                 .testTag("voice_option_${option.id.lowercase()}")
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (selected) accent.copy(alpha = 0.24f) else Color(0xFF0E152E))
+                .background(if (selected) accent.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.88f))
                 .border(
-                  1.2.dp,
-                  if (selected) accent else Color(0xFF2D3759),
+                  1.3.dp,
+                  if (selected) accent else LXR_FROST_BLUE,
                   RoundedCornerShape(14.dp),
                 )
                 .clickable {
@@ -1237,15 +1251,15 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                 .padding(horizontal = 12.dp, vertical = 8.dp)
           ) {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-              Text(option.displayName, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+              Text(option.displayName, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 13.sp)
               Text(
                 option.gender.labelBn,
                 color = accent,
                 fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontWeight = FontWeight.Bold,
               )
             }
-            Text(option.toneBn, color = Color(0xFFAAB4D0), fontSize = 10.5.sp)
+            Text(option.toneBn, color = LXR_FROST_SUBTEXT, fontSize = 10.5.sp)
           }
         }
       }
@@ -1264,14 +1278,14 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Modifier
             .fillMaxWidth()
             .testTag("elevenlabs_voice_card")
-            .background(Color(0xFF0A1229), RoundedCornerShape(14.dp))
-            .border(1.dp, Color(0xFFFF4DA6).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .background(LXR_FROST_INNER_CARD_BRUSH, RoundedCornerShape(14.dp))
+            .border(1.1.dp, Color(0xFFEC4899).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Text(
           "Voice Provider (Gemini 3.1 Flash TTS / ElevenLabs)",
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontWeight = FontWeight.Bold,
           fontSize = 13.sp,
         )
@@ -1287,7 +1301,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             },
             modifier = Modifier.testTag("tts_provider_gemini_chip"),
             label = { Text("Gemini 3.1 TTS", fontSize = 11.5.sp) },
-            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_CYAN, selectedLabelColor = Color.Black, labelColor = Color(0xFFD5DEF5)),
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = LXR_GLOW_BLUE, selectedLabelColor = Color.White, containerColor = Color.White, labelColor = LXR_FROST_NAVY),
           )
           FilterChip(
             selected = ttsProvider == "elevenlabs" || elevenEnabled,
@@ -1300,7 +1314,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             },
             modifier = Modifier.testTag("tts_provider_elevenlabs_chip"),
             label = { Text("ElevenLabs", fontSize = 11.5.sp) },
-            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFFF4DA6), selectedLabelColor = Color.White, labelColor = Color(0xFFD5DEF5)),
+            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = Color(0xFFDB2777), selectedLabelColor = Color.White, containerColor = Color.White, labelColor = LXR_FROST_NAVY),
           )
         }
         if (ttsProvider == "elevenlabs" || elevenEnabled) {
@@ -1329,12 +1343,12 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             singleLine = true,
             colors = fieldColors,
           )
-          Text("Stability: ${String.format(java.util.Locale.US, "%.2f", elevenStability)} | Similarity: ${String.format(java.util.Locale.US, "%.2f", elevenSimilarity)}", color = Color(0xFFAAB4D0), fontSize = 11.sp)
+          Text("Stability: ${String.format(java.util.Locale.US, "%.2f", elevenStability)} | Similarity: ${String.format(java.util.Locale.US, "%.2f", elevenSimilarity)}", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
           Slider(
             value = elevenStability,
             onValueChange = { elevenStability = it; Store.setElevenLabsStability(ctx, it) },
             valueRange = 0f..1f,
-            colors = SliderDefaults.colors(thumbColor = Color(0xFFFF4DA6), activeTrackColor = Color(0xFFFF4DA6)),
+            colors = SliderDefaults.colors(thumbColor = Color(0xFFDB2777), activeTrackColor = Color(0xFFDB2777), inactiveTrackColor = Color(0xFFCBD5E1)),
           )
           Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Button(
@@ -1346,7 +1360,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                 }
               },
               modifier = Modifier.weight(1f).height(48.dp).testTag("elevenlabs_test_btn"),
-              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF4DA6), contentColor = Color.White),
+              colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDB2777), contentColor = Color.White),
             ) {
               Text("Save & Test ElevenLabs", fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
@@ -1359,12 +1373,13 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                 elevenStatusMsg = "ElevenLabs বন্ধ করা হয়েছে (Gemini TTS সক্রিয়)"
               },
               modifier = Modifier.height(48.dp).testTag("elevenlabs_disable_btn"),
+              colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
             ) {
-              Text("Disable", color = CYBER_CYAN, fontSize = 12.sp)
+              Text("Disable", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             }
           }
           if (elevenStatusMsg.isNotBlank()) {
-            Text(elevenStatusMsg, color = CYBER_CYAN, fontSize = 11.sp)
+            Text(elevenStatusMsg, color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
           }
         }
       }
@@ -1375,20 +1390,20 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Modifier
             .fillMaxWidth()
             .testTag("voice_speed_card")
-            .background(Color(0xFF0A1229), RoundedCornerShape(14.dp))
-            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .background(LXR_FROST_INNER_CARD_BRUSH, RoundedCornerShape(14.dp))
+            .border(1.1.dp, LXR_FROST_BLUE, RoundedCornerShape(14.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Icon(Icons.Filled.Tune, contentDescription = "কথার গতি", tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
-            Text("কথার স্পিড / গতি (কমানো ও বাড়ানো)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+            Icon(Icons.Filled.Tune, contentDescription = "কথার গতি", tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(18.dp))
+            Text("কথার স্পিড / গতি (কমানো ও বাড়ানো)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 13.sp)
           }
         }
         Text(
           text = Store.voiceSpeedLabelBn(voiceSpeed),
-          color = CYBER_CYAN,
+          color = LXR_FROST_ACCENT_TEXT,
           fontSize = 12.sp,
           fontWeight = FontWeight.SemiBold,
         )
@@ -1401,8 +1416,9 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             onClick = { updateSpeed(voiceSpeed - 0.05f) },
             modifier = Modifier.size(48.dp).testTag("voice_speed_decrease_btn"),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
           ) {
-            Text("−", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("−", color = LXR_FROST_NAVY, fontSize = 18.sp, fontWeight = FontWeight.Bold)
           }
           Slider(
             value = voiceSpeed,
@@ -1412,17 +1428,18 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             modifier = Modifier.weight(1f).testTag("voice_speed_slider"),
             colors =
               SliderDefaults.colors(
-                thumbColor = CYBER_CYAN,
-                activeTrackColor = CYBER_PURPLE,
-                inactiveTrackColor = Color(0xFF283358),
+                thumbColor = LXR_GLOW_BLUE,
+                activeTrackColor = LXR_GLOW_BLUE,
+                inactiveTrackColor = Color(0xFFCBD5E1),
               ),
           )
           OutlinedButton(
             onClick = { updateSpeed(voiceSpeed + 0.05f) },
             modifier = Modifier.size(48.dp).testTag("voice_speed_increase_btn"),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
           ) {
-            Text("+", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("+", color = LXR_FROST_NAVY, fontSize = 18.sp, fontWeight = FontWeight.Bold)
           }
         }
         FlowRow(
@@ -1443,9 +1460,10 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               label = { Text(label, fontSize = 11.sp) },
               colors =
                 FilterChipDefaults.filterChipColors(
-                  selectedContainerColor = CYBER_PURPLE,
+                  selectedContainerColor = LXR_FROST_PURPLE_TEXT,
                   selectedLabelColor = Color.White,
-                  labelColor = Color(0xFFB8C4E0),
+                  containerColor = Color.White,
+                  labelColor = LXR_FROST_NAVY,
                 ),
             )
           }
@@ -1458,20 +1476,20 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Modifier
             .fillMaxWidth()
             .testTag("voice_pitch_card")
-            .background(Color(0xFF0A1229), RoundedCornerShape(14.dp))
-            .border(1.dp, CYBER_CYAN.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .background(LXR_FROST_INNER_CARD_BRUSH, RoundedCornerShape(14.dp))
+            .border(1.1.dp, LXR_FROST_BLUE, RoundedCornerShape(14.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Text(
           "কণ্ঠের পিচ / টোন (Voice Pitch • 0.65x – 1.45x)",
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontWeight = FontWeight.Bold,
           fontSize = 13.sp,
         )
         Text(
           text = Store.voicePitchLabelBn(voicePitch),
-          color = CYBER_CYAN,
+          color = LXR_FROST_ACCENT_TEXT,
           fontSize = 12.sp,
           fontWeight = FontWeight.SemiBold,
         )
@@ -1484,8 +1502,9 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             onClick = { updatePitch(voicePitch - 0.05f) },
             modifier = Modifier.size(48.dp).testTag("voice_pitch_decrease_btn"),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
           ) {
-            Text("−", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("−", color = LXR_FROST_NAVY, fontSize = 18.sp, fontWeight = FontWeight.Bold)
           }
           Slider(
             value = voicePitch,
@@ -1495,17 +1514,18 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             modifier = Modifier.weight(1f).testTag("voice_pitch_slider"),
             colors =
               SliderDefaults.colors(
-                thumbColor = CYBER_CYAN,
-                activeTrackColor = CYBER_BLUE,
-                inactiveTrackColor = Color(0xFF283358),
+                thumbColor = LXR_GLOW_BLUE,
+                activeTrackColor = LXR_GLOW_BLUE,
+                inactiveTrackColor = Color(0xFFCBD5E1),
               ),
           )
           OutlinedButton(
             onClick = { updatePitch(voicePitch + 0.05f) },
             modifier = Modifier.size(48.dp).testTag("voice_pitch_increase_btn"),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
           ) {
-            Text("+", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            Text("+", color = LXR_FROST_NAVY, fontSize = 18.sp, fontWeight = FontWeight.Bold)
           }
         }
       }
@@ -1519,11 +1539,12 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             "হ্যালো বস, আমি এল এক্স আর। এখন ${opt.displayName} ভয়েসে আপনার নির্ধারিত গতিতে কথা বলছি।",
           )
         },
-        modifier = Modifier.fillMaxWidth().testTag("test_voice_button"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("test_voice_button"),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
       ) {
-        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
+        Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("🔊 টেস্ট ভয়েস শুনুন ($voice)", color = CYBER_CYAN, fontWeight = FontWeight.Bold)
+        Text("🔊 টেস্ট ভয়েস শুনুন ($voice)", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
       }
 
       // Voice Equalizer & Reference MP3 Pitch/Amplitude Dual-Wave Graph (R.raw.best_voice_over_lxr)
@@ -1532,23 +1553,23 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Modifier
             .fillMaxWidth()
             .testTag("voice_equalizer_card")
-            .background(Color(0xFF0A1229), RoundedCornerShape(16.dp))
-            .border(1.dp, CYBER_CYAN.copy(alpha = 0.42f), RoundedCornerShape(16.dp))
+            .background(LXR_FROST_INNER_CARD_BRUSH, RoundedCornerShape(16.dp))
+            .border(1.2.dp, LXR_FROST_BLUE, RoundedCornerShape(16.dp))
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Icon(Icons.Filled.GraphicEq, contentDescription = "Voice Equalizer", tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
+          Icon(Icons.Filled.GraphicEq, contentDescription = "Voice Equalizer", tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(18.dp))
           Text(
             "ভয়েস ইকুয়ালাইজার ও পিচ গ্রাফ (Best Voice LxR)",
-            color = Color.White,
+            color = LXR_FROST_NAVY,
             fontWeight = FontWeight.Bold,
             fontSize = 13.sp,
           )
         }
         Text(
           refVoiceAnalysis.summaryBn(),
-          color = Color(0xFFB8C4E0),
+          color = LXR_FROST_SUBTEXT,
           fontSize = 11.sp,
         )
         Canvas(
@@ -1649,14 +1670,14 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             modifier =
               Modifier
                 .weight(1f)
-                .background(Color(0xFF0E1833), RoundedCornerShape(10.dp))
-                .border(1.dp, CYBER_CYAN.copy(alpha = 0.28f), RoundedCornerShape(10.dp))
+                .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(10.dp))
+                .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(10.dp))
                 .padding(horizontal = 10.dp, vertical = 6.dp),
           ) {
-            Text("Voice Energy", color = Color(0xFF9FB2DC), fontSize = 10.sp)
+            Text("Voice Energy", color = LXR_FROST_SUBTEXT, fontSize = 10.sp)
             Text(
               "${refVoiceAnalysis.voiceEnergyPercent}%",
-              color = CYBER_CYAN,
+              color = LXR_FROST_ACCENT_TEXT,
               fontWeight = FontWeight.Bold,
               fontSize = 13.sp,
             )
@@ -1665,14 +1686,14 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             modifier =
               Modifier
                 .weight(1.4f)
-                .background(Color(0xFF0E1833), RoundedCornerShape(10.dp))
-                .border(1.dp, CYBER_PURPLE.copy(alpha = 0.30f), RoundedCornerShape(10.dp))
+                .background(Color.White.copy(alpha = 0.9f), RoundedCornerShape(10.dp))
+                .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(10.dp))
                 .padding(horizontal = 10.dp, vertical = 6.dp),
           ) {
-            Text("Speech Rhythm (${refVoiceAnalysis.speechRhythmScore}%)", color = Color(0xFF9FB2DC), fontSize = 10.sp)
+            Text("Speech Rhythm (${refVoiceAnalysis.speechRhythmScore}%)", color = LXR_FROST_SUBTEXT, fontSize = 10.sp)
             Text(
               refVoiceAnalysis.speechRhythmLabelBn,
-              color = Color.White,
+              color = LXR_FROST_NAVY,
               fontWeight = FontWeight.SemiBold,
               fontSize = 11.sp,
               maxLines = 1,
@@ -1681,7 +1702,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         }
         Text(
           "ক্যালিব্রেশন: ৩ লাইভ মডেল + ৭ ভয়েস Active DSP • Pitch Curve + Amplitude + Low/Mid/High Spectrum",
-          color = Color(0xFF8FA3CE),
+          color = LXR_FROST_SUBTEXT,
           fontSize = 10.sp,
         )
         FlowRow(
@@ -1709,9 +1730,10 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               label = { Text(title, fontSize = 11.sp) },
               colors =
                 FilterChipDefaults.filterChipColors(
-                  selectedContainerColor = CYBER_CYAN,
-                  selectedLabelColor = Color.Black,
-                  labelColor = Color(0xFFB8C4E0),
+                  selectedContainerColor = LXR_GLOW_BLUE,
+                  selectedLabelColor = Color.White,
+                  containerColor = Color.White,
+                  labelColor = LXR_FROST_NAVY,
                 ),
             )
           }
@@ -1734,8 +1756,8 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         bands.forEachIndexed { idx, (label, value, onUpdate) ->
           Column {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-              Text(label, color = Color(0xFFD5DEF5), fontSize = 11.sp)
-              Text("${if (value >= 0f) "+" else ""}${String.format("%.1f", value)} dB", color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+              Text(label, color = LXR_FROST_NAVY, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+              Text("${if (value >= 0f) "+" else ""}${String.format("%.1f", value)} dB", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp, fontWeight = FontWeight.Bold)
             }
             Slider(
               value = value,
@@ -1744,9 +1766,9 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               modifier = Modifier.fillMaxWidth().testTag("eq_band_slider_$idx"),
               colors =
                 SliderDefaults.colors(
-                  thumbColor = CYBER_CYAN,
-                  activeTrackColor = CYBER_PURPLE,
-                  inactiveTrackColor = Color(0xFF283358),
+                  thumbColor = LXR_GLOW_BLUE,
+                  activeTrackColor = LXR_GLOW_BLUE,
+                  inactiveTrackColor = Color(0xFFCBD5E1),
                 ),
             )
           }
@@ -1759,8 +1781,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       modifier =
         Modifier
           .fillMaxWidth()
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.dp, CYBER_GREEN.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_FROST_GREEN_TEXT)
           .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -1768,8 +1789,8 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         PremiumIconBadge(Icons.Filled.GraphicEq, "Mic Boost", listOf(CYBER_GREEN, CYBER_CYAN), sizeDp = 34)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-          Text("LxR Bluetooth ও ফিসফিস মাইক বুস্ট", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-          Text("আস্তে কথা বললেও LxR ব্লুটুথ ও ফোনের মাইক স্পষ্ট শুনবে", color = Color(0xFFAAB4D0), fontSize = 11.sp)
+          Text("LxR Bluetooth ও ফিসফিস মাইক বুস্ট", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+          Text("আস্তে কথা বললেও LxR ব্লুটুথ ও ফোনের মাইক স্পষ্ট শুনবে", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
         }
         LxrGlossySwitch(
           checked = whisperBoost,
@@ -1780,8 +1801,8 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         PremiumIconBadge(Icons.Filled.Speed, "Low Net", listOf(CYBER_BLUE, CYBER_PURPLE), sizeDp = 34)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-          Text("অল্প নেট স্পিড ফাস্ট রেসপন্স মোড", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
-          Text("কম ইন্টারনেট স্পিডেও দ্রুত উত্তর ও হালকা ডেটা ট্রান্সফার", color = Color(0xFFAAB4D0), fontSize = 11.sp)
+          Text("অল্প নেট স্পিড ফাস্ট রেসপন্স মোড", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+          Text("কম ইন্টারনেট স্পিডেও দ্রুত উত্তর ও হালকা ডেটা ট্রান্সফার", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
         }
         LxrGlossySwitch(
           checked = lowNetFast,
@@ -1817,13 +1838,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Modifier
           .fillMaxWidth()
           .testTag("voice_match_card")
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(
-            1.2.dp,
-            if (vmProfile.isComplete && vmEnabled) CYBER_PURPLE.copy(alpha = 0.7f)
-            else CYBER_AMBER.copy(alpha = 0.45f),
-            RoundedCornerShape(18.dp),
-          )
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = if (vmProfile.isComplete && vmEnabled) LXR_FROST_PURPLE_TEXT else LXR_FROST_AMBER_TEXT)
           .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -1836,7 +1851,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-          Text("ভয়েস ম্যাচ (Voice Match)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+          Text("ভয়েস ম্যাচ (Voice Match)", color = LXR_FROST_NAVY, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
           Text(
             if (vmProfile.isComplete && vmEnabled)
               "সক্রিয় ✓ — স্বাভাবিক ও আস্তে বললেও বসের কণ্ঠ চিনবে, অন্যদের এভোয়েড করবে"
@@ -1844,8 +1859,9 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               "বন্ধ আছে — অ্যাপের সব কাজ ও কমান্ড স্বাভাবিকভাবে চলবে"
             else
               "৩ ধাপে কণ্ঠ দিন (${vmProfile.completedSteps}/3) — না দিলেও সব কাজ স্বাভাবিকভাবে চলবে",
-            color = if (vmProfile.isComplete && vmEnabled) CYBER_GREEN else CYBER_AMBER,
+            color = if (vmProfile.isComplete && vmEnabled) LXR_FROST_GREEN_TEXT else LXR_FROST_AMBER_TEXT,
             fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
           )
         }
         LxrGlossySwitch(
@@ -1861,8 +1877,8 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       LinearProgressIndicator(
         progress = { vmProfile.completedSteps / 3f },
         modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(6.dp)),
-        color = if (vmProfile.isComplete) CYBER_GREEN else CYBER_PURPLE,
-        trackColor = Color(0xFF232B45),
+        color = if (vmProfile.isComplete) LXR_FROST_GREEN_TEXT else LXR_GLOW_BLUE,
+        trackColor = Color(0xFFDCEEFF),
       )
 
       AnimatedVisibility(visible = recordingStep != 0 || testingMatch) {
@@ -1870,23 +1886,23 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Column(
           Modifier
             .fillMaxWidth()
-            .background(Color(0xFF0A1128), RoundedCornerShape(12.dp))
-            .border(1.dp, CYBER_CYAN.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .background(Color(0xFFE0F2FE), RoundedCornerShape(12.dp))
+            .border(1.dp, LXR_GLOW_BLUE.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
             .padding(10.dp),
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           Text(
             if (testingMatch) "🎙️ কণ্ঠ মিলিয়ে দেখা হচ্ছে..."
             else "🎙️ ধাপ $recordingStep শুনছি ও কথা যাচাই করছি — সঠিক বাক্যটি বলুন...",
-            color = CYBER_CYAN,
+            color = LXR_FROST_ACCENT_TEXT,
             fontWeight = FontWeight.Bold,
             fontSize = 12.sp,
           )
           LinearProgressIndicator(
             progress = { animatedLvl.coerceIn(0.05f, 1f) },
             modifier = Modifier.fillMaxWidth().height(8.dp).clip(RoundedCornerShape(8.dp)),
-            color = CYBER_GREEN,
-            trackColor = Color(0xFF1B2440),
+            color = LXR_FROST_GREEN_TEXT,
+            trackColor = Color.White,
           )
         }
       }
@@ -1894,9 +1910,9 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       if (vmFeedback.isNotBlank()) {
         Text(
           text = vmFeedback,
-          color = if (vmFeedbackPositive) CYBER_GREEN else CYBER_AMBER,
+          color = if (vmFeedbackPositive) LXR_FROST_GREEN_TEXT else LXR_FROST_AMBER_TEXT,
           fontSize = 12.sp,
-          fontWeight = FontWeight.SemiBold,
+          fontWeight = FontWeight.Bold,
         )
       }
 
@@ -1912,17 +1928,17 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             Modifier
               .fillMaxWidth()
               .background(
-                if (isRecordingThis) CYBER_CYAN.copy(alpha = 0.14f)
-                else if (done) CYBER_GREEN.copy(alpha = 0.10f)
-                else Color(0xFF0E152E),
+                if (isRecordingThis) Color(0xFFD8EBFF)
+                else if (done) Color(0xFFD1FAE5).copy(alpha = 0.65f)
+                else Color.White.copy(alpha = 0.88f),
                 RoundedCornerShape(14.dp),
               )
               .border(
                 1.dp,
                 when {
-                  isRecordingThis -> CYBER_CYAN
-                  done -> CYBER_GREEN.copy(alpha = 0.55f)
-                  else -> Color(0xFF2D3759)
+                  isRecordingThis -> LXR_GLOW_BLUE
+                  done -> LXR_FROST_GREEN_TEXT.copy(alpha = 0.55f)
+                  else -> LXR_FROST_BLUE
                 },
                 RoundedCornerShape(14.dp),
               )
@@ -1939,18 +1955,18 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                   Icon(
                     Icons.Filled.CheckCircle,
                     contentDescription = "Step $stepNum Done",
-                    tint = CYBER_GREEN,
+                    tint = LXR_FROST_GREEN_TEXT,
                     modifier = Modifier.size(16.dp),
                   )
                 }
                 Text(
                   stepTitles[idx],
-                  color = if (done) CYBER_GREEN else Color(0xFFAAB4D0),
+                  color = if (done) LXR_FROST_GREEN_TEXT else LXR_FROST_SUBTEXT,
                   fontSize = 11.sp,
                   fontWeight = FontWeight.Bold,
                 )
               }
-              Text("“$phrase”", color = Color.White, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+              Text("“$phrase”", color = LXR_FROST_NAVY, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
             }
             Spacer(Modifier.width(8.dp))
             Button(
@@ -1962,7 +1978,8 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               modifier = Modifier.heightIn(min = 48.dp).testTag("voice_match_step_${stepNum}_btn"),
               colors =
                 ButtonDefaults.buttonColors(
-                  containerColor = if (isRecordingThis) CYBER_RED else if (done) CYBER_BLUE else CYBER_PURPLE,
+                  containerColor = if (isRecordingThis) CYBER_RED else if (done) LXR_GLOW_BLUE else LXR_FROST_PURPLE_TEXT,
+                  contentColor = Color.White,
                 ),
             ) {
               Icon(
@@ -1988,10 +2005,10 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                   .heightIn(min = 48.dp)
                   .testTag("voice_match_audio_play_${stepNum}")
                   .clip(RoundedCornerShape(10.dp))
-                  .background(if (isPlayingThis) CYBER_CYAN.copy(alpha = 0.18f) else Color(0xFF0A1128))
+                  .background(if (isPlayingThis) Color(0xFFD8EBFF) else Color.White)
                   .border(
                     1.dp,
-                    if (isPlayingThis) CYBER_CYAN else CYBER_GREEN.copy(alpha = 0.45f),
+                    if (isPlayingThis) LXR_GLOW_BLUE else LXR_FROST_GREEN_TEXT.copy(alpha = 0.45f),
                     RoundedCornerShape(10.dp),
                   )
                   .clickable(enabled = recordingStep == 0 && !testingMatch) {
@@ -2012,20 +2029,20 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                 imageVector = if (isPlayingThis) Icons.Filled.Stop else Icons.Filled.PlayArrow,
                 contentDescription =
                   if (isPlayingThis) "ধাপ $stepNum অডিও থামান" else "ধাপ $stepNum অডিও শুনুন",
-                tint = if (isPlayingThis) CYBER_RED else CYBER_CYAN,
+                tint = if (isPlayingThis) CYBER_RED else LXR_FROST_ACCENT_TEXT,
                 modifier = Modifier.size(20.dp),
               )
               Spacer(Modifier.width(8.dp))
               Text(
                 text = if (isPlayingThis) "আপনার অডিও বাজছে..." else "ধাপ $stepNum — আপনার কণ্ঠ শুনুন",
-                color = if (isPlayingThis) CYBER_CYAN else Color.White,
+                color = if (isPlayingThis) LXR_FROST_ACCENT_TEXT else LXR_FROST_NAVY,
                 fontSize = 12.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
               )
               Text(
                 text = "${"%.1f".format(durSec)} সে.",
-                color = CYBER_GREEN,
+                color = LXR_FROST_GREEN_TEXT,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.Bold,
               )
@@ -2034,7 +2051,7 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         }
       }
 
-      Text("সনাক্তকরণ সতর্কতা (Sensitivity / বন্ধ):", color = Color(0xFFD5DEF5), fontSize = 11.5.sp)
+      Text("সনাক্তকরণ সতর্কতা (Sensitivity / বন্ধ):", color = LXR_FROST_NAVY, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
       FlowRow(
         horizontalArrangement = Arrangement.spacedBy(8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -2051,9 +2068,10 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           label = { Text("বন্ধ (কোনটাই না)", fontSize = 11.sp) },
           colors =
             FilterChipDefaults.filterChipColors(
-              selectedContainerColor = CYBER_AMBER,
-              selectedLabelColor = Color.Black,
-              labelColor = Color(0xFFB8C4E0),
+              selectedContainerColor = Color(0xFFD97706),
+              selectedLabelColor = Color.White,
+              containerColor = Color.White,
+              labelColor = LXR_FROST_NAVY,
             ),
         )
         VoiceMatchSensitivity.entries.forEach { preset ->
@@ -2069,9 +2087,10 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             label = { Text(preset.labelBn, fontSize = 11.sp) },
             colors =
               FilterChipDefaults.filterChipColors(
-                selectedContainerColor = CYBER_PURPLE,
+                selectedContainerColor = LXR_FROST_PURPLE_TEXT,
                 selectedLabelColor = Color.White,
-                labelColor = Color(0xFFB8C4E0),
+                containerColor = Color.White,
+                labelColor = LXR_FROST_NAVY,
               ),
           )
         }
@@ -2082,8 +2101,9 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           if (!vmEnabled)
             "ভয়েস ম্যাচ বন্ধ — অ্যাপের সব কাজ ও কমান্ড ১০০% স্বাভাবিকভাবে চলবে এবং ফোনের নিজস্ব স্পিকারের শব্দ কখনোই শুনবে না।"
           else vmSensitivity.descriptionBn,
-        color = if (!vmEnabled) CYBER_AMBER else CYBER_CYAN,
+        color = if (!vmEnabled) LXR_FROST_AMBER_TEXT else LXR_FROST_ACCENT_TEXT,
         fontSize = 11.5.sp,
+        fontWeight = FontWeight.Medium,
       )
 
       if (vmProfile.isComplete) {
@@ -2094,13 +2114,14 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               else startTestMatch()
             },
             enabled = recordingStep == 0,
-            modifier = Modifier.weight(1f).testTag("voice_match_test_btn"),
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("voice_match_test_btn"),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
           ) {
-            Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(6.dp))
             Text(
               if (testingMatch) "শুনছি..." else "টেস্ট ভয়েস ম্যাচ",
-              color = CYBER_CYAN,
+              color = LXR_FROST_ACCENT_TEXT,
               fontSize = 12.sp,
               fontWeight = FontWeight.Bold,
             )
@@ -2114,11 +2135,12 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               vmFeedbackPositive = true
             },
             enabled = recordingStep == 0 && !testingMatch,
-            modifier = Modifier.testTag("voice_match_reset_btn"),
+            modifier = Modifier.heightIn(min = 48.dp).testTag("voice_match_reset_btn"),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
           ) {
             Icon(Icons.Filled.Refresh, contentDescription = null, tint = CYBER_RED, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text("রিসেট", color = CYBER_RED, fontSize = 12.sp)
+            Text("রিসেট", color = CYBER_RED, fontSize = 12.sp, fontWeight = FontWeight.Bold)
           }
         }
       }
@@ -2130,8 +2152,8 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Toast.makeText(ctx, "হয়েছে, বস! LXR--AI ভয়েস, রিসার্চ ও ভয়েস ম্যাচ সেভ করা হয়েছে।", Toast.LENGTH_SHORT).show()
         back()
       },
-      modifier = Modifier.fillMaxWidth().height(50.dp).testTag("save_key_voice_button"),
-      colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED),
+      modifier = Modifier.fillMaxWidth().height(50.dp).lxrPressBounce().testTag("save_key_voice_button"),
+      colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED, contentColor = Color.White),
     ) {
       Text("Save Settings", fontWeight = FontWeight.Bold)
     }
@@ -2181,9 +2203,9 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     AlertDialog(
       onDismissRequest = { showDeleteConfirm = false },
       modifier = Modifier.testTag("memory_clear_confirm_dialog"),
-      containerColor = Color(0xFF171C30),
-      titleContentColor = Color.White,
-      textContentColor = Color(0xFFD5DCF0),
+      containerColor = Color(0xFFEAF3FF),
+      titleContentColor = LXR_FROST_NAVY,
+      textContentColor = LXR_FROST_SUBTEXT,
       title = {
         Text(
           if (deleteMatchingOnly) "'${searchQuery.trim()}' বিষয়ক স্মৃতি মুছবেন?"
@@ -2224,9 +2246,9 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             }
           },
           modifier = Modifier.testTag("memory_confirm_delete_button"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED),
+          colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED, contentColor = Color.White),
         ) {
-          Text("হ্যাঁ, মুছে ফেলুন", color = Color.White, fontWeight = FontWeight.Bold)
+          Text("হ্যাঁ, মুছে ফেলুন", fontWeight = FontWeight.Bold)
         }
       },
       dismissButton = {
@@ -2234,7 +2256,7 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           onClick = { showDeleteConfirm = false },
           modifier = Modifier.testTag("memory_cancel_delete_button"),
         ) {
-          Text("না, থাকুক", color = CYBER_CYAN)
+          Text("না, থাকুক", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
         }
       },
     )
@@ -2257,18 +2279,20 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     )
     Text(
       "৬ ক্যাটাগরি • %.2f MB / 64 MB ব্যবহৃত (মোট ${breakdown.totalEntries} রেকর্ড) • Text:${breakdown.textBytes / 1024}KB | Meta:${breakdown.metaBytes / 1024}KB | Idx:${breakdown.indexBytes / 1024}KB".format(used / 1048576.0),
-      color = Color.White,
+      color = LXR_FROST_NAVY,
       fontSize = 12.sp,
+      fontWeight = FontWeight.SemiBold,
     )
     LinearProgressIndicator(
       progress = { (breakdown.totalBytes.toFloat() / Store.CAP).coerceIn(0f, 1f) },
-      modifier = Modifier.fillMaxWidth(),
+      modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(6.dp)),
       color = CYBER_RED,
+      trackColor = Color.White.copy(alpha = 0.85f),
     )
     if (!breakdown.storageWarningBn.isNullOrBlank()) {
-      Text(breakdown.storageWarningBn.orEmpty(), color = CYBER_AMBER, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+      Text(breakdown.storageWarningBn.orEmpty(), color = LXR_FROST_AMBER_TEXT, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
-    Text(breakdown.capacityDisclaimerBn, color = Color(0xFF94A3B8), fontSize = 10.sp, lineHeight = 13.sp)
+    Text(breakdown.capacityDisclaimerBn, color = LXR_FROST_SUBTEXT, fontSize = 10.sp, lineHeight = 13.sp)
 
     FlowRow(
       horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -2279,6 +2303,7 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         selected = selectedCategory == null,
         onClick = { selectedCategory = null },
         label = { Text("সব (${breakdown.totalEntries})", fontSize = 10.5.sp, maxLines = 1, softWrap = false) },
+        colors = FilterChipDefaults.filterChipColors(selectedContainerColor = LXR_GLOW_BLUE, selectedLabelColor = Color.White, containerColor = Color.White, labelColor = LXR_FROST_NAVY),
       )
       com.example.data.MemoryCategory.entries.forEach { cat ->
         FilterChip(
@@ -2286,6 +2311,7 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           onClick = { selectedCategory = cat },
           modifier = Modifier.testTag("mem_cat_${cat.name}"),
           label = { Text(cat.labelBn, fontSize = 10.5.sp, maxLines = 1, softWrap = false) },
+          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = LXR_GLOW_BLUE, selectedLabelColor = Color.White, containerColor = Color.White, labelColor = LXR_FROST_NAVY),
         )
       }
     }
@@ -2295,13 +2321,15 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       onValueChange = { searchQuery = it },
       modifier = Modifier.fillMaxWidth().testTag("memory_search_input"),
       singleLine = true,
-      placeholder = { Text("সূত্র, YYYY-MM-DD, গতকাল, গত মাসের ১৫ তারিখ বা সপ্তাহ দিয়ে খুঁজুন…", color = Color.Gray, fontSize = 12.sp) },
+      placeholder = { Text("সূত্র, YYYY-MM-DD, গতকাল, গত মাসের ১৫ তারিখ বা সপ্তাহ দিয়ে খুঁজুন…", color = LXR_FROST_SUBTEXT, fontSize = 12.sp) },
       colors =
         OutlinedTextFieldDefaults.colors(
-          focusedTextColor = Color.White,
-          unfocusedTextColor = Color.White,
-          focusedBorderColor = CYBER_CYAN,
-          unfocusedBorderColor = Color(0xFF475073),
+          focusedTextColor = LXR_FROST_NAVY,
+          unfocusedTextColor = LXR_FROST_NAVY,
+          focusedContainerColor = Color.White,
+          unfocusedContainerColor = Color(0xFFF8FBFF),
+          focusedBorderColor = LXR_GLOW_BLUE,
+          unfocusedBorderColor = LXR_FROST_BLUE,
         ),
     )
 
@@ -2316,9 +2344,10 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             }
           }
         },
-        modifier = Modifier.weight(1f).testTag("memory_compact_btn"),
+        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("memory_compact_btn"),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
       ) {
-        Text("Compact", color = CYBER_CYAN, fontSize = 11.sp)
+        Text("Compact", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.sp)
       }
       OutlinedButton(
         onClick = {
@@ -2330,9 +2359,10 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             }
           }
         },
-        modifier = Modifier.weight(1f).testTag("memory_export_json_btn"),
+        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("memory_export_json_btn"),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
       ) {
-        Text("JSON ব্যাকআপ", color = CYBER_GREEN, fontSize = 11.sp)
+        Text("JSON ব্যাকআপ", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.sp)
       }
       OutlinedButton(
         onClick = {
@@ -2360,24 +2390,30 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             }
           }
         },
-        modifier = Modifier.weight(1f).testTag("memory_cloud_sync_btn"),
+        modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("memory_cloud_sync_btn"),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
       ) {
-        Text("Cloud Sync", color = CYBER_AMBER, fontSize = 11.sp)
+        Text("Cloud Sync", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.sp)
       }
     }
     if (statusNote.isNotBlank()) {
-      Text(statusNote, color = CYBER_GREEN, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+      Text(statusNote, color = LXR_FROST_GREEN_TEXT, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
 
     Text(
       if (searchQuery.isBlank()) "সাম্প্রতিক স্মৃতিসমূহ:" else "সূত্র অনুযায়ী পাওয়া স্মৃতি:",
-      color = CYBER_CYAN,
-      fontWeight = FontWeight.SemiBold,
+      color = LXR_FROST_NAVY,
+      fontWeight = FontWeight.Bold,
     )
     Text(
       text.ifBlank { "এখনো কোনো মেমোরি সেভ হয়নি" },
-      Modifier.weight(1f).verticalScroll(rememberScrollState()),
-      color = Color.White,
+      Modifier
+        .weight(1f)
+        .fillMaxWidth()
+        .lxrFrostedCard(cornerRadius = 16.dp, glowColor = LXR_GLOW_SKY)
+        .padding(12.dp)
+        .verticalScroll(rememberScrollState()),
+      color = LXR_FROST_NAVY,
       fontSize = 13.sp,
     )
     if (searchQuery.isNotBlank()) {
@@ -2386,9 +2422,10 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           deleteMatchingOnly = true
           showDeleteConfirm = true
         },
-        modifier = Modifier.fillMaxWidth().testTag("memory_delete_filtered_button"),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("memory_delete_filtered_button"),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
       ) {
-        Text("'${searchQuery.trim()}' বিষয়ক স্মৃতি মুছুন", color = CYBER_AMBER)
+        Text("'${searchQuery.trim()}' বিষয়ক স্মৃতি মুছুন", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold)
       }
     }
     OutlinedButton(
@@ -2396,9 +2433,10 @@ fun MemPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         deleteMatchingOnly = false
         showDeleteConfirm = true
       },
-      modifier = Modifier.fillMaxWidth().testTag("memory_clear_button"),
+      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("memory_clear_button"),
+      colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
     ) {
-      Text("সব স্মৃতি মুছে ফেলুন", color = CYBER_RED)
+      Text("সব স্মৃতি মুছে ফেলুন", color = LXR_FROST_RED_TEXT, fontWeight = FontWeight.Bold)
     }
   }
 }
@@ -2598,7 +2636,7 @@ private fun StateTile(
   value: String,
   onClick: () -> Unit,
 ) {
-  val accent = if (on) CYBER_CYAN else Color(0xFF7C86A2)
+  val accent = if (on) LXR_GLOW_BLUE else LXR_FROST_SUBTEXT
   val shape = RoundedCornerShape(20.dp)
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
@@ -2610,12 +2648,16 @@ private fun StateTile(
   Column(
     modifier
       .scale(tileScale)
-      .shadow(if (on) 14.dp else 2.dp, shape, spotColor = accent)
-      .background(Brush.verticalGradient(listOf(Color(0xFF17213F), Color(0xFF0B1028))), shape)
+      .shadow(if (on) 12.dp else 4.dp, shape, spotColor = if (on) LXR_GLOW_BLUE.copy(alpha = 0.35f) else Color.Black.copy(alpha = 0.08f))
+      .clip(shape)
+      .background(
+        if (on) Brush.verticalGradient(listOf(Color(0xFFFFFFFF), Color(0xFFD6EAFF)))
+        else LXR_FROST_CARD_BRUSH,
+      )
       .border(
-        1.dp,
-        if (on) Brush.linearGradient(listOf(CYBER_CYAN, CYBER_BLUE))
-        else Brush.linearGradient(listOf(Color(0xFF3A4260), Color(0xFF3A4260))),
+        1.3.dp,
+        if (on) Brush.linearGradient(listOf(LXR_GLOW_SKY, LXR_GLOW_BLUE))
+        else Brush.linearGradient(listOf(Color.White, LXR_FROST_BLUE)),
         shape,
       )
       .clickable(interactionSource = interaction, indication = null, onClick = onClick)
@@ -2626,18 +2668,22 @@ private fun StateTile(
       Box(
         Modifier
           .size(46.dp)
-          .background(Brush.radialGradient(listOf(accent.copy(alpha = 0.45f), Color.Transparent)), CircleShape)
-          .border(1.5.dp, accent, CircleShape),
+          .background(
+            if (on) Brush.linearGradient(listOf(LXR_GLOW_SKY, LXR_GLOW_BLUE))
+            else Brush.verticalGradient(listOf(Color(0xFFE2E8F0), Color(0xFFCBD5E1))),
+            CircleShape,
+          )
+          .border(1.2.dp, Color.White, CircleShape),
         contentAlignment = Alignment.Center,
       ) {
-        TileIcon(kind, accent)
+        TileIcon(kind, if (on) Color.White else LXR_FROST_SUBTEXT)
       }
       Spacer(Modifier.weight(1f))
       Box(
         Modifier
           .background(
-            if (on) Brush.horizontalGradient(listOf(CYBER_CYAN, CYBER_BLUE))
-            else Brush.horizontalGradient(listOf(Color(0xFF2A2F3E), Color(0xFF2A2F3E))),
+            if (on) Brush.horizontalGradient(listOf(LXR_GLOW_SKY, LXR_GLOW_BLUE))
+            else Brush.horizontalGradient(listOf(Color(0xFFE2E8F0), Color(0xFFCBD5E1))),
             RoundedCornerShape(12.dp),
           )
           .padding(horizontal = 10.dp, vertical = 4.dp)
@@ -2647,11 +2693,11 @@ private fun StateTile(
           fontSize = 11.sp,
           fontWeight = FontWeight.ExtraBold,
           letterSpacing = 1.sp,
-          color = if (on) Color.White else Color(0xFFB8BFD6),
+          color = if (on) Color.White else LXR_FROST_SUBTEXT,
         )
       }
     }
-    Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, letterSpacing = 0.3.sp)
+    Text(title, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp, letterSpacing = 0.3.sp)
   }
 }
 
@@ -2720,7 +2766,7 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       onBack = back,
       onNavigate = onNavigate,
     )
-    if (note.isNotEmpty()) Text(note, color = CYBER_CYAN, fontSize = 12.sp)
+    if (note.isNotEmpty()) Text(note, color = LXR_FROST_ACCENT_TEXT, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
 
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
       StateTile(Modifier.weight(1f), "Wi-Fi", "wifi", wifiOn, if (wifiOn) "ON" else "OFF") {
@@ -2844,10 +2890,10 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Modifier
           .fillMaxWidth()
           .testTag("lxr_wake_orb_card")
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = if (floatingOrbOn) Color(0xFFDB2777) else LXR_GLOW_SKY)
           .border(
-            1.dp,
-            if (floatingOrbOn) Color(0xFFFF4D9D).copy(alpha = 0.65f) else Color(0xFF3A4260),
+            1.1.dp,
+            if (floatingOrbOn) Color(0xFFDB2777).copy(alpha = 0.5f) else Color.White.copy(alpha = 0.9f),
             RoundedCornerShape(18.dp),
           )
           .clickable {
@@ -2869,11 +2915,11 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       PremiumIconBadge(Icons.Filled.Layers, "LxR Floating Live Avatar", listOf(Color(0xFFFF4D9D), CYBER_CYAN), sizeDp = 40)
       Spacer(Modifier.width(12.dp))
       Column(Modifier.weight(1f)) {
-        Text("LxR ফ্লোটিং লাইভ অ্যাভাটার (স্বচ্ছ PNG)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("LxR ফ্লোটিং লাইভ অ্যাভাটার (স্বচ্ছ PNG)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Text(
           if (floatingOrbOn) "অন্য অ্যাপে গেলে বা 'LxR' ডাকলে ভাসবে এবং রিয়েল-টাইম কথা বলবে"
           else "ফ্লোটিং অ্যাভাটার বন্ধ আছে (ব্যাকগ্রাউন্ড সচল থাকবে)",
-          color = if (floatingOrbOn) Color(0xFFFF80B5) else Color(0xFFAAB4D0),
+          color = if (floatingOrbOn) Color(0xFFBE185D) else LXR_FROST_SUBTEXT,
           fontSize = 11.5.sp,
         )
       }
@@ -2908,8 +2954,7 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Modifier
           .fillMaxWidth()
           .testTag("settings_extra_themes_card")
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.dp, CYBER_CYAN.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
           .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -2917,24 +2962,25 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         PremiumIconBadge(Icons.Filled.Layers, "Extra Themes", listOf(CYBER_PURPLE, CYBER_CYAN), sizeDp = 38)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-          Text("হোম স্ক্রিন অ্যানিমেটেড থিম (Extra Themes)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-          Text("সব বাটন ও ফাংশন অপরিবর্তিত রেখে থিম পরিবর্তন করুন", color = Color(0xFFAAB4D0), fontSize = 11.sp)
+          Text("হোম স্ক্রিন অ্যানিমেটেড থিম (Extra Themes)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          Text("সব বাটন ও ফাংশন অপরিবর্তিত রেখে থিম পরিবর্তন করুন", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
         }
       }
       HomeTheme.entries.forEach { theme ->
         val selected = activeThemeId == theme.id
-        val itemAccent = if (theme == HomeTheme.AI_GIRLFRIEND) Color(0xFFFF4D9D) else CYBER_CYAN
+        val itemAccent = if (theme == HomeTheme.AI_GIRLFRIEND) Color(0xFFDB2777) else LXR_GLOW_BLUE
         Row(
           modifier =
             Modifier
               .fillMaxWidth()
               .heightIn(min = 48.dp)
+              .lxrPressBounce()
               .testTag("settings_theme_option_${theme.id}")
               .clip(RoundedCornerShape(12.dp))
-              .background(if (selected) itemAccent.copy(alpha = 0.16f) else Color(0xFF0E152E))
+              .background(if (selected) itemAccent.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.88f))
               .border(
-                1.dp,
-                if (selected) itemAccent else Color(0xFF2D3759),
+                1.2.dp,
+                if (selected) itemAccent else LXR_FROST_BLUE,
                 RoundedCornerShape(12.dp),
               )
               .clickable {
@@ -2953,17 +2999,17 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Column(Modifier.weight(1f)) {
             Text(
               theme.titleBn,
-              color = if (selected) itemAccent else Color.White,
+              color = if (selected) itemAccent else LXR_FROST_NAVY,
               fontWeight = FontWeight.Bold,
               fontSize = 13.sp,
             )
-            Text(theme.subtitleBn, color = Color(0xFFAAB4D0), fontSize = 11.sp)
+            Text(theme.subtitleBn, color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
           }
           if (selected) {
             Icon(
               Icons.Filled.CheckCircle,
               contentDescription = "Selected theme",
-              tint = CYBER_GREEN,
+              tint = LXR_FROST_GREEN_TEXT,
               modifier = Modifier.size(18.dp),
             )
           }
@@ -2977,23 +3023,18 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Modifier
           .fillMaxWidth()
           .testTag("settings_always_listening_card")
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(
-            1.dp,
-            if (alwaysListening) CYBER_GREEN.copy(alpha = 0.55f) else Color(0xFF3A4260),
-            RoundedCornerShape(18.dp),
-          )
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = if (alwaysListening) LXR_FROST_GREEN_TEXT else LXR_GLOW_SKY)
           .padding(16.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       PremiumIconBadge(Icons.Filled.Hearing, "Always Listening", listOf(CYBER_RED, CYBER_AMBER), sizeDp = 40)
       Spacer(Modifier.width(12.dp))
       Column(Modifier.weight(1f)) {
-        Text("Always Listening (Auto Start)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("Always Listening (Auto Start)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(
           if (alwaysListening) "সক্রিয় ✓ — অ্যাপ খুললেই সাথে সাথে মাইক শুনবে"
           else "বন্ধ — অ্যাপ খুললে শুধু মাইক ট্যাপে শুনবে",
-          color = if (alwaysListening) CYBER_GREEN else Color(0xFFAAB4D0),
+          color = if (alwaysListening) LXR_FROST_GREEN_TEXT else LXR_FROST_SUBTEXT,
           fontSize = 11.5.sp,
         )
       }
@@ -3013,9 +3054,9 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       modifier =
         Modifier
           .fillMaxWidth()
+          .lxrPressBounce()
           .testTag("settings_extra_logic_card")
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.dp, CYBER_PURPLE.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_FROST_PURPLE_TEXT)
           .clickable { onNavigate("extra_logic") }
           .padding(16.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -3023,10 +3064,10 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       PremiumIconBadge(Icons.Filled.Hub, "Extra Logic", listOf(CYBER_PURPLE, CYBER_RED), sizeDp = 40)
       Spacer(Modifier.width(12.dp))
       Column(Modifier.weight(1f)) {
-        Text("Extra Logic / ১৫ Specialist Agents", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("Extra Logic / ১৫ Specialist Agents", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Text(
           "ORCHESTRATOR, PLANNING, QA_AGENT, Run প্যানেল ও চেকপয়েন্ট রিকভারি",
-          color = Color(0xFFD5DEF5),
+          color = LXR_FROST_SUBTEXT,
           fontSize = 11.5.sp,
         )
       }
@@ -3037,9 +3078,9 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       modifier =
         Modifier
           .fillMaxWidth()
+          .lxrPressBounce()
           .testTag("settings_lock_vault_card")
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.dp, CYBER_PURPLE.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_FROST_PURPLE_TEXT)
           .clickable { onNavigate("lockvault") }
           .padding(16.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -3047,12 +3088,12 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       PremiumIconBadge(Icons.Filled.Lock, "Lock Vault", listOf(CYBER_RED, CYBER_PURPLE), sizeDp = 40)
       Spacer(Modifier.width(12.dp))
       Column(Modifier.weight(1f)) {
-        Text("ফোন ও অ্যাপ লক (PIN / Pattern ভল্ট)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("ফোন ও অ্যাপ লক (PIN / Pattern ভল্ট)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         Text(
           if (Store.hasAnyPhoneLockSaved(ctx) || Store.hasAnyAppLockSaved(ctx))
             "লক সংরক্ষিত ✓ — লক থাকা অবস্থায় কাজ করে পুনরায় লক করবে"
           else "৮ ডিজিট PIN বা প্যাটার্ন লক সেভ করতে ট্যাপ করুন",
-          color = CYBER_CYAN,
+          color = LXR_FROST_ACCENT_TEXT,
           fontSize = 11.5.sp,
         )
       }
@@ -3063,8 +3104,8 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       modifier =
         Modifier
           .fillMaxWidth()
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.dp, (if (btMicActive) CYBER_GREEN else CYBER_CYAN).copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+          .lxrPressBounce()
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = if (btMicActive) LXR_FROST_GREEN_TEXT else LXR_GLOW_BLUE)
           .clickable { onNavigate("key") }
           .padding(16.dp),
       verticalAlignment = Alignment.CenterVertically,
@@ -3077,8 +3118,8 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       )
       Spacer(Modifier.width(12.dp))
       Column(Modifier.weight(1f)) {
-        Text("অডিও: $audioDevice", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Text("নেটওয়ার্ক: $netLabel • ভয়েস ও বুস্ট পরিবর্তন করতে ট্যাপ করুন", color = CYBER_CYAN, fontSize = 11.5.sp)
+        Text("অডিও: $audioDevice", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("নেটওয়ার্ক: $netLabel • ভয়েস ও বুস্ট পরিবর্তন করতে ট্যাপ করুন", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.5.sp)
       }
     }
 
@@ -3097,12 +3138,12 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Modifier
             .fillMaxWidth()
             .testTag("settings_screenshot_share_card")
+            .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
             .lxrAnimatedGlowBorder(
               cornerRadiusDp = 18.dp,
               colors = listOf(CYBER_CYAN, CYBER_GREEN, CYBER_BLUE),
-              strokeWidthDp = 1.4.dp,
+              strokeWidthDp = 1.25.dp,
             )
-            .background(CYBER_CARD, RoundedCornerShape(18.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
@@ -3114,10 +3155,10 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             sizeDp = 38,
           )
           Column(Modifier.weight(1f)) {
-            Text("Universal Screenshot & Instant Share", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+            Text("Universal Screenshot & Instant Share", color = LXR_FROST_NAVY, fontWeight = FontWeight.ExtraBold, fontSize = 14.5.sp)
             Text(
               "যেকোনো অ্যাপের স্ক্রিনশট সংরক্ষণ: ${screenshots.size}টি ফাইল",
-              color = Color(0xFFB7C4E0),
+              color = LXR_FROST_SUBTEXT,
               fontSize = 11.5.sp,
             )
           }
@@ -3133,7 +3174,8 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               Modifier
                 .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(Color(0xFF0A1D36))
+                .background(LXR_FROST_INNER_CARD_BRUSH)
+                .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(12.dp))
                 .padding(8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -3147,9 +3189,9 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               )
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-              Text(latestShot.label, color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
-              Text("${latestShot.width}x${latestShot.height} • ${latestShot.formattedTimeBn()}", color = Color(0xFFB7C4E0), fontSize = 11.sp)
-              Text(latestShot.fileName, color = Color(0xFF93C5FD), fontSize = 10.sp, maxLines = 1)
+              Text(latestShot.label, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, maxLines = 1)
+              Text("${latestShot.width}x${latestShot.height} • ${latestShot.formattedTimeBn()}", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
+              Text(latestShot.fileName, color = LXR_FROST_ACCENT_TEXT, fontSize = 10.sp, maxLines = 1)
             }
           }
         }
@@ -3161,9 +3203,10 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               onClick = { targetAppChoice = appOpt },
               label = { Text(appOpt, fontSize = 11.5.sp) },
               colors = FilterChipDefaults.filterChipColors(
-                selectedContainerColor = CYBER_CYAN,
-                selectedLabelColor = Color.Black,
-                labelColor = Color.White,
+                selectedContainerColor = LXR_GLOW_BLUE,
+                selectedLabelColor = Color.White,
+                containerColor = Color.White,
+                labelColor = LXR_FROST_NAVY,
               ),
             )
           }
@@ -3186,8 +3229,8 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                 }
               }
             },
-            modifier = Modifier.weight(1f).height(48.dp).testTag("settings_capture_screenshot_btn"),
-            colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN, contentColor = Color.Black),
+            modifier = Modifier.weight(1f).height(48.dp).lxrPressBounce().testTag("settings_capture_screenshot_btn"),
+            colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
           ) {
             Text(if (shotBusy) "ক্যাপচার হচ্ছে..." else "Screenshot নিন", fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
           }
@@ -3204,8 +3247,9 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             },
             enabled = latestShot != null,
             modifier = Modifier.weight(1f).height(48.dp).testTag("settings_share_screenshot_btn"),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
           ) {
-            Text("Share ($targetAppChoice)", color = if (latestShot != null) CYBER_GREEN else Color.Gray, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text("Share ($targetAppChoice)", color = if (latestShot != null) LXR_FROST_GREEN_TEXT else LXR_FROST_SUBTEXT, fontWeight = FontWeight.Bold, fontSize = 12.sp)
           }
         }
       }
@@ -3216,11 +3260,12 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       modifier =
         Modifier
           .fillMaxWidth()
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
+          .lxrPressBounce()
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = if (health.isAccessibilityTrulyActive) LXR_FROST_GREEN_TEXT else CYBER_RED)
           .border(
-            1.dp,
-            if (health.isAccessibilityTrulyActive) CYBER_GREEN.copy(alpha = 0.5f)
-            else CYBER_RED.copy(alpha = 0.75f),
+            1.1.dp,
+            if (health.isAccessibilityTrulyActive) LXR_FROST_GREEN_TEXT.copy(alpha = 0.5f)
+            else CYBER_RED.copy(alpha = 0.7f),
             RoundedCornerShape(18.dp),
           )
           .clickable { if (!Keep.ensureAccessibility(ctx)) Keep.openAccessibility(ctx) }
@@ -3239,15 +3284,16 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Text(
           if (health.isAccessibilityTrulyActive) "Accessibility: সক্রিয় ✓"
           else "⚠ Accessibility: বন্ধ আছে!",
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontWeight = FontWeight.Bold,
           fontSize = 15.sp,
         )
         Text(
           if (health.isAccessibilityTrulyActive) "পূর্ণ স্ক্রিন রিডিং ও দ্রুত টাস্ক চালু"
           else "ট্যাপ করে এখনই LXR--AI Accessibility চালু করুন",
-          color = if (health.isAccessibilityTrulyActive) CYBER_GREEN else CYBER_RED,
+          color = if (health.isAccessibilityTrulyActive) LXR_FROST_GREEN_TEXT else LXR_FROST_RED_TEXT,
           fontSize = 12.sp,
+          fontWeight = FontWeight.SemiBold,
         )
       }
     }
@@ -3329,17 +3375,15 @@ fun AboutPage(
         modifier =
           Modifier
             .fillMaxWidth()
-            .background(
-              Brush.verticalGradient(listOf(Color(0xFF040D1E), Color(0xFF061329), Color(0xFF030916)))
-            )
+            .background(LXR_FROST_SURFACE_BRUSH)
             .padding(horizontal = 16.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         Text(
           text = "About L.X.R AI OPERATOR",
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontSize = 22.sp,
-          fontWeight = FontWeight.Bold,
+          fontWeight = FontWeight.ExtraBold,
           modifier = Modifier.testTag("about_operator_heading"),
         )
 
@@ -3347,32 +3391,32 @@ fun AboutPage(
           modifier =
             Modifier
               .fillMaxWidth()
+              .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_BLUE)
               .lxrAnimatedGlowBorder(
-                cornerRadiusDp = 16.dp,
+                cornerRadiusDp = 18.dp,
                 colors = listOf(CYBER_CYAN, CYBER_BLUE, CYBER_PURPLE),
-                strokeWidthDp = 1.4.dp,
+                strokeWidthDp = 1.3.dp,
               )
-              .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
               .padding(14.dp),
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-          LxrBrandIdentityBanner()
+          LxrBrandIdentityBanner(lightSurface = true)
           Spacer(Modifier.height(2.dp))
-          Text("LXR--AI", color = Color(0xFF93C5FD), fontSize = 14.sp, fontWeight = FontWeight.Bold)
+          Text("LXR--AI", color = LXR_FROST_ACCENT_TEXT, fontSize = 14.sp, fontWeight = FontWeight.Bold)
           Text(
             "Version $versionName (build ${BuildConfig.VERSION_CODE})",
-            color = Color(0xFF38BDF8),
+            color = LXR_FROST_NAVY,
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
           )
           Text(
             "Developed by মোঃ উজ্জল হোসেন (MD UJJAL HOSSAIN)",
-            color = Color(0xFFCBD5E1),
+            color = LXR_FROST_SUBTEXT,
             fontSize = 13.sp,
           )
           Text(
             "সম্পূর্ণ আনলকড ব্যক্তিগত জেমিনি এআই অপারেটর — সকল ফিচার সরাসরি সক্রিয়",
-            color = Color(0xFF34D399),
+            color = LXR_FROST_GREEN_TEXT,
             fontSize = 12.sp,
             fontWeight = FontWeight.SemiBold,
           )
@@ -3382,14 +3426,15 @@ fun AboutPage(
               RiyaVoiceManager.initialize(ctx)
               RiyaVoiceManager.speakUrgent(
                 ctx,
-                "আমি এল এক্স আর, সংস্করণ ২.৭০.১ — তোমার এ টু জেড ব্যক্তিগত এআই অপারেটর। আমার নির্মাতা মোঃ উজ্জল হোসেন। অ্যাপস তৈরি সেকশনে আপগ্রেডেড এল এক্স আর টার্মাক্স টার্মিনাল দিয়ে ফাইল অপারেশন, রুট-কজ এরর বিশ্লেষণ, ইউনিফাইড ডিফ ও রোলব্যাক, ৭-লেয়ার নেটওয়ার্ক ডায়াগনস্টিকস, ৪টি লাইভ থিম, ক্লিন ৬০এফপিএস এআই গার্লফ্রেন্ড ভিডিও অবতার, ১২টি ব্যক্তিত্ব (৫টি ওয়াইফ সাব-পার্সোনালিটি ও 'বন্ধু' বেস্ট ফ্রেন্ড মোডসহ), জার্ভিস মোড, ২৯১ প্লাস অ্যাপ কন্ট্রোল ও সব কাজে আমি প্রস্তুত!",
+                "আমি এল এক্স আর, সংস্করণ ২.৭০.২ — তোমার এ টু জেড ব্যক্তিগত এআই অপারেটর। আমার নির্মাতা মোঃ উজ্জল হোসেন। অ্যাপস তৈরি সেকশনে আপগ্রেডেড এল এক্স আর টার্মাক্স টার্মিনাল দিয়ে ফাইল অপারেশন, রুট-কজ এরর বিশ্লেষণ, ইউনিফাইড ডিফ ও রোলব্যাক, ৭-লেয়ার নেটওয়ার্ক ডায়াগনস্টিকস, ৪টি লাইভ থিম, ক্লিন ৬০এফপিএস এআই গার্লফ্রেন্ড ভিডিও অবতার, ১২টি ব্যক্তিত্ব (৫টি ওয়াইফ সাব-পার্সোনালিটি ও 'বন্ধু' বেস্ট ফ্রেন্ড মোডসহ), জার্ভিস মোড, ২৯১ প্লাস অ্যাপ কন্ট্রোল ও সব কাজে আমি প্রস্তুত!",
               )
             },
             modifier = Modifier.height(48.dp).testTag("about_read_aloud_btn"),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
           ) {
-            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = CYBER_CYAN)
+            Icon(Icons.AutoMirrored.Filled.VolumeUp, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT)
             Spacer(Modifier.width(6.dp))
-            Text("পরিচিতি পড়ে শোনাও", color = CYBER_CYAN, fontWeight = FontWeight.Bold)
+            Text("পরিচিতি পড়ে শোনাও", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
           }
         }
 
@@ -3407,20 +3452,20 @@ fun AboutPage(
               Modifier
                 .fillMaxWidth()
                 .testTag("about_last_crash_card")
-                .border(1.dp, Color(0xFFFF6B6B), RoundedCornerShape(16.dp))
-                .background(Color(0xFF210B14), RoundedCornerShape(16.dp))
+                .border(1.dp, Color(0xFFDC2626).copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                .background(Color(0xFFFEF2F2), RoundedCornerShape(16.dp))
                 .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Text(
               "সর্বশেষ ক্র্যাশ ডায়াগনস্টিক (Recovery Log)",
-              color = Color(0xFFFF8A8A),
+              color = LXR_FROST_RED_TEXT,
               fontSize = 15.sp,
               fontWeight = FontWeight.Bold,
             )
             Text(
               crashReportText.take(1200),
-              color = Color(0xFFFEE2E2),
+              color = LXR_FROST_NAVY,
               fontSize = 11.sp,
               lineHeight = 15.sp,
             )
@@ -3430,8 +3475,9 @@ fun AboutPage(
                 crashReportText = ""
               },
               modifier = Modifier.heightIn(min = 48.dp).testTag("about_clear_crash_btn"),
+              colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
             ) {
-              Text("ক্র্যাশ লগ পরিষ্কার করো", color = Color(0xFFFFB4B4), fontWeight = FontWeight.SemiBold)
+              Text("ক্র্যাশ লগ পরিষ্কার করো", color = LXR_FROST_RED_TEXT, fontWeight = FontWeight.Bold)
             }
           }
         }
@@ -3441,20 +3487,20 @@ fun AboutPage(
             Modifier
               .fillMaxWidth()
               .testTag("about_a_to_z_card")
+              .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_BLUE)
               .lxrAnimatedGlowBorder(
-                cornerRadiusDp = 16.dp,
+                cornerRadiusDp = 18.dp,
                 colors = listOf(CYBER_BLUE, CYBER_CYAN, CYBER_PURPLE),
-                strokeWidthDp = 1.4.dp,
+                strokeWidthDp = 1.3.dp,
               )
-              .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
               .padding(14.dp),
           verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
           Text(
             "What this app can do, A to Z",
-            color = Color(0xFF38BDF8),
+            color = LXR_FROST_ACCENT_TEXT,
             fontSize = 17.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
           )
           val aToZItems =
             listOf(
@@ -3488,8 +3534,8 @@ fun AboutPage(
               )
             aToZItems.forEach { (heading, desc) ->
               Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(heading, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                Text(desc, color = Color(0xFFB7C4E0), fontSize = 12.sp, lineHeight = 17.sp)
+                Text(heading, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+                Text(desc, color = LXR_FROST_SUBTEXT, fontSize = 12.sp, lineHeight = 17.sp)
               }
             }
           }

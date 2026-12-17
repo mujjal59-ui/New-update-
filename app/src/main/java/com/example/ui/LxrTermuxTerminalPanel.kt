@@ -6,6 +6,7 @@ import android.content.Context
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -600,16 +601,14 @@ fun LxrTermuxTerminalTab(
       }
     }
 
-    // 7. Developer Watchdog & Repair Controls (compact below terminal when not fullscreen)
+    // 7. Developer Watchdog & Repair Controls (compact frosted card below terminal when not fullscreen)
     if (!state.isTerminalFullscreen) {
       Column(
         modifier =
           Modifier
             .fillMaxWidth()
             .testTag("lxr_termux_live_monitor_card")
-            .clip(RoundedCornerShape(14.dp))
-            .background(Color(0xFF0A1426))
-            .border(1.dp, Color(0xFF2563EB).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+            .lxrFrostedCard(cornerRadius = 16.dp, glowColor = LXR_GLOW_BLUE)
             .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
@@ -620,14 +619,14 @@ fun LxrTermuxTerminalTab(
           Icon(
             Icons.Filled.Verified,
             contentDescription = null,
-            tint = if (state.lxrTermuxLiveMonitorEnabled) TERM_GREEN else Color(0xFF94A3B8),
+            tint = if (state.lxrTermuxLiveMonitorEnabled) LXR_FROST_GREEN_TEXT else LXR_FROST_SUBTEXT,
             modifier = Modifier.size(18.dp),
           )
           Spacer(Modifier.width(8.dp))
           Column(modifier = Modifier.weight(1f)) {
             Text(
               text = "LxR Live মনিটরিং ও Root-Cause স্বয়ংক্রিয় মেরামত",
-              color = Color.White,
+              color = LXR_FROST_NAVY,
               fontWeight = FontWeight.Bold,
               fontSize = 12.5.sp,
             )
@@ -636,7 +635,7 @@ fun LxrTermuxTerminalTab(
                 "স্ট্যাটাস: ${state.repairStatus?.badgeText ?: "IDLE"} • " +
                   "প্রচেষ্টা: ${state.attemptHistory.size}/${com.example.builder.LxrRootCauseRepairEngine.MAX_SESSION_REPAIR_ATTEMPTS} • " +
                   "ব্যাকআপ: ${state.fileBackups.size}",
-              color = Color(0xFF93C5FD),
+              color = LXR_FROST_ACCENT_TEXT,
               fontSize = 11.sp,
               fontWeight = FontWeight.SemiBold,
             )
@@ -655,8 +654,9 @@ fun LxrTermuxTerminalTab(
         ) {
           Button(
             onClick = { vm.runCommandAutoFixAndRebuild(rebuildAfterFix = false) },
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.heightIn(min = 48.dp).testTag("lxr_termux_autofix_btn"),
-            colors = ButtonDefaults.buttonColors(containerColor = TERM_AMBER, contentColor = Color.Black),
+            colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_AMBER_TEXT, contentColor = Color.White),
           ) {
             Icon(Icons.Filled.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
@@ -665,56 +665,74 @@ fun LxrTermuxTerminalTab(
 
           OutlinedButton(
             onClick = { vm.runLxrTermuxCommand("ai-fix") },
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_ACCENT_TEXT),
             modifier = Modifier.heightIn(min = 48.dp).testTag("lxr_termux_aifix_btn"),
           ) {
-            Icon(Icons.Filled.AutoFixHigh, contentDescription = null, tint = TERM_CYAN, modifier = Modifier.size(15.dp))
+            Icon(Icons.Filled.AutoFixHigh, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(4.dp))
-            Text("AI Repair", color = TERM_CYAN, fontSize = 11.5.sp)
+            Text("AI Repair", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
           }
 
           OutlinedButton(
             onClick = { vm.runNetworkDiagnostics(logToTerminal = true) },
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
             modifier = Modifier.heightIn(min = 48.dp).testTag("lxr_termux_doctor_btn"),
           ) {
-            Icon(Icons.Filled.NetworkCheck, contentDescription = null, tint = TERM_GREEN, modifier = Modifier.size(15.dp))
+            Icon(Icons.Filled.NetworkCheck, contentDescription = null, tint = LXR_FROST_GREEN_TEXT, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Net & Env Check", color = Color.White, fontSize = 11.5.sp)
+            Text("Net & Env Check", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
           }
 
           if (state.fileBackups.isNotEmpty()) {
             OutlinedButton(
               onClick = { vm.rollbackLastBackup() },
+              shape = RoundedCornerShape(999.dp),
+              border = BorderStroke(1.2.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.6f)),
+              colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_AMBER_TEXT),
               modifier = Modifier.heightIn(min = 48.dp).testTag("lxr_termux_rollback_btn"),
             ) {
-              Icon(Icons.Filled.Restore, contentDescription = null, tint = TERM_AMBER, modifier = Modifier.size(15.dp))
+              Icon(Icons.Filled.Restore, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(15.dp))
               Spacer(Modifier.width(4.dp))
-              Text("Rollback", color = TERM_AMBER, fontSize = 11.5.sp)
+              Text("Rollback", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
             }
           }
 
           OutlinedButton(
             onClick = { vm.runLxrTermuxCommand("clean") },
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
             modifier = Modifier.heightIn(min = 48.dp).testTag("lxr_termux_clean_btn"),
           ) {
-            Icon(Icons.Filled.CleaningServices, contentDescription = null, tint = TERM_CYAN, modifier = Modifier.size(15.dp))
+            Icon(Icons.Filled.CleaningServices, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Lock Clear", color = Color.White, fontSize = 11.5.sp)
+            Text("Lock Clear", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
           }
 
           OutlinedButton(
             onClick = { vm.runLxrTermuxCommand("pkg check") },
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
             modifier = Modifier.heightIn(min = 48.dp).testTag("lxr_termux_pkg_check_btn"),
           ) {
-            Icon(Icons.Filled.SystemUpdateAlt, contentDescription = null, tint = TERM_GREEN, modifier = Modifier.size(15.dp))
+            Icon(Icons.Filled.SystemUpdateAlt, contentDescription = null, tint = LXR_FROST_GREEN_TEXT, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(4.dp))
-            Text("pkg Check", color = Color.White, fontSize = 11.5.sp)
+            Text("pkg Check", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
           }
 
           OutlinedButton(
             onClick = { vm.runLxrTermuxCommand("clear") },
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_SUBTEXT),
             modifier = Modifier.heightIn(min = 48.dp).testTag("lxr_termux_clear_btn"),
           ) {
-            Text("Clear", color = Color(0xFFCBD5E1), fontSize = 11.5.sp)
+            Text("Clear", color = LXR_FROST_SUBTEXT, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
           }
 
           OutlinedButton(
@@ -725,11 +743,14 @@ fun LxrTermuxTerminalTab(
               Toast.makeText(ctx, "Termux কমান্ড কপি হয়েছে!", Toast.LENGTH_SHORT).show()
               TermuxBuildBridge.openTermuxApp(ctx)
             },
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
             modifier = Modifier.heightIn(min = 48.dp).testTag("lxr_termux_open_app_btn"),
           ) {
-            Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = TERM_GREEN, modifier = Modifier.size(15.dp))
+            Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = LXR_FROST_GREEN_TEXT, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(4.dp))
-            Text("Termux খুলুন", color = Color.White, fontSize = 11.5.sp)
+            Text("Termux খুলুন", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
           }
         }
       }
@@ -740,11 +761,11 @@ fun LxrTermuxTerminalTab(
   if (state.showTerminalHistoryDialog) {
     AlertDialog(
       onDismissRequest = { vm.setShowTerminalHistoryDialog(false) },
-      containerColor = Color(0xFF0E172A),
+      containerColor = CYBER_SURFACE,
       title = {
         Text(
           text = "Command History (${state.commandHistory.size})",
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontWeight = FontWeight.Bold,
           fontSize = 16.sp,
           modifier = Modifier.testTag("lxr_termux_history_dialog"),
@@ -756,7 +777,7 @@ fun LxrTermuxTerminalTab(
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           if (state.commandHistory.isEmpty()) {
-            Text("এখনো কোনো কমান্ড চালানো হয়নি।", color = Color(0xFF94A3B8), fontSize = 12.sp)
+            Text("এখনো কোনো কমান্ড চালানো হয়নি।", color = LXR_FROST_SUBTEXT, fontSize = 12.sp)
           } else {
             state.commandHistory.reversed().forEach { pastCmd ->
               Row(
@@ -765,7 +786,8 @@ fun LxrTermuxTerminalTab(
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
                     .clip(RoundedCornerShape(10.dp))
-                    .background(Color(0xFF172542))
+                    .background(Color.White)
+                    .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(10.dp))
                     .clickable {
                       vm.setShowTerminalHistoryDialog(false)
                       vm.updateLxrTermuxInput(pastCmd)
@@ -775,8 +797,9 @@ fun LxrTermuxTerminalTab(
               ) {
                 Text(
                   text = "$ $pastCmd",
-                  color = TERM_GREEN,
+                  color = LXR_FROST_GREEN_TEXT,
                   fontFamily = FontFamily.Monospace,
+                  fontWeight = FontWeight.SemiBold,
                   fontSize = 12.sp,
                   modifier = Modifier.weight(1f),
                 )
@@ -786,7 +809,7 @@ fun LxrTermuxTerminalTab(
                     vm.runLxrTermuxCommand(pastCmd)
                   },
                 ) {
-                  Text("Run", color = TERM_CYAN, fontSize = 11.5.sp)
+                  Text("Run", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
                 }
               }
             }
@@ -795,7 +818,7 @@ fun LxrTermuxTerminalTab(
       },
       confirmButton = {
         TextButton(onClick = { vm.setShowTerminalHistoryDialog(false) }) {
-          Text("বন্ধ করুন", color = TERM_CYAN)
+          Text("বন্ধ করুন", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
         }
       },
     )
@@ -805,11 +828,11 @@ fun LxrTermuxTerminalTab(
   if (state.showTerminalNotificationsSheet) {
     AlertDialog(
       onDismissRequest = { vm.setShowTerminalNotificationsSheet(false) },
-      containerColor = Color(0xFF0E172A),
+      containerColor = CYBER_SURFACE,
       title = {
         Text(
           text = "Terminal Execution & Repair Log",
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontWeight = FontWeight.Bold,
           fontSize = 16.sp,
           modifier = Modifier.testTag("lxr_termux_notifications_dialog"),
@@ -820,35 +843,35 @@ fun LxrTermuxTerminalTab(
           modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-          Text("Repair Status: ${state.repairStatus?.badgeText ?: "IDLE"}", color = TERM_CYAN, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+          Text("Repair Status: ${state.repairStatus?.badgeText ?: "IDLE"}", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 12.sp)
           state.lastNetworkReport?.let { net ->
-            Text("Network Check (${net.failureLayer}): ${net.detailBn}", color = Color(0xFFE2E8F0), fontSize = 11.sp)
+            Text("Network Check (${net.failureLayer}): ${net.detailBn}", color = LXR_FROST_NAVY, fontSize = 11.sp)
           }
           if (state.attemptHistory.isEmpty() && state.executionRecords.isEmpty()) {
-            Text("এখনো কোনো এক্সিকিউশন বা এরর রেকর্ড জমা হয়নি।", color = Color(0xFF94A3B8), fontSize = 12.sp)
+            Text("এখনো কোনো এক্সিকিউশন বা এরর রেকর্ড জমা হয়নি।", color = LXR_FROST_SUBTEXT, fontSize = 12.sp)
           }
           if (state.attemptHistory.isNotEmpty()) {
-            Text("Failed Attempts (${state.attemptHistory.size}):", color = TERM_AMBER, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text("Failed Attempts (${state.attemptHistory.size}):", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             state.attemptHistory.forEach { a ->
               Column(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF1F1215)).padding(8.dp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFFFF1F2)).border(1.dp, LXR_FROST_RED_TEXT.copy(alpha = 0.35f), RoundedCornerShape(10.dp)).padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
               ) {
-                Text("#${a.attemptNumber} [${a.category.labelEn}] fp=${a.fingerprint}", color = TERM_RED, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp)
-                Text("Cause: ${a.rootCause}", color = Color.White, fontSize = 11.sp)
-                Text("Result: ${a.previousResult}", color = Color(0xFFCBD5E1), fontSize = 10.5.sp)
+                Text("#${a.attemptNumber} [${a.category.labelEn}] fp=${a.fingerprint}", color = LXR_FROST_RED_TEXT, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp)
+                Text("Cause: ${a.rootCause}", color = LXR_FROST_NAVY, fontSize = 11.sp)
+                Text("Result: ${a.previousResult}", color = LXR_FROST_SUBTEXT, fontSize = 10.5.sp)
               }
             }
           }
           if (state.executionRecords.isNotEmpty()) {
-            Text("Shell Executions (${state.executionRecords.size}):", color = TERM_GREEN, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+            Text("Shell Executions (${state.executionRecords.size}):", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             state.executionRecords.reversed().forEach { rec ->
               Column(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)).background(Color(0xFF10203A)).padding(8.dp),
+                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White).border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(10.dp)).padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
               ) {
-                Text("${rec.command} • Exit=${rec.exitCode} (${rec.durationMs}ms)", color = TERM_CYAN, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
-                Text("Status: ${rec.verificationStatus} (${rec.timestampLabel})", color = Color(0xFFE2E8F0), fontSize = 10.5.sp)
+                Text("${rec.command} • Exit=${rec.exitCode} (${rec.durationMs}ms)", color = LXR_FROST_ACCENT_TEXT, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
+                Text("Status: ${rec.verificationStatus} (${rec.timestampLabel})", color = LXR_FROST_NAVY, fontSize = 10.5.sp)
               }
             }
           }
@@ -856,7 +879,7 @@ fun LxrTermuxTerminalTab(
       },
       confirmButton = {
         TextButton(onClick = { vm.setShowTerminalNotificationsSheet(false) }) {
-          Text("ঠিক আছে", color = TERM_CYAN)
+          Text("ঠিক আছে", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
         }
       },
     )
@@ -867,11 +890,11 @@ fun LxrTermuxTerminalTab(
     val files = state.activeProject?.files?.keys?.sorted().orEmpty()
     AlertDialog(
       onDismissRequest = { vm.setShowTerminalEditPickerDialog(false) },
-      containerColor = Color(0xFF0E172A),
+      containerColor = CYBER_SURFACE,
       title = {
         Text(
           text = "ফাইল এডিট করুন",
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontWeight = FontWeight.Bold,
           fontSize = 16.sp,
           modifier = Modifier.testTag("lxr_termux_edit_picker_dialog"),
@@ -889,7 +912,8 @@ fun LxrTermuxTerminalTab(
                   .fillMaxWidth()
                   .defaultMinSize(minHeight = 48.dp)
                   .clip(RoundedCornerShape(10.dp))
-                  .background(Color(0xFF172542))
+                  .background(Color.White)
+                  .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(10.dp))
                   .clickable {
                     vm.setShowTerminalEditPickerDialog(false)
                     vm.runLxrTermuxCommand("edit $filePath")
@@ -897,14 +921,14 @@ fun LxrTermuxTerminalTab(
                   .padding(horizontal = 10.dp, vertical = 8.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Text(filePath, color = Color.White, fontFamily = FontFamily.Monospace, fontSize = 11.5.sp)
+              Text(filePath, color = LXR_FROST_NAVY, fontFamily = FontFamily.Monospace, fontSize = 11.5.sp)
             }
           }
         }
       },
       confirmButton = {
         TextButton(onClick = { vm.setShowTerminalEditPickerDialog(false) }) {
-          Text("বাতিল", color = TERM_CYAN)
+          Text("বাতিল", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
         }
       },
     )

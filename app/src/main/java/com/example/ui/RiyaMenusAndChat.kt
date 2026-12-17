@@ -114,11 +114,10 @@ val CYBER_CYAN = Color(0xFF00E5FF)
 val CYBER_PURPLE = Color(0xFF9C27B0)
 val CYBER_GREEN = Color(0xFF00E676)
 val CYBER_AMBER = Color(0xFFFFB300)
-val CYBER_SURFACE = Color(0xFF100A24)
-val CYBER_CARD = Color(0xFF181132)
+val CYBER_SURFACE = Color(0xFFEAF3FF)
+val CYBER_CARD = Color(0xF6FFFFFF)
 
-val FULL_BG_GRADIENT =
-  Brush.verticalGradient(listOf(Color(0xFF260518), Color(0xFF080E2A), Color(0xFF020410)))
+val FULL_BG_GRADIENT = LXR_FROST_SURFACE_BRUSH
 
 @Composable
 fun PremiumIconBadge(
@@ -131,11 +130,22 @@ fun PremiumIconBadge(
     modifier =
       Modifier
         .size(sizeDp.dp)
-        .shadow(6.dp, CircleShape, spotColor = colors.first())
-        .background(Brush.linearGradient(colors), CircleShape)
-        .border(1.dp, Color.White.copy(alpha = 0.35f), CircleShape),
+        .shadow(8.dp, RoundedCornerShape((sizeDp * 0.34f).dp), spotColor = colors.first().copy(alpha = 0.55f))
+        .clip(RoundedCornerShape((sizeDp * 0.34f).dp))
+        .background(Brush.linearGradient(colors))
+        .border(1.2.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape((sizeDp * 0.34f).dp)),
     contentAlignment = Alignment.Center,
   ) {
+    Box(
+      modifier =
+        Modifier
+          .matchParentSize()
+          .background(
+            Brush.verticalGradient(
+              listOf(Color.White.copy(alpha = 0.34f), Color.Transparent, Color.Black.copy(alpha = 0.10f)),
+            ),
+          ),
+    )
     Icon(
       imageVector = icon,
       contentDescription = contentDescription,
@@ -776,35 +786,42 @@ fun RiyaChatDialog(close: () -> Unit) {
 
   AlertDialog(
     onDismissRequest = close,
-    containerColor = Color(0xFF0A142D),
-    shape = RoundedCornerShape(26.dp),
+    containerColor = Color(0xFFEAF3FF),
+    shape = RoundedCornerShape(30.dp),
     title = {
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PremiumIconBadge(
           Icons.Filled.CheckCircle,
           "$activeAiName Chat",
-          if (isGirlfriendMode) listOf(Color(0xFFFF4DA6), CYBER_PURPLE) else listOf(CYBER_CYAN, CYBER_BLUE),
-          sizeDp = 34,
+          if (isGirlfriendMode) listOf(Color(0xFFFF4DA6), CYBER_PURPLE) else listOf(Color(0xFF38BDF8), Color(0xFF2563EB)),
+          sizeDp = 38,
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
               if (isGirlfriendMode) "$activeAiName • AI Girlfriend" else "LXR--AI Chat",
-              color = Color.White,
-              fontWeight = FontWeight.Bold,
+              color = LXR_FROST_NAVY,
+              fontWeight = FontWeight.ExtraBold,
               fontSize = 17.sp,
             )
             Text(
               text = if (isSleeping) "SLEEP" else if (liveRunning) "LIVE" else "ONLINE",
-              color = if (isSleeping) CYBER_AMBER else CYBER_GREEN,
+              color = if (isSleeping) LXR_FROST_AMBER_TEXT else LXR_FROST_GREEN_TEXT,
               fontSize = 10.sp,
               fontWeight = FontWeight.Bold,
               modifier =
                 Modifier
-                  .background(Color(0xFF0A2420), RoundedCornerShape(8.dp))
-                  .border(1.dp, (if (isSleeping) CYBER_AMBER else CYBER_GREEN).copy(alpha = 0.5f), RoundedCornerShape(8.dp))
-                  .padding(horizontal = 6.dp, vertical = 2.dp),
+                  .background(
+                    if (isSleeping) Color(0xFFFEF3C7) else Color(0xFFD1FAE5),
+                    RoundedCornerShape(10.dp),
+                  )
+                  .border(
+                    1.dp,
+                    (if (isSleeping) LXR_FROST_AMBER_TEXT else LXR_FROST_GREEN_TEXT).copy(alpha = 0.45f),
+                    RoundedCornerShape(10.dp),
+                  )
+                  .padding(horizontal = 7.dp, vertical = 2.dp),
             )
           }
           Text(
@@ -814,16 +831,25 @@ fun RiyaChatDialog(close: () -> Unit) {
               liveRunning -> "Live Audio সংযুক্ত"
               else -> "Gemini Chat + Photo Q&A প্রস্তুত"
             },
-            color = if (jarvisOn) CYBER_AMBER else if (isGirlfriendMode) Color(0xFFFF85C0) else CYBER_CYAN,
+            color =
+              when {
+                jarvisOn -> LXR_FROST_AMBER_TEXT
+                isGirlfriendMode -> Color(0xFFBE185D)
+                else -> LXR_FROST_ACCENT_TEXT
+              },
             fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 2,
           )
         }
         IconButton(
           onClick = { RiyaState.log.value = emptyList() },
-          modifier = Modifier.size(48.dp).testTag("chat_clear_btn"),
+          modifier =
+            Modifier
+              .size(48.dp)
+              .testTag("chat_clear_btn"),
         ) {
-          Icon(Icons.Filled.DeleteSweep, contentDescription = "Clear Chat", tint = Color(0xFF94A3B8))
+          Icon(Icons.Filled.DeleteSweep, contentDescription = "Clear Chat", tint = LXR_FROST_SUBTEXT)
         }
       }
     },
@@ -843,8 +869,13 @@ fun RiyaChatDialog(close: () -> Unit) {
               RiyaState.live?.switchModelAndReconnect("gemini-3.1-flash-live-preview")
               Toast.makeText(ctx, "Model: 3.1 Flash Live ✓", Toast.LENGTH_SHORT).show()
             },
-            label = { Text("3.1 Live", fontSize = 11.sp) },
-            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_CYAN, selectedLabelColor = Color.Black, labelColor = Color.White),
+            label = { Text("3.1 Live", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+            colors = FilterChipDefaults.filterChipColors(
+              containerColor = Color.White.copy(alpha = 0.85f),
+              labelColor = LXR_FROST_NAVY,
+              selectedContainerColor = Color(0xFF2563EB),
+              selectedLabelColor = Color.White,
+            ),
           )
           FilterChip(
             selected = is38,
@@ -853,8 +884,13 @@ fun RiyaChatDialog(close: () -> Unit) {
               RiyaState.live?.switchModelAndReconnect("gemini-3.8-live")
               Toast.makeText(ctx, "Model: 3.8 Live ✓", Toast.LENGTH_SHORT).show()
             },
-            label = { Text("3.8 Live", fontSize = 11.sp) },
-            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_BLUE, selectedLabelColor = Color.White, labelColor = Color.White),
+            label = { Text("3.8 Live", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+            colors = FilterChipDefaults.filterChipColors(
+              containerColor = Color.White.copy(alpha = 0.85f),
+              labelColor = LXR_FROST_NAVY,
+              selectedContainerColor = Color(0xFF1D4ED8),
+              selectedLabelColor = Color.White,
+            ),
           )
           FilterChip(
             selected = isThinkingOnly,
@@ -864,8 +900,13 @@ fun RiyaChatDialog(close: () -> Unit) {
               RiyaState.live?.switchModelAndReconnect(cfg.liveVoiceModelId)
               Toast.makeText(ctx, "Model: ${cfg.badgeLabel} ✓", Toast.LENGTH_SHORT).show()
             },
-            label = { Text("3.8 Thinking", fontSize = 11.sp) },
-            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_GREEN, selectedLabelColor = Color.Black, labelColor = Color.White),
+            label = { Text("3.8 Thinking", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
+            colors = FilterChipDefaults.filterChipColors(
+              containerColor = Color.White.copy(alpha = 0.85f),
+              labelColor = LXR_FROST_NAVY,
+              selectedContainerColor = Color(0xFF047857),
+              selectedLabelColor = Color.White,
+            ),
           )
           FilterChip(
             selected = jarvisOn,
@@ -876,15 +917,30 @@ fun RiyaChatDialog(close: () -> Unit) {
             },
             modifier = Modifier.testTag("chat_jarvis_mode_chip"),
             label = { Text("JARVIS", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_AMBER, selectedLabelColor = Color.Black, labelColor = Color.White),
+            colors = FilterChipDefaults.filterChipColors(
+              containerColor = Color.White.copy(alpha = 0.85f),
+              labelColor = LXR_FROST_NAVY,
+              selectedContainerColor = Color(0xFFD97706),
+              selectedLabelColor = Color.White,
+            ),
           )
         }
-        LazyColumn(Modifier.heightIn(max = 260.dp)) {
+        Spacer(Modifier.height(6.dp))
+        LazyColumn(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .heightIn(min = 120.dp, max = 260.dp)
+              .clip(RoundedCornerShape(18.dp))
+              .background(LXR_FROST_CARD_BRUSH)
+              .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
+              .padding(horizontal = 10.dp, vertical = 8.dp),
+        ) {
           itemsIndexed(log, key = { idx, _ -> idx }) { _, rawLine ->
             val cleanLine = remember(rawLine, isGirlfriendMode) {
               RiyaVoiceManager.validateAndNormalizeSpeechOutput(rawLine, preserveAiTransparency = isGirlfriendMode).ifBlank { rawLine }
             }
-            Text(cleanLine, Modifier.padding(vertical = 3.dp), fontSize = 14.sp, color = Color.White)
+            Text(cleanLine, Modifier.padding(vertical = 3.dp), fontSize = 13.5.sp, color = LXR_FROST_NAVY)
           }
           if (streamText.isNotBlank()) {
             item {
@@ -894,8 +950,9 @@ fun RiyaChatDialog(close: () -> Unit) {
               Text(
                 "$activeAiName: $cleanStream",
                 Modifier.padding(vertical = 3.dp),
-                fontSize = 14.sp,
-                color = CYBER_CYAN,
+                fontSize = 13.5.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = LXR_FROST_ACCENT_TEXT,
               )
             }
           }
@@ -903,18 +960,18 @@ fun RiyaChatDialog(close: () -> Unit) {
         if (generating) {
           LinearProgressIndicator(
             modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
-            color = CYBER_CYAN,
+            color = LXR_GLOW_BLUE,
           )
         }
         if (sharedInboundItems.isNotEmpty()) {
           Row(
             modifier = Modifier
               .fillMaxWidth()
-              .padding(bottom = 6.dp)
+              .padding(top = 6.dp, bottom = 6.dp)
               .testTag("chat_shared_inbound_banner")
-              .clip(RoundedCornerShape(10.dp))
-              .background(Color(0xFF0A2438))
-              .border(1.dp, CYBER_CYAN.copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+              .clip(RoundedCornerShape(14.dp))
+              .background(Color.White.copy(alpha = 0.92f))
+              .border(1.dp, LXR_GLOW_SKY.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
               .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
@@ -924,7 +981,7 @@ fun RiyaChatDialog(close: () -> Unit) {
               } else {
                 "${sharedInboundItems.size}টি শেয়ার করা ফাইল প্রস্তুত"
               },
-              color = CYBER_CYAN,
+              color = LXR_FROST_ACCENT_TEXT,
               fontSize = 11.sp,
               fontWeight = FontWeight.SemiBold,
               modifier = Modifier.weight(1f),
@@ -941,37 +998,40 @@ fun RiyaChatDialog(close: () -> Unit) {
                   }
                 },
               ) {
-                Text("ছবি দেখো", color = CYBER_GREEN, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                Text("ছবি দেখো", color = LXR_FROST_GREEN_TEXT, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
               }
             }
             TextButton(
               onClick = { com.example.service.LxrUniversalShareManager.clearAll(ctx) },
               modifier = Modifier.testTag("chat_clear_shared_btn"),
             ) {
-              Text("Clear", color = CYBER_RED, fontSize = 10.5.sp)
+              Text("Clear", color = LXR_FROST_RED_TEXT, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
             }
           }
         }
         attachedImageLabel?.let { lbl ->
-          Text(lbl, color = CYBER_GREEN, fontSize = 11.sp, modifier = Modifier.padding(bottom = 4.dp))
+          Text(lbl, color = LXR_FROST_GREEN_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
         }
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         OutlinedTextField(
           value = input,
           onValueChange = { input = it },
           modifier = Modifier.fillMaxWidth().testTag("chat_input_field"),
+          shape = RoundedCornerShape(18.dp),
           placeholder = {
             Text(
               if (isGirlfriendMode) "$activeAiName কে মনের কথা লিখো $activeUserNickname…" else "LXR--AI কে কিছু লিখুন বস…",
-              color = Color.Gray,
+              color = LXR_FROST_SUBTEXT,
             )
           },
           colors =
             OutlinedTextFieldDefaults.colors(
-              focusedTextColor = Color.White,
-              unfocusedTextColor = Color.White,
-              focusedBorderColor = CYBER_CYAN,
-              unfocusedBorderColor = Color(0xFF475073),
+              focusedContainerColor = Color.White,
+              unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+              focusedTextColor = LXR_FROST_NAVY,
+              unfocusedTextColor = LXR_FROST_NAVY,
+              focusedBorderColor = LXR_GLOW_BLUE,
+              unfocusedBorderColor = LXR_FROST_BLUE,
             ),
           leadingIcon = {
             IconButton(
@@ -982,7 +1042,7 @@ fun RiyaChatDialog(close: () -> Unit) {
               },
               modifier = Modifier.testTag("chat_attach_photo_btn"),
             ) {
-              Icon(Icons.Filled.AddPhotoAlternate, contentDescription = "ছবি যুক্ত করুন", tint = CYBER_CYAN)
+              Icon(Icons.Filled.AddPhotoAlternate, contentDescription = "ছবি যুক্ত করুন", tint = LXR_GLOW_BLUE)
             }
           },
           trailingIcon = {
@@ -990,14 +1050,22 @@ fun RiyaChatDialog(close: () -> Unit) {
               onClick = { submitMessage() },
               modifier = Modifier.testTag("chat_send_button"),
             ) {
-              Text("Send", color = CYBER_RED, fontWeight = FontWeight.Bold)
+              Text("Send", color = LXR_GLOW_BLUE, fontWeight = FontWeight.ExtraBold)
             }
           },
         )
       }
     },
     confirmButton = {
-      TextButton(onClick = close) { Text("Close", color = CYBER_CYAN, fontWeight = FontWeight.Bold) }
+      LxrGlossyOutlinedButton(
+        text = "Close",
+        onClick = close,
+        modifier = Modifier.fillMaxWidth(),
+        accentColor = LXR_FROST_NAVY,
+        leadingContent = {
+          Icon(Icons.Filled.Close, contentDescription = null, tint = LXR_FROST_NAVY, modifier = Modifier.size(16.dp))
+        },
+      )
     },
   )
 }

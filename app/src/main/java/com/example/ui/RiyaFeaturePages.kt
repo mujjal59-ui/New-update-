@@ -161,17 +161,17 @@ fun TasksPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       Column(
         Modifier
           .fillMaxWidth()
-          .background(CYBER_CARD, RoundedCornerShape(16.dp))
-          .border(1.dp, CYBER_GREEN.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+          .lxrFrostedCard(cornerRadius = 20.dp, glowColor = CYBER_GREEN)
+          .border(1.dp, LXR_FROST_GREEN_TEXT.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
           .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
           PremiumIconBadge(Icons.Filled.CheckCircle, "Completed", listOf(CYBER_GREEN, CYBER_CYAN), 32)
           Spacer(Modifier.width(10.dp))
-          Text(lastCompleted.orEmpty(), color = CYBER_GREEN, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          Text(lastCompleted.orEmpty(), color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold, fontSize = 14.sp)
         }
-        Text(motivation.orEmpty(), color = Color.White, fontSize = 13.sp)
+        Text(motivation.orEmpty(), color = LXR_FROST_NAVY, fontSize = 13.sp)
       }
     }
 
@@ -179,29 +179,29 @@ fun TasksPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     Column(
       Modifier
         .fillMaxWidth()
-        .background(CYBER_CARD, RoundedCornerShape(16.dp))
-        .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+        .lxrFrostedCard(cornerRadius = 20.dp, glowColor = LXR_GLOW_SKY)
         .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        PremiumIconBadge(Icons.Filled.RemoveRedEye, "Screen Read", listOf(CYBER_CYAN, CYBER_PURPLE), 32)
+        PremiumIconBadge(Icons.Filled.RemoveRedEye, "Screen Read", listOf(Color(0xFF38BDF8), Color(0xFF6366F1)), 32)
         Spacer(Modifier.width(10.dp))
         Text(
           "সম্পূর্ণ স্ক্রিন রিডার (বাধ্যতামূলক)",
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontWeight = FontWeight.Bold,
           fontSize = 14.sp,
         )
       }
       Text(
         "অ্যাপ: ${snapshot.packageName} • নোড: ${snapshot.totalNodes} • ক্লিকেবল: ${snapshot.clickableCount}",
-        color = CYBER_CYAN,
+        color = LXR_FROST_ACCENT_TEXT,
         fontSize = 12.sp,
+        fontWeight = FontWeight.SemiBold,
       )
       Text(
         snapshot.summaryLines.take(5).joinToString(" | ").ifBlank { "অ্যাক্সেসিবিলিটি চালু থাকলে লাইভ স্ক্রিন পড়বে।" },
-        color = Color.LightGray,
+        color = LXR_FROST_SUBTEXT,
         fontSize = 12.sp,
       )
     }
@@ -210,46 +210,50 @@ fun TasksPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       value = query,
       onValueChange = { query = it },
       modifier = Modifier.fillMaxWidth(),
+      shape = RoundedCornerShape(18.dp),
       label = { Text("যেকোনো অ্যাপে সার্চ/খোঁজার নাম লিখুন") },
       colors =
         OutlinedTextFieldDefaults.colors(
-          focusedTextColor = Color.White,
-          unfocusedTextColor = Color.White,
-          focusedBorderColor = CYBER_CYAN,
-          unfocusedBorderColor = Color(0xFF475073),
+          focusedContainerColor = Color.White,
+          unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+          focusedTextColor = LXR_FROST_NAVY,
+          unfocusedTextColor = LXR_FROST_NAVY,
+          focusedBorderColor = LXR_GLOW_BLUE,
+          unfocusedBorderColor = LXR_FROST_BLUE,
+          focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+          unfocusedLabelColor = LXR_FROST_SUBTEXT,
         ),
     )
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      Button(
+      LxrGlossyPillButton(
+        text = if (busy) "চলছে..." else "⚡ দ্রুত টাস্ক চালাও",
         onClick = { runFastTask("স্ক্রিন রিড ও সার্চ", "", query.ifBlank { "check_messages" }) },
         enabled = !busy,
         modifier = Modifier.weight(1f).testTag("run_fast_task_button"),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED),
-      ) {
-        Text(if (busy) "চলছে..." else "⚡ দ্রুত টাস্ক চালাও")
-      }
-      OutlinedButton(
+        colors = listOf(Color(0xFFF43F5E), Color(0xFFE11D48)),
+      )
+      LxrGlossyOutlinedButton(
+        text = "Settings সার্চ",
         onClick = { runFastTask("Infinix Settings সার্চ", "com.android.settings", query.ifBlank { "Accessibility" }) },
         enabled = !busy,
         modifier = Modifier.weight(1f),
-      ) {
-        Text("Settings সার্চ", color = CYBER_CYAN)
-      }
+        accentColor = LXR_FROST_ACCENT_TEXT,
+      )
     }
 
-    Text("পরবর্তী কাজের অনুপ্রেরণা:", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+    Text("পরবর্তী কাজের অনুপ্রেরণা:", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 14.sp)
     nextSuggestions.forEach { item ->
       Row(
         Modifier
           .fillMaxWidth()
-          .background(CYBER_CARD, RoundedCornerShape(14.dp))
+          .lxrFrostedCard(cornerRadius = 18.dp)
           .padding(12.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         PremiumIconBadge(Icons.Filled.AutoAwesome, item, listOf(CYBER_AMBER, CYBER_RED), 30)
         Spacer(Modifier.width(10.dp))
-        Text(item, color = Color.White, fontSize = 13.sp, modifier = Modifier.weight(1f))
+        Text(item, color = LXR_FROST_NAVY, fontSize = 13.sp, fontWeight = FontWeight.Medium, modifier = Modifier.weight(1f))
       }
     }
 
@@ -257,35 +261,33 @@ fun TasksPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     Column(
       Modifier
         .fillMaxWidth()
-        .background(CYBER_CARD, RoundedCornerShape(16.dp))
-        .border(1.dp, CYBER_CYAN.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+        .lxrFrostedCard(cornerRadius = 20.dp, glowColor = LXR_GLOW_SKY)
         .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        PremiumIconBadge(Icons.Filled.Shield, "OSINT", listOf(CYBER_CYAN, CYBER_GREEN), 32)
+        PremiumIconBadge(Icons.Filled.Shield, "OSINT", listOf(Color(0xFF38BDF8), Color(0xFF10B981)), 32)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
           Text(
             "অটোনোমাস OSINT ইন্টেলিজেন্স",
-            color = Color.White,
+            color = LXR_FROST_NAVY,
             fontWeight = FontWeight.Bold,
             fontSize = 14.5.sp,
           )
           Text(
             "পাবলিক ওয়েব, DNS, প্রোফাইল ও ক্রস-ভেরিফাইড ফরেনসিক রিপোর্ট (Download/LxR/OSINT)",
-            color = Color.LightGray,
+            color = LXR_FROST_SUBTEXT,
             fontSize = 11.5.sp,
           )
         }
       }
-      Button(
+      LxrGlossyPillButton(
+        text = "🕵️ OSINT তদন্ত ও রিপোর্ট দেখুন",
         onClick = { showOsintDialog = true },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("tasks_open_osint_button"),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN),
-      ) {
-        Text("🕵️ OSINT তদন্ত ও রিপোর্ট দেখুন", color = Color.Black, fontWeight = FontWeight.Bold)
-      }
+        modifier = Modifier.fillMaxWidth().testTag("tasks_open_osint_button"),
+        colors = listOf(Color(0xFF38BDF8), Color(0xFF2563EB)),
+      )
     }
   }
   if (showOsintDialog) {
@@ -399,14 +401,13 @@ fun AutoReplyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     Column(
       Modifier
         .fillMaxWidth()
-        .background(CYBER_CARD, RoundedCornerShape(16.dp))
-        .border(1.dp, CYBER_CYAN.copy(alpha = 0.25f), RoundedCornerShape(16.dp))
-        .padding(12.dp),
+        .lxrFrostedCard(cornerRadius = 20.dp)
+        .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Text(
         "ব্যস্ত থাকলে অটো রিপ্লাই মেসেজ টেমপ্লেট",
-        color = CYBER_CYAN,
+        color = LXR_FROST_ACCENT_TEXT,
         fontWeight = FontWeight.Bold,
         fontSize = 13.sp,
       )
@@ -414,18 +415,22 @@ fun AutoReplyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         value = templateDraft,
         onValueChange = { templateDraft = it },
         modifier = Modifier.fillMaxWidth().testTag("auto_reply_template_input"),
+        shape = RoundedCornerShape(16.dp),
         minLines = 3,
         maxLines = 6,
         colors =
           OutlinedTextFieldDefaults.colors(
-            focusedTextColor = Color.White,
-            unfocusedTextColor = Color.White,
-            focusedBorderColor = CYBER_CYAN,
-            unfocusedBorderColor = Color(0xFF475073),
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+            focusedTextColor = LXR_FROST_NAVY,
+            unfocusedTextColor = LXR_FROST_NAVY,
+            focusedBorderColor = LXR_GLOW_BLUE,
+            unfocusedBorderColor = LXR_FROST_BLUE,
           ),
       )
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        Button(
+        LxrGlossyPillButton(
+          text = "সেভ করুন",
           onClick = {
             scope.launch {
               prefs.updateCustomTemplate(templateDraft)
@@ -433,11 +438,10 @@ fun AutoReplyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             }
           },
           modifier = Modifier.weight(1f).testTag("auto_reply_template_save_button"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN),
-        ) {
-          Text("সেভ করুন", color = Color.Black, fontWeight = FontWeight.Bold, fontSize = 12.sp)
-        }
-        OutlinedButton(
+          colors = listOf(Color(0xFF38BDF8), Color(0xFF2563EB)),
+        )
+        LxrGlossyOutlinedButton(
+          text = "ডিফল্ট সেট করুন",
           onClick = {
             templateDraft = RiyaPreferences.DEFAULT_BUSY_REPLY_TEMPLATE_BN
             scope.launch {
@@ -446,9 +450,8 @@ fun AutoReplyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             }
           },
           modifier = Modifier.weight(1f).testTag("auto_reply_template_reset_button"),
-        ) {
-          Text("ডিফল্ট সেট করুন", color = Color.White, fontSize = 12.sp)
-        }
+          accentColor = LXR_FROST_NAVY,
+        )
       }
     }
 
@@ -473,7 +476,8 @@ fun AutoReplyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     )
 
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-      Button(
+      LxrGlossyPillButton(
+        text = "Notification Access",
         onClick = {
           try {
             ctx.startActivity(
@@ -483,11 +487,10 @@ fun AutoReplyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           } catch (_: Exception) {}
         },
         modifier = Modifier.weight(1f).testTag("notification_access_button"),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_BLUE),
-      ) {
-        Text("Notification Access")
-      }
-      OutlinedButton(
+        colors = listOf(Color(0xFF38BDF8), Color(0xFF1D4ED8)),
+      )
+      LxrGlossyOutlinedButton(
+        text = "টেস্ট মেসেজ",
         onClick = {
           val key = "sim_${UUID.randomUUID().toString().take(6)}"
           val ev =
@@ -516,31 +519,30 @@ fun AutoReplyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           }
         },
         modifier = Modifier.weight(1f).testTag("simulate_incoming_msg_button"),
-      ) {
-        Text("টেস্ট মেসেজ", color = CYBER_CYAN)
-      }
+        accentColor = LXR_FROST_ACCENT_TEXT,
+      )
     }
 
     pending.forEach { ev ->
       Column(
         Modifier
           .fillMaxWidth()
-          .background(CYBER_CARD, RoundedCornerShape(14.dp))
-          .border(1.dp, CYBER_CYAN.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
-          .padding(12.dp),
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
+          .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
         Text(
           "${ev.appLabel} • ${ev.senderName} (${ev.status.name})",
-          color = CYBER_CYAN,
+          color = LXR_FROST_ACCENT_TEXT,
           fontWeight = FontWeight.Bold,
           fontSize = 13.sp,
         )
-        Text("মেসেজ: ${ev.messageText}", color = Color.White, fontSize = 13.sp)
-        Text("উত্তর: ${ev.suggestedReply}", color = Color.LightGray, fontSize = 12.sp)
+        Text("মেসেজ: ${ev.messageText}", color = LXR_FROST_NAVY, fontSize = 13.sp, fontWeight = FontWeight.Medium)
+        Text("উত্তর: ${ev.suggestedReply}", color = LXR_FROST_SUBTEXT, fontSize = 12.sp)
         if (ev.status == IncomingReplyStatus.PENDING_PERMISSION || ev.status == IncomingReplyStatus.FAILED) {
           Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
+            LxrGlossyPillButton(
+              text = if (ev.status == IncomingReplyStatus.FAILED) "আবার পাঠান" else "অনুমতি দিন ও পাঠান",
               onClick = {
                 scope.launch {
                   ReplyPolicyScheduler.syncFromStore(ctx)
@@ -575,16 +577,11 @@ fun AutoReplyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                     .show()
                 }
               },
-              modifier = Modifier.testTag("approve_pending_reply_button"),
-              colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN),
-            ) {
-              Text(
-                if (ev.status == IncomingReplyStatus.FAILED) "আবার পাঠান" else "অনুমতি দিন ও পাঠান",
-                color = Color.Black,
-                fontWeight = FontWeight.Bold,
-              )
-            }
-            OutlinedButton(
+              modifier = Modifier.weight(1f).testTag("approve_pending_reply_button"),
+              colors = listOf(Color(0xFF10B981), Color(0xFF047857)),
+            )
+            LxrGlossyOutlinedButton(
+              text = "বাতিল",
               onClick = {
                 RiyaRuntimeBridge.updateIncomingMessageStatus(
                   ev.eventKey,
@@ -595,9 +592,8 @@ fun AutoReplyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                 }
               },
               modifier = Modifier.testTag("dismiss_pending_reply_button"),
-            ) {
-              Text("বাতিল", color = Color.White)
-            }
+              accentColor = LXR_FROST_RED_TEXT,
+            )
           }
         }
       }
@@ -617,16 +613,15 @@ private fun ToggleRowCard(
   Row(
     Modifier
       .fillMaxWidth()
-      .background(CYBER_CARD, RoundedCornerShape(16.dp))
-      .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
-      .padding(12.dp),
+      .lxrFrostedCard(cornerRadius = 22.dp)
+      .padding(14.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    PremiumIconBadge(icon, title, colors, 36)
+    PremiumIconBadge(icon, title, colors, 38)
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
-      Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-      Text(subtitle, color = Color(0xFFAAB4D0), fontSize = 11.sp)
+      Text(title, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+      Text(subtitle, color = LXR_FROST_SUBTEXT, fontSize = 11.5.sp)
     }
     LxrGlossySwitch(
       checked = checked,
@@ -664,17 +659,16 @@ fun PlaybookPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     Column(
       Modifier
         .fillMaxWidth()
-        .background(CYBER_CARD, RoundedCornerShape(16.dp))
-        .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+        .lxrFrostedCard(cornerRadius = 20.dp, glowColor = LXR_GLOW_SKY)
         .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
         PremiumIconBadge(Icons.Filled.RecordVoiceOver, "Voice", listOf(CYBER_AMBER, CYBER_RED), 34)
         Spacer(Modifier.width(10.dp))
-        Text("স্পষ্ট বাংলা কণ্ঠ ও উচ্চারণ", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("স্পষ্ট বাংলা কণ্ঠ ও উচ্চারণ", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp)
       }
-      Text("ভয়েস গতি: ${"%.2f".format(rate)}x", color = CYBER_CYAN, fontSize = 12.sp)
+      Text("ভয়েস গতি: ${"%.2f".format(rate)}x", color = LXR_FROST_ACCENT_TEXT, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
       Slider(
         value = rate,
         onValueChange = {
@@ -683,9 +677,10 @@ fun PlaybookPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         },
         onValueChangeFinished = { scope.launch { prefs.updateSpeechRate(rate) } },
         valueRange = 0.70f..1.30f,
-        colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
+        colors = SliderDefaults.colors(thumbColor = LXR_GLOW_BLUE, activeTrackColor = LXR_GLOW_BLUE, inactiveTrackColor = LXR_FROST_BLUE),
       )
-      Button(
+      LxrGlossyPillButton(
+        text = "🔊 ভয়েস টেস্ট করুন",
         onClick = {
           RiyaVoiceManager.speakUrgent(
             ctx,
@@ -693,13 +688,12 @@ fun PlaybookPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           )
         },
         modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED),
-      ) {
-        Text("🔊 ভয়েস টেস্ট করুন")
-      }
+        colors = listOf(Color(0xFFF43F5E), Color(0xFFE11D48)),
+      )
     }
 
-    Button(
+    LxrGlossyPillButton(
+      text = "🎯 imo Send বনাম Emoji প্রিসিশন টেস্ট",
       onClick = {
         val sampleNodes =
           listOf(
@@ -713,25 +707,23 @@ fun PlaybookPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           "নির্বাচিত: ${picked?.viewId ?: "none"} (${diag.strategyUsed}) | বাদ দেওয়া হয়েছে: ${diag.excludedEmojiOrMediaNodes.joinToString(", ")}"
       },
       modifier = Modifier.fillMaxWidth().testTag("test_imo_precision_button"),
-      colors = ButtonDefaults.buttonColors(containerColor = CYBER_BLUE),
-    ) {
-      Text("🎯 imo Send বনাম Emoji প্রিসিশন টেস্ট")
-    }
+      colors = listOf(Color(0xFF38BDF8), Color(0xFF2563EB)),
+    )
     if (imoResult.isNotBlank()) {
-      Text(imoResult, color = CYBER_GREEN, fontSize = 12.sp)
+      Text(imoResult, color = LXR_FROST_GREEN_TEXT, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
     }
 
     InfinixDevicePlaybook.rules.forEach { rule ->
       Column(
         Modifier
           .fillMaxWidth()
-          .background(CYBER_CARD, RoundedCornerShape(14.dp))
-          .padding(12.dp),
+          .lxrFrostedCard(cornerRadius = 18.dp)
+          .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
-        Text(rule.title, color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-        Text("${rule.appOrSection} • ${rule.xosAndroid16Path}", color = Color.White, fontSize = 12.sp)
-        Text(rule.quickTip, color = Color.LightGray, fontSize = 11.sp)
+        Text(rule.title, color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("${rule.appOrSection} • ${rule.xosAndroid16Path}", color = LXR_FROST_NAVY, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+        Text(rule.quickTip, color = LXR_FROST_SUBTEXT, fontSize = 11.5.sp)
       }
     }
   }

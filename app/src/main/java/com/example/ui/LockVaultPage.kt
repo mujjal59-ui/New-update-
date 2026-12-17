@@ -96,12 +96,14 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
 
   val fieldColors =
     OutlinedTextFieldDefaults.colors(
-      focusedTextColor = Color.White,
-      unfocusedTextColor = Color.White,
-      focusedBorderColor = CYBER_CYAN,
-      unfocusedBorderColor = Color(0xFF475073),
-      focusedLabelColor = CYBER_CYAN,
-      unfocusedLabelColor = Color(0xFFAAB4D0),
+      focusedContainerColor = Color.White,
+      unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+      focusedTextColor = LXR_FROST_NAVY,
+      unfocusedTextColor = LXR_FROST_NAVY,
+      focusedBorderColor = LXR_GLOW_BLUE,
+      unfocusedBorderColor = LXR_FROST_BLUE,
+      focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+      unfocusedLabelColor = LXR_FROST_SUBTEXT,
     )
 
   fun validateBeforeSave(): String? {
@@ -138,20 +140,20 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       modifier =
         Modifier
           .fillMaxWidth()
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.dp, CYBER_CYAN.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+          .lxrFrostedCard(cornerRadius = 20.dp)
           .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        PremiumIconBadge(Icons.Filled.PhoneAndroid, "Device Brand", listOf(CYBER_CYAN, CYBER_BLUE), sizeDp = 34)
+        PremiumIconBadge(Icons.Filled.PhoneAndroid, "Device Brand", listOf(Color(0xFF38BDF8), Color(0xFF2563EB)), sizeDp = 34)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-          Text("ডিভাইস ব্র্যান্ড প্রোফাইল", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          Text("ডিভাইস ব্র্যান্ড প্রোফাইল", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
           Text(
             "শনাক্তকৃত ফোন: ${detectedBrand.labelBn}",
-            color = CYBER_CYAN,
+            color = LXR_FROST_ACCENT_TEXT,
             fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
           )
         }
       }
@@ -164,12 +166,13 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             selected = selectedBrand == brand,
             onClick = { selectedBrand = brand },
             modifier = Modifier.testTag("brand_chip_${brand.name.lowercase()}"),
-            label = { Text(brand.labelBn, fontSize = 11.5.sp) },
+            label = { Text(brand.labelBn, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) },
             colors =
               FilterChipDefaults.filterChipColors(
-                selectedContainerColor = CYBER_BLUE,
+                containerColor = LXR_FROST_CHIP_BG,
+                labelColor = LXR_FROST_NAVY,
+                selectedContainerColor = Color(0xFF2563EB),
                 selectedLabelColor = Color.White,
-                labelColor = Color(0xFFB8C4E0),
               ),
           )
         }
@@ -182,8 +185,7 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Modifier
           .fillMaxWidth()
           .testTag("phone_lock_card")
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.2.dp, CYBER_RED.copy(alpha = 0.48f), RoundedCornerShape(18.dp))
+          .lxrFrostedCard(cornerRadius = 20.dp, glowColor = CYBER_RED)
           .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -191,8 +193,8 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         PremiumIconBadge(Icons.Filled.Lock, "Phone Lock", listOf(CYBER_RED, CYBER_PURPLE), sizeDp = 36)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-          Text("স্মার্টফোন স্ক্রিন লক (Phone Lock)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
-          Text("লক থাকা অবস্থায় বসের ডাকে অটো-আনলক করে কাজ শেষে পুনরায় লক করবে", color = Color(0xFFAAB4D0), fontSize = 11.sp)
+          Text("স্মার্টফোন স্ক্রিন লক (Phone Lock)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+          Text("লক থাকা অবস্থায় বসের ডাকে অটো-আনলক করে কাজ শেষে পুনরায় লক করবে", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
         }
       }
 
@@ -205,12 +207,13 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             selected = phoneLockType == type,
             onClick = { phoneLockType = type },
             modifier = Modifier.testTag("phone_lock_type_${type.name.lowercase()}"),
-            label = { Text(type.labelBn, fontSize = 11.5.sp) },
+            label = { Text(type.labelBn, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) },
             colors =
               FilterChipDefaults.filterChipColors(
-                selectedContainerColor = CYBER_RED,
+                containerColor = LXR_FROST_CHIP_BG,
+                labelColor = LXR_FROST_NAVY,
+                selectedContainerColor = Color(0xFFE11D48),
                 selectedLabelColor = Color.White,
-                labelColor = Color(0xFFB8C4E0),
               ),
           )
         }
@@ -222,19 +225,20 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             value = phonePin,
             onValueChange = { if (it.length <= 8) phonePin = it },
             modifier = Modifier.fillMaxWidth().testTag("phone_pin_input"),
+            shape = RoundedCornerShape(16.dp),
             label = { Text("ফোন PIN / পাসওয়ার্ড (সর্বোচ্চ ৮ সংখ্যা/অক্ষর)") },
             singleLine = true,
             colors = fieldColors,
             visualTransformation = if (showPhonePin) VisualTransformation.None else PasswordVisualTransformation(),
             trailingIcon = {
               TextButton({ showPhonePin = !showPhonePin }) {
-                Text(if (showPhonePin) "লুকান" else "দেখুন", color = CYBER_CYAN, fontSize = 11.5.sp)
+                Text(if (showPhonePin) "লুকান" else "দেখুন", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
               }
             },
           )
           Text(
             "অক্ষর/সংখ্যা: ${phonePin.length}/8",
-            color = Color(0xFFAAB4D0),
+            color = LXR_FROST_SUBTEXT,
             fontSize = 11.sp,
           )
         }
@@ -246,7 +250,7 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           )
         }
         ScreenLockType.NONE -> {
-          Text("স্ক্রিন লক সংরক্ষিত নেই — কেবল সোয়াইপ লক থাকলে তা স্বয়ংক্রিয়ভাবে খুলবে।", color = Color(0xFFAAB4D0), fontSize = 11.5.sp)
+          Text("স্ক্রিন লক সংরক্ষিত নেই — কেবল সোয়াইপ লক থাকলে তা স্বয়ংক্রিয়ভাবে খুলবে।", color = LXR_FROST_SUBTEXT, fontSize = 11.5.sp)
         }
       }
     }
@@ -257,8 +261,7 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Modifier
           .fillMaxWidth()
           .testTag("app_lock_card")
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.2.dp, CYBER_PURPLE.copy(alpha = 0.5f), RoundedCornerShape(18.dp))
+          .lxrFrostedCard(cornerRadius = 20.dp, glowColor = CYBER_PURPLE)
           .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -266,8 +269,8 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         PremiumIconBadge(Icons.Filled.AppShortcut, "App Lock", listOf(CYBER_PURPLE, CYBER_BLUE), sizeDp = 36)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-          Text("অ্যাপ লক (App Lock — Infinix / Redmi / Realme)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-          Text("WhatsApp, imo বা Messenger অ্যাপে লক থাকলে তা নিজেই আনলক করবে", color = Color(0xFFAAB4D0), fontSize = 11.sp)
+          Text("অ্যাপ লক (App Lock — Infinix / Redmi / Realme)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          Text("WhatsApp, imo বা Messenger অ্যাপে লক থাকলে তা নিজেই আনলক করবে", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
         }
       }
 
@@ -275,16 +278,17 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF0E152E))
+            .clip(RoundedCornerShape(14.dp))
+            .background(LXR_FROST_INNER_CARD_BRUSH)
+            .border(1.dp, LXR_FROST_BLUE.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
           "অ্যাপ লকে ফোনের লকই ব্যবহার করো",
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontSize = 13.sp,
-          fontWeight = FontWeight.Medium,
+          fontWeight = FontWeight.SemiBold,
           modifier = Modifier.weight(1f),
         )
         LxrGlossySwitch(
@@ -304,12 +308,13 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               selected = appLockType == type,
               onClick = { appLockType = type },
               modifier = Modifier.testTag("app_lock_type_${type.name.lowercase()}"),
-              label = { Text(type.labelBn, fontSize = 11.5.sp) },
+              label = { Text(type.labelBn, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold) },
               colors =
                 FilterChipDefaults.filterChipColors(
-                  selectedContainerColor = CYBER_PURPLE,
+                  containerColor = LXR_FROST_CHIP_BG,
+                  labelColor = LXR_FROST_NAVY,
+                  selectedContainerColor = Color(0xFF7C3AED),
                   selectedLabelColor = Color.White,
-                  labelColor = Color(0xFFB8C4E0),
                 ),
             )
           }
@@ -320,13 +325,14 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               value = appPin,
               onValueChange = { if (it.length <= 8) appPin = it },
               modifier = Modifier.fillMaxWidth().testTag("app_pin_input"),
+              shape = RoundedCornerShape(16.dp),
               label = { Text("অ্যাপ লক PIN / পাসওয়ার্ড (সর্বোচ্চ ৮ সংখ্যা)") },
               singleLine = true,
               colors = fieldColors,
               visualTransformation = if (showAppPin) VisualTransformation.None else PasswordVisualTransformation(),
               trailingIcon = {
                 TextButton({ showAppPin = !showAppPin }) {
-                  Text(if (showAppPin) "লুকান" else "দেখুন", color = CYBER_CYAN, fontSize = 11.5.sp)
+                  Text(if (showAppPin) "লুকান" else "দেখুন", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
                 }
               },
             )
@@ -339,7 +345,7 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             )
           }
           ScreenLockType.NONE -> {
-            Text("আলাদা অ্যাপ লক নেই।", color = Color(0xFFAAB4D0), fontSize = 11.5.sp)
+            Text("আলাদা অ্যাপ লক নেই।", color = LXR_FROST_SUBTEXT, fontSize = 11.5.sp)
           }
         }
       }
@@ -350,8 +356,7 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       modifier =
         Modifier
           .fillMaxWidth()
-          .background(CYBER_CARD, RoundedCornerShape(18.dp))
-          .border(1.2.dp, CYBER_GREEN.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+          .lxrFrostedCard(cornerRadius = 20.dp, glowColor = CYBER_GREEN)
           .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
@@ -359,11 +364,12 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         PremiumIconBadge(Icons.Filled.LockOpen, "Auto Unlock", listOf(CYBER_GREEN, CYBER_CYAN), sizeDp = 36)
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
-          Text("স্বয়ংক্রিয় আনলক ও নিরাপদ রি-লক", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          Text("স্বয়ংক্রিয় আনলক ও নিরাপদ রি-লক", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
           Text(
             "ফোন লক থাকলে কাজ শেষে পুনরায় লক করে বসকে জানাবে",
-            color = CYBER_GREEN,
+            color = LXR_FROST_GREEN_TEXT,
             fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
           )
         }
         LxrGlossySwitch(
@@ -374,17 +380,18 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       }
       Text(
         "🔒 নিরাপত্তা নিশ্চয়তা: ফোন আগে থেকেই আনলক অবস্থায় থাকলে বসের স্পষ্ট অনুমতি ছাড়া LXR--AI কখনোই স্ক্রিন লক করবে না।",
-        color = Color(0xFFD5DEF5),
+        color = LXR_FROST_SUBTEXT,
         fontSize = 11.5.sp,
       )
     }
 
-    Button(
+    LxrGlossyPillButton(
+      text = "সেভ করুন (Save Lock Vault)",
       onClick = {
         val err = validateBeforeSave()
         if (err != null) {
           Toast.makeText(ctx, err, Toast.LENGTH_LONG).show()
-          return@Button
+          return@LxrGlossyPillButton
         }
         Store.setDeviceBrandProfile(ctx, selectedBrand)
         Store.setPhoneLockType(ctx, phoneLockType)
@@ -398,11 +405,9 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         Toast.makeText(ctx, "হয়েছে, বস! ফোন ও অ্যাপ লক নিরাপদে সেভ করা হয়েছে।", Toast.LENGTH_SHORT).show()
         back()
       },
-      modifier = Modifier.fillMaxWidth().height(50.dp).testTag("save_lock_vault_btn"),
-      colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED),
-    ) {
-      Text("সেভ করুন (Save Lock Vault)", fontWeight = FontWeight.Bold)
-    }
+      modifier = Modifier.fillMaxWidth().testTag("save_lock_vault_btn"),
+      colors = listOf(Color(0xFFF43F5E), Color(0xFFE11D48)),
+    )
   }
 }
 

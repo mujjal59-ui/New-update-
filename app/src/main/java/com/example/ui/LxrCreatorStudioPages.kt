@@ -11,6 +11,7 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -676,7 +677,7 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
       Modifier
         .fillMaxSize()
         .testTag("seo_studio_screen")
-        .background(FULL_BG_GRADIENT)
+        .background(LXR_FROST_SURFACE_BRUSH)
         .statusBarsPadding()
         .navigationBarsPadding()
         .padding(16.dp),
@@ -700,18 +701,12 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
         onNavigate = onNavigate,
       )
 
-      // Hero Futuristic Card
+      // Hero Futuristic Card (Frosted Glass)
       Column(
         modifier =
           Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(18.dp))
-            .background(
-              Brush.linearGradient(
-                listOf(accentSecondary.copy(alpha = 0.24f), CYBER_CARD, accentPrimary.copy(alpha = 0.16f))
-              )
-            )
-            .border(1.5.dp, Brush.linearGradient(listOf(accentPrimary, accentSecondary)), RoundedCornerShape(18.dp))
+            .lxrFrostedCard(cornerRadius = 18.dp, glowColor = accentPrimary)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
@@ -724,20 +719,20 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
           )
           Spacer(Modifier.width(10.dp))
           Column(Modifier.weight(1f)) {
-            Text(title, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
-            Text(subtitle, color = Color(0xFFC9D4F0), fontSize = 11.5.sp)
+            Text(title, color = LXR_FROST_NAVY, fontWeight = FontWeight.ExtraBold, fontSize = 17.sp)
+            Text(subtitle, color = LXR_FROST_SUBTEXT, fontSize = 11.5.sp)
           }
           Box(
             modifier =
               Modifier
-                .background(accentPrimary.copy(alpha = 0.22f), RoundedCornerShape(8.dp))
-                .border(1.dp, accentPrimary.copy(alpha = 0.7f), RoundedCornerShape(8.dp))
-                .padding(horizontal = 8.dp, vertical = 3.dp)
+                .background(Color(0xFFFCE7F3), RoundedCornerShape(999.dp))
+                .border(1.dp, accentPrimary.copy(alpha = 0.55f), RoundedCornerShape(999.dp))
+                .padding(horizontal = 9.dp, vertical = 4.dp)
           ) {
-            Text(badgeLabel, color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
+            Text(badgeLabel, color = Color(0xFFBE185D), fontSize = 9.5.sp, fontWeight = FontWeight.Bold)
           }
         }
-        Text(statusNote, color = Color(0xFFE0E7FF), fontSize = 12.sp, lineHeight = 17.sp)
+        Text(statusNote, color = LXR_FROST_SUBTEXT, fontSize = 12.sp, lineHeight = 17.sp)
       }
 
       // 3-Tab Studio Switcher: Video SEO | Thumbnails | LxR YouTube Channel
@@ -753,11 +748,12 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
           val selected = activeTab == idx
           Button(
             onClick = { activeTab = idx },
+            shape = RoundedCornerShape(999.dp),
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp),
             modifier = Modifier.weight(1f).heightIn(min = 40.dp).testTag(tag),
             colors = ButtonDefaults.buttonColors(
-              containerColor = if (selected) accentPrimary else Color(0xFF141D38),
-              contentColor = Color.White,
+              containerColor = if (selected) accentPrimary else LXR_FROST_WHITE,
+              contentColor = if (selected) Color.White else LXR_FROST_NAVY,
             ),
           ) {
             Text(label, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
@@ -777,21 +773,19 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
             Modifier
               .fillMaxWidth()
               .testTag("seo_handoff_banner")
-              .clip(RoundedCornerShape(14.dp))
-              .background(Color(0xFF101F3A))
-              .border(1.dp, CYBER_CYAN.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
+              .lxrFrostedCard(cornerRadius = 16.dp, glowColor = LXR_GLOW_SKY)
               .padding(12.dp),
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           Text(
             "🎬 ভিডিও স্টুডিও থেকে প্রস্তুত: ${h.projectTitle}",
-            color = CYBER_CYAN,
+            color = LXR_FROST_ACCENT_TEXT,
             fontWeight = FontWeight.Bold,
             fontSize = 12.5.sp,
           )
           Text(
             "${h.aspectRatioLabel} (${h.actualDurationSec}s) • ${h.publicFolderLabel}",
-            color = Color(0xFFCBD5E1),
+            color = LXR_FROST_SUBTEXT,
             fontSize = 11.sp,
           )
           Button(
@@ -800,8 +794,9 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
               val summaryScenes = h.sceneHeadlines.take(3).joinToString(", ")
               audienceGoal = "${h.aspectRatioLabel} (${h.actualDurationSec}s)${if (summaryScenes.isNotBlank()) " • $summaryScenes" else ""}"
             },
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("seo_import_handoff_btn"),
-            colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN, contentColor = Color.Black),
+            colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
           ) {
             Text("ভিডিও থেকে ইম্পোর্ট করুন", fontWeight = FontWeight.Bold, fontSize = 12.sp)
           }
@@ -810,12 +805,14 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
 
       val fieldColors =
         OutlinedTextFieldDefaults.colors(
-          focusedTextColor = Color.White,
-          unfocusedTextColor = Color.White,
+          focusedTextColor = LXR_FROST_NAVY,
+          unfocusedTextColor = LXR_FROST_NAVY,
           focusedBorderColor = accentPrimary,
-          unfocusedBorderColor = Color(0xFF475073),
+          unfocusedBorderColor = LXR_FROST_BLUE,
           focusedLabelColor = accentPrimary,
-          unfocusedLabelColor = Color(0xFFAAB4D0),
+          unfocusedLabelColor = LXR_FROST_SUBTEXT,
+          focusedContainerColor = Color.White,
+          unfocusedContainerColor = Color(0xFFF8FBFF),
         )
 
       OutlinedTextField(
@@ -843,8 +840,10 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
         OutlinedButton(
           onClick = { runUrlAnalysisOnly() },
           enabled = !loading && videoUrl.isNotBlank(),
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.2.dp, LXR_GLOW_BLUE.copy(alpha = 0.6f)),
           modifier = Modifier.heightIn(min = 52.dp).testTag("seo_analyze_url_btn"),
-          colors = ButtonDefaults.outlinedButtonColors(contentColor = CYBER_CYAN),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_ACCENT_TEXT),
         ) {
           Text("URL বিশ্লেষণ", fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
         }
@@ -869,7 +868,12 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
             selected = languageLabel == lang,
             onClick = { languageLabel = lang },
             label = { Text(lang, fontSize = 11.sp) },
-            colors = FilterChipDefaults.filterChipColors(selectedContainerColor = accentPrimary, selectedLabelColor = Color.White),
+            colors = FilterChipDefaults.filterChipColors(
+              containerColor = LXR_FROST_CHIP_BG,
+              labelColor = LXR_FROST_NAVY,
+              selectedContainerColor = accentPrimary,
+              selectedLabelColor = Color.White,
+            ),
           )
         }
       }
@@ -877,6 +881,7 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
       Button(
         onClick = { runSeoGeneration() },
         enabled = !loading,
+        shape = RoundedCornerShape(999.dp),
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("seo_generate_btn"),
         colors = ButtonDefaults.buttonColors(containerColor = accentPrimary, contentColor = Color.White),
       ) {
@@ -889,11 +894,11 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
       }
 
       if (loading) {
-        LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = accentPrimary)
+        LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = accentPrimary, trackColor = LXR_FROST_ICE)
       }
 
       if (exportMessage.isNotBlank()) {
-        Text(exportMessage, color = CYBER_CYAN, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text(exportMessage, color = LXR_FROST_ACCENT_TEXT, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
       }
 
       val pkg = seoResult
@@ -903,33 +908,31 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
             Modifier
               .fillMaxWidth()
               .testTag("seo_quality_score_card")
-              .clip(RoundedCornerShape(16.dp))
-              .background(Color(0xFF0E1D38))
-              .border(1.2.dp, CYBER_GREEN.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+              .lxrFrostedCard(cornerRadius = 16.dp, glowColor = CYBER_GREEN)
               .padding(12.dp),
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
             Text(
               "SEO Quality Score: ${pkg.seoQualityScore}/100",
-              color = if (pkg.seoQualityScore >= 80) CYBER_GREEN else CYBER_AMBER,
+              color = if (pkg.seoQualityScore >= 80) LXR_FROST_GREEN_TEXT else LXR_FROST_AMBER_TEXT,
               fontWeight = FontWeight.ExtraBold,
               fontSize = 14.sp,
             )
             if (pkg.extractedVideoId.isNotBlank()) {
-              Text("Video ID: ${pkg.extractedVideoId}", color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+              Text("Video ID: ${pkg.extractedVideoId}", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
             }
           }
           LinearProgressIndicator(
             progress = { (pkg.seoQualityScore / 100f).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth().height(7.dp).clip(RoundedCornerShape(4.dp)),
-            color = if (pkg.seoQualityScore >= 80) CYBER_GREEN else CYBER_AMBER,
-            trackColor = Color(0xFF1F2D4A),
+            color = if (pkg.seoQualityScore >= 80) LXR_FROST_GREEN_TEXT else LXR_FROST_AMBER_TEXT,
+            trackColor = LXR_FROST_ICE,
           )
           if (pkg.improvementSuggestions.isNotEmpty()) {
             Text(
               "উন্নতির পরামর্শ:\n" + pkg.improvementSuggestions.joinToString("\n") { "• $it" },
-              color = Color(0xFFCBD5E1),
+              color = LXR_FROST_SUBTEXT,
               fontSize = 11.5.sp,
               lineHeight = 16.sp,
             )
@@ -1041,8 +1044,9 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
                   )
               }
             },
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("seo_export_btn"),
-            colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN, contentColor = Color.Black),
+            colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
           ) {
             Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
@@ -1050,11 +1054,14 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
           }
           OutlinedButton(
             onClick = { onNavigate("video_creator") },
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.2.dp, accentPrimary.copy(alpha = 0.6f)),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("seo_send_to_video_btn"),
           ) {
             Icon(Icons.Filled.Movie, contentDescription = null, tint = accentPrimary, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
-            Text("ভিডিও স্টুডিও", color = Color.White, fontSize = 11.5.sp, maxLines = 1)
+            Text("ভিডিও স্টুডিও", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, maxLines = 1)
           }
         }
       }
@@ -1064,8 +1071,10 @@ fun SeoStudioScreen(back: () -> Unit, onNavigate: (String) -> Unit) {
     // Pinned outside the scroll container so `seo_studio_screen_back_btn` is always immediately accessible
     OutlinedButton(
       onClick = back,
+      shape = RoundedCornerShape(999.dp),
+      border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
       modifier = Modifier.widthIn(max = 600.dp).fillMaxWidth().heightIn(min = 48.dp).testTag("seo_studio_screen_back_btn"),
-      colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+      colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
     ) {
       Icon(
         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -1091,20 +1100,18 @@ private fun SeoResultCard(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(CYBER_CARD)
-        .border(1.dp, accent.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+        .lxrFrostedCard(cornerRadius = 16.dp, glowColor = accent)
         .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
-      Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(18.dp))
+      PremiumIconBadge(icon, "", listOf(accent, accent.copy(alpha = 0.78f)), sizeDp = 28)
       Spacer(Modifier.width(8.dp))
-      Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+      Text(title, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
       IconButton(onClick = onCopy, modifier = Modifier.size(48.dp)) {
         Icon(Icons.Filled.ContentCopy, contentDescription = "কপি করুন", tint = accent, modifier = Modifier.size(18.dp))
       }
     }
-    Text(body, color = Color(0xFFDCE6FF), fontSize = 12.sp, lineHeight = 18.sp)
+    Text(body, color = LXR_FROST_NAVY, fontSize = 12.sp, lineHeight = 18.sp)
   }
 }

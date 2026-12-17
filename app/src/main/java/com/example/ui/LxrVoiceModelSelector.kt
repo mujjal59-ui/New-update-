@@ -220,7 +220,7 @@ fun LxrVoiceModelPopupDialog(
   )
 
   Dialog(onDismissRequest = onDismiss) {
-    val dialogShape = RoundedCornerShape(26.dp)
+    val dialogShape = RoundedCornerShape(30.dp)
     Column(
       modifier =
         Modifier
@@ -228,42 +228,59 @@ fun LxrVoiceModelPopupDialog(
           .widthIn(max = 380.dp)
           .heightIn(max = 620.dp)
           .testTag("voice_model_dialog")
-          .shadow(22.dp, dialogShape, spotColor = Color(0xFF00B8FF))
+          .shadow(24.dp, dialogShape, spotColor = LXR_GLOW_BLUE.copy(alpha = 0.40f))
           .clip(dialogShape)
           .background(
-            Brush.verticalGradient(listOf(Color(0xFF0B1C38), Color(0xFF071226))),
+            Brush.verticalGradient(listOf(Color(0xFFF5FAFF), Color(0xFFE1EFFF))),
             dialogShape,
           )
           .border(
-            width = 1.3.dp,
+            width = 1.4.dp,
             brush =
               Brush.linearGradient(
                 listOf(
-                  Color(0xFF00E5FF).copy(alpha = borderGlow * 0.85f),
-                  Color(0xFF8B5CF6).copy(alpha = borderGlow),
-                  Color(0xFF00E5FF).copy(alpha = borderGlow * 0.72f),
+                  Color.White.copy(alpha = 0.95f),
+                  Color(0xFF60A5FA).copy(alpha = borderGlow * 0.85f),
+                  Color.White.copy(alpha = 0.90f),
                 )
               ),
             shape = dialogShape,
           )
-          .padding(horizontal = 20.dp, vertical = 20.dp),
+          .padding(horizontal = 18.dp, vertical = 20.dp),
     ) {
-      Text(
-        text = "Select Model",
-        color = Color(0xFF38BDF8),
-        fontSize = 20.sp,
-        fontFamily = FontFamily.Serif,
-        fontWeight = FontWeight.SemiBold,
-        modifier = Modifier.padding(bottom = 12.dp),
-      )
+      Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(bottom = 14.dp),
+      ) {
+        PremiumIconBadge(
+          icon = Icons.Filled.Check,
+          contentDescription = "Select Model",
+          colors = listOf(Color(0xFF38BDF8), Color(0xFF2563EB)),
+          sizeDp = 36,
+        )
+        Spacer(Modifier.size(10.dp))
+        Column {
+          Text(
+            text = "Select Model",
+            color = LXR_FROST_NAVY,
+            fontSize = 19.sp,
+            fontWeight = FontWeight.ExtraBold,
+          )
+          Text(
+            text = "Gemini Live & Reasoning Engine",
+            color = LXR_FROST_SUBTEXT,
+            fontSize = 11.5.sp,
+          )
+        }
+      }
 
       Column(
         modifier = Modifier.weight(1f, fill = false).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(9.dp),
       ) {
         Store.ALL_VOICE_MODEL_OPTIONS.forEachIndexed { index, option ->
           val isSelected = selectedOption.id == option.id && !localThinking && !localJarvis
-          val rowShape = RoundedCornerShape(16.dp)
+          val rowShape = RoundedCornerShape(22.dp)
           val rowInteraction = remember { MutableInteractionSource() }
           val rowPressed by rowInteraction.collectIsPressedAsState()
           val rowScale by animateFloatAsState(
@@ -283,11 +300,11 @@ fun LxrVoiceModelPopupDialog(
               "gemini_3_8_live" -> "Fast voice • ${option.modelId}"
               else -> "Stable voice • ${option.modelId}"
             }
-          val badgeTint =
+          val badgeColors =
             when (option.id) {
-              "gemini_3_1_flash_live" -> Color(0xFF38BDF8)
-              "gemini_3_8_live" -> Color(0xFFA78BFA)
-              else -> Color(0xFF34D399)
+              "gemini_3_1_flash_live" -> listOf(Color(0xFF38BDF8), Color(0xFF2563EB))
+              "gemini_3_8_live" -> listOf(Color(0xFFA78BFA), Color(0xFF6D28D9))
+              else -> listOf(Color(0xFF34D399), Color(0xFF059669))
             }
           Row(
             modifier =
@@ -296,14 +313,20 @@ fun LxrVoiceModelPopupDialog(
                 .scale(rowScale)
                 .heightIn(min = 54.dp)
                 .testTag("voice_model_option_$index")
+                .shadow(
+                  elevation = if (isSelected) 10.dp else 4.dp,
+                  shape = rowShape,
+                  spotColor = if (isSelected) LXR_GLOW_BLUE.copy(alpha = 0.45f) else LXR_GLOW_SKY.copy(alpha = 0.2f),
+                )
                 .clip(rowShape)
                 .background(
-                  if (isSelected) Color(0xFF15315B) else Color(0xFF0A172F),
+                  if (isSelected) Brush.horizontalGradient(listOf(Color(0xFF2FA8FF), Color(0xFF1D6DFF)))
+                  else LXR_FROST_CARD_BRUSH,
                   rowShape,
                 )
                 .border(
-                  1.dp,
-                  if (isSelected) badgeTint.copy(alpha = 0.7f) else Color(0xFF1D335B),
+                  1.2.dp,
+                  if (isSelected) Color(0xFFBAE6FD) else Color.White.copy(alpha = 0.92f),
                   rowShape,
                 )
                 .clickable(interactionSource = rowInteraction, indication = null) {
@@ -318,25 +341,25 @@ fun LxrVoiceModelPopupDialog(
             Box(
               modifier =
                 Modifier
-                  .size(34.dp)
-                  .clip(RoundedCornerShape(17.dp))
-                  .background(badgeTint.copy(alpha = 0.16f))
-                  .border(1.2.dp, badgeTint.copy(alpha = 0.75f), RoundedCornerShape(17.dp)),
+                  .size(36.dp)
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(Brush.linearGradient(badgeColors))
+                  .border(1.1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
               contentAlignment = Alignment.Center,
             ) {
-              Text("✦", color = badgeTint, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+              Text("✦", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
             }
             Spacer(Modifier.size(12.dp))
             Column(Modifier.weight(1f).padding(end = 8.dp)) {
               Text(
                 text = displayHeadline,
-                color = if (isSelected) Color(0xFF38BDF8) else Color.White,
-                fontSize = 16.sp,
-                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.SemiBold,
+                color = if (isSelected) Color.White else LXR_FROST_NAVY,
+                fontSize = 15.5.sp,
+                fontWeight = if (isSelected) FontWeight.ExtraBold else FontWeight.Bold,
               )
               Text(
                 text = subtitleLine,
-                color = Color(0xFF9FB2D6),
+                color = if (isSelected) Color(0xFFE0F2FE) else LXR_FROST_SUBTEXT,
                 fontSize = 11.5.sp,
                 lineHeight = 15.sp,
               )
@@ -345,29 +368,37 @@ fun LxrVoiceModelPopupDialog(
               Icon(
                 imageVector = Icons.Filled.Check,
                 contentDescription = "Selected",
-                tint = Color(0xFF38BDF8),
+                tint = Color.White,
                 modifier = Modifier.size(20.dp),
               )
             }
           }
         }
 
-        // 3.8 Thinking card matching screenshot (Deeper reasoning, async tools)
-        val thinkingShape = RoundedCornerShape(16.dp)
+        // 3.8 Thinking card
+        val thinkingSelected = localThinking && !localJarvis
+        val thinkingShape = RoundedCornerShape(22.dp)
         Row(
           modifier =
             Modifier
               .fillMaxWidth()
+              .lxrPressBounce()
               .heightIn(min = 54.dp)
               .testTag("voice_model_thinking_option")
+              .shadow(
+                elevation = if (thinkingSelected) 10.dp else 4.dp,
+                shape = thinkingShape,
+                spotColor = if (thinkingSelected) Color(0xFF059669).copy(alpha = 0.45f) else LXR_GLOW_SKY.copy(alpha = 0.2f),
+              )
               .clip(thinkingShape)
               .background(
-                if (localThinking && !localJarvis) Color(0xFF113537) else Color(0xFF0A172F),
+                if (thinkingSelected) Brush.horizontalGradient(listOf(Color(0xFF10B981), Color(0xFF047857)))
+                else LXR_FROST_CARD_BRUSH,
                 thinkingShape,
               )
               .border(
-                1.dp,
-                if (localThinking && !localJarvis) Color(0xFF34D399) else Color(0xFF1D335B),
+                1.2.dp,
+                if (thinkingSelected) Color(0xFFA7F3D0) else Color.White.copy(alpha = 0.92f),
                 thinkingShape,
               )
               .clickable {
@@ -387,51 +418,61 @@ fun LxrVoiceModelPopupDialog(
           Box(
             modifier =
               Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(17.dp))
-                .background(Color(0xFF34D399).copy(alpha = 0.16f))
-                .border(1.2.dp, Color(0xFF34D399).copy(alpha = 0.78f), RoundedCornerShape(17.dp)),
+                .size(36.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF34D399), Color(0xFF059669))))
+                .border(1.1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
           ) {
-            Text("✦", color = Color(0xFF34D399), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("✦", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
           }
           Spacer(Modifier.size(12.dp))
           Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(
               text = "3.8 Thinking",
-              color = if (localThinking && !localJarvis) Color(0xFF34D399) else Color.White,
-              fontSize = 16.sp,
+              color = if (thinkingSelected) Color.White else LXR_FROST_NAVY,
+              fontSize = 15.5.sp,
               fontWeight = FontWeight.Bold,
             )
             Text(
               text = "Deeper reasoning, async tools • gemini-3.8-flash",
-              color = Color(0xFF9FB2D6),
+              color = if (thinkingSelected) Color(0xFFD1FAE5) else LXR_FROST_SUBTEXT,
               fontSize = 11.5.sp,
             )
           }
-          if (localThinking && !localJarvis) {
+          if (thinkingSelected) {
             Icon(
               imageVector = Icons.Filled.Check,
               contentDescription = "Selected Thinking",
-              tint = Color(0xFF34D399),
+              tint = Color.White,
               modifier = Modifier.size(20.dp),
             )
           }
         }
 
-        // Jarvis Mode (Hybrid Pro): Dual-Model Routing (3.8 Live Voice + 3.8 Flash Heavy Reasoning/Code)
-        val jarvisShape = RoundedCornerShape(16.dp)
+        // Jarvis Mode (Hybrid Pro)
+        val jarvisShape = RoundedCornerShape(22.dp)
         Row(
           modifier =
             Modifier
               .fillMaxWidth()
+              .lxrPressBounce()
               .heightIn(min = 54.dp)
               .testTag("voice_model_jarvis_option")
+              .shadow(
+                elevation = if (localJarvis) 10.dp else 4.dp,
+                shape = jarvisShape,
+                spotColor = if (localJarvis) Color(0xFFD97706).copy(alpha = 0.45f) else LXR_GLOW_SKY.copy(alpha = 0.2f),
+              )
               .clip(jarvisShape)
-              .background(if (localJarvis) Color(0xFF281744) else Color(0xFF0A172F), jarvisShape)
+              .background(
+                if (localJarvis) Brush.horizontalGradient(listOf(Color(0xFFF59E0B), Color(0xFFD97706)))
+                else LXR_FROST_CARD_BRUSH,
+                jarvisShape,
+              )
               .border(
                 1.2.dp,
-                if (localJarvis) Color(0xFFF59E0B) else Color(0xFF3B2C5E),
+                if (localJarvis) Color(0xFFFDE68A) else Color.White.copy(alpha = 0.92f),
                 jarvisShape,
               )
               .clickable {
@@ -446,25 +487,25 @@ fun LxrVoiceModelPopupDialog(
           Box(
             modifier =
               Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(17.dp))
-                .background(Color(0xFFF59E0B).copy(alpha = 0.18f))
-                .border(1.2.dp, Color(0xFFF59E0B).copy(alpha = 0.85f), RoundedCornerShape(17.dp)),
+                .size(36.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFFFBBF24), Color(0xFFD97706))))
+                .border(1.1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
             contentAlignment = Alignment.Center,
           ) {
-            Text("⚡", color = Color(0xFFF59E0B), fontSize = 15.sp, fontWeight = FontWeight.Bold)
+            Text("⚡", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
           }
           Spacer(Modifier.size(12.dp))
           Column(Modifier.weight(1f).padding(end = 8.dp)) {
             Text(
               text = "Jarvis Mode (Hybrid Pro)",
-              color = if (localJarvis) Color(0xFFFCD34D) else Color.White,
-              fontSize = 16.sp,
+              color = if (localJarvis) Color.White else LXR_FROST_NAVY,
+              fontSize = 15.5.sp,
               fontWeight = FontWeight.Bold,
             )
             Text(
               text = "Gemini 3.8 Live (কথা ও কমান্ড) + 3.8 Flash (কোড ও বিশ্লেষণ)",
-              color = Color(0xFFD6C8F2),
+              color = if (localJarvis) Color(0xFFFEF3C7) else LXR_FROST_SUBTEXT,
               fontSize = 11.5.sp,
               lineHeight = 15.sp,
             )
@@ -473,31 +514,21 @@ fun LxrVoiceModelPopupDialog(
             Icon(
               imageVector = Icons.Filled.Check,
               contentDescription = "Selected Jarvis Mode",
-              tint = Color(0xFFFCD34D),
+              tint = Color.White,
               modifier = Modifier.size(20.dp),
             )
           }
         }
       }
 
-      Spacer(Modifier.height(12.dp))
+      Spacer(Modifier.height(14.dp))
 
-      Row(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.End,
-      ) {
-        TextButton(
-          onClick = onDismiss,
-          modifier = Modifier.heightIn(min = 48.dp).testTag("voice_model_close_btn"),
-        ) {
-          Text(
-            text = "Close",
-            color = Color(0xFFF5B041),
-            fontSize = 15.5.sp,
-            fontWeight = FontWeight.SemiBold,
-          )
-        }
-      }
+      LxrGlossyOutlinedButton(
+        text = "Close",
+        onClick = onDismiss,
+        modifier = Modifier.fillMaxWidth().testTag("voice_model_close_btn"),
+        accentColor = LXR_FROST_NAVY,
+      )
     }
   }
 }

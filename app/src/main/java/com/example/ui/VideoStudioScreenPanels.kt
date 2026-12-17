@@ -6,6 +6,7 @@ import android.net.Uri
 import android.widget.MediaController
 import android.widget.Toast
 import android.widget.VideoView
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -110,14 +111,12 @@ fun ToolCardScriptPanel(
     modifier =
       Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(CYBER_CARD)
-        .border(1.dp, CYBER_CYAN.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
         .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Text("A. SCRIPT STUDIO — গল্প, সংলাপ ও দৃশ্য সম্পাদনা", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+      Text("A. SCRIPT STUDIO — গল্প, সংলাপ ও দৃশ্য সম্পাদনা", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
       if (project != null && project.artifacts.scriptTxtPath.isNotBlank()) {
         IconButton(onClick = {
           val intent = AndroidVideoRendererAndExporter.createShareIntent(ctx, project.artifacts.scriptTxtPath, "text/plain", "Script TXT")
@@ -126,23 +125,23 @@ fun ToolCardScriptPanel(
               .onFailure { Toast.makeText(ctx, "সেভ করা আছে: ${project.artifacts.scriptTxtPath}", Toast.LENGTH_SHORT).show() }
           } else Toast.makeText(ctx, "সেভ করা আছে: ${project.artifacts.scriptTxtPath}", Toast.LENGTH_SHORT).show()
         }) {
-          Icon(Icons.Filled.Download, contentDescription = "Download Script", tint = CYBER_GREEN)
+          Icon(Icons.Filled.Download, contentDescription = "Download Script", tint = LXR_FROST_GREEN_TEXT)
         }
       }
     }
     if (project == null) {
       Text(
         "উপরে প্রম্পট লিখে 'সম্পূর্ণ ভিডিও তৈরি করুন' চাপুন — স্বয়ংক্রিয়ভাবে গল্প, চরিত্র, দৃশ্য-ভিত্তিক স্ক্রিপ্ট ও সংলাপ তৈরি হবে।",
-        color = Color(0xFF94A3B8),
+        color = LXR_FROST_SUBTEXT,
         fontSize = 12.sp,
       )
       return
     }
-    Text(project.topicAnalysisSummary, color = Color(0xFFE2E8F0), fontSize = 12.sp)
+    Text(project.topicAnalysisSummary, color = LXR_FROST_NAVY, fontSize = 12.sp)
     if (project.characters.isNotEmpty()) {
-      Text("চরিত্র বিবরণ (Characters):", color = CYBER_AMBER, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+      Text("চরিত্র বিবরণ (Characters):", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 12.sp)
       project.characters.forEach { ch ->
-        Text("• ${ch.name} (${ch.roleBn}) — কণ্ঠ: ${ch.recommendedVoiceId} | ${ch.visualDescription}", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+        Text("• ${ch.name} (${ch.roleBn}) — কণ্ঠ: ${ch.recommendedVoiceId} | ${ch.visualDescription}", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
       }
     }
     project.scenes.forEach { sc ->
@@ -151,13 +150,13 @@ fun ToolCardScriptPanel(
       Column(
         modifier = Modifier
           .fillMaxWidth()
-          .clip(RoundedCornerShape(12.dp))
-          .background(Color(0xFF0E1530))
-          .border(1.dp, Color(0xFF283459), RoundedCornerShape(12.dp))
+          .clip(RoundedCornerShape(14.dp))
+          .background(LXR_FROST_INNER_CARD_BRUSH)
+          .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(14.dp))
           .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
       ) {
-        Text("${sc.title} (${String.format(Locale.US, "%.1f", sc.effectiveDurationSec)}s)", color = CYBER_CYAN, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+        Text("${sc.title} (${String.format(Locale.US, "%.1f", sc.effectiveDurationSec)}s)", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 12.sp)
         OutlinedTextField(
           value = nar,
           onValueChange = {
@@ -167,10 +166,12 @@ fun ToolCardScriptPanel(
           label = { Text("Narration (স্ক্রিপ্ট)", fontSize = 11.sp) },
           modifier = Modifier.fillMaxWidth(),
           colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = CYBER_CYAN,
-            unfocusedBorderColor = Color(0xFF334155),
-            focusedTextColor = Color.White,
-            unfocusedTextColor = Color(0xFFE2E8F0),
+            focusedBorderColor = LXR_GLOW_BLUE,
+            unfocusedBorderColor = LXR_FROST_BLUE,
+            focusedTextColor = LXR_FROST_NAVY,
+            unfocusedTextColor = LXR_FROST_NAVY,
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color(0xFFF8FBFF),
           ),
         )
         OutlinedTextField(
@@ -182,10 +183,12 @@ fun ToolCardScriptPanel(
           label = { Text("Dialogue (${sc.characterName})", fontSize = 11.sp) },
           modifier = Modifier.fillMaxWidth(),
           colors = OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = CYBER_PURPLE,
-            unfocusedBorderColor = Color(0xFF334155),
-            focusedTextColor = Color.White,
-            unfocusedTextColor = Color(0xFFE2E8F0),
+            focusedBorderColor = LXR_FROST_PURPLE_TEXT,
+            unfocusedBorderColor = LXR_FROST_BLUE,
+            focusedTextColor = LXR_FROST_NAVY,
+            unfocusedTextColor = LXR_FROST_NAVY,
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color(0xFFF8FBFF),
           ),
         )
       }
@@ -204,27 +207,26 @@ fun ToolCardVoicePanel(
   Column(
     modifier = Modifier
       .fillMaxWidth()
-      .clip(RoundedCornerShape(16.dp))
-      .background(CYBER_CARD)
-      .border(1.dp, CYBER_PURPLE.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+      .lxrFrostedCard(cornerRadius = 18.dp, glowColor = CYBER_PURPLE)
       .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    Text("B. VOICE OVER — ১১টি Google Voice Model ও ফ্রি অফলাইন ভয়েস", color = Color(0xFFE879F9), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    Text("B. VOICE OVER — ১১টি Google Voice Model ও ফ্রি অফলাইন ভয়েস", color = LXR_FROST_PURPLE_TEXT, fontWeight = FontWeight.Bold, fontSize = 13.sp)
     Text(
       "১০০% ফ্রি নীতি: ফ্রি Google Voice মডেল বা অফলাইন Piper / LXR ভয়েস ইঞ্জিন ব্যবহৃত হয় — কোনো Paid API ব্যবহার হয় না।",
-      color = CYBER_GREEN,
+      color = LXR_FROST_GREEN_TEXT,
+      fontWeight = FontWeight.SemiBold,
       fontSize = 11.sp,
     )
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Text("AI নিজে বিষয় ও চরিত্র অনুযায়ী Voice নির্বাচন করুক", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+      Text("AI নিজে বিষয় ও চরিত্র অনুযায়ী Voice নির্বাচন করুক", color = LXR_FROST_NAVY, fontWeight = FontWeight.Medium, fontSize = 12.sp, modifier = Modifier.weight(1f))
       LxrGlossySwitch(
         checked = settings.autoSelectVoiceByAi,
         onCheckedChange = { v -> vm.updateSettings { it.copy(autoSelectVoiceByAi = v) } },
       )
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Text("প্রতি চরিত্রে ভিন্ন ভিন্ন ভয়েস (Scene-wise Character Voice)", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+      Text("প্রতি চরিত্রে ভিন্ন ভিন্ন ভয়েস (Scene-wise Character Voice)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Medium, fontSize = 12.sp, modifier = Modifier.weight(1f))
       LxrGlossySwitch(
         checked = settings.useCharacterVoicesPerScene,
         onCheckedChange = { v -> vm.updateSettings { it.copy(useCharacterVoicesPerScene = v) } },
@@ -237,6 +239,12 @@ fun ToolCardVoicePanel(
           selected = settings.selectedVoiceGenderFilter == k,
           onClick = { vm.updateSettings { it.copy(selectedVoiceGenderFilter = k) } },
           label = { Text(label, fontSize = 11.sp) },
+          colors = FilterChipDefaults.filterChipColors(
+            containerColor = LXR_FROST_CHIP_BG,
+            labelColor = LXR_FROST_NAVY,
+            selectedContainerColor = LXR_GLOW_BLUE,
+            selectedLabelColor = Color.White,
+          ),
         )
       }
     }
@@ -257,7 +265,9 @@ fun ToolCardVoicePanel(
           onClick = { vm.updateSettings { it.copy(selectedVoiceId = voice.id, autoSelectVoiceByAi = false) } },
           label = { Text("${voice.displayName} (${voice.gender.labelBn})", fontSize = 11.sp) },
           colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = CYBER_PURPLE,
+            containerColor = LXR_FROST_CHIP_BG,
+            labelColor = LXR_FROST_NAVY,
+            selectedContainerColor = LXR_FROST_PURPLE_TEXT,
             selectedLabelColor = Color.White,
           ),
         )
@@ -266,31 +276,32 @@ fun ToolCardVoicePanel(
 
     val chosenInfo = VideoStudioCatalog.GOOGLE_VOICES.firstOrNull { it.id == settings.selectedVoiceId }
     if (chosenInfo != null) {
-      Text("নির্বাচিত: ${chosenInfo.displayName} • ${chosenInfo.characterFitBn} (${chosenInfo.emotionalProfile})", color = Color(0xFFCBD5E1), fontSize = 11.5.sp)
+      Text("নির্বাচিত: ${chosenInfo.displayName} • ${chosenInfo.characterFitBn} (${chosenInfo.emotionalProfile})", color = LXR_FROST_SUBTEXT, fontSize = 11.5.sp)
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
       Button(
         onClick = { vm.previewGoogleVoice(settings.selectedVoiceId, settings.preferredEmotionalTone) },
-        colors = ButtonDefaults.buttonColors(containerColor = if (state.isVoicePreviewPlaying) CYBER_RED else CYBER_PURPLE),
+        shape = RoundedCornerShape(999.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = if (state.isVoicePreviewPlaying) LXR_FROST_RED_TEXT else LXR_FROST_PURPLE_TEXT, contentColor = Color.White),
       ) {
         Icon(if (state.isVoicePreviewPlaying) Icons.Filled.Stop else Icons.Filled.GraphicEq, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text(if (state.isVoicePreviewPlaying) "থামান" else "Voice Preview শুনুন", fontSize = 12.sp)
+        Text(if (state.isVoicePreviewPlaying) "থামান" else "Voice Preview শুনুন", fontWeight = FontWeight.Bold, fontSize = 12.sp)
       }
     }
 
     if (project != null && project.scenes.isNotEmpty()) {
-      Text("দৃশ্য অনুযায়ী ভয়েস কন্ট্রোল:", color = CYBER_CYAN, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+      Text("দৃশ্য অনুযায়ী ভয়েস কন্ট্রোল:", color = LXR_FROST_ACCENT_TEXT, fontSize = 12.sp, fontWeight = FontWeight.Bold)
       project.scenes.forEach { sc ->
         Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-          Text("Scene ${sc.index}: ${sc.voiceId} (${sc.emotionalTone})", color = Color(0xFFE2E8F0), fontSize = 11.5.sp, modifier = Modifier.weight(1f))
+          Text("Scene ${sc.index}: ${sc.voiceId} (${sc.emotionalTone})", color = LXR_FROST_NAVY, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
           TextButton(onClick = {
             val ids = VideoStudioCatalog.voiceIds()
             val nextVoice = ids[(ids.indexOf(sc.voiceId) + 1) % ids.size]
             vm.updateSceneVoice(sc.index, nextVoice, sc.emotionalTone)
           }) {
-            Text("বদলান", color = CYBER_CYAN, fontSize = 11.sp)
+            Text("বদলান", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.sp)
           }
         }
       }
@@ -310,27 +321,25 @@ fun ToolCardImageVisualPanel(
   Column(
     modifier = Modifier
       .fillMaxWidth()
-      .clip(RoundedCornerShape(16.dp))
-      .background(CYBER_CARD)
-      .border(1.dp, CYBER_BLUE.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+      .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_BLUE)
       .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     Text(
       "C. IMAGE & VIDEO — ${state.bundledAssets.size}টি ৩ডি/গ্রাম/কার্টুন ইমেজ, গ্যালারি ও Lip-Sync",
-      color = Color(0xFF60A5FA),
+      color = LXR_GLOW_BLUE,
       fontWeight = FontWeight.Bold,
       fontSize = 13.sp,
     )
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Text("Image-to-Video মোশন, হাঁটা, নাচ ও ৩৬০° এফেক্ট", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+      Text("Image-to-Video মোশন, হাঁটা, নাচ ও ৩৬০° এফেক্ট", color = LXR_FROST_NAVY, fontWeight = FontWeight.Medium, fontSize = 12.sp, modifier = Modifier.weight(1f))
       LxrGlossySwitch(
         checked = state.settings.imageToVideoMotionEnabled,
         onCheckedChange = { v -> vm.updateSettings { it.copy(imageToVideoMotionEnabled = v) } },
       )
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Text("মুখ নাড়িয়ে কথা বলা ও লিপ-সিঙ্ক (Audio Lip-Sync)", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
+      Text("মুখ নাড়িয়ে কথা বলা ও লিপ-সিঙ্ক (Audio Lip-Sync)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Medium, fontSize = 12.sp, modifier = Modifier.weight(1f))
       LxrGlossySwitch(
         checked = state.settings.lipSyncEnabled,
         onCheckedChange = { v -> vm.updateSettings { it.copy(lipSyncEnabled = v) } },
@@ -338,15 +347,27 @@ fun ToolCardImageVisualPanel(
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-      OutlinedButton(onClick = onPickVisuals, modifier = Modifier.weight(1f)) {
-        Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(16.dp))
+      OutlinedButton(
+        onClick = onPickVisuals,
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.55f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_AMBER_TEXT),
+        modifier = Modifier.weight(1f),
+      ) {
+        Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
-        Text("গ্যালারি ছবি/ভিডিও", color = CYBER_AMBER, fontSize = 11.sp)
+        Text("গ্যালারি ছবি/ভিডিও", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
       }
-      OutlinedButton(onClick = onPickAudio, modifier = Modifier.weight(1f)) {
-        Icon(Icons.Filled.AudioFile, contentDescription = null, tint = Color(0xFFE879F9), modifier = Modifier.size(16.dp))
+      OutlinedButton(
+        onClick = onPickAudio,
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_FROST_PURPLE_TEXT.copy(alpha = 0.55f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_PURPLE_TEXT),
+        modifier = Modifier.weight(1f),
+      ) {
+        Icon(Icons.Filled.AudioFile, contentDescription = null, tint = LXR_FROST_PURPLE_TEXT, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
-        Text("কাস্টম অডিও", color = Color(0xFFE879F9), fontSize = 11.sp)
+        Text("কাস্টম অডিও", color = LXR_FROST_PURPLE_TEXT, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
       }
     }
 
@@ -354,13 +375,14 @@ fun ToolCardImageVisualPanel(
       Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
         Text(
           "বিল্ট-ইন ৩ডি/গ্রাম প্যাক (${state.bundledAssets.size}টি) — ট্যাপ করে দৃশ্যে যুক্ত করুন (${state.selectedBundledAssetFiles.size} নির্বাচিত):",
-          color = CYBER_CYAN,
+          color = LXR_FROST_ACCENT_TEXT,
+          fontWeight = FontWeight.SemiBold,
           fontSize = 11.sp,
           modifier = Modifier.weight(1f),
         )
         if (state.selectedBundledAssetFiles.isNotEmpty()) {
           TextButton(onClick = { vm.clearSelectedBundledAssets() }) {
-            Text("Clear", color = CYBER_RED, fontSize = 10.5.sp)
+            Text("Clear", color = LXR_FROST_RED_TEXT, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
           }
         }
       }
@@ -376,9 +398,9 @@ fun ToolCardImageVisualPanel(
           Column(
             modifier = Modifier
               .width(74.dp)
-              .clip(RoundedCornerShape(10.dp))
-              .background(if (selected) CYBER_CYAN.copy(alpha = 0.2f) else Color(0xFF0E1530))
-              .border(if (selected) 1.5.dp else 1.dp, if (selected) CYBER_CYAN else Color(0xFF283459), RoundedCornerShape(10.dp))
+              .clip(RoundedCornerShape(12.dp))
+              .background(if (selected) LXR_FROST_ICE else LXR_FROST_CHIP_BG)
+              .border(if (selected) 1.5.dp else 1.dp, if (selected) LXR_GLOW_BLUE else LXR_FROST_BLUE, RoundedCornerShape(12.dp))
               .clickable { vm.toggleBundledAssetSelection(asset.fileName) }
               .padding(4.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -393,7 +415,8 @@ fun ToolCardImageVisualPanel(
             }
             Text(
               asset.titleBn,
-              color = if (selected) CYBER_CYAN else Color(0xFFCBD5E1),
+              color = if (selected) LXR_GLOW_BLUE else LXR_FROST_NAVY,
+              fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
               fontSize = 9.sp,
               maxLines = 2,
               overflow = TextOverflow.Ellipsis,
@@ -406,7 +429,7 @@ fun ToolCardImageVisualPanel(
     if (project == null || project.previewFramePaths.isEmpty()) {
       Text(
         "উপরে প্রম্পট বা ছবি দিয়ে 'সম্পূর্ণ রিয়েল ভিডিও তৈরি করুন' চাপুন — প্রতিটি দৃশ্যের লাইভ চরিত্র ও ইফেক্ট প্রিভিউ এখানে দেখা যাবে।",
-        color = Color(0xFF94A3B8),
+        color = LXR_FROST_SUBTEXT,
         fontSize = 12.sp,
       )
       return
@@ -432,7 +455,7 @@ fun ToolCardImageVisualPanel(
             }
           )
           .clip(RoundedCornerShape(12.dp))
-          .border(1.dp, CYBER_CYAN.copy(alpha = 0.5f), RoundedCornerShape(12.dp)),
+          .border(1.2.dp, LXR_GLOW_BLUE.copy(alpha = 0.6f), RoundedCornerShape(12.dp)),
       )
     }
 
@@ -444,8 +467,8 @@ fun ToolCardImageVisualPanel(
           modifier = Modifier
             .width(98.dp)
             .clip(RoundedCornerShape(10.dp))
-            .background(if (idx == safeIdx) CYBER_CYAN.copy(alpha = 0.2f) else Color(0xFF0E1530))
-            .border(1.2.dp, if (idx == safeIdx) CYBER_CYAN else Color(0xFF283459), RoundedCornerShape(10.dp))
+            .background(if (idx == safeIdx) LXR_FROST_ICE else LXR_FROST_CHIP_BG)
+            .border(1.2.dp, if (idx == safeIdx) LXR_GLOW_BLUE else LXR_FROST_BLUE, RoundedCornerShape(10.dp))
             .clickable { vm.selectPreviewScene(idx) }
             .padding(4.dp),
           horizontalAlignment = Alignment.CenterHorizontally,
@@ -458,7 +481,7 @@ fun ToolCardImageVisualPanel(
               modifier = Modifier.fillMaxWidth().height(54.dp).clip(RoundedCornerShape(6.dp)),
             )
           }
-          Text("Scene ${sc.index}", color = if (idx == safeIdx) CYBER_CYAN else Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+          Text("Scene ${sc.index}", color = if (idx == safeIdx) LXR_GLOW_BLUE else LXR_FROST_NAVY, fontSize = 10.sp, fontWeight = FontWeight.Bold)
         }
       }
     }
@@ -467,12 +490,13 @@ fun ToolCardImageVisualPanel(
     if (activeSc != null) {
       Text(
         "মোশন: ${activeSc.motionStyle.labelBn} • গ্রাফিক্স: ${activeSc.motionGraphicKind.labelBn}",
-        color = CYBER_CYAN,
+        color = LXR_FROST_ACCENT_TEXT,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 11.5.sp,
       )
       Text(
         "সোর্স: ${activeSc.realFootageSourceLabel.ifBlank { activeSc.matchedAssetFile.ifBlank { activeSc.userMediaPath.substringAfterLast('/') } }}",
-        color = Color(0xFFCBD5E1),
+        color = LXR_FROST_SUBTEXT,
         fontSize = 11.sp,
       )
     }
@@ -490,13 +514,11 @@ fun ToolCardEditPanel(
   Column(
     modifier = Modifier
       .fillMaxWidth()
-      .clip(RoundedCornerShape(16.dp))
-      .background(CYBER_CARD)
-      .border(1.dp, CYBER_GREEN.copy(alpha = 0.5f), RoundedCornerShape(16.dp))
+      .lxrFrostedCard(cornerRadius = 18.dp, glowColor = CYBER_GREEN)
       .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
-    Text("D. EDIT & RENDER — টাইমলাইন, কাটিং, অডিও সিঙ্ক ও MP4 রেন্ডারিং", color = CYBER_GREEN, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    Text("D. EDIT & RENDER — টাইমলাইন, কাটিং, অডিও সিঙ্ক ও MP4 রেন্ডারিং", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold, fontSize = 13.sp)
 
     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.fillMaxWidth()) {
       ToggleChipRow("Subtitles (.SRT)", settings.subtitlesEnabled) { v -> vm.updateSettings { it.copy(subtitlesEnabled = v) } }
@@ -504,56 +526,65 @@ fun ToolCardEditPanel(
       ToggleChipRow("Sound FX", settings.soundEffectsEnabled) { v -> vm.updateSettings { it.copy(soundEffectsEnabled = v) } }
     }
 
-    Text("Transition Effects:", color = Color(0xFFE2E8F0), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+    Text("Transition Effects:", color = LXR_FROST_NAVY, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
       TransitionEffect.entries.forEach { tr ->
         FilterChip(
           selected = settings.transitionEffect == tr,
           onClick = { vm.updateSettings { it.copy(transitionEffect = tr) } },
           label = { Text(tr.labelBn, fontSize = 11.sp) },
+          colors = FilterChipDefaults.filterChipColors(
+            containerColor = LXR_FROST_CHIP_BG,
+            labelColor = LXR_FROST_NAVY,
+            selectedContainerColor = LXR_GLOW_BLUE,
+            selectedLabelColor = Color.White,
+          ),
         )
       }
     }
 
     if (project != null && project.scenes.isNotEmpty()) {
-      Text("ভিডিও টাইমলাইন ও Scene Cutting/Combining (${project.scenes.size} clips):", color = CYBER_CYAN, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+      Text("ভিডিও টাইমলাইন ও Scene Cutting/Combining (${project.scenes.size} clips):", color = LXR_FROST_ACCENT_TEXT, fontSize = 12.sp, fontWeight = FontWeight.Bold)
       project.scenes.forEachIndexed { pos, sc ->
         Column(
           modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
-            .background(Color(0xFF0E1530))
+            .clip(RoundedCornerShape(12.dp))
+            .background(LXR_FROST_INNER_CARD_BRUSH)
+            .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(12.dp))
             .padding(8.dp),
         ) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
               "Clip ${sc.index}: ${sc.overlayHeadline} (${String.format(Locale.US, "%.1f", sc.effectiveDurationSec)}s)",
-              color = Color.White,
+              color = LXR_FROST_NAVY,
+              fontWeight = FontWeight.SemiBold,
               fontSize = 11.5.sp,
               modifier = Modifier.weight(1f),
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
             )
             IconButton(onClick = { vm.moveSceneOrder(pos, -1) }, modifier = Modifier.size(32.dp)) {
-              Icon(Icons.Filled.ArrowUpward, contentDescription = "Move Up", tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+              Icon(Icons.Filled.ArrowUpward, contentDescription = "Move Up", tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
             }
             IconButton(onClick = { vm.moveSceneOrder(pos, +1) }, modifier = Modifier.size(32.dp)) {
-              Icon(Icons.Filled.ArrowDownward, contentDescription = "Move Down", tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+              Icon(Icons.Filled.ArrowDownward, contentDescription = "Move Down", tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
             }
           }
           Slider(
             value = sc.trimEndSec.coerceIn(2f, sc.durationSec),
             onValueChange = { endV -> vm.updateSceneTrimAndTransition(sc.index, sc.trimStartSec, endV, settings.transitionEffect) },
             valueRange = 2f..sc.durationSec.coerceAtLeast(3f),
-            colors = SliderDefaults.colors(thumbColor = CYBER_GREEN, activeTrackColor = CYBER_GREEN),
+            colors = SliderDefaults.colors(thumbColor = LXR_FROST_GREEN_TEXT, activeTrackColor = LXR_FROST_GREEN_TEXT, inactiveTrackColor = LXR_FROST_BLUE),
           )
         }
       }
 
       Button(
         onClick = { vm.reRenderWithEdits() },
+        shape = RoundedCornerShape(999.dp),
         modifier = Modifier.fillMaxWidth(),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+        colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_GREEN_TEXT, contentColor = Color.White),
       ) {
         Icon(Icons.Filled.SmartDisplay, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
@@ -569,7 +600,12 @@ private fun ToggleChipRow(label: String, checked: Boolean, onToggle: (Boolean) -
     selected = checked,
     onClick = { onToggle(!checked) },
     label = { Text(label, fontSize = 11.sp) },
-    colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_BLUE, selectedLabelColor = Color.White),
+    colors = FilterChipDefaults.filterChipColors(
+      containerColor = LXR_FROST_CHIP_BG,
+      labelColor = LXR_FROST_NAVY,
+      selectedContainerColor = LXR_GLOW_BLUE,
+      selectedLabelColor = Color.White,
+    ),
   )
 }
 
@@ -585,49 +621,69 @@ fun ProgressDashboardCard(
     modifier = Modifier
       .fillMaxWidth()
       .testTag("video_progress_dashboard")
-      .clip(RoundedCornerShape(18.dp))
-      .background(CYBER_CARD)
-      .border(1.2.dp, CYBER_CYAN.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+      .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
       .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Text("প্রোডাকশন প্রগ্রেস ড্যাশবোর্ড", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-      Text(progress.status.labelBn, color = if (progress.status == PipelineRunStatus.COMPLETED) CYBER_GREEN else CYBER_AMBER, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+      Text("প্রোডাকশন প্রগ্রেস ড্যাশবোর্ড", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+      Text(progress.status.labelBn, color = if (progress.status == PipelineRunStatus.COMPLETED) LXR_FROST_GREEN_TEXT else LXR_FROST_AMBER_TEXT, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
     }
-    Text(progress.statusMessageBn, color = Color(0xFFE2E8F0), fontSize = 12.sp)
+    Text(progress.statusMessageBn, color = LXR_FROST_NAVY, fontSize = 12.sp)
 
-    ProgressBarRow("Script Progress", progress.scriptProgress, CYBER_CYAN)
-    ProgressBarRow("Voice Progress", progress.voiceProgress, CYBER_PURPLE)
-    ProgressBarRow("Image Progress", progress.imageProgress, CYBER_BLUE)
-    ProgressBarRow("Scene Progress", progress.sceneProgress, Color(0xFF38BDF8))
-    ProgressBarRow("Editing Progress", progress.editingProgress, CYBER_AMBER)
-    ProgressBarRow("Rendering Progress", progress.renderingProgress, CYBER_GREEN)
+    ProgressBarRow("Script Progress", progress.scriptProgress, LXR_FROST_ACCENT_TEXT)
+    ProgressBarRow("Voice Progress", progress.voiceProgress, LXR_FROST_PURPLE_TEXT)
+    ProgressBarRow("Image Progress", progress.imageProgress, LXR_GLOW_BLUE)
+    ProgressBarRow("Scene Progress", progress.sceneProgress, Color(0xFF0284C7))
+    ProgressBarRow("Editing Progress", progress.editingProgress, LXR_FROST_AMBER_TEXT)
+    ProgressBarRow("Rendering Progress", progress.renderingProgress, LXR_FROST_GREEN_TEXT)
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
       if (progress.status == PipelineRunStatus.RUNNING) {
-        OutlinedButton(onClick = { vm.pausePipeline() }, modifier = Modifier.weight(1f)) {
+        OutlinedButton(
+          onClick = { vm.pausePipeline() },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
+          modifier = Modifier.weight(1f),
+        ) {
           Icon(Icons.Filled.Pause, contentDescription = "Pause", modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
           Text("Pause", fontSize = 11.5.sp)
         }
       }
       if (progress.status == PipelineRunStatus.PAUSED) {
-        Button(onClick = { vm.resumePipeline() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black)) {
+        Button(
+          onClick = { vm.resumePipeline() },
+          shape = RoundedCornerShape(999.dp),
+          modifier = Modifier.weight(1f),
+          colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_GREEN_TEXT, contentColor = Color.White),
+        ) {
           Icon(Icons.Filled.PlayArrow, contentDescription = "Resume", modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
           Text("Resume", fontSize = 11.5.sp)
         }
       }
       if (progress.status == PipelineRunStatus.RUNNING || progress.status == PipelineRunStatus.PAUSED) {
-        OutlinedButton(onClick = { vm.cancelPipeline() }, modifier = Modifier.weight(1f)) {
-          Icon(Icons.Filled.Cancel, contentDescription = "Cancel", tint = CYBER_RED, modifier = Modifier.size(16.dp))
+        OutlinedButton(
+          onClick = { vm.cancelPipeline() },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.2.dp, LXR_FROST_RED_TEXT.copy(alpha = 0.6f)),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_RED_TEXT),
+          modifier = Modifier.weight(1f),
+        ) {
+          Icon(Icons.Filled.Cancel, contentDescription = "Cancel", tint = LXR_FROST_RED_TEXT, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
-          Text("Cancel", color = CYBER_RED, fontSize = 11.5.sp)
+          Text("Cancel", color = LXR_FROST_RED_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
         }
       }
       if (progress.status == PipelineRunStatus.FAILED || progress.status == PipelineRunStatus.CANCELLED) {
-        Button(onClick = { vm.retryPipeline() }, modifier = Modifier.weight(1f), colors = ButtonDefaults.buttonColors(containerColor = CYBER_AMBER, contentColor = Color.Black)) {
+        Button(
+          onClick = { vm.retryPipeline() },
+          shape = RoundedCornerShape(999.dp),
+          modifier = Modifier.weight(1f),
+          colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_AMBER_TEXT, contentColor = Color.White),
+        ) {
           Icon(Icons.Filled.Refresh, contentDescription = "Retry", modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
           Text("Retry", fontSize = 11.5.sp)
@@ -641,22 +697,22 @@ fun ProgressDashboardCard(
           .fillMaxWidth()
           .testTag("video_quality_gate_card")
           .clip(RoundedCornerShape(12.dp))
-          .background(if (qr.approved) CYBER_GREEN.copy(alpha = 0.12f) else CYBER_RED.copy(alpha = 0.14f))
-          .border(1.dp, if (qr.approved) CYBER_GREEN else CYBER_RED, RoundedCornerShape(12.dp))
+          .background(if (qr.approved) Color(0xFFDCFCE7) else Color(0xFFFEE2E2))
+          .border(1.dp, if (qr.approved) LXR_FROST_GREEN_TEXT else LXR_FROST_RED_TEXT, RoundedCornerShape(12.dp))
           .padding(10.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp),
       ) {
         Text(
           "VIDEO QUALITY GATE: ${qr.scorePercent}% • ${if (qr.isSlideshowDetected) "SLIDESHOW REJECTED" else "REAL MOTION VERIFIED"}",
-          color = if (qr.approved) CYBER_GREEN else CYBER_RED,
+          color = if (qr.approved) LXR_FROST_GREEN_TEXT else LXR_FROST_RED_TEXT,
           fontWeight = FontWeight.Bold,
           fontSize = 12.sp,
         )
-        Text(qr.verdictBn, color = Color.White, fontSize = 11.sp)
+        Text(qr.verdictBn, color = LXR_FROST_NAVY, fontSize = 11.sp)
         qr.checks.forEach { chk ->
           Text(
             "${if (chk.passed) "✓" else "✕"} ${chk.titleBn}: ${chk.detailBn}",
-            color = if (chk.passed) Color(0xFFBBF7D0) else Color(0xFFFCA5A5),
+            color = if (chk.passed) LXR_FROST_GREEN_TEXT else LXR_FROST_RED_TEXT,
             fontSize = 10.5.sp,
           )
         }
@@ -666,19 +722,20 @@ fun ProgressDashboardCard(
     if (project != null && project.artifacts.mp4Path.isNotBlank()) {
       val art = project.artifacts
       Spacer(Modifier.height(4.dp))
-      Text("তৈরিকৃত ফাইল (${art.publicDownloadFolderLabel}):", color = CYBER_GREEN, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-      Text("Voice Engine: ${art.usedFreeVoiceEngineLabel}", color = Color(0xFFCBD5E1), fontSize = 11.sp)
-      Text("Render Engine: ${art.usedFreeRenderEngineLabel}", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+      Text("তৈরিকৃত ফাইল (${art.publicDownloadFolderLabel}):", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+      Text("Voice Engine: ${art.usedFreeVoiceEngineLabel}", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
+      Text("Render Engine: ${art.usedFreeRenderEngineLabel}", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
 
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         Button(
           onClick = { vm.setShowPreviewDialog(true) },
+          shape = RoundedCornerShape(999.dp),
           modifier = Modifier.weight(1f),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_BLUE),
+          colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
         ) {
           Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
-          Text("Video প্রিভিউ", fontSize = 12.sp)
+          Text("Video প্রিভিউ", fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
         Button(
           onClick = {
@@ -688,12 +745,13 @@ fun ProgressDashboardCard(
                 .onFailure { Toast.makeText(ctx, "সেভ করা ফাইল: ${art.mp4Path}", Toast.LENGTH_SHORT).show() }
             }
           },
+          shape = RoundedCornerShape(999.dp),
           modifier = Modifier.weight(1f),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+          colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_GREEN_TEXT, contentColor = Color.White),
         ) {
           Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
-          Text("MP4 (${art.mp4SizeBytes / 1024} KB)", fontSize = 11.5.sp)
+          Text("MP4 (${art.mp4SizeBytes / 1024} KB)", fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
         }
       }
 
@@ -706,8 +764,9 @@ fun ProgressDashboardCard(
 
       Button(
         onClick = { vm.sendActiveVideoToSeoStudio(onNavigate) },
+        shape = RoundedCornerShape(999.dp),
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("video_send_to_seo_btn"),
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF179E), contentColor = Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDB2777), contentColor = Color.White),
       ) {
         Icon(Icons.Filled.AutoGraph, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
@@ -721,14 +780,14 @@ fun ProgressDashboardCard(
 private fun ProgressBarRow(label: String, progress: Float, barColor: Color) {
   Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
     Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-      Text(label, color = Color(0xFFCBD5E1), fontSize = 11.sp)
-      Text("${(progress * 100).toInt()}%", color = barColor, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+      Text(label, color = LXR_FROST_SUBTEXT, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+      Text("${(progress * 100).toInt()}%", color = barColor, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     }
     LinearProgressIndicator(
       progress = { progress.coerceIn(0f, 1f) },
       modifier = Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(4.dp)),
       color = barColor,
-      trackColor = Color(0xFF283459),
+      trackColor = LXR_FROST_ICE,
     )
   }
 }
@@ -744,10 +803,13 @@ private fun ArtifactShareChip(label: String, path: String, mime: String) {
           .onFailure { Toast.makeText(ctx, "সেভ করা ফাইল: $path", Toast.LENGTH_SHORT).show() }
       } else Toast.makeText(ctx, "সেভ করা ফাইল: $path", Toast.LENGTH_SHORT).show()
     },
+    shape = RoundedCornerShape(999.dp),
+    border = BorderStroke(1.1.dp, LXR_FROST_BLUE),
+    colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
   ) {
-    Icon(Icons.Filled.Download, contentDescription = label, tint = CYBER_CYAN, modifier = Modifier.size(14.dp))
+    Icon(Icons.Filled.Download, contentDescription = label, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(14.dp))
     Spacer(Modifier.width(4.dp))
-    Text(label, color = Color.White, fontSize = 11.sp)
+    Text(label, color = LXR_FROST_NAVY, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
   }
 }
 
@@ -779,8 +841,8 @@ fun VideoPreviewPlayerDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    containerColor = CYBER_SURFACE,
-    title = { Text(project.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
+    containerColor = LXR_FROST_WHITE,
+    title = { Text(project.title, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
         if (!useFallbackSlideshow && mp4File.exists()) {
@@ -833,11 +895,11 @@ fun VideoPreviewPlayerDialog(
               contentScale = ContentScale.Crop,
             )
           }
-          Text("MP4 ফাইল প্রস্তুত (${mp4File.length() / 1024} KB): ${project.artifacts.publicDownloadFolderLabel}", color = CYBER_GREEN, fontSize = 11.5.sp)
+          Text("MP4 ফাইল প্রস্তুত (${mp4File.length() / 1024} KB): ${project.artifacts.publicDownloadFolderLabel}", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
         }
-        Text("সাবটাইটেল প্রিভিউ:", color = CYBER_CYAN, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+        Text("সাবটাইটেল প্রিভিউ:", color = LXR_FROST_ACCENT_TEXT, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         project.subtitles.take(4).forEach { cue ->
-          Text("${cue.index}. ${cue.text}", color = Color(0xFFE2E8F0), fontSize = 11.sp)
+          Text("${cue.index}. ${cue.text}", color = LXR_FROST_NAVY, fontSize = 11.sp)
         }
       }
     },
@@ -850,9 +912,9 @@ fun VideoPreviewPlayerDialog(
               runCatching { ctx.startActivity(Intent.createChooser(intent, "এক্সটার্নাল প্লেয়ারে চালান")) }
                 .onFailure { Toast.makeText(ctx, "প্লেয়ার খোলা যায়নি", Toast.LENGTH_SHORT).show() }
             }
-          }) { Text("প্লেয়ারে ওপেন", color = CYBER_GREEN) }
+          }) { Text("প্লেয়ারে ওপেন", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold) }
         }
-        TextButton(onClick = onDismiss) { Text("বন্ধ করুন", color = CYBER_CYAN) }
+        TextButton(onClick = onDismiss) { Text("বন্ধ করুন", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold) }
       }
     },
   )

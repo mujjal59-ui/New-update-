@@ -108,15 +108,14 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
-            .background(CYBER_CARD, RoundedCornerShape(16.dp))
-            .border(1.dp, CYBER_CYAN.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+            .lxrFrostedCard(cornerRadius = 20.dp, glowColor = LXR_GLOW_SKY)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) {
-            Text("দৈনিক ব্রিফিং (সকাল / দুপুর / রাত)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Text("আবহাওয়া, আজকের কাজ ও আন্তরিক শুভেচ্ছা", color = Color(0xFFB7C4E0), fontSize = 12.sp)
+            Text("দৈনিক ব্রিফিং (সকাল / দুপুর / রাত)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text("আবহাওয়া, আজকের কাজ ও আন্তরিক শুভেচ্ছা", color = LXR_FROST_SUBTEXT, fontSize = 12.sp)
           }
           LxrGlossySwitch(
             checked = cfg.enabled,
@@ -132,20 +131,22 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             FilterChip(
               selected = selectedSlot == slot,
               onClick = { selectedSlot = slot },
-              label = { Text(slot.titleBn, fontSize = 12.sp) },
+              label = { Text(slot.titleBn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
               colors =
                 FilterChipDefaults.filterChipColors(
-                  selectedContainerColor = CYBER_CYAN,
-                  selectedLabelColor = Color.Black,
-                  labelColor = Color.White,
+                  containerColor = LXR_FROST_CHIP_BG,
+                  labelColor = LXR_FROST_NAVY,
+                  selectedContainerColor = Color(0xFF2563EB),
+                  selectedLabelColor = Color.White,
                 ),
             )
           }
         }
 
-        Button(
+        LxrGlossyPillButton(
+          text = if (loadingPreview) "আবহাওয়া ও ব্রিফিং লোড হচ্ছে..." else "ব্রিফিং প্রিভিউ দেখুন ও শুনুন",
           onClick = {
-            if (loadingPreview) return@Button
+            if (loadingPreview) return@LxrGlossyPillButton
             loadingPreview = true
             scope.launch {
               val txt =
@@ -158,25 +159,20 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               RiyaVoiceManager.speakUrgent(ctx, txt)
             }
           },
-          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("briefing_preview_btn"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_BLUE),
-        ) {
-          Text(
-            if (loadingPreview) "আবহাওয়া ও ব্রিফিং লোড হচ্ছে..." else "ব্রিফিং প্রিভিউ দেখুন ও শুনুন",
-            color = Color.White,
-            fontWeight = FontWeight.Bold,
-          )
-        }
+          modifier = Modifier.fillMaxWidth().testTag("briefing_preview_btn"),
+          colors = listOf(Color(0xFF38BDF8), Color(0xFF2563EB)),
+        )
 
         if (previewText.isNotBlank()) {
           Text(
             text = previewText,
-            color = Color(0xFFE0F2FE),
+            color = LXR_FROST_NAVY,
             fontSize = 13.sp,
             modifier =
               Modifier
                 .fillMaxWidth()
-                .background(Color(0xFF0A192F), RoundedCornerShape(10.dp))
+                .background(LXR_FROST_INNER_CARD_BRUSH, RoundedCornerShape(14.dp))
+                .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(14.dp))
                 .padding(10.dp),
           )
         }
@@ -188,56 +184,51 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
-            .background(CYBER_CARD, RoundedCornerShape(16.dp))
-            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .lxrFrostedCard(cornerRadius = 20.dp, glowColor = CYBER_PURPLE)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text("পুনরাবৃত্তিমূলক অ্যালার্ম / রিমাইন্ডার", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("পুনরাবৃত্তিমূলক অ্যালার্ম / রিমাইন্ডার", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        val lightFieldColors =
+          OutlinedTextFieldDefaults.colors(
+            focusedContainerColor = Color.White,
+            unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+            focusedTextColor = LXR_FROST_NAVY,
+            unfocusedTextColor = LXR_FROST_NAVY,
+            focusedBorderColor = LXR_GLOW_BLUE,
+            unfocusedBorderColor = LXR_FROST_BLUE,
+            focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+            unfocusedLabelColor = LXR_FROST_SUBTEXT,
+          )
         OutlinedTextField(
           value = titleInput,
           onValueChange = { titleInput = it },
-          label = { Text("রিমাইন্ডারের নাম (যেমন: ওষুধ খাওয়া)", color = Color(0xFFB7C4E0)) },
+          label = { Text("রিমাইন্ডারের নাম (যেমন: ওষুধ খাওয়া)") },
           modifier = Modifier.fillMaxWidth().testTag("reminder_title_input"),
+          shape = RoundedCornerShape(16.dp),
           singleLine = true,
-          colors =
-            OutlinedTextFieldDefaults.colors(
-              focusedTextColor = Color.White,
-              unfocusedTextColor = Color.White,
-              focusedBorderColor = CYBER_CYAN,
-              unfocusedBorderColor = Color(0xFF475073),
-            ),
+          colors = lightFieldColors,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           OutlinedTextField(
             value = hourInput,
             onValueChange = { hourInput = it },
-            label = { Text("ঘণ্টা (0-23)", color = Color(0xFFB7C4E0)) },
+            label = { Text("ঘণ্টা (0-23)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(16.dp),
             singleLine = true,
-            colors =
-              OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = CYBER_CYAN,
-                unfocusedBorderColor = Color(0xFF475073),
-              ),
+            colors = lightFieldColors,
           )
           OutlinedTextField(
             value = minInput,
             onValueChange = { minInput = it },
-            label = { Text("মিনিট (0-59)", color = Color(0xFFB7C4E0)) },
+            label = { Text("মিনিট (0-59)") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(16.dp),
             singleLine = true,
-            colors =
-              OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = CYBER_CYAN,
-                unfocusedBorderColor = Color(0xFF475073),
-              ),
+            colors = lightFieldColors,
           )
         }
         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -245,35 +236,36 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             FilterChip(
               selected = ruleInput == r,
               onClick = { ruleInput = r },
-              label = { Text(r.labelBn, fontSize = 11.sp) },
+              label = { Text(r.labelBn, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
               colors =
                 FilterChipDefaults.filterChipColors(
-                  selectedContainerColor = CYBER_PURPLE,
+                  containerColor = LXR_FROST_CHIP_BG,
+                  labelColor = LXR_FROST_NAVY,
+                  selectedContainerColor = Color(0xFF7C3AED),
                   selectedLabelColor = Color.White,
-                  labelColor = Color(0xFFCBD5E1),
                 ),
             )
           }
         }
-        Button(
+        LxrGlossyPillButton(
+          text = "রিমাইন্ডার সেট করুন",
           onClick = {
             val h = hourInput.trim().toIntOrNull()?.coerceIn(0, 23) ?: 7
             val m = minInput.trim().toIntOrNull()?.coerceIn(0, 59) ?: 0
             if (titleInput.isBlank()) {
               Toast.makeText(ctx, "রিমাইন্ডারের শিরোনাম লিখুন বস", Toast.LENGTH_SHORT).show()
-              return@Button
+              return@LxrGlossyPillButton
             }
             LxrBriefingEngine.addRecurringReminder(ctx, titleInput, h, m, ruleInput)
             titleInput = ""
             reloadReminders()
           },
-          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("reminder_add_btn"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN),
-        ) {
-          Icon(Icons.Filled.AlarmAdd, contentDescription = null, tint = Color.Black)
-          Spacer(Modifier.width(6.dp))
-          Text("রিমাইন্ডার সেট করুন", color = Color.Black, fontWeight = FontWeight.Bold)
-        }
+          modifier = Modifier.fillMaxWidth().testTag("reminder_add_btn"),
+          colors = listOf(Color(0xFF10B981), Color(0xFF047857)),
+          leadingContent = {
+            Icon(Icons.Filled.AlarmAdd, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+          },
+        )
       }
     }
 
@@ -284,13 +276,13 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
-            .background(CYBER_CARD, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .lxrFrostedCard(cornerRadius = 18.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Column(Modifier.weight(1f)) {
-          Text(rem.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-          Text("$timeStr • ${rem.recurrence.labelBn}", color = CYBER_CYAN, fontSize = 12.sp)
+          Text(rem.title, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          Text("$timeStr • ${rem.recurrence.labelBn}", color = LXR_FROST_ACCENT_TEXT, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         LxrGlossySwitch(
           checked = rem.enabled,
@@ -306,7 +298,7 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           },
           modifier = Modifier.size(48.dp),
         ) {
-          Icon(Icons.Filled.Delete, contentDescription = "মুছুন", tint = CYBER_RED)
+          Icon(Icons.Filled.Delete, contentDescription = "মুছুন", tint = LXR_FROST_RED_TEXT)
         }
       }
     }

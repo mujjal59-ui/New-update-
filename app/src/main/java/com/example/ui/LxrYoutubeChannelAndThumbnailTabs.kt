@@ -11,6 +11,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.IntentSenderRequest
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -93,6 +94,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
@@ -191,12 +193,15 @@ fun ThumbnailsStudioTabContent(
   }
 
   val fieldColors = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = Color.White,
-    unfocusedTextColor = Color.White,
-    focusedBorderColor = CYBER_CYAN,
-    unfocusedBorderColor = Color(0xFF475073),
-    focusedLabelColor = CYBER_CYAN,
-    unfocusedLabelColor = Color(0xFFAAB4D0),
+    focusedTextColor = LXR_FROST_NAVY,
+    unfocusedTextColor = LXR_FROST_NAVY,
+    focusedContainerColor = LXR_FROST_WHITE,
+    unfocusedContainerColor = LXR_FROST_WHITE.copy(alpha = 0.85f),
+    focusedBorderColor = LXR_GLOW_BLUE,
+    unfocusedBorderColor = LXR_FROST_BLUE,
+    focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+    unfocusedLabelColor = LXR_FROST_SUBTEXT,
+    cursorColor = LXR_GLOW_BLUE,
   )
 
   fun runGenerateThumbnails() {
@@ -230,16 +235,14 @@ fun ThumbnailsStudioTabContent(
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(CYBER_CARD)
-        .border(1.dp, CYBER_CYAN.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-        .padding(12.dp),
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_BLUE)
+        .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.Image, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
+        Icon(Icons.Filled.Image, contentDescription = null, tint = LXR_GLOW_BLUE, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("Pro Thumbnail Studio (1280×720 • 16:9 • <=2MB)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+        Text("Pro Thumbnail Studio (1280×720 • 16:9 • <=2MB)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
       }
 
       OutlinedTextField(
@@ -248,6 +251,7 @@ fun ThumbnailsStudioTabContent(
         modifier = Modifier.fillMaxWidth().testTag("thumb_topic_input"),
         label = { Text("ভিডিও টাইটেল / থাম্বনেইল বিষয়") },
         singleLine = true,
+        shape = RoundedCornerShape(14.dp),
         colors = fieldColors,
       )
 
@@ -257,10 +261,11 @@ fun ThumbnailsStudioTabContent(
         modifier = Modifier.fillMaxWidth().testTag("thumb_hook_input"),
         label = { Text("সংক্ষিপ্ত হুক টেক্সট (৩-৫ শব্দ, ঐচ্ছিক)") },
         singleLine = true,
+        shape = RoundedCornerShape(14.dp),
         colors = fieldColors,
       )
 
-      Text("স্টাইল:", color = Color(0xFFCBD5E1), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+      Text("স্টাইল:", color = LXR_FROST_SUBTEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
       FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         ThumbnailStylePreset.entries.forEach { preset ->
           FilterChip(
@@ -269,15 +274,16 @@ fun ThumbnailsStudioTabContent(
             modifier = Modifier.testTag("thumb_style_${preset.name}"),
             label = { Text(preset.labelBn, fontSize = 10.5.sp) },
             colors = FilterChipDefaults.filterChipColors(
-              selectedContainerColor = CYBER_CYAN,
-              selectedLabelColor = Color.Black,
-              labelColor = Color.White,
+              selectedContainerColor = LXR_GLOW_BLUE,
+              selectedLabelColor = Color.White,
+              containerColor = LXR_FROST_CHIP_BG,
+              labelColor = LXR_FROST_NAVY,
             ),
           )
         }
       }
 
-      Text("ইঞ্জিন ও ফরম্যাট:", color = Color(0xFFCBD5E1), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+      Text("ইঞ্জিন ও ফরম্যাট:", color = LXR_FROST_SUBTEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
       FlowRow(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -289,9 +295,10 @@ fun ThumbnailsStudioTabContent(
             modifier = Modifier.testTag("thumb_engine_${eng.name}"),
             label = { Text(eng.labelBn, fontSize = 10.sp, maxLines = 1, softWrap = false) },
             colors = FilterChipDefaults.filterChipColors(
-              selectedContainerColor = CYBER_PURPLE,
+              selectedContainerColor = LXR_FROST_PURPLE_TEXT,
               selectedLabelColor = Color.White,
-              labelColor = Color(0xFFCBD5E1),
+              containerColor = LXR_FROST_CHIP_BG,
+              labelColor = LXR_FROST_NAVY,
             ),
           )
         }
@@ -307,9 +314,10 @@ fun ThumbnailsStudioTabContent(
             modifier = Modifier.testTag("thumb_format_${fmt.name}"),
             label = { Text(fmt.label, fontSize = 10.5.sp, maxLines = 1, softWrap = false) },
             colors = FilterChipDefaults.filterChipColors(
-              selectedContainerColor = CYBER_GREEN,
-              selectedLabelColor = Color.Black,
-              labelColor = Color(0xFFCBD5E1),
+              selectedContainerColor = LXR_FROST_GREEN_TEXT,
+              selectedLabelColor = Color.White,
+              containerColor = LXR_FROST_CHIP_BG,
+              labelColor = LXR_FROST_NAVY,
             ),
           )
         }
@@ -318,14 +326,18 @@ fun ThumbnailsStudioTabContent(
             photoPicker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
           },
           contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.5f)),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
           modifier = Modifier.heightIn(min = 48.dp).testTag("pick_thumb_ref_photo_btn"),
         ) {
-          Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(16.dp))
+          Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(6.dp))
           Text(
             text = if (refPhotoUri != null) "ছবি বদলান ✓" else "ফটো দিন",
-            color = CYBER_AMBER,
+            color = LXR_FROST_AMBER_TEXT,
             fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold,
             maxLines = 1,
             softWrap = false,
           )
@@ -335,8 +347,9 @@ fun ThumbnailsStudioTabContent(
       Button(
         onClick = { runGenerateThumbnails() },
         enabled = !loading,
+        shape = RoundedCornerShape(999.dp),
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("thumb_generate_3_btn"),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN, contentColor = Color.Black),
+        colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
       ) {
         Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
@@ -345,7 +358,7 @@ fun ThumbnailsStudioTabContent(
           fontWeight = FontWeight.Bold,
         )
       }
-      if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = CYBER_CYAN)
+      if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = LXR_GLOW_BLUE)
     }
 
     val batch = batchResult
@@ -355,23 +368,26 @@ fun ThumbnailsStudioTabContent(
           .fillMaxWidth()
           .testTag("thumb_error_banner")
           .clip(RoundedCornerShape(14.dp))
-          .background(CYBER_RED.copy(alpha = 0.16f))
-          .border(1.dp, CYBER_RED, RoundedCornerShape(14.dp))
+          .background(Color(0xFFFEE2E2))
+          .border(1.dp, LXR_FROST_RED_TEXT, RoundedCornerShape(14.dp))
           .padding(12.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Filled.Warning, contentDescription = null, tint = CYBER_RED, modifier = Modifier.size(20.dp))
+          Icon(Icons.Filled.Warning, contentDescription = null, tint = LXR_FROST_RED_TEXT, modifier = Modifier.size(20.dp))
           Spacer(Modifier.width(8.dp))
-          Text(batch.errorMessageBn, color = Color.White, fontSize = 12.sp, lineHeight = 17.sp)
+          Text(batch.errorMessageBn, color = LXR_FROST_NAVY, fontSize = 12.sp, lineHeight = 17.sp)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
           OutlinedButton(
             onClick = { runGenerateThumbnails() },
             enabled = !loading,
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.dp, LXR_FROST_BLUE),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("thumb_retry_btn"),
           ) {
-            Text("পুনরায় চেষ্টা করুন", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text("পুনরায় চেষ্টা করুন", color = LXR_FROST_NAVY, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
           }
           Button(
             onClick = {
@@ -379,8 +395,9 @@ fun ThumbnailsStudioTabContent(
               runGenerateThumbnails()
             },
             enabled = !loading,
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.weight(1.2f).heightIn(min = 48.dp).testTag("thumb_fallback_local_btn"),
-            colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+            colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_GREEN_TEXT, contentColor = Color.White),
           ) {
             Text("লোকাল স্টুডিওতে বানান", fontSize = 11.sp, fontWeight = FontWeight.Bold)
           }
@@ -414,17 +431,15 @@ fun ThumbnailConceptCard(
     modifier = Modifier
       .fillMaxWidth()
       .testTag("thumb_concept_card_${concept.conceptTag}")
-      .clip(RoundedCornerShape(16.dp))
-      .background(Color(0xFF0C152B))
-      .border(1.dp, CYBER_GREEN.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
-      .padding(12.dp),
+      .lxrFrostedCard(cornerRadius = 16.dp, glowColor = LXR_FROST_GREEN_TEXT)
+      .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-      Text("Concept ${concept.conceptTag} • ${concept.headlineBn}", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
+      Text("Concept ${concept.conceptTag} • ${concept.headlineBn}", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, modifier = Modifier.weight(1f))
       Text(
         "${concept.width}×${concept.height} • ${(concept.fileSizeBytes / 1024L)}KB",
-        color = if (concept.youtubeCompliant) CYBER_GREEN else CYBER_AMBER,
+        color = if (concept.youtubeCompliant) LXR_FROST_GREEN_TEXT else LXR_FROST_AMBER_TEXT,
         fontSize = 10.5.sp,
         fontWeight = FontWeight.SemiBold,
       )
@@ -437,16 +452,16 @@ fun ThumbnailConceptCard(
         modifier = Modifier
           .fillMaxWidth()
           .aspectRatio(16f / 9f)
-          .clip(RoundedCornerShape(10.dp))
-          .border(1.dp, Color(0xFF334155), RoundedCornerShape(10.dp)),
+          .clip(RoundedCornerShape(12.dp))
+          .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(12.dp)),
       )
     }
-    Text("ইঞ্জিন: ${concept.engineUsedLabel} • ফরম্যাট: ${concept.format.name}", color = Color(0xFFCBD5E1), fontSize = 10.5.sp)
-    Text("সেভ ফাইল: ${concept.filePath}", color = Color(0xFF94A3B8), fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    Text("ইঞ্জিন: ${concept.engineUsedLabel} • ফরম্যাট: ${concept.format.name}", color = LXR_FROST_SUBTEXT, fontSize = 10.5.sp)
+    Text("সেভ ফাইল: ${concept.filePath}", color = LXR_FROST_SUBTEXT, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     if (concept.visualPrompt.isNotBlank()) {
       Text(
         "প্রম্পট: ${concept.visualPrompt}",
-        color = Color(0xFF93C5FD),
+        color = LXR_FROST_ACCENT_TEXT,
         fontSize = 10.5.sp,
         maxLines = 3,
         overflow = TextOverflow.Ellipsis,
@@ -457,11 +472,14 @@ fun ThumbnailConceptCard(
             clipboard.setText(AnnotatedString(concept.visualPrompt))
             Toast.makeText(ctx, "প্রম্পট কপি হয়েছে ✓", Toast.LENGTH_SHORT).show()
           },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.dp, LXR_GLOW_BLUE.copy(alpha = 0.5f)),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("thumb_copy_prompt_${concept.conceptTag}"),
         ) {
-          Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+          Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
-          Text("প্রম্পট কপি", color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+          Text("প্রম্পট কপি", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
         OutlinedButton(
           onClick = {
@@ -475,21 +493,27 @@ fun ThumbnailConceptCard(
               ctx.startActivity(Intent.createChooser(sendIntent, "Share Prompt").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
           },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.dp, LXR_FROST_GREEN_TEXT.copy(alpha = 0.5f)),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("thumb_share_prompt_${concept.conceptTag}"),
         ) {
-          Icon(Icons.Filled.Share, contentDescription = null, tint = CYBER_GREEN, modifier = Modifier.size(16.dp))
+          Icon(Icons.Filled.Share, contentDescription = null, tint = LXR_FROST_GREEN_TEXT, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
-          Text("শেয়ার", color = CYBER_GREEN, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+          Text("শেয়ার", color = LXR_FROST_GREEN_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
       }
     }
     OutlinedButton(
       onClick = onRegenerate,
+      shape = RoundedCornerShape(999.dp),
+      border = BorderStroke(1.dp, LXR_FROST_BLUE),
+      colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
       modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
     ) {
-      Icon(Icons.Filled.Refresh, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+      Icon(Icons.Filled.Refresh, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
       Spacer(Modifier.width(6.dp))
-      Text("পুনরায় তৈরি করুন", color = CYBER_CYAN, fontSize = 11.5.sp)
+      Text("পুনরায় তৈরি করুন", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
     }
   }
 }
@@ -682,21 +706,24 @@ fun YoutubeChannelManagerTabContent(
   }
 
   val fieldColors = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = Color.White,
-    unfocusedTextColor = Color.White,
-    focusedBorderColor = CYBER_CYAN,
-    unfocusedBorderColor = Color(0xFF475073),
-    focusedLabelColor = CYBER_CYAN,
-    unfocusedLabelColor = Color(0xFFAAB4D0),
+    focusedTextColor = LXR_FROST_NAVY,
+    unfocusedTextColor = LXR_FROST_NAVY,
+    focusedContainerColor = LXR_FROST_WHITE,
+    unfocusedContainerColor = LXR_FROST_WHITE.copy(alpha = 0.85f),
+    focusedBorderColor = LXR_GLOW_BLUE,
+    unfocusedBorderColor = LXR_FROST_BLUE,
+    focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+    unfocusedLabelColor = LXR_FROST_SUBTEXT,
+    cursorColor = LXR_GLOW_BLUE,
   )
 
   if (pendingConfirmAction != null) {
     val act = pendingConfirmAction!!
     AlertDialog(
       onDismissRequest = { pendingConfirmAction = null },
-      containerColor = Color(0xFF171C30),
-      titleContentColor = Color.White,
-      textContentColor = Color(0xFFD5DCF0),
+      containerColor = LXR_FROST_WHITE,
+      titleContentColor = LXR_FROST_NAVY,
+      textContentColor = LXR_FROST_SUBTEXT,
       title = {
         Text(
           if (act == "upload") "YouTube ভিডিও আপলোড নিশ্চিত করুন" else "কমেন্ট রিপ্লাই নিশ্চিত করুন",
@@ -741,14 +768,15 @@ fun YoutubeChannelManagerTabContent(
               actionStatusMsg = res.messageBn
             }
           },
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED),
+          shape = RoundedCornerShape(999.dp),
+          colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_RED_TEXT),
         ) {
           Text("হ্যাঁ, নিশ্চিত", color = Color.White, fontWeight = FontWeight.Bold)
         }
       },
       dismissButton = {
         TextButton(onClick = { pendingConfirmAction = null }) {
-          Text("বাতিল", color = Color(0xFF94A3B8))
+          Text("বাতিল", color = LXR_FROST_SUBTEXT, fontWeight = FontWeight.SemiBold)
         }
       },
     )
@@ -760,16 +788,17 @@ fun YoutubeChannelManagerTabContent(
     val isReply = composeMode == "reply"
     AlertDialog(
       onDismissRequest = { composeMode = null },
-      containerColor = Color(0xFF171C30),
-      titleContentColor = Color.White,
-      textContentColor = Color(0xFFD5DCF0),
+      containerColor = LXR_FROST_WHITE,
+      titleContentColor = LXR_FROST_NAVY,
+      textContentColor = LXR_FROST_SUBTEXT,
       title = { Text(if (isReply) "রিপ্লাই লিখুন" else "ইমেইল ফরওয়ার্ড করুন", fontWeight = FontWeight.Bold) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
             if (isReply) "প্রাপক: ${detailForCompose.from}" else "বিষয়: Fwd: ${detailForCompose.subject}",
             fontSize = 11.sp,
-            color = CYBER_CYAN,
+            color = LXR_FROST_ACCENT_TEXT,
+            fontWeight = FontWeight.SemiBold,
           )
           if (!isReply) {
             OutlinedTextField(
@@ -809,7 +838,8 @@ fun YoutubeChannelManagerTabContent(
               composeToEmail = ""
             }
           },
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+          shape = RoundedCornerShape(999.dp),
+          colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_GREEN_TEXT, contentColor = Color.White),
           modifier = Modifier.testTag("yt_inbox_send_btn"),
         ) {
           Text("পাঠান", fontWeight = FontWeight.Bold)
@@ -817,7 +847,7 @@ fun YoutubeChannelManagerTabContent(
       },
       dismissButton = {
         TextButton(onClick = { composeMode = null }) {
-          Text("বাতিল", color = Color(0xFF94A3B8))
+          Text("বাতিল", color = LXR_FROST_SUBTEXT, fontWeight = FontWeight.SemiBold)
         }
       },
     )
@@ -831,9 +861,10 @@ fun YoutubeChannelManagerTabContent(
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(14.dp))
-        .background(Color(0xFF0A1328))
-        .border(1.dp, Color(0xFF283A63), RoundedCornerShape(14.dp))
+        .shadow(6.dp, RoundedCornerShape(999.dp), spotColor = LXR_GLOW_SKY.copy(alpha = 0.25f))
+        .clip(RoundedCornerShape(999.dp))
+        .background(LXR_FROST_INNER_CARD_BRUSH)
+        .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(999.dp))
         .padding(4.dp),
       horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
@@ -841,10 +872,10 @@ fun YoutubeChannelManagerTabContent(
         onClick = { activeSubTab = 0 },
         modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("yt_subtab_studio"),
         colors = ButtonDefaults.buttonColors(
-          containerColor = if (activeSubTab == 0) CYBER_BLUE else Color.Transparent,
-          contentColor = Color.White,
+          containerColor = if (activeSubTab == 0) LXR_GLOW_BLUE else Color.Transparent,
+          contentColor = if (activeSubTab == 0) Color.White else LXR_FROST_NAVY,
         ),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(999.dp),
       ) {
         Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
@@ -859,10 +890,10 @@ fun YoutubeChannelManagerTabContent(
         },
         modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("yt_subtab_inbox"),
         colors = ButtonDefaults.buttonColors(
-          containerColor = if (activeSubTab == 1) CYBER_PURPLE else Color.Transparent,
-          contentColor = Color.White,
+          containerColor = if (activeSubTab == 1) LXR_FROST_PURPLE_TEXT else Color.Transparent,
+          contentColor = if (activeSubTab == 1) Color.White else LXR_FROST_NAVY,
         ),
-        shape = RoundedCornerShape(10.dp),
+        shape = RoundedCornerShape(999.dp),
       ) {
         Icon(Icons.Filled.Inbox, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
@@ -876,10 +907,8 @@ fun YoutubeChannelManagerTabContent(
         modifier = Modifier
           .fillMaxWidth()
           .testTag("yt_gmail_inbox_tab_content")
-          .clip(RoundedCornerShape(16.dp))
-          .background(CYBER_CARD)
-          .border(1.dp, CYBER_PURPLE.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-          .padding(12.dp),
+          .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_FROST_PURPLE_TEXT)
+          .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Row(
@@ -888,13 +917,13 @@ fun YoutubeChannelManagerTabContent(
           verticalAlignment = Alignment.CenterVertically,
         ) {
           Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.weight(1f)) {
-            Icon(Icons.Filled.Email, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.Email, contentDescription = null, tint = LXR_GLOW_BLUE, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Column {
-              Text("LxR Gmail ইনবক্স", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
+              Text("LxR Gmail ইনবক্স", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
               Text(
                 designatedStatus.activeSignedInEmail.ifBlank { LxrGmailInboxEngine.DESIGNATED_GMAIL },
-                color = Color(0xFFCBD5E1),
+                color = LXR_FROST_SUBTEXT,
                 fontSize = 10.5.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -903,9 +932,9 @@ fun YoutubeChannelManagerTabContent(
           }
           IconButton(
             onClick = { scope.launch { loadRealInbox() } },
-            modifier = Modifier.size(44.dp).testTag("yt_inbox_refresh_btn"),
+            modifier = Modifier.size(48.dp).testTag("yt_inbox_refresh_btn"),
           ) {
-            Icon(Icons.Filled.Refresh, contentDescription = "Refresh Inbox", tint = CYBER_GREEN)
+            Icon(Icons.Filled.Refresh, contentDescription = "Refresh Inbox", tint = LXR_FROST_GREEN_TEXT)
           }
         }
 
@@ -916,20 +945,22 @@ fun YoutubeChannelManagerTabContent(
             modifier = Modifier.weight(1f).testTag("yt_inbox_search_input"),
             label = { Text("ইমেইল খুঁজুন (YouTube / Studio / Subject)") },
             singleLine = true,
+            shape = RoundedCornerShape(14.dp),
             colors = fieldColors,
           )
           Button(
             onClick = { scope.launch { loadRealInbox(inboxQuery) } },
             enabled = !loading,
+            shape = RoundedCornerShape(999.dp),
             modifier = Modifier.heightIn(min = 48.dp).testTag("yt_inbox_search_btn"),
-            colors = ButtonDefaults.buttonColors(containerColor = CYBER_BLUE),
+            colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE),
           ) {
             Icon(Icons.Filled.Search, contentDescription = "Search Inbox", tint = Color.White, modifier = Modifier.size(18.dp))
           }
         }
 
         if (inboxStatusMsg.isNotBlank()) {
-          Text(inboxStatusMsg, color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+          Text(inboxStatusMsg, color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
 
         val currentDetail = selectedEmailDetail
@@ -939,8 +970,8 @@ fun YoutubeChannelManagerTabContent(
               .fillMaxWidth()
               .testTag("yt_inbox_detail_card")
               .clip(RoundedCornerShape(14.dp))
-              .background(Color(0xFF0A1229))
-              .border(1.dp, CYBER_CYAN.copy(alpha = 0.5f), RoundedCornerShape(14.dp))
+              .background(LXR_FROST_INNER_CARD_BRUSH)
+              .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(14.dp))
               .padding(12.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
@@ -949,14 +980,14 @@ fun YoutubeChannelManagerTabContent(
               horizontalArrangement = Arrangement.SpaceBetween,
               verticalAlignment = Alignment.CenterVertically,
             ) {
-              Text(currentDetail.subject, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+              Text(currentDetail.subject, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
               TextButton(onClick = { selectedEmailDetail = null }) {
-                Text("তালিকায় ফিরুন", color = CYBER_CYAN, fontSize = 11.sp)
+                Text("তালিকায় ফিরুন", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
               }
             }
-            Text("প্রেরক: ${currentDetail.from}", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+            Text("প্রেরক: ${currentDetail.from}", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
             if (currentDetail.date.isNotBlank()) {
-              Text("তারিখ: ${currentDetail.date}", color = Color(0xFF94A3B8), fontSize = 10.sp)
+              Text("তারিখ: ${currentDetail.date}", color = LXR_FROST_SUBTEXT, fontSize = 10.sp)
             }
 
             // Highlighted YouTube Studio Channel Invitation Box
@@ -967,15 +998,15 @@ fun YoutubeChannelManagerTabContent(
                   .fillMaxWidth()
                   .testTag("yt_invitation_card")
                   .clip(RoundedCornerShape(12.dp))
-                  .background(CYBER_GREEN.copy(alpha = 0.14f))
-                  .border(1.dp, CYBER_GREEN, RoundedCornerShape(12.dp))
+                  .background(Color(0xFFDCFCE7))
+                  .border(1.dp, LXR_FROST_GREEN_TEXT, RoundedCornerShape(12.dp))
                   .padding(10.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp),
               ) {
-                Text("🎬 YouTube Channel Invitation শনাক্ত হয়েছে", color = CYBER_GREEN, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                Text("🎬 YouTube Channel Invitation শনাক্ত হয়েছে", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold, fontSize = 12.sp)
                 Text(
                   "চ্যানেল: ${inv.channelTitle}\nভূমিকা: ${inv.roleLabel}\nপ্রেরক: ${inv.inviterLabel}\n${inv.summaryBn}",
-                  color = Color.White,
+                  color = LXR_FROST_NAVY,
                   fontSize = 11.sp,
                   lineHeight = 15.sp,
                   modifier = Modifier.testTag("yt_invitation_details_text"),
@@ -996,8 +1027,9 @@ fun YoutubeChannelManagerTabContent(
                       )
                     },
                     enabled = inv.acceptUrl.isNotBlank(),
+                    shape = RoundedCornerShape(999.dp),
                     modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("yt_accept_invitation_btn"),
-                    colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+                    colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_GREEN_TEXT, contentColor = Color.White),
                   ) {
                     Icon(Icons.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(4.dp))
@@ -1015,9 +1047,12 @@ fun YoutubeChannelManagerTabContent(
                           else "এখনও অনুমোদিত চ্যানেল পাওয়া যায়নি — Studio Invitation Accept সম্পন্ন করে আবার চেষ্টা করুন।"
                       }
                     },
+                    shape = RoundedCornerShape(999.dp),
+                    border = BorderStroke(1.dp, LXR_FROST_BLUE),
+                    colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
                     modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("yt_verify_invite_channel_btn"),
                   ) {
-                    Text("চ্যানেল যাচাই করুন", color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    Text("চ্যানেল যাচাই করুন", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                   }
                 }
               }
@@ -1025,13 +1060,13 @@ fun YoutubeChannelManagerTabContent(
 
             Text(
               currentDetail.bodyText.take(3500),
-              color = Color(0xFFE2E8F0),
+              color = LXR_FROST_NAVY,
               fontSize = 11.5.sp,
               lineHeight = 17.sp,
             )
 
             if (currentDetail.attachments.isNotEmpty()) {
-              Text("সংযুক্ত ফাইল (${currentDetail.attachments.size}):", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+              Text("সংযুক্ত ফাইল (${currentDetail.attachments.size}):", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
               currentDetail.attachments.forEach { att ->
                 OutlinedButton(
                   onClick = {
@@ -1056,11 +1091,14 @@ fun YoutubeChannelManagerTabContent(
                       )
                     }
                   },
+                  shape = RoundedCornerShape(999.dp),
+                  border = BorderStroke(1.dp, LXR_FROST_BLUE),
+                  colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
                   modifier = Modifier.fillMaxWidth().heightIn(min = 42.dp),
                 ) {
-                  Icon(Icons.Filled.AttachFile, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(16.dp))
+                  Icon(Icons.Filled.AttachFile, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(16.dp))
                   Spacer(Modifier.width(6.dp))
-                  Text("${att.fileName} (${(att.sizeBytes / 1024L).coerceAtLeast(1)} KB)", color = Color.White, fontSize = 11.sp)
+                  Text("${att.fileName} (${(att.sizeBytes / 1024L).coerceAtLeast(1)} KB)", color = LXR_FROST_NAVY, fontSize = 11.sp)
                 }
               }
             }
@@ -1071,11 +1109,14 @@ fun YoutubeChannelManagerTabContent(
                   composeBodyText = ""
                   composeMode = "reply"
                 },
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, LXR_FROST_BLUE),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
                 modifier = Modifier.heightIn(min = 42.dp).testTag("yt_inbox_reply_btn"),
               ) {
-                Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(15.dp))
+                Icon(Icons.AutoMirrored.Filled.Reply, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Reply", color = CYBER_CYAN, fontSize = 11.sp)
+                Text("Reply", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp)
               }
               OutlinedButton(
                 onClick = {
@@ -1083,11 +1124,14 @@ fun YoutubeChannelManagerTabContent(
                   composeBodyText = ""
                   composeMode = "forward"
                 },
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, LXR_FROST_BLUE),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
                 modifier = Modifier.heightIn(min = 42.dp).testTag("yt_inbox_forward_btn"),
               ) {
-                Icon(Icons.AutoMirrored.Filled.Forward, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(15.dp))
+                Icon(Icons.AutoMirrored.Filled.Forward, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Forward", color = CYBER_CYAN, fontSize = 11.sp)
+                Text("Forward", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp)
               }
               OutlinedButton(
                 onClick = {
@@ -1100,16 +1144,19 @@ fun YoutubeChannelManagerTabContent(
                     }
                   }
                 },
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.5f)),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
                 modifier = Modifier.heightIn(min = 42.dp).testTag("yt_inbox_toggle_read_btn"),
               ) {
                 Icon(
                   if (currentDetail.isUnread) Icons.Filled.MarkEmailRead else Icons.Filled.MarkEmailUnread,
                   contentDescription = null,
-                  tint = CYBER_AMBER,
+                  tint = LXR_FROST_AMBER_TEXT,
                   modifier = Modifier.size(15.dp),
                 )
                 Spacer(Modifier.width(4.dp))
-                Text(if (currentDetail.isUnread) "Mark Read" else "Mark Unread", color = CYBER_AMBER, fontSize = 11.sp)
+                Text(if (currentDetail.isUnread) "Mark Read" else "Mark Unread", color = LXR_FROST_AMBER_TEXT, fontSize = 11.sp)
               }
               OutlinedButton(
                 onClick = {
@@ -1122,11 +1169,14 @@ fun YoutubeChannelManagerTabContent(
                     }
                   }
                 },
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, LXR_FROST_BLUE),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
                 modifier = Modifier.heightIn(min = 42.dp).testTag("yt_inbox_archive_btn"),
               ) {
-                Icon(Icons.Filled.Archive, contentDescription = null, tint = Color(0xFFCBD5E1), modifier = Modifier.size(15.dp))
+                Icon(Icons.Filled.Archive, contentDescription = null, tint = LXR_FROST_SUBTEXT, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Archive", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+                Text("Archive", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
               }
               OutlinedButton(
                 onClick = {
@@ -1139,11 +1189,14 @@ fun YoutubeChannelManagerTabContent(
                     }
                   }
                 },
+                shape = RoundedCornerShape(999.dp),
+                border = BorderStroke(1.dp, LXR_FROST_RED_TEXT.copy(alpha = 0.5f)),
+                colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
                 modifier = Modifier.heightIn(min = 42.dp).testTag("yt_inbox_delete_btn"),
               ) {
-                Icon(Icons.Filled.Delete, contentDescription = null, tint = CYBER_RED, modifier = Modifier.size(15.dp))
+                Icon(Icons.Filled.Delete, contentDescription = null, tint = LXR_FROST_RED_TEXT, modifier = Modifier.size(15.dp))
                 Spacer(Modifier.width(4.dp))
-                Text("Delete", color = CYBER_RED, fontSize = 11.sp)
+                Text("Delete", color = LXR_FROST_RED_TEXT, fontSize = 11.sp)
               }
             }
           }
@@ -1153,14 +1206,15 @@ fun YoutubeChannelManagerTabContent(
               .fillMaxWidth()
               .testTag("yt_inbox_empty_state")
               .clip(RoundedCornerShape(12.dp))
-              .background(Color(0xFF0A1229))
+              .background(LXR_FROST_INNER_CARD_BRUSH)
+              .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(12.dp))
               .padding(14.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
           ) {
             Text(
               if (oauthStatus.connected) "ইনবক্সে এখন কোনো প্রদর্শিত মেইল লোড করা নেই বা ইনবক্স ফাঁকা। Refresh চাপুন।"
               else "প্রকৃত Gmail ইনবক্স (YouTube Studio Manager Invitation সহ) দেখতে ${LxrGmailInboxEngine.DESIGNATED_GMAIL} দিয়ে Google Connect করুন।",
-              color = Color(0xFFCBD5E1),
+              color = LXR_FROST_SUBTEXT,
               fontSize = 11.5.sp,
               lineHeight = 16.sp,
             )
@@ -1168,8 +1222,9 @@ fun YoutubeChannelManagerTabContent(
               Button(
                 onClick = { launchUnifiedGoogleConnect() },
                 enabled = !loading,
+                shape = RoundedCornerShape(999.dp),
                 modifier = Modifier.fillMaxWidth().heightIn(min = 46.dp).testTag("yt_inbox_connect_btn"),
-                colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+                colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_GREEN_TEXT, contentColor = Color.White),
               ) {
                 Text("Google Connect দিয়ে ইনবক্স খুলুন", fontWeight = FontWeight.Bold)
               }
@@ -1182,10 +1237,10 @@ fun YoutubeChannelManagerTabContent(
                 .fillMaxWidth()
                 .testTag("yt_inbox_row_${msg.id}")
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (msg.invitation.detected) Color(0xFF0E2528) else Color(0xFF0A1229))
+                .background(if (msg.invitation.detected) Color(0xFFECFDF5) else LXR_FROST_WHITE)
                 .border(
                   1.dp,
-                  if (msg.invitation.detected) CYBER_GREEN else Color(0xFF283A63),
+                  if (msg.invitation.detected) LXR_FROST_GREEN_TEXT else LXR_FROST_BLUE,
                   RoundedCornerShape(12.dp),
                 )
                 .clickable {
@@ -1204,12 +1259,12 @@ fun YoutubeChannelManagerTabContent(
             ) {
               Row(verticalAlignment = Alignment.CenterVertically) {
                 if (msg.isUnread) {
-                  Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(CYBER_CYAN))
+                  Box(modifier = Modifier.size(8.dp).clip(CircleShape).background(LXR_GLOW_BLUE))
                   Spacer(Modifier.width(6.dp))
                 }
                 Text(
                   msg.subject,
-                  color = Color.White,
+                  color = LXR_FROST_NAVY,
                   fontWeight = if (msg.isUnread) FontWeight.Bold else FontWeight.SemiBold,
                   fontSize = 12.sp,
                   maxLines = 1,
@@ -1217,19 +1272,19 @@ fun YoutubeChannelManagerTabContent(
                   modifier = Modifier.weight(1f),
                 )
                 if (msg.hasAttachments) {
-                  Icon(Icons.Filled.AttachFile, contentDescription = "Attachment", tint = CYBER_AMBER, modifier = Modifier.size(14.dp))
+                  Icon(Icons.Filled.AttachFile, contentDescription = "Attachment", tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(14.dp))
                 }
               }
-              Text(msg.from, color = CYBER_CYAN, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-              Text(msg.snippet, color = Color(0xFF94A3B8), fontSize = 10.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+              Text(msg.from, color = LXR_FROST_ACCENT_TEXT, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              Text(msg.snippet, color = LXR_FROST_SUBTEXT, fontSize = 10.5.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
               if (msg.invitation.detected) {
-                Text("🎬 YouTube Studio Invitation • ট্যাপ করে Accept করুন", color = CYBER_GREEN, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                Text("🎬 YouTube Studio Invitation • ট্যাপ করে Accept করুন", color = LXR_FROST_GREEN_TEXT, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
               }
             }
           }
         }
       }
-      if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = CYBER_CYAN)
+      if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = LXR_GLOW_BLUE)
       return@Column
     }
 
@@ -1249,14 +1304,11 @@ fun YoutubeChannelManagerTabContent(
       modifier = Modifier
         .fillMaxWidth()
         .testTag("yt_designated_account_card")
-        .clip(RoundedCornerShape(16.dp))
-        .background(CYBER_CARD)
-        .border(
-          1.dp,
-          if (oauthStatus.connected && oauthStatus.channelVerified) CYBER_GREEN else CYBER_CYAN.copy(alpha = 0.65f),
-          RoundedCornerShape(16.dp),
+        .lxrFrostedCard(
+          cornerRadius = 18.dp,
+          glowColor = if (oauthStatus.connected && oauthStatus.channelVerified) LXR_FROST_GREEN_TEXT else LXR_GLOW_BLUE,
         )
-        .padding(12.dp),
+        .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Row(
@@ -1266,15 +1318,15 @@ fun YoutubeChannelManagerTabContent(
         Icon(
           Icons.Filled.VerifiedUser,
           contentDescription = null,
-          tint = if (oauthStatus.connected && oauthStatus.channelVerified) CYBER_GREEN else CYBER_CYAN,
+          tint = if (oauthStatus.connected && oauthStatus.channelVerified) LXR_FROST_GREEN_TEXT else LXR_GLOW_BLUE,
           modifier = Modifier.size(20.dp),
         )
         Spacer(Modifier.width(8.dp))
         Column(modifier = Modifier.weight(1f)) {
-          Text("মোড: ${mode.labelBn}", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, modifier = Modifier.testTag("channel_access_mode_badge"))
+          Text("মোড: ${mode.labelBn}", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 12.5.sp, modifier = Modifier.testTag("channel_access_mode_badge"))
           Text(
             "LxR Gmail: ${LxrGmailInboxEngine.DESIGNATED_GMAIL}",
-            color = CYBER_CYAN,
+            color = LXR_FROST_ACCENT_TEXT,
             fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
           )
@@ -1284,21 +1336,21 @@ fun YoutubeChannelManagerTabContent(
             clipboard.setText(AnnotatedString(LxrGmailInboxEngine.DESIGNATED_GMAIL))
             Toast.makeText(ctx, "${LxrGmailInboxEngine.DESIGNATED_GMAIL} কপি হয়েছে ✓", Toast.LENGTH_SHORT).show()
           },
-          modifier = Modifier.size(44.dp).testTag("yt_copy_lxr_gmail_btn"),
+          modifier = Modifier.size(48.dp).testTag("yt_copy_lxr_gmail_btn"),
         ) {
-          Icon(Icons.Filled.ContentCopy, contentDescription = "Copy LxR Gmail", tint = CYBER_AMBER, modifier = Modifier.size(18.dp))
+          Icon(Icons.Filled.ContentCopy, contentDescription = "Copy LxR Gmail", tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(18.dp))
         }
       }
 
       Text(
         designatedStatus.statusSummaryBn,
-        color = if (designatedStatus.channelVerified) CYBER_GREEN else Color(0xFFD5DEF5),
+        color = if (designatedStatus.channelVerified) LXR_FROST_GREEN_TEXT else LXR_FROST_NAVY,
         fontSize = 11.sp,
         lineHeight = 15.sp,
       )
       Text(
         "ইনভাইট ধাপ: YouTube Studio -> Permissions -> Invite-এ '${LxrGmailInboxEngine.DESIGNATED_GMAIL}' বসান -> উপরে Inbox ট্যাব থেকে Invitation Accept করে 'চ্যানেল খুঁজুন' চাপুন।",
-        color = Color(0xFF94A3B8),
+        color = LXR_FROST_SUBTEXT,
         fontSize = 10.5.sp,
         lineHeight = 14.sp,
       )
@@ -1313,8 +1365,9 @@ fun YoutubeChannelManagerTabContent(
           }
         },
         enabled = !loading && !verifyingAll,
+        shape = RoundedCornerShape(999.dp),
         modifier = Modifier.fillMaxWidth().heightIn(min = 50.dp).testTag("yt_enable_all_verify_btn"),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN, contentColor = Color.Black),
+        colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
       ) {
         Icon(Icons.Filled.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
@@ -1331,14 +1384,14 @@ fun YoutubeChannelManagerTabContent(
             .fillMaxWidth()
             .testTag("yt_universal_audit_card")
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF0A1229))
+            .background(LXR_FROST_INNER_CARD_BRUSH)
             .border(
               1.dp,
               when (audit.overallStatus) {
-                UnifiedConnectionStatus.VERIFIED, UnifiedConnectionStatus.CONNECTED -> CYBER_GREEN
-                UnifiedConnectionStatus.PENDING -> CYBER_AMBER
-                UnifiedConnectionStatus.ACTION_REQUIRED -> Color(0xFFF97316)
-                UnifiedConnectionStatus.FAILED -> CYBER_RED
+                UnifiedConnectionStatus.VERIFIED, UnifiedConnectionStatus.CONNECTED -> LXR_FROST_GREEN_TEXT
+                UnifiedConnectionStatus.PENDING -> LXR_FROST_AMBER_TEXT
+                UnifiedConnectionStatus.ACTION_REQUIRED -> Color(0xFFC2410C)
+                UnifiedConnectionStatus.FAILED -> LXR_FROST_RED_TEXT
               },
               RoundedCornerShape(12.dp),
             )
@@ -1347,24 +1400,25 @@ fun YoutubeChannelManagerTabContent(
         ) {
           Text(
             "সিস্টেম সংযোগ অবস্থা: ${audit.overallStatus.labelBn} (${audit.checkedAtDhaka})",
-            color = Color.White,
+            color = LXR_FROST_NAVY,
             fontWeight = FontWeight.Bold,
             fontSize = 11.5.sp,
           )
-          Text(audit.summaryBn, color = Color(0xFFCBD5E1), fontSize = 10.5.sp, lineHeight = 14.sp)
+          Text(audit.summaryBn, color = LXR_FROST_SUBTEXT, fontSize = 10.5.sp, lineHeight = 14.sp)
           audit.services.forEach { svc ->
             val badgeColor = when (svc.status) {
-              UnifiedConnectionStatus.VERIFIED, UnifiedConnectionStatus.CONNECTED -> CYBER_GREEN
-              UnifiedConnectionStatus.PENDING -> CYBER_AMBER
-              UnifiedConnectionStatus.ACTION_REQUIRED -> Color(0xFFF97316)
-              UnifiedConnectionStatus.FAILED -> CYBER_RED
+              UnifiedConnectionStatus.VERIFIED, UnifiedConnectionStatus.CONNECTED -> LXR_FROST_GREEN_TEXT
+              UnifiedConnectionStatus.PENDING -> LXR_FROST_AMBER_TEXT
+              UnifiedConnectionStatus.ACTION_REQUIRED -> Color(0xFFC2410C)
+              UnifiedConnectionStatus.FAILED -> LXR_FROST_RED_TEXT
             }
             Column(
               modifier = Modifier
                 .fillMaxWidth()
                 .testTag("yt_api_status_${svc.apiId}")
-                .clip(RoundedCornerShape(8.dp))
-                .background(Color(0xFF111A36))
+                .clip(RoundedCornerShape(10.dp))
+                .background(LXR_FROST_WHITE)
+                .border(1.dp, LXR_FROST_BLUE.copy(alpha = 0.75f), RoundedCornerShape(10.dp))
                 .padding(8.dp),
               verticalArrangement = Arrangement.spacedBy(3.dp),
             ) {
@@ -1386,11 +1440,11 @@ fun YoutubeChannelManagerTabContent(
                     modifier = Modifier.size(14.dp),
                   )
                   Spacer(Modifier.width(5.dp))
-                  Text(svc.displayName, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+                  Text(svc.displayName, color = LXR_FROST_NAVY, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
                 }
                 Text(svc.status.labelBn, color = badgeColor, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
               }
-              Text(svc.detailBn, color = Color(0xFFAAB4D0), fontSize = 10.sp, lineHeight = 13.5.sp)
+              Text(svc.detailBn, color = LXR_FROST_SUBTEXT, fontSize = 10.sp, lineHeight = 13.5.sp)
               if (svc.enableUrl.isNotBlank() && svc.status == UnifiedConnectionStatus.ACTION_REQUIRED) {
                 TextButton(
                   onClick = {
@@ -1407,9 +1461,9 @@ fun YoutubeChannelManagerTabContent(
                   contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
                   modifier = Modifier.testTag("yt_enable_api_link_${svc.apiId}"),
                 ) {
-                  Icon(Icons.Filled.OpenInNew, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(14.dp))
+                  Icon(Icons.Filled.OpenInNew, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(14.dp))
                   Spacer(Modifier.width(4.dp))
-                  Text("ব্রাউজারে ${svc.displayName} Enable করুন", color = CYBER_CYAN, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                  Text("ব্রাউজারে ${svc.displayName} Enable করুন", color = LXR_FROST_ACCENT_TEXT, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
                 }
               }
             }
@@ -1421,8 +1475,9 @@ fun YoutubeChannelManagerTabContent(
         Button(
           onClick = { launchUnifiedGoogleConnect(runFullVerifyAfter = true) },
           enabled = !loading,
+          shape = RoundedCornerShape(999.dp),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("yt_google_connect_btn"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+          colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_GREEN_TEXT, contentColor = Color.White),
         ) {
           Text(
             if (oauthStatus.connected) "অ্যাকাউন্ট যুক্ত ✓" else "Google Connect",
@@ -1442,9 +1497,12 @@ fun YoutubeChannelManagerTabContent(
               actionStatusMsg = res.messageBn
             }
           },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.dp, LXR_FROST_RED_TEXT.copy(alpha = 0.5f)),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
           modifier = Modifier.heightIn(min = 48.dp).testTag("yt_google_disconnect_btn"),
         ) {
-          Text("Disconnect", color = CYBER_RED, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
+          Text("Disconnect", color = LXR_FROST_RED_TEXT, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
         }
       }
 
@@ -1462,9 +1520,12 @@ fun YoutubeChannelManagerTabContent(
                 else "চ্যানেল খুঁজে পাওয়া যায়নি — আগে Google Connect ও YouTube Studio ইনভাইট Accept সম্পন্ন করুন (চাইলে নিচে চ্যানেল URL/নাম লিখে আবার খুঁজুন)।"
             }
           },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.5f)),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("yt_discover_channels_btn"),
         ) {
-          Text("চ্যানেল খুঁজুন", color = CYBER_AMBER, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+          Text("চ্যানেল খুঁজুন", color = LXR_FROST_AMBER_TEXT, fontSize = 11.sp, fontWeight = FontWeight.Bold)
         }
         if (designatedStatus.setupNeeded) {
           OutlinedButton(
@@ -1478,9 +1539,12 @@ fun YoutubeChannelManagerTabContent(
                 actionStatusMsg = "ব্রাউজার চালু হয়নি: ${err.message}"
               }
             },
+            shape = RoundedCornerShape(999.dp),
+            border = BorderStroke(1.dp, LXR_FROST_BLUE),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
             modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("yt_create_gmail_btn"),
           ) {
-            Text("Gmail তৈরি গাইড", color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("Gmail তৈরি গাইড", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp, fontWeight = FontWeight.Bold)
           }
         }
       }
@@ -1498,6 +1562,12 @@ fun YoutubeChannelManagerTabContent(
               },
               modifier = Modifier.testTag("yt_channel_chip_${ch.channelId}"),
               label = { Text("${ch.title} • ${ch.accessRole}", fontSize = 10.5.sp) },
+              colors = FilterChipDefaults.filterChipColors(
+                selectedContainerColor = LXR_GLOW_BLUE,
+                selectedLabelColor = Color.White,
+                containerColor = LXR_FROST_CHIP_BG,
+                labelColor = LXR_FROST_NAVY,
+              ),
             )
           }
         }
@@ -1508,19 +1578,18 @@ fun YoutubeChannelManagerTabContent(
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(CYBER_CARD)
-        .border(1.dp, CYBER_BLUE.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-        .padding(12.dp),
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_BLUE)
+        .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Text("Public Channel URL বিশ্লেষণ (Read-Only)", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+      Text("Public Channel URL বিশ্লেষণ (Read-Only)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 13.sp)
       OutlinedTextField(
         value = channelUrlInput,
         onValueChange = { channelUrlInput = it },
         modifier = Modifier.fillMaxWidth().testTag("yt_public_url_input"),
         label = { Text("YouTube Channel URL / @handle / UC...") },
         singleLine = true,
+        shape = RoundedCornerShape(14.dp),
         colors = fieldColors,
       )
       Button(
@@ -1534,8 +1603,9 @@ fun YoutubeChannelManagerTabContent(
           }
         },
         enabled = !loading,
+        shape = RoundedCornerShape(999.dp),
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("yt_analyze_public_btn"),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_BLUE, contentColor = Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
       ) {
         Icon(Icons.Filled.Search, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
@@ -1547,18 +1617,19 @@ fun YoutubeChannelManagerTabContent(
           modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF0A1229))
+            .background(LXR_FROST_INNER_CARD_BRUSH)
+            .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(12.dp))
             .padding(10.dp),
           verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-          Text("${pa.channelTitle} (${pa.resolvedChannelId.ifBlank { pa.handleOrSlug }})", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
-          Text("সাবস্ক্রাইবার: ${pa.subscriberCountLabel} • মোট ভিউ: ${pa.totalViewsLabel}", color = Color(0xFFCBD5E1), fontSize = 11.sp)
-          Text("ভিডিও সংখ্যা: ${pa.videoCountLabel} • আপলোড গতি: ${pa.uploadCadenceLabel}", color = CYBER_CYAN, fontSize = 11.sp)
+          Text("${pa.channelTitle} (${pa.resolvedChannelId.ifBlank { pa.handleOrSlug }})", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+          Text("সাবস্ক্রাইবার: ${pa.subscriberCountLabel} • মোট ভিউ: ${pa.totalViewsLabel}", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
+          Text("ভিডিও সংখ্যা: ${pa.videoCountLabel} • আপলোড গতি: ${pa.uploadCadenceLabel}", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp)
           if (pa.recentVideos.isNotEmpty()) {
             Spacer(Modifier.height(4.dp))
-            Text("সাম্প্রতিক পাবলিক ভিডিও (${pa.recentVideos.size}টি):", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
+            Text("সাম্প্রতিক পাবলিক ভিডিও (${pa.recentVideos.size}টি):", color = LXR_FROST_NAVY, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
             pa.recentVideos.take(4).forEach { v ->
-              Text("• ${v.title}", color = Color(0xFFB7C4E0), fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              Text("• ${v.title}", color = LXR_FROST_SUBTEXT, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
           }
         }
@@ -1569,13 +1640,11 @@ fun YoutubeChannelManagerTabContent(
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(CYBER_CARD)
-        .border(1.dp, CYBER_PURPLE.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-        .padding(12.dp),
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_FROST_PURPLE_TEXT)
+        .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Text("চ্যানেল অ্যানালিটিক্স ও কন্টেন্ট প্ল্যান", color = CYBER_PURPLE, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+      Text("চ্যানেল অ্যানালিটিক্স ও কন্টেন্ট প্ল্যান", color = LXR_FROST_PURPLE_TEXT, fontWeight = FontWeight.Bold, fontSize = 13.sp)
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
         OutlinedButton(
           onClick = {
@@ -1587,11 +1656,14 @@ fun YoutubeChannelManagerTabContent(
               actionStatusMsg = analyticsReport?.statusBn.orEmpty()
             }
           },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.dp, LXR_FROST_BLUE),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
           modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("yt_fetch_analytics_btn"),
         ) {
-          Icon(Icons.Filled.Analytics, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+          Icon(Icons.Filled.Analytics, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
-          Text("28d Analytics", color = CYBER_CYAN, fontSize = 11.sp, maxLines = 1)
+          Text("28d Analytics", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
         OutlinedButton(
           onClick = {
@@ -1601,18 +1673,21 @@ fun YoutubeChannelManagerTabContent(
               recentVideos = publicAnalysis?.recentVideos.orEmpty(),
             )
           },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.5f)),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
           modifier = Modifier.weight(1f).heightIn(min = 46.dp).testTag("yt_draft_plan_btn"),
         ) {
-          Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(16.dp))
+          Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
-          Text("AI Content Plan", color = CYBER_AMBER, fontSize = 11.sp, maxLines = 1)
+          Text("AI Content Plan", color = LXR_FROST_AMBER_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
       }
 
       analyticsReport?.let { rep ->
         Text(
           "📊 ${rep.periodLabel}: Views=${rep.views} • Watch=${rep.watchTimeMinutes} • Subs=${rep.subscribersGained} (${rep.statusBn})",
-          color = Color(0xFFDCE6FF),
+          color = LXR_FROST_NAVY,
           fontSize = 11.sp,
         )
       }
@@ -1623,16 +1698,16 @@ fun YoutubeChannelManagerTabContent(
             .fillMaxWidth()
             .testTag("yt_draft_plan_card")
             .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF0A1229))
-            .border(1.dp, CYBER_AMBER.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
+            .background(LXR_FROST_INNER_CARD_BRUSH)
+            .border(1.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.5f), RoundedCornerShape(12.dp))
             .padding(10.dp),
           verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-          Text("📝 Next Video Draft (Draft Only • Auto-Publish নয়)", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
-          Text("টাইটেল আইডিয়া: ${plan.suggestedTitleBn}", color = Color.White, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
-          Text("থাম্বনেইল হুক: ${plan.thumbnailHookBn} • সময়: ${plan.targetUploadWindowBn}", color = CYBER_CYAN, fontSize = 10.5.sp)
+          Text("📝 Next Video Draft (Draft Only • Auto-Publish নয়)", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+          Text("টাইটেল আইডিয়া: ${plan.suggestedTitleBn}", color = LXR_FROST_NAVY, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+          Text("থাম্বনেইল হুক: ${plan.thumbnailHookBn} • সময়: ${plan.targetUploadWindowBn}", color = LXR_FROST_ACCENT_TEXT, fontSize = 10.5.sp)
           plan.outlinePointsBn.forEach { pt ->
-            Text(pt, color = Color(0xFFCBD5E1), fontSize = 10.5.sp)
+            Text(pt, color = LXR_FROST_SUBTEXT, fontSize = 10.5.sp)
           }
         }
       }
@@ -1642,19 +1717,18 @@ fun YoutubeChannelManagerTabContent(
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(CYBER_CARD)
-        .border(1.dp, Color(0xFFFF179E).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-        .padding(12.dp),
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = Color(0xFFBE185D))
+        .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Text("নিরাপদ চ্যানেল ম্যানেজমেন্ট (Confirmation Required)", color = Color(0xFFFF179E), fontWeight = FontWeight.Bold, fontSize = 13.sp)
+      Text("নিরাপদ চ্যানেল ম্যানেজমেন্ট (Confirmation Required)", color = Color(0xFFBE185D), fontWeight = FontWeight.Bold, fontSize = 13.sp)
       OutlinedTextField(
         value = uploadTitle,
         onValueChange = { uploadTitle = it },
         modifier = Modifier.fillMaxWidth(),
         label = { Text("আপলোড ভিডিও শিরোনাম") },
         singleLine = true,
+        shape = RoundedCornerShape(14.dp),
         colors = fieldColors,
       )
       Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -1663,14 +1737,21 @@ fun YoutubeChannelManagerTabContent(
             selected = uploadPrivacy == priv,
             onClick = { uploadPrivacy = priv },
             label = { Text(priv, fontSize = 10.5.sp) },
+            colors = FilterChipDefaults.filterChipColors(
+              selectedContainerColor = Color(0xFFBE185D),
+              selectedLabelColor = Color.White,
+              containerColor = LXR_FROST_CHIP_BG,
+              labelColor = LXR_FROST_NAVY,
+            ),
           )
         }
         Spacer(Modifier.weight(1f))
         Button(
           onClick = { pendingConfirmAction = "upload" },
           enabled = disabledReasons.uploadDisabledReasonBn == null && !loading,
+          shape = RoundedCornerShape(999.dp),
           modifier = Modifier.heightIn(min = 48.dp).testTag("yt_upload_video_btn"),
-          colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF179E)),
+          colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFBE185D), contentColor = Color.White),
         ) {
           Icon(Icons.Filled.CloudUpload, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(4.dp))
@@ -1680,8 +1761,9 @@ fun YoutubeChannelManagerTabContent(
       disabledReasons.uploadDisabledReasonBn?.let { reason ->
         Text(
           "বাধা/কারণ: $reason",
-          color = Color(0xFFFBBF24),
+          color = LXR_FROST_AMBER_TEXT,
           fontSize = 10.5.sp,
+          fontWeight = FontWeight.SemiBold,
           modifier = Modifier.testTag("yt_upload_disabled_reason"),
         )
       }
@@ -1692,6 +1774,7 @@ fun YoutubeChannelManagerTabContent(
           modifier = Modifier.weight(1f),
           label = { Text("Comment ID") },
           singleLine = true,
+          shape = RoundedCornerShape(14.dp),
           colors = fieldColors,
         )
         OutlinedTextField(
@@ -1700,17 +1783,21 @@ fun YoutubeChannelManagerTabContent(
           modifier = Modifier.weight(1.4f),
           label = { Text("রিপ্লাই লিখুন") },
           singleLine = true,
+          shape = RoundedCornerShape(14.dp),
           colors = fieldColors,
         )
       }
       OutlinedButton(
         onClick = { pendingConfirmAction = "reply" },
         enabled = replyCommentId.isNotBlank() && replyText.isNotBlank() && oauthStatus.connected,
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.dp, LXR_FROST_BLUE),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
         modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("yt_reply_comment_btn"),
       ) {
-        Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+        Icon(Icons.AutoMirrored.Filled.Comment, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(6.dp))
-        Text("কমেন্ট রিপ্লাই পাঠান (কনফার্মেশনসহ)", color = CYBER_CYAN, fontSize = 11.5.sp)
+        Text("কমেন্ট রিপ্লাই পাঠান (কনফার্মেশনসহ)", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
       }
     }
 
@@ -1718,25 +1805,24 @@ fun YoutubeChannelManagerTabContent(
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .lxrAnimatedGlowBorder(cornerRadiusDp = 16.dp, colors = listOf(CYBER_CYAN, CYBER_PURPLE, CYBER_BLUE))
-        .clip(RoundedCornerShape(16.dp))
-        .background(CYBER_CARD)
-        .padding(12.dp),
+        .lxrAnimatedGlowBorder(cornerRadiusDp = 18.dp, colors = listOf(LXR_GLOW_SKY, LXR_FROST_PURPLE_TEXT, LXR_GLOW_BLUE))
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_BLUE)
+        .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.Hub, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
+        Icon(Icons.Filled.Hub, contentDescription = null, tint = LXR_GLOW_BLUE, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
         Text(
           "YouTube Master Agent ও ১৬ স্পেশালিস্ট এজেন্ট",
-          color = CYBER_CYAN,
+          color = LXR_FROST_NAVY,
           fontWeight = FontWeight.Bold,
           fontSize = 13.sp,
         )
       }
       Text(
         "অডিট, ট্রেন্ড, কীওয়ার্ড, হুক/থাম্বনেইল, রিটেনশন স্ক্রিপ্ট, শর্টস, ভেলোসিটি/আউটলায়ার ও সেফটি গার্ড একত্রে চালায় (চাইলে বিস্তারিত কার্ড ট্যাপ করে দেখুন)।",
-        color = Color(0xFFB7C4E0),
+        color = LXR_FROST_SUBTEXT,
         fontSize = 11.sp,
       )
       Button(
@@ -1770,8 +1856,9 @@ fun YoutubeChannelManagerTabContent(
           }
         },
         enabled = !loading,
+        shape = RoundedCornerShape(999.dp),
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("yt_run_16_agents_btn"),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_PURPLE, contentColor = Color.White),
+        colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_PURPLE_TEXT, contentColor = Color.White),
       ) {
         Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(6.dp))
@@ -1779,15 +1866,16 @@ fun YoutubeChannelManagerTabContent(
       }
 
       masterReport?.let { mr ->
-        Text(mr.mergedSummaryBn, color = CYBER_GREEN, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        Text(mr.disclaimerBn, color = Color(0xFFFBBF24), fontSize = 10.5.sp)
+        Text(mr.mergedSummaryBn, color = LXR_FROST_GREEN_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text(mr.disclaimerBn, color = LXR_FROST_AMBER_TEXT, fontSize = 10.5.sp)
         mr.agentTasks.forEach { task ->
           val expanded = expandedAgentCode == task.agent.code
           Column(
             modifier = Modifier
               .fillMaxWidth()
-              .clip(RoundedCornerShape(10.dp))
-              .background(Color(0xFF0A1229))
+              .clip(RoundedCornerShape(12.dp))
+              .background(LXR_FROST_INNER_CARD_BRUSH)
+              .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(12.dp))
               .clickable {
                 expandedAgentCode = if (expanded) null else task.agent.code
               }
@@ -1801,27 +1889,27 @@ fun YoutubeChannelManagerTabContent(
             ) {
               Text(
                 "${task.agent.displayNameEn} • ${task.agent.domainTag}",
-                color = Color.White,
+                color = LXR_FROST_NAVY,
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.weight(1f),
               )
               Text(
                 task.status.name,
-                color = if (task.status == AgentTaskStatus.NEEDS_APPROVAL) CYBER_AMBER else CYBER_CYAN,
+                color = if (task.status == AgentTaskStatus.NEEDS_APPROVAL) LXR_FROST_AMBER_TEXT else LXR_FROST_ACCENT_TEXT,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
               )
               Icon(
                 if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
                 contentDescription = "Details",
-                tint = Color(0xFF94A3B8),
+                tint = LXR_FROST_SUBTEXT,
                 modifier = Modifier.size(16.dp),
               )
             }
-            Text(task.summaryBn, color = Color(0xFFCBD5E1), fontSize = 10.5.sp)
+            Text(task.summaryBn, color = LXR_FROST_SUBTEXT, fontSize = 10.5.sp)
             if (expanded) {
-              Text(task.technicalDetailBn, color = Color(0xFF94A3B8), fontSize = 10.sp)
+              Text(task.technicalDetailBn, color = LXR_FROST_SUBTEXT, fontSize = 10.sp)
             }
           }
         }
@@ -1832,15 +1920,13 @@ fun YoutubeChannelManagerTabContent(
     Column(
       modifier = Modifier
         .fillMaxWidth()
-        .clip(RoundedCornerShape(16.dp))
-        .background(CYBER_CARD)
-        .border(1.dp, CYBER_GREEN.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-        .padding(12.dp),
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_FROST_GREEN_TEXT)
+        .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text("24h ব্যাকগ্রাউন্ড চ্যানেল মনিটর", color = CYBER_GREEN, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-        Text(monitorConfig.runState.labelBn, color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("yt_monitor_state_label"))
+        Text("24h ব্যাকগ্রাউন্ড চ্যানেল মনিটর", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+        Text(monitorConfig.runState.labelBn, color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.testTag("yt_monitor_state_label"))
       }
       FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         MonitorMode.entries.forEach { m ->
@@ -1851,6 +1937,12 @@ fun YoutubeChannelManagerTabContent(
             },
             modifier = Modifier.testTag("yt_monitor_mode_${m.name}"),
             label = { Text(m.labelBn, fontSize = 10.sp) },
+            colors = FilterChipDefaults.filterChipColors(
+              selectedContainerColor = LXR_GLOW_BLUE,
+              selectedLabelColor = Color.White,
+              containerColor = LXR_FROST_CHIP_BG,
+              labelColor = LXR_FROST_NAVY,
+            ),
           )
         }
       }
@@ -1862,18 +1954,24 @@ fun YoutubeChannelManagerTabContent(
               monitorConfig = LxrYoutubeChannelEngine.configureChannelMonitor(ctx, monitorConfig.copy(intervalMinutes = mins))
             },
             label = { Text("${mins}m", fontSize = 11.sp) },
+            colors = FilterChipDefaults.filterChipColors(
+              selectedContainerColor = LXR_FROST_GREEN_TEXT,
+              selectedLabelColor = Color.White,
+              containerColor = LXR_FROST_CHIP_BG,
+              labelColor = LXR_FROST_NAVY,
+            ),
           )
         }
       }
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Text("শুধু Wi-Fi তে চেক", color = Color(0xFFD5DEF5), fontSize = 11.5.sp)
+        Text("শুধু Wi-Fi তে চেক", color = LXR_FROST_NAVY, fontSize = 11.5.sp)
         LxrGlossySwitch(
           checked = monitorConfig.wifiOnly,
           onCheckedChange = {
             monitorConfig = LxrYoutubeChannelEngine.configureChannelMonitor(ctx, monitorConfig.copy(wifiOnly = it))
           },
         )
-        Text("ব্যাটারি গার্ড", color = Color(0xFFD5DEF5), fontSize = 11.5.sp)
+        Text("ব্যাটারি গার্ড", color = LXR_FROST_NAVY, fontSize = 11.5.sp)
         LxrGlossySwitch(
           checked = monitorConfig.batteryGuard,
           onCheckedChange = {
@@ -1889,8 +1987,9 @@ fun YoutubeChannelManagerTabContent(
               monitorConfig.copy(enabled = true, runState = MonitorRunState.RUNNING),
             )
           },
+          shape = RoundedCornerShape(999.dp),
           modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("yt_monitor_start_btn"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN, contentColor = Color.Black),
+          colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_GREEN_TEXT, contentColor = Color.White),
         ) {
           Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
           Text("Start", fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -1902,10 +2001,13 @@ fun YoutubeChannelManagerTabContent(
               monitorConfig.copy(enabled = true, runState = MonitorRunState.PAUSED),
             )
           },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.5f)),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
           modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("yt_monitor_pause_btn"),
         ) {
-          Icon(Icons.Filled.Pause, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(16.dp))
-          Text("Pause", color = CYBER_AMBER, fontSize = 11.sp)
+          Icon(Icons.Filled.Pause, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(16.dp))
+          Text("Pause", color = LXR_FROST_AMBER_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
         OutlinedButton(
           onClick = {
@@ -1914,18 +2016,21 @@ fun YoutubeChannelManagerTabContent(
               monitorConfig.copy(enabled = false, runState = MonitorRunState.STOPPED),
             )
           },
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.dp, LXR_FROST_RED_TEXT.copy(alpha = 0.5f)),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE),
           modifier = Modifier.weight(1f).heightIn(min = 44.dp).testTag("yt_monitor_stop_btn"),
         ) {
-          Icon(Icons.Filled.Stop, contentDescription = null, tint = CYBER_RED, modifier = Modifier.size(16.dp))
-          Text("Stop", color = CYBER_RED, fontSize = 11.sp)
+          Icon(Icons.Filled.Stop, contentDescription = null, tint = LXR_FROST_RED_TEXT, modifier = Modifier.size(16.dp))
+          Text("Stop", color = LXR_FROST_RED_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
         }
       }
-      Text("শেষ চেক: ${monitorConfig.lastCheckAtDhaka} — ${monitorConfig.lastCheckSummaryBn}", color = Color(0xFF94A3B8), fontSize = 10.5.sp)
+      Text("শেষ চেক: ${monitorConfig.lastCheckAtDhaka} — ${monitorConfig.lastCheckSummaryBn}", color = LXR_FROST_SUBTEXT, fontSize = 10.5.sp)
     }
 
-    if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = CYBER_CYAN)
+    if (loading) LinearProgressIndicator(modifier = Modifier.fillMaxWidth(), color = LXR_GLOW_BLUE)
     if (actionStatusMsg.isNotBlank()) {
-      Text(actionStatusMsg, color = CYBER_CYAN, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+      Text(actionStatusMsg, color = LXR_FROST_ACCENT_TEXT, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
     }
   }
 }

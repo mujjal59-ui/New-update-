@@ -73,18 +73,16 @@ fun LxrLiveAppPreviewCard(
       Modifier
         .fillMaxWidth()
         .testTag("builder_live_preview_card")
-        .clip(RoundedCornerShape(18.dp))
-        .background(Color(0xFF090F22))
-        .border(1.4.dp, CYBER_CYAN.copy(alpha = 0.55f), RoundedCornerShape(18.dp))
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
         .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(10.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Icon(Icons.Filled.PhoneAndroid, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
+      Icon(Icons.Filled.PhoneAndroid, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(18.dp))
       Spacer(Modifier.width(6.dp))
       Text(
         text = "📱 লাইভ অ্যাপ প্রিভিউ ও ইন্টারেক্টিভ ডেমো",
-        color = Color.White,
+        color = LXR_FROST_NAVY,
         fontWeight = FontWeight.Bold,
         fontSize = 13.5.sp,
         modifier = Modifier.weight(1f),
@@ -93,20 +91,21 @@ fun LxrLiveAppPreviewCard(
         modifier =
           Modifier
             .clip(RoundedCornerShape(12.dp))
-            .background(if (isBuilding) CYBER_AMBER.copy(alpha = 0.2f) else CYBER_GREEN.copy(alpha = 0.2f))
+            .background(if (isBuilding) Color(0xFFFEF3C7) else Color(0xFFD1FAE5))
+            .border(1.dp, (if (isBuilding) LXR_FROST_AMBER_TEXT else LXR_FROST_GREEN_TEXT).copy(alpha = 0.4f), RoundedCornerShape(12.dp))
             .padding(horizontal = 8.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Icon(
           Icons.Filled.PlayArrow,
           contentDescription = null,
-          tint = if (isBuilding) CYBER_AMBER else CYBER_GREEN,
+          tint = if (isBuilding) LXR_FROST_AMBER_TEXT else LXR_FROST_GREEN_TEXT,
           modifier = Modifier.size(12.dp),
         )
         Spacer(Modifier.width(3.dp))
         Text(
           text = if (isBuilding) "Live Build" else "Interactive",
-          color = if (isBuilding) CYBER_AMBER else CYBER_GREEN,
+          color = if (isBuilding) LXR_FROST_AMBER_TEXT else LXR_FROST_GREEN_TEXT,
           fontSize = 10.sp,
           fontWeight = FontWeight.Bold,
         )
@@ -116,7 +115,7 @@ fun LxrLiveAppPreviewCard(
     if (stepLabel.isNotBlank()) {
       Text(
         text = stepLabel,
-        color = Color(0xFF93C5FD),
+        color = LXR_FROST_ACCENT_TEXT,
         fontSize = 11.sp,
         fontWeight = FontWeight.Medium,
       )

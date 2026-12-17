@@ -170,30 +170,33 @@ fun PersonalityModeGlowIconBadge(
   contentDescription: String,
   modifier: Modifier = Modifier,
 ) {
+  val topCol = spec.glowColors.firstOrNull() ?: spec.accentColor
+  val botCol = spec.glowColors.getOrElse(1) { spec.accentColor }
   Box(
     modifier =
       modifier
-        .size(42.dp)
+        .size(44.dp)
         .lxrAnimatedGlowBorder(
-          cornerRadiusDp = 21.dp,
+          cornerRadiusDp = 15.dp,
           colors = spec.glowColors,
-          strokeWidthDp = if (selected) 2.0.dp else 1.1.dp,
+          strokeWidthDp = if (selected) 2.1.dp else 1.2.dp,
         )
-        .clip(CircleShape)
+        .clip(RoundedCornerShape(15.dp))
         .background(
-          Brush.radialGradient(
+          Brush.linearGradient(
             colors = listOf(
-              spec.accentColor.copy(alpha = if (selected) 0.42f else 0.22f),
-              Color(0xFF061529),
+              topCol.copy(alpha = if (selected) 1f else 0.85f),
+              botCol.copy(alpha = if (selected) 1f else 0.85f),
             )
           )
-        ),
+        )
+        .border(1.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape(15.dp)),
     contentAlignment = Alignment.Center,
   ) {
     Icon(
       imageVector = spec.icon,
       contentDescription = contentDescription,
-      tint = if (selected) Color.White else spec.accentColor,
+      tint = Color.White,
       modifier = Modifier.size(21.dp),
     )
   }
@@ -247,45 +250,47 @@ fun VisualOverlaysPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
+            .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
             .lxrAnimatedGlowBorder(
-              cornerRadiusDp = 16.dp,
+              cornerRadiusDp = 18.dp,
               colors = listOf(CYBER_CYAN, CYBER_BLUE, CYBER_PURPLE),
-              strokeWidthDp = 1.3.dp,
+              strokeWidthDp = 1.25.dp,
             )
-            .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) {
-            Text("Edge Glow", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text("স্ক্রিনের চারপাশে রঙিন আলোর বর্ডার", color = Color(0xFFB7C4E0), fontSize = 12.sp)
+            Text("Edge Glow", color = LXR_FROST_NAVY, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+            Text("স্ক্রিনের চারপাশে রঙিন আলোর বর্ডার", color = LXR_FROST_SUBTEXT, fontSize = 12.sp)
           }
           LxrGlossySwitch(checked = glowCfg.enabled, onCheckedChange = { saveGlow(glowCfg.copy(enabled = it)) })
         }
 
-        Text("When should it glow?", color = Color(0xFF93C5FD), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text("When should it glow?", color = LXR_FROST_ACCENT_TEXT, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         OverlayDisplayMode.entries.forEach { mode ->
           val selected = glowCfg.displayMode == mode
           Row(
             modifier =
               Modifier
                 .fillMaxWidth()
+                .lxrPressBounce()
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (selected) Color(0xFF102A49) else Color.Transparent)
+                .background(if (selected) Color(0xFFD8EBFF) else LXR_FROST_CHIP_BG.copy(alpha = 0.65f))
+                .border(1.dp, if (selected) LXR_GLOW_BLUE else LXR_FROST_BLUE.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
                 .clickable { saveGlow(glowCfg.copy(displayMode = mode)) }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Column(Modifier.weight(1f)) {
-              Text(mode.labelEn, color = if (selected) CYBER_CYAN else Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-              Text(mode.labelBn, color = Color(0xFFB7C4E0), fontSize = 11.sp)
+              Text(mode.labelEn, color = if (selected) LXR_FROST_ACCENT_TEXT else LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+              Text(mode.labelBn, color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
             }
-            if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = CYBER_CYAN)
+            if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = LXR_GLOW_BLUE)
           }
         }
 
-        Text("Colour", color = Color(0xFF93C5FD), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+        Text("Colour", color = LXR_FROST_ACCENT_TEXT, fontSize = 13.sp, fontWeight = FontWeight.Bold)
         FlowRow(
           horizontalArrangement = Arrangement.spacedBy(12.dp),
           verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -302,8 +307,8 @@ fun VisualOverlaysPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                   )
                 )
                 .border(
-                  width = if (glowCfg.isRainbow) 3.dp else 1.dp,
-                  color = if (glowCfg.isRainbow) Color.White else Color.White.copy(alpha = 0.35f),
+                  width = if (glowCfg.isRainbow) 3.dp else 1.2.dp,
+                  color = if (glowCfg.isRainbow) LXR_FROST_NAVY else Color.White.copy(alpha = 0.85f),
                   shape = CircleShape,
                 )
                 .clickable { saveGlow(glowCfg.copy(isRainbow = true)) },
@@ -318,8 +323,8 @@ fun VisualOverlaysPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                   .clip(CircleShape)
                   .background(Color(argb))
                   .border(
-                    width = if (selected) 3.dp else 1.dp,
-                    color = if (selected) Color.White else Color.White.copy(alpha = 0.25f),
+                    width = if (selected) 3.dp else 1.2.dp,
+                    color = if (selected) LXR_FROST_NAVY else Color.White.copy(alpha = 0.85f),
                     shape = CircleShape,
                   )
                   .clickable { saveGlow(glowCfg.copy(isRainbow = false, colorArgb = argb)) },
@@ -327,44 +332,43 @@ fun VisualOverlaysPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           }
         }
 
-        Text("Light: ${glowCfg.brightnessPercent}%", color = Color(0xFF60A5FA), fontSize = 13.sp)
+        Text("Light: ${glowCfg.brightnessPercent}%", color = LXR_FROST_NAVY, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Slider(
           value = glowCfg.brightnessPercent.toFloat(),
           onValueChange = { saveGlow(glowCfg.copy(brightnessPercent = it.roundToInt())) },
           valueRange = 15f..100f,
-          colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
+          colors = SliderDefaults.colors(thumbColor = LXR_GLOW_BLUE, activeTrackColor = LXR_GLOW_BLUE, inactiveTrackColor = Color(0xFFCBD5E1)),
         )
 
-        Text("Thickness: ${glowCfg.thicknessDp} dp", color = Color(0xFF60A5FA), fontSize = 13.sp)
+        Text("Thickness: ${glowCfg.thicknessDp} dp", color = LXR_FROST_NAVY, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Slider(
           value = glowCfg.thicknessDp.toFloat(),
           onValueChange = { saveGlow(glowCfg.copy(thicknessDp = it.roundToInt())) },
           valueRange = 4f..24f,
-          colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
+          colors = SliderDefaults.colors(thumbColor = LXR_GLOW_BLUE, activeTrackColor = LXR_GLOW_BLUE, inactiveTrackColor = Color(0xFFCBD5E1)),
         )
 
-        Text("Rainbow speed: ${glowCfg.rainbowSpeedPercent}%", color = Color(0xFF60A5FA), fontSize = 13.sp)
+        Text("Rainbow speed: ${glowCfg.rainbowSpeedPercent}%", color = LXR_FROST_NAVY, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Slider(
           value = glowCfg.rainbowSpeedPercent.toFloat(),
           onValueChange = { saveGlow(glowCfg.copy(rainbowSpeedPercent = it.roundToInt())) },
           valueRange = 15f..100f,
-          colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
+          colors = SliderDefaults.colors(thumbColor = LXR_GLOW_BLUE, activeTrackColor = LXR_GLOW_BLUE, inactiveTrackColor = Color(0xFFCBD5E1)),
         )
 
         Text(
           "Shows the glow for 5 seconds with your current settings, even when LxR is not running.",
-          color = Color(0xFFB7C4E0),
+          color = LXR_FROST_SUBTEXT,
           fontSize = 12.sp,
         )
-        OutlinedButton(
+        LxrGlossyOutlinedButton(
+          text = "Test glow (5s)",
           onClick = {
             LxrEdgeGlowAndPillOverlay.testEdgeGlowForSeconds(ctx, 5)
             Toast.makeText(ctx, "৫ সেকেন্ডের জন্য Edge Glow চলছে", Toast.LENGTH_SHORT).show()
           },
-          modifier = Modifier.height(48.dp).testTag("edge_glow_test_btn"),
-        ) {
-          Text("Test glow (5s)", color = CYBER_CYAN, fontWeight = FontWeight.Bold)
-        }
+          modifier = Modifier.testTag("edge_glow_test_btn"),
+        )
       }
     }
 
@@ -374,19 +378,19 @@ fun VisualOverlaysPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
+            .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_BLUE)
             .lxrAnimatedGlowBorder(
-              cornerRadiusDp = 16.dp,
+              cornerRadiusDp = 18.dp,
               colors = listOf(CYBER_PURPLE, CYBER_CYAN, CYBER_BLUE),
-              strokeWidthDp = 1.3.dp,
+              strokeWidthDp = 1.25.dp,
             )
-            .background(Color(0xFF07162B), RoundedCornerShape(16.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) {
-            Text("Camera Pill", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 16.sp)
-            Text("ফ্রন্ট ক্যামেরা হোল ঘিরে অ্যানিমেটেড ইকুয়ালাইজার ও চোখ", color = Color(0xFFB7C4E0), fontSize = 12.sp)
+            Text("Camera Pill", color = LXR_FROST_NAVY, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+            Text("ফ্রন্ট ক্যামেরা হোল ঘিরে অ্যানিমেটেড ইকুয়ালাইজার ও চোখ", color = LXR_FROST_SUBTEXT, fontSize = 12.sp)
           }
           LxrGlossySwitch(checked = pillCfg.enabled, onCheckedChange = { savePill(pillCfg.copy(enabled = it)) })
         }
@@ -397,49 +401,50 @@ fun VisualOverlaysPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             modifier =
               Modifier
                 .fillMaxWidth()
+                .lxrPressBounce()
                 .clip(RoundedCornerShape(12.dp))
-                .background(if (selected) Color(0xFF102A49) else Color.Transparent)
+                .background(if (selected) Color(0xFFD8EBFF) else LXR_FROST_CHIP_BG.copy(alpha = 0.65f))
+                .border(1.dp, if (selected) LXR_GLOW_BLUE else LXR_FROST_BLUE.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
                 .clickable { savePill(pillCfg.copy(position = pos)) }
                 .padding(12.dp),
           ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-              Text(pos.labelEn, color = if (selected) CYBER_CYAN else Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
-              if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = CYBER_CYAN)
+              Text(pos.labelEn, color = if (selected) LXR_FROST_ACCENT_TEXT else LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp, modifier = Modifier.weight(1f))
+              if (selected) Icon(Icons.Filled.Check, contentDescription = null, tint = LXR_GLOW_BLUE)
             }
-            Text(pos.labelBn, color = Color(0xFFB7C4E0), fontSize = 11.sp)
+            Text(pos.labelBn, color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
           }
         }
 
-        Text("Size: ${pillCfg.sizePercent}%", color = Color(0xFF60A5FA), fontSize = 13.sp)
+        Text("Size: ${pillCfg.sizePercent}%", color = LXR_FROST_NAVY, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Slider(
           value = pillCfg.sizePercent.toFloat(),
           onValueChange = { savePill(pillCfg.copy(sizePercent = it.roundToInt())) },
           valueRange = 70f..140f,
-          colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
+          colors = SliderDefaults.colors(thumbColor = LXR_GLOW_BLUE, activeTrackColor = LXR_GLOW_BLUE, inactiveTrackColor = Color(0xFFCBD5E1)),
         )
 
-        Text("Distance from the top: ${pillCfg.topMarginDp} dp", color = Color(0xFF60A5FA), fontSize = 13.sp)
+        Text("Distance from the top: ${pillCfg.topMarginDp} dp", color = LXR_FROST_NAVY, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
         Slider(
           value = pillCfg.topMarginDp.toFloat(),
           onValueChange = { savePill(pillCfg.copy(topMarginDp = it.roundToInt())) },
           valueRange = 0f..140f,
-          colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
+          colors = SliderDefaults.colors(thumbColor = LXR_GLOW_BLUE, activeTrackColor = LXR_GLOW_BLUE, inactiveTrackColor = Color(0xFFCBD5E1)),
         )
 
         Text(
           "Press Test, then move the sliders: the pill follows at once.",
-          color = Color(0xFFB7C4E0),
+          color = LXR_FROST_SUBTEXT,
           fontSize = 12.sp,
         )
-        OutlinedButton(
+        LxrGlossyOutlinedButton(
+          text = "Test pill (6s)",
           onClick = {
             LxrEdgeGlowAndPillOverlay.testPillForSeconds(ctx, 6)
             Toast.makeText(ctx, "৬ সেকেন্ডের জন্য Camera Pill চলছে", Toast.LENGTH_SHORT).show()
           },
-          modifier = Modifier.height(48.dp).testTag("camera_pill_test_btn"),
-        ) {
-          Text("Test pill (6s)", color = CYBER_CYAN, fontWeight = FontWeight.Bold)
-        }
+          modifier = Modifier.testTag("camera_pill_test_btn"),
+        )
       }
     }
   }
@@ -471,6 +476,18 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     modeCustomInstructions = Store.personalityCustomInstructions(ctx, mode)
   }
 
+  val frostFieldColors =
+    OutlinedTextFieldDefaults.colors(
+      focusedTextColor = LXR_FROST_NAVY,
+      unfocusedTextColor = LXR_FROST_NAVY,
+      focusedContainerColor = Color.White,
+      unfocusedContainerColor = Color(0xFFF8FBFF),
+      focusedBorderColor = LXR_GLOW_BLUE,
+      unfocusedBorderColor = LXR_FROST_BLUE,
+      focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+      unfocusedLabelColor = LXR_FROST_SUBTEXT,
+    )
+
   LazyColumn(
     modifier =
       Modifier
@@ -492,25 +509,25 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       )
     }
 
-    // Personality Mode Selector Card (matches screenshot IMG_20261205_185925_499)
+    // Personality Mode Selector Card (Frosted Glass)
     item {
       Column(
         modifier =
           Modifier
             .fillMaxWidth()
+            .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_BLUE)
             .lxrAnimatedGlowBorder(
               cornerRadiusDp = 18.dp,
               colors = listOf(CYBER_CYAN, CYBER_PURPLE, CYBER_BLUE),
-              strokeWidthDp = 1.35.dp,
+              strokeWidthDp = 1.25.dp,
             )
-            .background(Color(0xFF07162B), RoundedCornerShape(18.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text("Personality mode (১২টি স্বাধীন ব্যক্তিত্ব)", color = Color(0xFF60A5FA), fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        Text("Personality mode (১২টি স্বাধীন ব্যক্তিত্ব)", color = LXR_FROST_NAVY, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
         Text(
           "ভয়েসেও বলতে পারেন \"switch to wife mode\", \"dashing lover mode\", \"boss mode\", \"badass mode\", \"nexus mode\", \"aura mode\" বা \"vortex mode\" — প্রতিটি মোডের স্মৃতি ও আচরণ সম্পূর্ণ আলাদা।",
-          color = Color(0xFFB7C4E0),
+          color = LXR_FROST_SUBTEXT,
           fontSize = 12.sp,
         )
         LxrPersonalityMode.entries.forEach { mode ->
@@ -520,14 +537,15 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             modifier =
               Modifier
                 .fillMaxWidth()
+                .lxrPressBounce()
                 .testTag("personality_mode_${mode.id}")
                 .lxrAnimatedGlowBorder(
                   cornerRadiusDp = 14.dp,
                   colors = spec.glowColors,
-                  strokeWidthDp = if (active) 2.1.dp else 0.85.dp,
+                  strokeWidthDp = if (active) 2.1.dp else 0.9.dp,
                 )
                 .clip(RoundedCornerShape(14.dp))
-                .background(if (active) Color(0xFF102A49) else Color(0xFF081A33))
+                .background(if (active) Color(0xFFD8EBFF) else Color.White.copy(alpha = 0.88f))
                 .clickable {
                   selectedMode = mode
                   Store.activatePersonalityModeAndSyncExecution(ctx, mode)
@@ -535,7 +553,7 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                   RiyaState.live?.reconnectPreservingMemory("ব্যক্তিত্ব: ${mode.titleEn}")
                   Toast.makeText(ctx, "ব্যক্তিত্ব: ${mode.titleBn} সক্রিয় ✓", Toast.LENGTH_SHORT).show()
                 }
-                .padding(horizontal = 12.dp, vertical = 8.dp),
+                .padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
             PersonalityModeGlowIconBadge(
@@ -553,14 +571,14 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                 }
               Text(
                 activeTag,
-                color = if (active) spec.accentColor else Color.White,
+                color = if (active) LXR_FROST_ACCENT_TEXT else LXR_FROST_NAVY,
                 fontWeight = FontWeight.Bold,
                 fontSize = 13.5.sp,
               )
-              Text(mode.subtitleBn, color = Color(0xFFB7C4E0), fontSize = 11.sp)
+              Text(mode.subtitleBn, color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
             }
             if (active) {
-              Icon(Icons.Filled.Check, contentDescription = "সক্রিয়", tint = spec.accentColor)
+              Icon(Icons.Filled.Check, contentDescription = "সক্রিয়", tint = LXR_GLOW_BLUE)
             }
           }
           if (mode == LxrPersonalityMode.EXTRA_CARING && selectedMode == LxrPersonalityMode.EXTRA_CARING) {
@@ -569,15 +587,15 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                 Modifier
                   .fillMaxWidth()
                   .padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
-                  .clip(RoundedCornerShape(12.dp))
-                  .background(Color(0xFF130B29))
-                  .border(1.dp, Color(0xFFFF4D94).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
+                  .clip(RoundedCornerShape(14.dp))
+                  .background(Color(0xFFFFF1F7))
+                  .border(1.2.dp, Color(0xFFEC4899).copy(alpha = 0.45f), RoundedCornerShape(14.dp))
                   .padding(10.dp),
               verticalArrangement = Arrangement.spacedBy(6.dp),
             ) {
               Text(
                 "Wife Mode — ৫টি সাব-পার্সোনালিটি নির্বাচন করো:",
-                color = Color(0xFFFF8AC6),
+                color = Color(0xFFBE185D),
                 fontSize = 12.sp,
                 fontWeight = FontWeight.Bold,
               )
@@ -608,10 +626,10 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                     modifier = Modifier.testTag("wife_sub_chip_${sub.id}"),
                     colors =
                       FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFFFF4D94).copy(alpha = 0.28f),
+                        selectedContainerColor = Color(0xFFDB2777),
                         selectedLabelColor = Color.White,
-                        containerColor = Color(0xFF0B1C38),
-                        labelColor = Color(0xFFCBD5E1),
+                        containerColor = Color.White,
+                        labelColor = LXR_FROST_NAVY,
                       ),
                   )
                 }
@@ -628,19 +646,19 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
+            .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
             .lxrAnimatedGlowBorder(
-              cornerRadiusDp = 16.dp,
+              cornerRadiusDp = 18.dp,
               colors = listOf(CYBER_PURPLE, CYBER_RED, CYBER_CYAN),
-              strokeWidthDp = 1.3.dp,
+              strokeWidthDp = 1.2.dp,
             )
-            .background(CYBER_CARD, RoundedCornerShape(16.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         Text(
           if (sleeping) "অবস্থা: Sleep Mode (\"Hey LxR\" বললেই জাগবে)"
           else "অবস্থা: Active Awake Mode",
-          color = if (sleeping) CYBER_AMBER else CYBER_GREEN,
+          color = if (sleeping) LXR_FROST_AMBER_TEXT else LXR_FROST_GREEN_TEXT,
           fontWeight = FontWeight.Bold,
           fontSize = 14.sp,
         )
@@ -650,18 +668,20 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               sleeping = !sleeping
               Store.setSleeping(ctx, sleeping)
             },
-            modifier = Modifier.weight(1f).height(48.dp).testTag("sleep_toggle_btn"),
-            colors = ButtonDefaults.buttonColors(containerColor = if (sleeping) CYBER_GREEN else CYBER_PURPLE),
+            modifier = Modifier.weight(1f).height(48.dp).lxrPressBounce().testTag("sleep_toggle_btn"),
+            colors =
+              ButtonDefaults.buttonColors(
+                containerColor = if (sleeping) Color(0xFF059669) else Color(0xFF6D28D9),
+                contentColor = Color.White,
+              ),
           ) {
             Icon(
               if (sleeping) Icons.Filled.WbSunny else Icons.Filled.Nightlight,
               contentDescription = null,
-              tint = if (sleeping) Color.Black else Color.White,
             )
             Spacer(Modifier.width(4.dp))
             Text(
               if (sleeping) "Hey LxR (Wake)" else "Sleep LxR",
-              color = if (sleeping) Color.Black else Color.White,
               fontWeight = FontWeight.Bold,
             )
           }
@@ -671,14 +691,16 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               Toast.makeText(ctx, "ওয়েক স্যাম্পল রেকর্ড হয়েছে (${wakeSamples.size}/5)", Toast.LENGTH_SHORT).show()
             },
             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-            modifier = Modifier.weight(1f).height(48.dp).testTag("wake_trainer_sample_btn"),
+            modifier = Modifier.weight(1f).height(48.dp).lxrPressBounce().testTag("wake_trainer_sample_btn"),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
           ) {
-            Icon(Icons.Filled.RecordVoiceOver, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.RecordVoiceOver, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
             Spacer(Modifier.width(4.dp))
             Text(
               "স্যাম্পল (${wakeSamples.size}/5)",
-              color = CYBER_CYAN,
+              color = LXR_FROST_ACCENT_TEXT,
               fontSize = 11.5.sp,
+              fontWeight = FontWeight.Bold,
               maxLines = 1,
               softWrap = false,
               overflow = TextOverflow.Ellipsis,
@@ -696,9 +718,10 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               label = { Text(s.labelBn, fontSize = 12.sp) },
               colors =
                 FilterChipDefaults.filterChipColors(
-                  selectedContainerColor = CYBER_CYAN,
-                  selectedLabelColor = Color.Black,
-                  labelColor = Color.White,
+                  selectedContainerColor = LXR_GLOW_BLUE,
+                  selectedLabelColor = Color.White,
+                  containerColor = LXR_FROST_CHIP_BG,
+                  labelColor = LXR_FROST_NAVY,
                 ),
             )
           }
@@ -708,31 +731,24 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
 
     // Per-Personality Customization, Live Preview & Reset
     item {
-      val modeFieldColors =
-        OutlinedTextFieldDefaults.colors(
-          focusedTextColor = Color.White,
-          unfocusedTextColor = Color.White,
-          focusedBorderColor = CYBER_CYAN,
-          unfocusedBorderColor = Color(0xFF475073),
-        )
       Column(
         modifier =
           Modifier
             .fillMaxWidth()
             .testTag("personality_customization_card")
+            .lxrFrostedCard(cornerRadius = 18.dp, glowColor = Color(0xFFEC4899))
             .lxrAnimatedGlowBorder(
-              cornerRadiusDp = 16.dp,
+              cornerRadiusDp = 18.dp,
               colors = listOf(Color(0xFFFF2E93), CYBER_CYAN, CYBER_PURPLE),
-              strokeWidthDp = 1.3.dp,
+              strokeWidthDp = 1.2.dp,
             )
-            .background(CYBER_CARD, RoundedCornerShape(16.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Text(
           "সক্রিয় মোড কাস্টমাইজেশন (${selectedMode.titleEn})",
-          color = CYBER_CYAN,
-          fontWeight = FontWeight.Bold,
+          color = LXR_FROST_NAVY,
+          fontWeight = FontWeight.ExtraBold,
           fontSize = 14.sp,
         )
         OutlinedTextField(
@@ -741,10 +757,10 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             modeAssistantName = it
             Store.setPersonalityAssistantName(ctx, selectedMode, it)
           },
-          label = { Text("মোডের এআই নাম (যেমন: Muskan / Yesmin / LxR)", color = Color(0xFFB7C4E0)) },
+          label = { Text("মোডের এআই নাম (যেমন: Muskan / Yesmin / LxR)") },
           modifier = Modifier.fillMaxWidth().testTag("personality_assistant_name_input"),
           singleLine = true,
-          colors = modeFieldColors,
+          colors = frostFieldColors,
         )
         OutlinedTextField(
           value = modeNickname,
@@ -756,12 +772,11 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             Text(
               if (selectedMode == LxrPersonalityMode.GIRLFRIEND) "তোমার ডাকনাম (ডিফল্ট: জান)"
               else "তোমার ডাকনাম (ডিফল্ট: বস)",
-              color = Color(0xFFB7C4E0),
             )
           },
           modifier = Modifier.fillMaxWidth().testTag("personality_nickname_input"),
           singleLine = true,
-          colors = modeFieldColors,
+          colors = frostFieldColors,
         )
         OutlinedTextField(
           value = modeGreeting,
@@ -769,10 +784,10 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             modeGreeting = it
             Store.setPersonalityGreetingStyle(ctx, selectedMode, it)
           },
-          label = { Text("গ্রিটিং স্টাইল ({nickname} ও {assistant} ব্যবহার করা যাবে)", color = Color(0xFFB7C4E0)) },
+          label = { Text("গ্রিটিং স্টাইল ({nickname} ও {assistant} ব্যবহার করা যাবে)") },
           modifier = Modifier.fillMaxWidth().testTag("personality_greeting_input"),
           maxLines = 2,
-          colors = modeFieldColors,
+          colors = frostFieldColors,
         )
         OutlinedTextField(
           value = modeCustomInstructions,
@@ -780,26 +795,26 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             modeCustomInstructions = it
             Store.setPersonalityCustomInstructions(ctx, selectedMode, it)
           },
-          label = { Text("কাস্টম নির্দেশনা (${selectedMode.titleEn}-এর আচরণ)", color = Color(0xFFB7C4E0)) },
+          label = { Text("কাস্টম নির্দেশনা (${selectedMode.titleEn}-এর আচরণ)") },
           modifier = Modifier.fillMaxWidth().testTag("personality_custom_instructions_input"),
           minLines = 2,
           maxLines = 4,
-          colors = modeFieldColors,
+          colors = frostFieldColors,
         )
         val previewText = Store.buildFormattedGreeting(ctx, selectedMode)
         Column(
           modifier =
             Modifier
               .fillMaxWidth()
-              .background(Color(0xFF091B34), RoundedCornerShape(12.dp))
-              .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+              .background(LXR_FROST_INNER_CARD_BRUSH, RoundedCornerShape(12.dp))
+              .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(12.dp))
               .padding(10.dp),
           verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-          Text("Live Preview:", color = Color(0xFF93C5FD), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+          Text("Live Preview:", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp, fontWeight = FontWeight.Bold)
           Text(
             previewText,
-            color = Color.White,
+            color = LXR_FROST_NAVY,
             fontSize = 12.5.sp,
             modifier = Modifier.testTag("personality_live_preview_text"),
           )
@@ -814,8 +829,8 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               com.example.data.RiyaState.live?.reconnectPreservingMemory("মোড সেটিংস: ${selectedMode.titleEn}")
               Toast.makeText(ctx, "${selectedMode.titleEn} কাস্টমাইজেশন সেভ হয়েছে ✓", Toast.LENGTH_SHORT).show()
             },
-            modifier = Modifier.weight(1f).height(48.dp).testTag("personality_apply_custom_btn"),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFF4DA6), contentColor = Color.White),
+            modifier = Modifier.weight(1f).height(48.dp).lxrPressBounce().testTag("personality_apply_custom_btn"),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFDB2777), contentColor = Color.White),
           ) {
             Icon(Icons.Filled.Check, contentDescription = null)
             Spacer(Modifier.width(4.dp))
@@ -827,9 +842,10 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               syncModeFields(selectedMode)
               Toast.makeText(ctx, "${selectedMode.titleEn} ডিফল্টে রিসেট হয়েছে ✓", Toast.LENGTH_SHORT).show()
             },
-            modifier = Modifier.height(48.dp).testTag("personality_reset_default_btn"),
+            modifier = Modifier.height(48.dp).lxrPressBounce().testTag("personality_reset_default_btn"),
+            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White),
           ) {
-            Text("Reset Default", color = CYBER_CYAN, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+            Text("Reset Default", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 12.sp)
           }
         }
       }
@@ -841,32 +857,26 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
+            .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_BLUE)
             .lxrAnimatedGlowBorder(
-              cornerRadiusDp = 16.dp,
+              cornerRadiusDp = 18.dp,
               colors = listOf(CYBER_BLUE, CYBER_CYAN, CYBER_PURPLE),
-              strokeWidthDp = 1.3.dp,
+              strokeWidthDp = 1.2.dp,
             )
-            .background(CYBER_CARD, RoundedCornerShape(16.dp))
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text("নাম ও ব্র্যান্ড কাস্টমাইজেশন", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("নাম ও ব্র্যান্ড কাস্টমাইজেশন", color = LXR_FROST_NAVY, fontWeight = FontWeight.ExtraBold, fontSize = 14.sp)
         OutlinedTextField(
           value = ownerName,
           onValueChange = {
             ownerName = it
             Store.setOwnerDisplayName(ctx, it)
           },
-          label = { Text("তোমার ডাকনাম (ডিফল্ট: বস)", color = Color(0xFFB7C4E0)) },
+          label = { Text("তোমার ডাকনাম (ডিফল্ট: বস)") },
           modifier = Modifier.fillMaxWidth().testTag("owner_name_input"),
           singleLine = true,
-          colors =
-            OutlinedTextFieldDefaults.colors(
-              focusedTextColor = Color.White,
-              unfocusedTextColor = Color.White,
-              focusedBorderColor = CYBER_CYAN,
-              unfocusedBorderColor = Color(0xFF475073),
-            ),
+          colors = frostFieldColors,
         )
         OutlinedTextField(
           value = aiName,
@@ -874,16 +884,10 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             aiName = it
             Store.setAiSpokenName(ctx, it)
           },
-          label = { Text("এআই-এর নাম (ডিফল্ট: LxR)", color = Color(0xFFB7C4E0)) },
+          label = { Text("এআই-এর নাম (ডিফল্ট: LxR)") },
           modifier = Modifier.fillMaxWidth(),
           singleLine = true,
-          colors =
-            OutlinedTextFieldDefaults.colors(
-              focusedTextColor = Color.White,
-              unfocusedTextColor = Color.White,
-              focusedBorderColor = CYBER_CYAN,
-              unfocusedBorderColor = Color(0xFF475073),
-            ),
+          colors = frostFieldColors,
         )
         OutlinedTextField(
           value = appLabel,
@@ -891,16 +895,10 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             appLabel = it
             Store.setAppBrandName(ctx, it)
           },
-          label = { Text("অ্যাপ হেডার লেবেল (ডিফল্ট: LXR--AI)", color = Color(0xFFB7C4E0)) },
+          label = { Text("অ্যাপ হেডার লেবেল (ডিফল্ট: LXR--AI)") },
           modifier = Modifier.fillMaxWidth(),
           singleLine = true,
-          colors =
-            OutlinedTextFieldDefaults.colors(
-              focusedTextColor = Color.White,
-              unfocusedTextColor = Color.White,
-              focusedBorderColor = CYBER_CYAN,
-              unfocusedBorderColor = Color(0xFF475073),
-            ),
+          colors = frostFieldColors,
         )
         Button(
           onClick = {
@@ -910,8 +908,8 @@ fun ProfileAndPersonalityPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             com.example.data.RiyaState.live?.reconnectPreservingMemory("নাম পরিবর্তন: $ownerName / $aiName")
             Toast.makeText(ctx, "নাম ও ব্র্যান্ড সেভ ও লাইভ প্রয়োগ হয়েছে ✓", Toast.LENGTH_SHORT).show()
           },
-          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("profile_apply_names_btn"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN, contentColor = Color.Black),
+          modifier = Modifier.fillMaxWidth().height(48.dp).lxrPressBounce().testTag("profile_apply_names_btn"),
+          colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
         ) {
           Icon(Icons.Filled.Check, contentDescription = null)
           Spacer(Modifier.width(6.dp))

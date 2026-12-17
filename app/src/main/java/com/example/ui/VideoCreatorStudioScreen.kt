@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -149,7 +150,7 @@ fun VideoCreatorStudioScreen(
     modifier = Modifier
       .fillMaxSize()
       .testTag("video_creator_screen")
-      .background(FULL_BG_GRADIENT)
+      .background(LXR_FROST_SURFACE_BRUSH)
       .statusBarsPadding()
       .navigationBarsPadding(),
   ) {
@@ -157,7 +158,9 @@ fun VideoCreatorStudioScreen(
     Row(
       modifier = Modifier
         .fillMaxWidth()
-        .padding(horizontal = 10.dp, vertical = 4.dp),
+        .padding(horizontal = 10.dp, vertical = 6.dp)
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
+        .padding(horizontal = 6.dp, vertical = 4.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       IconButton(
@@ -167,23 +170,24 @@ fun VideoCreatorStudioScreen(
         Icon(
           imageVector = Icons.AutoMirrored.Filled.ArrowBack,
           contentDescription = "হোম স্ক্রিনে ফিরুন",
-          tint = Color.White,
+          tint = LXR_FROST_NAVY,
         )
       }
-      PremiumIconBadge(Icons.Filled.Videocam, "L.X.R VIDEO STUDIO", listOf(CYBER_CYAN, CYBER_BLUE), sizeDp = 30)
+      PremiumIconBadge(Icons.Filled.Videocam, "L.X.R VIDEO STUDIO", listOf(Color(0xFF38BDF8), Color(0xFF2563EB)), sizeDp = 32)
       Spacer(Modifier.width(8.dp))
       Column(modifier = Modifier.weight(1f)) {
         Text(
           "L.X.R VIDEO STUDIO",
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontWeight = FontWeight.ExtraBold,
           fontSize = 16.sp,
           letterSpacing = 0.6.sp,
         )
         Text(
           "${state.bundledAssets.size} Assets • ২২ ক্যামেরা • ২৪fps H.264",
-          color = CYBER_CYAN,
+          color = LXR_FROST_ACCENT_TEXT,
           fontSize = 10.sp,
+          fontWeight = FontWeight.SemiBold,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
@@ -204,26 +208,26 @@ fun VideoCreatorStudioScreen(
         .weight(1f)
         .fillMaxWidth()
         .verticalScroll(rememberScrollState())
-        .padding(horizontal = 12.dp, vertical = 2.dp),
+        .padding(horizontal = 12.dp, vertical = 4.dp),
       horizontalAlignment = Alignment.CenterHorizontally,
     ) {
       Column(
         modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(6.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         state.lastActionBanner?.let { banner ->
           Row(
             modifier = Modifier
               .fillMaxWidth()
-              .clip(RoundedCornerShape(10.dp))
-              .background(CYBER_GREEN.copy(alpha = 0.16f))
-              .border(1.dp, CYBER_GREEN, RoundedCornerShape(10.dp))
+              .clip(RoundedCornerShape(12.dp))
+              .background(Color(0xFFDCFCE7))
+              .border(1.dp, LXR_FROST_GREEN_TEXT.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
               .padding(horizontal = 10.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Text(banner, color = CYBER_GREEN, fontSize = 11.sp, modifier = Modifier.weight(1f), maxLines = 2)
+            Text(banner, color = LXR_FROST_GREEN_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.weight(1f), maxLines = 2)
             TextButton(onClick = { vm.clearBanner() }, contentPadding = PaddingValues(4.dp)) {
-              Text("ঠিক আছে", color = Color.White, fontSize = 10.5.sp)
+              Text("ঠিক আছে", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
             }
           }
         }
@@ -300,27 +304,25 @@ fun VideoCreatorStudioScreen(
           modifier = Modifier
             .fillMaxWidth()
             .testTag("video_advanced_settings_toggle")
-            .clip(RoundedCornerShape(14.dp))
-            .background(CYBER_CARD)
-            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.55f), RoundedCornerShape(14.dp))
+            .lxrFrostedCard(cornerRadius = 16.dp, glowColor = CYBER_PURPLE)
             .clickable { vm.setShowSettingsSheet(!state.showSettingsSheet) }
             .padding(horizontal = 14.dp, vertical = 12.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
-          Icon(Icons.Filled.Settings, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
-          Spacer(Modifier.width(8.dp))
+          PremiumIconBadge(Icons.Filled.Settings, "", listOf(Color(0xFFA855F7), Color(0xFF6366F1)), sizeDp = 32)
+          Spacer(Modifier.width(10.dp))
           Column(modifier = Modifier.weight(1f)) {
-            Text("Advanced Settings (২২ ক্যামেরা, স্টাইল, চরিত্র, এআই ইঞ্জিন)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+            Text("Advanced Settings (২২ ক্যামেরা, স্টাইল, চরিত্র, এআই ইঞ্জিন)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
             Text(
               "Active: ${state.settings.creationInputMode.shortEn} • ${state.settings.cameraMovement22.labelBn} • ${state.selectedVideoType.labelBn}",
-              color = Color(0xFF94A3B8),
+              color = LXR_FROST_SUBTEXT,
               fontSize = 10.5.sp,
             )
           }
           Icon(
             imageVector = if (state.showSettingsSheet) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
             contentDescription = "সেটিংস টগল",
-            tint = CYBER_CYAN,
+            tint = LXR_FROST_ACCENT_TEXT,
           )
         }
 
@@ -361,28 +363,29 @@ fun VideoCreatorStudioScreen(
     if (provider != null) {
       AlertDialog(
         onDismissRequest = { vm.declinePaidProviderConsent() },
-        containerColor = CYBER_SURFACE,
+        containerColor = LXR_FROST_WHITE,
         title = {
-          Text("Paid API অনুমতি প্রয়োজন (${provider.displayName})", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+          Text("Paid API অনুমতি প্রয়োজন (${provider.displayName})", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         },
         text = {
           Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(provider.availabilityNoteBn, color = Color.White, fontSize = 12.sp)
-            Text("প্রয়োজনীয় API Key: ${provider.requiredEnvVar}", color = CYBER_CYAN, fontSize = 11.5.sp)
-            Text("আপনার স্পষ্ট অনুমতি ছাড়া LXR--AI কখনো কোনো Paid API ব্যবহার করে না।", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+            Text(provider.availabilityNoteBn, color = LXR_FROST_NAVY, fontSize = 12.sp)
+            Text("প্রয়োজনীয় API Key: ${provider.requiredEnvVar}", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
+            Text("আপনার স্পষ্ট অনুমতি ছাড়া LXR--AI কখনো কোনো Paid API ব্যবহার করে না।", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
           }
         },
         confirmButton = {
           Button(
             onClick = { vm.confirmPaidProviderConsent(provider.id) },
-            colors = ButtonDefaults.buttonColors(containerColor = CYBER_AMBER, contentColor = Color.Black),
+            shape = RoundedCornerShape(999.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_AMBER_TEXT, contentColor = Color.White),
           ) {
             Text("অনুমতি দিন", fontWeight = FontWeight.Bold)
           }
         },
         dismissButton = {
           TextButton(onClick = { vm.declinePaidProviderConsent() }) {
-            Text("ফ্রি মোডে থাকুন", color = CYBER_CYAN)
+            Text("ফ্রি মোডে থাকুন", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
           }
         },
       )
@@ -401,18 +404,16 @@ private fun OneLinePromptCard(
   Column(
     modifier = Modifier
       .fillMaxWidth()
-      .clip(RoundedCornerShape(16.dp))
-      .background(Brush.linearGradient(listOf(Color(0xFF14183D), Color(0xFF0E1B3A))))
-      .border(1.3.dp, CYBER_CYAN.copy(alpha = 0.7f), RoundedCornerShape(16.dp))
-      .padding(10.dp),
-    verticalArrangement = Arrangement.spacedBy(6.dp),
+      .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_BLUE)
+      .padding(12.dp),
+    verticalArrangement = Arrangement.spacedBy(7.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Icon(Icons.Filled.AutoAwesome, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(16.dp))
-      Spacer(Modifier.width(6.dp))
+      PremiumIconBadge(Icons.Filled.AutoAwesome, "", listOf(Color(0xFFF59E0B), Color(0xFFEA580C)), sizeDp = 26)
+      Spacer(Modifier.width(8.dp))
       Text(
         "তোমার ভিডিওর আইডিয়া লিখো",
-        color = Color.White,
+        color = LXR_FROST_NAVY,
         fontWeight = FontWeight.Bold,
         fontSize = 13.5.sp,
         modifier = Modifier.weight(1f),
@@ -420,8 +421,8 @@ private fun OneLinePromptCard(
       if (state.totalVideosCreatedCount > 0) {
         Text(
           "তৈরি: ${state.totalVideosCreatedCount}টি",
-          color = CYBER_GREEN,
-          fontSize = 10.sp,
+          color = LXR_FROST_GREEN_TEXT,
+          fontSize = 10.5.sp,
           fontWeight = FontWeight.Bold,
         )
       }
@@ -430,15 +431,17 @@ private fun OneLinePromptCard(
     OutlinedTextField(
       value = state.promptInput,
       onValueChange = { vm.updatePrompt(it) },
-      placeholder = { Text("একটি গ্রামের ছেলের সফল হওয়ার সিনেমাটিক গল্প তৈরি করো...", fontSize = 11.sp, color = Color(0xFF94A3B8)) },
+      placeholder = { Text("একটি গ্রামের ছেলের সফল হওয়ার সিনেমাটিক গল্প তৈরি করো...", fontSize = 11.sp, color = LXR_FROST_SUBTEXT) },
       minLines = 2,
       maxLines = 2,
       modifier = Modifier.fillMaxWidth().testTag("video_prompt_input"),
       colors = OutlinedTextFieldDefaults.colors(
-        focusedBorderColor = CYBER_CYAN,
-        unfocusedBorderColor = Color(0xFF334155),
-        focusedTextColor = Color.White,
-        unfocusedTextColor = Color(0xFFE2E8F0),
+        focusedBorderColor = LXR_GLOW_BLUE,
+        unfocusedBorderColor = LXR_FROST_BLUE,
+        focusedTextColor = LXR_FROST_NAVY,
+        unfocusedTextColor = LXR_FROST_NAVY,
+        focusedContainerColor = Color.White,
+        unfocusedContainerColor = Color(0xFFF8FBFF),
       ),
     )
 
@@ -451,7 +454,9 @@ private fun OneLinePromptCard(
           modifier = Modifier.height(30.dp).testTag("mode_chip_${mode.name}"),
           label = { Text(mode.labelBn, fontSize = 10.sp) },
           colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = CYBER_BLUE,
+            containerColor = LXR_FROST_CHIP_BG,
+            labelColor = LXR_FROST_NAVY,
+            selectedContainerColor = LXR_GLOW_BLUE,
             selectedLabelColor = Color.White,
           ),
         )
@@ -462,21 +467,27 @@ private fun OneLinePromptCard(
     Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {
       OutlinedButton(
         onClick = onPickVisuals,
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.55f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_AMBER_TEXT),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
         modifier = Modifier.weight(1f).height(34.dp).testTag("pick_gallery_media_btn"),
       ) {
-        Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(14.dp))
+        Icon(Icons.Filled.AddPhotoAlternate, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(4.dp))
-        Text("+ ছবি/ভিডিও", color = CYBER_AMBER, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("+ ছবি/ভিডিও", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
       OutlinedButton(
         onClick = onPickAudio,
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_FROST_PURPLE_TEXT.copy(alpha = 0.55f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_PURPLE_TEXT),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
         modifier = Modifier.weight(1f).height(34.dp).testTag("pick_custom_audio_btn"),
       ) {
-        Icon(Icons.Filled.AudioFile, contentDescription = null, tint = Color(0xFFE879F9), modifier = Modifier.size(14.dp))
+        Icon(Icons.Filled.AudioFile, contentDescription = null, tint = LXR_FROST_PURPLE_TEXT, modifier = Modifier.size(14.dp))
         Spacer(Modifier.width(4.dp))
-        Text("+ অডিও/ভয়েস", color = Color(0xFFE879F9), fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text("+ অডিও/ভয়েস", color = LXR_FROST_PURPLE_TEXT, fontWeight = FontWeight.SemiBold, fontSize = 10.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
       }
     }
 
@@ -496,9 +507,9 @@ private fun OneLinePromptCard(
           }
           Row(
             modifier = Modifier
-              .clip(RoundedCornerShape(8.dp))
-              .background(Color(0xFF0E1530))
-              .border(1.dp, CYBER_CYAN.copy(alpha = 0.5f), RoundedCornerShape(8.dp))
+              .clip(RoundedCornerShape(10.dp))
+              .background(LXR_FROST_CHIP_BG)
+              .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(10.dp))
               .padding(horizontal = 6.dp, vertical = 3.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
@@ -512,9 +523,9 @@ private fun OneLinePromptCard(
               )
               Spacer(Modifier.width(4.dp))
             }
-            Text("${item.kind.labelBn}: ${item.displayName.take(12)}", color = Color.White, fontSize = 10.sp, maxLines = 1)
+            Text("${item.kind.labelBn}: ${item.displayName.take(12)}", color = LXR_FROST_NAVY, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
             IconButton(onClick = { vm.removeUserMedia(item.id) }, modifier = Modifier.size(20.dp)) {
-              Icon(Icons.Filled.Close, contentDescription = "বাদ দিন", tint = CYBER_RED, modifier = Modifier.size(12.dp))
+              Icon(Icons.Filled.Close, contentDescription = "বাদ দিন", tint = LXR_FROST_RED_TEXT, modifier = Modifier.size(12.dp))
             }
           }
         }
@@ -526,6 +537,7 @@ private fun OneLinePromptCard(
       Button(
         onClick = { vm.startFullPipeline() },
         enabled = !isRunning,
+        shape = RoundedCornerShape(999.dp),
         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
         modifier = Modifier.weight(1f).height(40.dp).testTag("generate_full_video_btn"),
         colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFB77942), contentColor = Color.White),
@@ -543,18 +555,24 @@ private fun OneLinePromptCard(
       OutlinedButton(
         onClick = { vm.launch30SecondShowcaseTest() },
         enabled = !isRunning,
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.6f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_AMBER_TEXT),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
         modifier = Modifier.height(40.dp).testTag("test_30s_showcase_btn"),
       ) {
-        Text("৩০সে. টেস্ট", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
+        Text("৩০সে. টেস্ট", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
       }
       OutlinedButton(
         onClick = { vm.launchBenchmarkDemoVideo() },
         enabled = !isRunning,
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_GLOW_BLUE.copy(alpha = 0.55f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_ACCENT_TEXT),
         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
         modifier = Modifier.height(40.dp).testTag("demo_3d_bengali_btn"),
       ) {
-        Text("ডেমো 3D", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
+        Text("ডেমো 3D", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
       }
     }
   }
@@ -573,7 +591,7 @@ private fun AutoPipelineChecklistGrid(state: VideoStudioUiState) {
   )
 
   Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-    Text("AI নিজেই সব করবে", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+    Text("AI নিজেই সব করবে", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
     for (rowIdx in 0..2) {
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (colIdx in 0..1) {
@@ -581,15 +599,15 @@ private fun AutoPipelineChecklistGrid(state: VideoStudioUiState) {
           Row(
             modifier = Modifier
               .weight(1f)
-              .clip(RoundedCornerShape(8.dp))
-              .background(if (done) CYBER_GREEN.copy(alpha = 0.14f) else Color(0xFF0E1530))
-              .border(1.dp, if (done) CYBER_GREEN else Color(0xFF283459), RoundedCornerShape(8.dp))
-              .padding(horizontal = 8.dp, vertical = 4.dp),
+              .clip(RoundedCornerShape(10.dp))
+              .background(if (done) Color(0xFFDCFCE7) else Color(0xF5FFFFFF))
+              .border(1.dp, if (done) LXR_FROST_GREEN_TEXT else LXR_FROST_BLUE, RoundedCornerShape(10.dp))
+              .padding(horizontal = 8.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Icon(icon, contentDescription = null, tint = if (done) CYBER_GREEN else CYBER_CYAN, modifier = Modifier.size(13.dp))
+            Icon(icon, contentDescription = null, tint = if (done) LXR_FROST_GREEN_TEXT else LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(13.dp))
             Spacer(Modifier.width(5.dp))
-            Text(title, color = if (done) CYBER_GREEN else Color(0xFFE2E8F0), fontSize = 10.5.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+            Text(title, color = if (done) LXR_FROST_GREEN_TEXT else LXR_FROST_NAVY, fontSize = 10.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
           }
         }
       }
@@ -611,48 +629,52 @@ private fun FinalVideoReadySummaryCard(
       .fillMaxWidth()
       .testTag("final_video_ready_card")
       .lxrAnimatedGlowBorder(
-        cornerRadiusDp = 12.dp,
-        colors = if (ready) listOf(CYBER_GREEN, CYBER_CYAN) else listOf(CYBER_BLUE, CYBER_PURPLE),
+        cornerRadiusDp = 14.dp,
+        colors = if (ready) listOf(Color(0xFF10B981), LXR_GLOW_SKY) else listOf(LXR_GLOW_BLUE, Color(0xFFA855F7)),
         strokeWidthDp = 1.2.dp,
       )
-      .clip(RoundedCornerShape(12.dp))
-      .background(if (ready) Color(0xFF0E2921) else Color(0xFF0E1530))
+      .clip(RoundedCornerShape(14.dp))
+      .background(if (ready) Color(0xFFE6FAEF) else Color(0xF8FFFFFF))
       .clickable(enabled = proj != null) { vm.setShowPreviewDialog(true) }
-      .padding(horizontal = 12.dp, vertical = 8.dp),
+      .padding(horizontal = 12.dp, vertical = 9.dp),
     verticalArrangement = Arrangement.spacedBy(4.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
       Icon(
         Icons.Filled.CheckCircle,
         contentDescription = null,
-        tint = if (ready) CYBER_GREEN else Color(0xFF64748B),
+        tint = if (ready) LXR_FROST_GREEN_TEXT else LXR_FROST_SUBTEXT,
         modifier = Modifier.size(20.dp),
       )
       Spacer(Modifier.width(8.dp))
       Column(modifier = Modifier.weight(1f)) {
         Text(
           if (ready) "Final Video Ready ✓" else "Final Video Ready",
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontWeight = FontWeight.Bold,
           fontSize = 13.sp,
         )
-        Text("Preview • Save • Export", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+        Text("Preview • Save • Export", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
       }
       OutlinedButton(
         onClick = {
           com.example.service.LxrStudioHandoff.requestSeoTab(1)
           vm.sendActiveVideoToSeoStudio(onNavigate)
         },
-        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_FROST_ACCENT_TEXT.copy(alpha = 0.6f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_ACCENT_TEXT),
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 2.dp),
         modifier = Modifier.height(34.dp).testTag("video_open_thumbnail_studio_btn"),
       ) {
-        Text("থাম্বনেইল", color = CYBER_CYAN, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+        Text("থাম্বনেইল", color = LXR_FROST_ACCENT_TEXT, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
       }
     }
     if (understanding != null) {
       Text(
         text = "শ্রেণি: ${understanding.category.badgeEn} • ${understanding.keyVisualFocusBn}",
-        color = if (understanding.isNonHumanInfographic) CYBER_CYAN else CYBER_AMBER,
+        color = if (understanding.isNonHumanInfographic) LXR_FROST_ACCENT_TEXT else LXR_FROST_AMBER_TEXT,
+        fontWeight = FontWeight.SemiBold,
         fontSize = 10.5.sp,
         modifier = Modifier.testTag("video_classification_badge"),
       )
@@ -670,7 +692,7 @@ private fun FourMainToolCardsGrid(
       ToolGridCard(
         tab = ProductionToolTab.SCRIPT,
         icon = Icons.Filled.Description,
-        accent = CYBER_CYAN,
+        accent = LXR_FROST_ACCENT_TEXT,
         selected = selectedTab == ProductionToolTab.SCRIPT,
         modifier = Modifier.weight(1f).testTag("tool_card_script"),
         onClick = { onSelect(ProductionToolTab.SCRIPT) },
@@ -678,7 +700,7 @@ private fun FourMainToolCardsGrid(
       ToolGridCard(
         tab = ProductionToolTab.VOICE_OVER,
         icon = Icons.Filled.RecordVoiceOver,
-        accent = Color(0xFFE879F9),
+        accent = LXR_FROST_PURPLE_TEXT,
         selected = selectedTab == ProductionToolTab.VOICE_OVER,
         modifier = Modifier.weight(1f).testTag("tool_card_voice_over"),
         onClick = { onSelect(ProductionToolTab.VOICE_OVER) },
@@ -688,7 +710,7 @@ private fun FourMainToolCardsGrid(
       ToolGridCard(
         tab = ProductionToolTab.IMAGE_VIDEO,
         icon = Icons.Filled.PhotoLibrary,
-        accent = Color(0xFF60A5FA),
+        accent = LXR_GLOW_BLUE,
         selected = selectedTab == ProductionToolTab.IMAGE_VIDEO,
         modifier = Modifier.weight(1f).testTag("tool_card_image_video"),
         onClick = { onSelect(ProductionToolTab.IMAGE_VIDEO) },
@@ -696,7 +718,7 @@ private fun FourMainToolCardsGrid(
       ToolGridCard(
         tab = ProductionToolTab.EDIT,
         icon = Icons.Filled.Tune,
-        accent = CYBER_GREEN,
+        accent = LXR_FROST_GREEN_TEXT,
         selected = selectedTab == ProductionToolTab.EDIT,
         modifier = Modifier.weight(1f).testTag("tool_card_edit"),
         onClick = { onSelect(ProductionToolTab.EDIT) },
@@ -720,25 +742,25 @@ private fun ToolGridCard(
       .then(
         if (selected) {
           Modifier.lxrAnimatedGlowBorder(
-            cornerRadiusDp = 12.dp,
-            colors = listOf(accent, CYBER_CYAN, accent),
-            strokeWidthDp = 1.4.dp,
+            cornerRadiusDp = 14.dp,
+            colors = listOf(accent, LXR_GLOW_SKY, accent),
+            strokeWidthDp = 1.6.dp,
           )
         } else {
-          Modifier.border(1.dp, Color(0xFF283459), RoundedCornerShape(12.dp))
+          Modifier.border(1.1.dp, LXR_FROST_BLUE, RoundedCornerShape(14.dp))
         }
       )
-      .clip(RoundedCornerShape(12.dp))
-      .background(if (selected) accent.copy(alpha = 0.20f) else CYBER_CARD)
+      .clip(RoundedCornerShape(14.dp))
+      .background(if (selected) accent.copy(alpha = 0.14f) else Color(0xF8FFFFFF))
       .clickable(onClick = onClick)
       .padding(horizontal = 10.dp, vertical = 8.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    Icon(icon, contentDescription = tab.badgeEn, tint = accent, modifier = Modifier.size(18.dp))
+    PremiumIconBadge(icon, tab.badgeEn, listOf(accent, accent.copy(alpha = 0.78f)), sizeDp = 32)
     Spacer(Modifier.width(8.dp))
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
       Text(tab.badgeEn, color = accent, fontWeight = FontWeight.Bold, fontSize = 10.5.sp, lineHeight = 13.sp, maxLines = 1)
-      Text(tab.titleBn, color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 1)
+      Text(tab.titleBn, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.5.sp, lineHeight = 14.sp, maxLines = 1)
     }
   }
 }
@@ -750,17 +772,11 @@ private fun CameraMovement22AndDirectorCard(state: VideoStudioUiState, vm: Video
     modifier = Modifier
       .fillMaxWidth()
       .testTag("camera_movement_22_panel")
-      .lxrAnimatedGlowBorder(
-        cornerRadiusDp = 16.dp,
-        colors = listOf(CYBER_CYAN, CYBER_BLUE, CYBER_PURPLE),
-        strokeWidthDp = 1.3.dp,
-      )
-      .clip(RoundedCornerShape(16.dp))
-      .background(CYBER_CARD)
+      .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_BLUE)
       .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Text("🎬 মোড (T2V/I2V/V2V) ও ২২টি সিনেমাটিক ক্যামেরা মুভমেন্ট", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
+    Text("🎬 মোড (T2V/I2V/V2V) ও ২২টি সিনেমাটিক ক্যামেরা মুভমেন্ট", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 12.5.sp)
 
     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       VideoCreationInputMode.entries.forEach { m ->
@@ -769,20 +785,25 @@ private fun CameraMovement22AndDirectorCard(state: VideoStudioUiState, vm: Video
           onClick = { vm.selectCreationInputMode(m) },
           modifier = Modifier.testTag("creation_mode_${m.shortEn}"),
           label = { Text(m.labelBn, fontSize = 10.5.sp) },
-          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_PURPLE, selectedLabelColor = Color.White),
+          colors = FilterChipDefaults.filterChipColors(
+            containerColor = LXR_FROST_CHIP_BG,
+            labelColor = LXR_FROST_NAVY,
+            selectedContainerColor = LXR_FROST_PURPLE_TEXT,
+            selectedLabelColor = Color.White,
+          ),
         )
       }
     }
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Text("Character Face Consistency Lock (সব দৃশ্যে একই মুখ)", color = Color.White, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
+      Text("Character Face Consistency Lock (সব দৃশ্যে একই মুখ)", color = LXR_FROST_NAVY, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
       LxrGlossySwitch(
         checked = state.settings.characterConsistencyLocked,
         onCheckedChange = { vm.toggleCharacterConsistencyLocked(it) },
       )
     }
 
-    Text("২২টি ক্যামেরা মুভমেন্ট (Shot Director):", color = CYBER_AMBER, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
+    Text("২২টি ক্যামেরা মুভমেন্ট (Shot Director):", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
     FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
       CameraMovement22.entries.forEach { move ->
         FilterChip(
@@ -790,7 +811,12 @@ private fun CameraMovement22AndDirectorCard(state: VideoStudioUiState, vm: Video
           onClick = { vm.selectCameraMovement22(move) },
           modifier = Modifier.testTag("cam22_${move.name}"),
           label = { Text("${move.index}. ${move.labelBn}", fontSize = 10.sp) },
-          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_BLUE, selectedLabelColor = Color.White),
+          colors = FilterChipDefaults.filterChipColors(
+            containerColor = LXR_FROST_CHIP_BG,
+            labelColor = LXR_FROST_NAVY,
+            selectedContainerColor = LXR_GLOW_BLUE,
+            selectedLabelColor = Color.White,
+          ),
         )
       }
     }
@@ -803,13 +829,11 @@ private fun VideoTypeAndSettingsCard(state: VideoStudioUiState, vm: VideoStudioV
   Column(
     modifier = Modifier
       .fillMaxWidth()
-      .clip(RoundedCornerShape(16.dp))
-      .background(CYBER_CARD)
-      .border(1.dp, Color(0xFF283459), RoundedCornerShape(16.dp))
+      .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
       .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Text("ভিডিও ধরন (${VideoType.entries.size}টি), মোশন ও কথা বলা চরিত্র", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+    Text("ভিডিও ধরন (${VideoType.entries.size}টি), মোশন ও কথা বলা চরিত্র", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 13.sp)
 
     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       VideoType.entries.forEach { type ->
@@ -817,7 +841,12 @@ private fun VideoTypeAndSettingsCard(state: VideoStudioUiState, vm: VideoStudioV
           selected = state.selectedVideoType == type,
           onClick = { vm.selectVideoType(type) },
           label = { Text(type.labelBn, fontSize = 11.sp) },
-          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_BLUE, selectedLabelColor = Color.White),
+          colors = FilterChipDefaults.filterChipColors(
+            containerColor = LXR_FROST_CHIP_BG,
+            labelColor = LXR_FROST_NAVY,
+            selectedContainerColor = LXR_GLOW_BLUE,
+            selectedLabelColor = Color.White,
+          ),
         )
       }
     }
@@ -828,29 +857,47 @@ private fun VideoTypeAndSettingsCard(state: VideoStudioUiState, vm: VideoStudioV
         onValueChange = { vm.updateCustomVideoType(it) },
         label = { Text("কাস্টম ভিডিওর ধরন লিখুন", fontSize = 11.sp) },
         modifier = Modifier.fillMaxWidth(),
+        colors = OutlinedTextFieldDefaults.colors(
+          focusedBorderColor = LXR_GLOW_BLUE,
+          unfocusedBorderColor = LXR_FROST_BLUE,
+          focusedTextColor = LXR_FROST_NAVY,
+          unfocusedTextColor = LXR_FROST_NAVY,
+          focusedContainerColor = Color.White,
+          unfocusedContainerColor = Color(0xFFF8FBFF),
+        ),
       )
     }
 
-    Text("মোশন ও মুভমেন্ট (Walking, Dancing, 360° Fashion, Lip-Sync):", color = CYBER_CYAN, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    Text("মোশন ও মুভমেন্ট (Walking, Dancing, 360° Fashion, Lip-Sync):", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       MotionChoreography.entries.forEach { m ->
         FilterChip(
           selected = state.settings.preferredMotionStyle == m,
           onClick = { vm.selectMotionChoreography(m) },
           label = { Text(m.labelBn, fontSize = 10.5.sp) },
-          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_AMBER, selectedLabelColor = Color.Black),
+          colors = FilterChipDefaults.filterChipColors(
+            containerColor = LXR_FROST_CHIP_BG,
+            labelColor = LXR_FROST_NAVY,
+            selectedContainerColor = LXR_FROST_AMBER_TEXT,
+            selectedLabelColor = Color.White,
+          ),
         )
       }
     }
 
-    Text("কথা বলা চরিত্র (ফুলকপি, পাতাকপি, কলা, আপেল, ফুল, আঙ্গুল, ৩ডি):", color = Color(0xFFE879F9), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+    Text("কথা বলা চরিত্র (ফুলকপি, পাতাকপি, কলা, আপেল, ফুল, আঙ্গুল, ৩ডি):", color = LXR_FROST_PURPLE_TEXT, fontSize = 11.sp, fontWeight = FontWeight.Bold)
     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       TalkingCharacterPreset.entries.forEach { cp ->
         FilterChip(
           selected = state.settings.preferredCharacterPreset == cp,
           onClick = { vm.selectTalkingCharacterPreset(cp) },
           label = { Text(cp.labelBn, fontSize = 10.5.sp) },
-          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_PURPLE, selectedLabelColor = Color.White),
+          colors = FilterChipDefaults.filterChipColors(
+            containerColor = LXR_FROST_CHIP_BG,
+            labelColor = LXR_FROST_NAVY,
+            selectedContainerColor = LXR_FROST_PURPLE_TEXT,
+            selectedLabelColor = Color.White,
+          ),
         )
       }
     }
@@ -861,16 +908,22 @@ private fun VideoTypeAndSettingsCard(state: VideoStudioUiState, vm: VideoStudioV
           selected = state.selectedDurationPreset == dpPreset,
           onClick = { vm.selectDurationPreset(dpPreset) },
           label = { Text(dpPreset.labelBn, fontSize = 11.sp) },
+          colors = FilterChipDefaults.filterChipColors(
+            containerColor = LXR_FROST_CHIP_BG,
+            labelColor = LXR_FROST_NAVY,
+            selectedContainerColor = LXR_GLOW_BLUE,
+            selectedLabelColor = Color.White,
+          ),
         )
       }
     }
 
-    Text("কাস্টম সময়কাল: ${state.customDurationSec} সেকেন্ড", color = CYBER_CYAN, fontSize = 11.5.sp)
+    Text("কাস্টম সময়কাল: ${state.customDurationSec} সেকেন্ড", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
     Slider(
       value = state.customDurationSec.coerceIn(10, 600).toFloat(),
       onValueChange = { vm.updateCustomDurationSeconds(it.toInt()) },
       valueRange = 10f..600f,
-      colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
+      colors = SliderDefaults.colors(thumbColor = LXR_GLOW_BLUE, activeTrackColor = LXR_GLOW_BLUE, inactiveTrackColor = LXR_FROST_BLUE),
     )
 
     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -879,7 +932,12 @@ private fun VideoTypeAndSettingsCard(state: VideoStudioUiState, vm: VideoStudioV
           selected = state.settings.aspectRatio == ar,
           onClick = { vm.updateSettings { it.copy(aspectRatio = ar) } },
           label = { Text(ar.labelBn, fontSize = 11.sp) },
-          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_PURPLE, selectedLabelColor = Color.White),
+          colors = FilterChipDefaults.filterChipColors(
+            containerColor = LXR_FROST_CHIP_BG,
+            labelColor = LXR_FROST_NAVY,
+            selectedContainerColor = LXR_FROST_PURPLE_TEXT,
+            selectedLabelColor = Color.White,
+          ),
         )
       }
       VideoResolutionPreset.entries.forEach { res ->
@@ -887,7 +945,12 @@ private fun VideoTypeAndSettingsCard(state: VideoStudioUiState, vm: VideoStudioV
           selected = state.settings.resolution == res,
           onClick = { vm.updateSettings { it.copy(resolution = res) } },
           label = { Text(res.label, fontSize = 11.sp) },
-          colors = FilterChipDefaults.filterChipColors(selectedContainerColor = CYBER_GREEN, selectedLabelColor = Color.Black),
+          colors = FilterChipDefaults.filterChipColors(
+            containerColor = LXR_FROST_CHIP_BG,
+            labelColor = LXR_FROST_NAVY,
+            selectedContainerColor = LXR_FROST_GREEN_TEXT,
+            selectedLabelColor = Color.White,
+          ),
         )
       }
     }
@@ -903,13 +966,11 @@ private fun MiniProductionWorldAndTelemetryCard(
     modifier = Modifier
       .fillMaxWidth()
       .testTag("mini_production_world_strip")
-      .clip(RoundedCornerShape(16.dp))
-      .background(Color(0xFF0C142B))
-      .border(1.dp, CYBER_CYAN.copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+      .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
       .padding(12.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
-    Text("LXR--AI Mini Production World (৯ স্টেশন দ্রুত অ্যাক্সেস)", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+    Text("LXR--AI Mini Production World (৯ স্টেশন দ্রুত অ্যাক্সেস)", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 12.sp)
     val stations = listOf(
       "Story Room" to { vm.selectToolTab(ProductionToolTab.SCRIPT) },
       "Character Studio" to { vm.toggleCartoonSeriesStudio(true) },
@@ -923,8 +984,15 @@ private fun MiniProductionWorldAndTelemetryCard(
     )
     Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       stations.forEach { (stationTitle, action) ->
-        OutlinedButton(onClick = action, contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp), modifier = Modifier.heightIn(min = 48.dp)) {
-          Text(stationTitle, color = Color.White, fontSize = 11.sp)
+        OutlinedButton(
+          onClick = action,
+          shape = RoundedCornerShape(999.dp),
+          border = BorderStroke(1.1.dp, LXR_FROST_BLUE),
+          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
+          contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+          modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+          Text(stationTitle, color = LXR_FROST_NAVY, fontWeight = FontWeight.SemiBold, fontSize = 11.sp)
         }
       }
     }
@@ -932,21 +1000,21 @@ private fun MiniProductionWorldAndTelemetryCard(
       modifier = Modifier
         .fillMaxWidth()
         .testTag("video_usage_ledger_strip")
-        .clip(RoundedCornerShape(10.dp))
-        .background(Color(0xFF070C1A))
-        .border(1.dp, Color(0xFF233052), RoundedCornerShape(10.dp))
-        .padding(8.dp),
+        .clip(RoundedCornerShape(12.dp))
+        .background(LXR_FROST_INNER_CARD_BRUSH)
+        .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(12.dp))
+        .padding(9.dp),
       verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
       Text(
         "প্রকৃত ব্যবহার (Honest Telemetry) • LLM: ${usage.llmTokensLabelBn()} • Credits: ${usage.videoCreditsLabelBn()}",
-        color = CYBER_GREEN,
+        color = LXR_FROST_GREEN_TEXT,
         fontSize = 10.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
       )
       Text(
         "Render: ${String.format(Locale.US, "%.1fs", usage.renderTimeSec)} • Download/LxR: ${usage.storageLabelBn()}",
-        color = Color(0xFFCBD5E1),
+        color = LXR_FROST_SUBTEXT,
         fontSize = 10.sp,
       )
     }
@@ -962,24 +1030,22 @@ private fun OpenMontageIntegrationCard(state: VideoStudioUiState, vm: VideoStudi
   Column(
     modifier = Modifier
       .fillMaxWidth()
-      .clip(RoundedCornerShape(16.dp))
-      .background(CYBER_CARD)
-      .border(1.dp, CYBER_AMBER.copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+      .lxrFrostedCard(cornerRadius = 18.dp, glowColor = CYBER_AMBER)
       .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(8.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
-      Icon(Icons.Filled.MovieFilter, contentDescription = null, tint = CYBER_AMBER, modifier = Modifier.size(18.dp))
-      Spacer(Modifier.width(6.dp))
-      Text("OPENMONTAGE PROVIDER REGISTRY", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
+      PremiumIconBadge(Icons.Filled.MovieFilter, "", listOf(Color(0xFFF59E0B), Color(0xFFD97706)), sizeDp = 28)
+      Spacer(Modifier.width(8.dp))
+      Text("OPENMONTAGE PROVIDER REGISTRY", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 13.sp, modifier = Modifier.weight(1f))
       TextButton(onClick = { vm.setShowOpenMontageDetails(!state.showOpenMontageDetails) }) {
-        Text(if (state.showOpenMontageDetails) "লুকান" else "বিস্তারিত", color = CYBER_CYAN, fontSize = 11.sp)
+        Text(if (state.showOpenMontageDetails) "লুকান" else "বিস্তারিত", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.sp)
       }
     }
 
-    Text(cap.aiVideoApiDisclosureBn, color = CYBER_AMBER, fontSize = 11.sp)
-    Text(cap.onDeviceEncoderNote, color = CYBER_GREEN, fontSize = 11.5.sp)
-    Text(cap.ffmpegNote, color = Color(0xFFCBD5E1), fontSize = 11.sp)
+    Text(cap.aiVideoApiDisclosureBn, color = LXR_FROST_AMBER_TEXT, fontSize = 11.sp, fontWeight = FontWeight.Medium)
+    Text(cap.onDeviceEncoderNote, color = LXR_FROST_GREEN_TEXT, fontSize = 11.5.sp, fontWeight = FontWeight.SemiBold)
+    Text(cap.ffmpegNote, color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
 
     Row(modifier = Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
       state.videoProviders.forEach { provider ->
@@ -991,8 +1057,10 @@ private fun OpenMontageIntegrationCard(state: VideoStudioUiState, vm: VideoStudi
           modifier = Modifier.testTag("provider_chip_${provider.id}"),
           label = { Text("${provider.displayName.substringBefore(" (")} [${provider.billingTier.badgeText}]", fontSize = 10.sp) },
           colors = FilterChipDefaults.filterChipColors(
-            selectedContainerColor = if (isPaid) CYBER_RED else CYBER_GREEN,
-            selectedLabelColor = Color.Black,
+            containerColor = LXR_FROST_CHIP_BG,
+            labelColor = LXR_FROST_NAVY,
+            selectedContainerColor = if (isPaid) LXR_FROST_RED_TEXT else LXR_FROST_GREEN_TEXT,
+            selectedLabelColor = Color.White,
           ),
         )
       }
@@ -1000,9 +1068,18 @@ private fun OpenMontageIntegrationCard(state: VideoStudioUiState, vm: VideoStudi
 
     AnimatedVisibility(visible = state.showOpenMontageDetails) {
       Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text("Repo: ${cap.frameworkRepoUrl}", color = CYBER_CYAN, fontSize = 11.sp)
-        Text("Remotion/GSAP/Manim: ${cap.remotionNote}", color = CYBER_AMBER, fontSize = 11.sp)
-        Text("Real Footage: ${cap.stockMediaNote}", color = Color(0xFFCBD5E1), fontSize = 11.sp)
+        Text("Repo: ${cap.frameworkRepoUrl}", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+        Text("Remotion/GSAP/Manim: ${cap.remotionNote}", color = LXR_FROST_AMBER_TEXT, fontSize = 11.sp)
+        Text("Real Footage: ${cap.stockMediaNote}", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
+
+        val keyFieldColors = OutlinedTextFieldDefaults.colors(
+          focusedBorderColor = LXR_GLOW_BLUE,
+          unfocusedBorderColor = LXR_FROST_BLUE,
+          focusedTextColor = LXR_FROST_NAVY,
+          unfocusedTextColor = LXR_FROST_NAVY,
+          focusedContainerColor = Color.White,
+          unfocusedContainerColor = Color(0xFFF8FBFF),
+        )
 
         OutlinedTextField(
           value = pexelsInput,
@@ -1012,6 +1089,7 @@ private fun OpenMontageIntegrationCard(state: VideoStudioUiState, vm: VideoStudi
           },
           label = { Text("ঐচ্ছিক ফ্রি Pexels API Key (ফ্রি স্টক HD ভিডিও)", fontSize = 10.5.sp) },
           singleLine = true,
+          colors = keyFieldColors,
           modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
@@ -1022,6 +1100,7 @@ private fun OpenMontageIntegrationCard(state: VideoStudioUiState, vm: VideoStudi
           },
           label = { Text("ঐচ্ছিক ফ্রি Pixabay API Key (ফ্রি স্টক ভিডিও)", fontSize = 10.5.sp) },
           singleLine = true,
+          colors = keyFieldColors,
           modifier = Modifier.fillMaxWidth(),
         )
         state.activeProject?.pipelineYaml?.takeIf { it.isNotBlank() }?.let { yaml ->
@@ -1039,15 +1118,22 @@ private fun OpenMontageIntegrationCard(state: VideoStudioUiState, vm: VideoStudi
     }
 
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-      OutlinedButton(onClick = { vm.refreshCapabilities() }, modifier = Modifier.weight(1f)) {
-        Icon(Icons.Filled.Code, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+      OutlinedButton(
+        onClick = { vm.refreshCapabilities() },
+        shape = RoundedCornerShape(999.dp),
+        border = BorderStroke(1.2.dp, LXR_GLOW_BLUE.copy(alpha = 0.6f)),
+        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
+        modifier = Modifier.weight(1f),
+      ) {
+        Icon(Icons.Filled.Code, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))
-        Text("ডিভাইস যাচাই", color = Color.White, fontSize = 11.5.sp)
+        Text("ডিভাইস যাচাই", color = LXR_FROST_NAVY, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
       }
       Button(
         onClick = { vm.runOpenMontageInTermux() },
+        shape = RoundedCornerShape(999.dp),
         modifier = Modifier.weight(1f),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_AMBER, contentColor = Color.Black),
+        colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_AMBER_TEXT, contentColor = Color.White),
       ) {
         Icon(Icons.Filled.Terminal, contentDescription = null, modifier = Modifier.size(16.dp))
         Spacer(Modifier.width(4.dp))

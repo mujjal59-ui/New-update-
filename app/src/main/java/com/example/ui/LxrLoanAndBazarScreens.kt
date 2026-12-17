@@ -108,59 +108,70 @@ fun LoanTrackerPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           modifier =
             Modifier
               .weight(1f)
-              .background(Color(0xFF0A2420), RoundedCornerShape(14.dp))
-              .border(1.dp, CYBER_GREEN.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-              .padding(12.dp),
+              .lxrFrostedCard(cornerRadius = 18.dp, glowColor = CYBER_GREEN)
+              .border(1.dp, LXR_FROST_GREEN_TEXT.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+              .padding(14.dp),
         ) {
-          Text("বাকি পাবো", color = CYBER_GREEN, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+          Text("বাকি পাবো", color = LXR_FROST_GREEN_TEXT, fontSize = 12.sp, fontWeight = FontWeight.Bold)
           Text(
             "${LxrUtilitiesRepository.formatTaka(totalReceivable)} টাকা",
-            color = Color.White,
+            color = LXR_FROST_NAVY,
             fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
           )
         }
         Column(
           modifier =
             Modifier
               .weight(1f)
-              .background(Color(0xFF280B1C), RoundedCornerShape(14.dp))
-              .border(1.dp, CYBER_RED.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-              .padding(12.dp),
+              .lxrFrostedCard(cornerRadius = 18.dp, glowColor = CYBER_RED)
+              .border(1.dp, LXR_FROST_RED_TEXT.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+              .padding(14.dp),
         ) {
-          Text("দিতে হবে", color = CYBER_RED, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+          Text("দিতে হবে", color = LXR_FROST_RED_TEXT, fontSize = 12.sp, fontWeight = FontWeight.Bold)
           Text(
             "${LxrUtilitiesRepository.formatTaka(totalPayable)} টাকা",
-            color = Color.White,
+            color = LXR_FROST_NAVY,
             fontSize = 18.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
           )
         }
       }
     }
 
     item {
+      val lightFieldColors =
+        OutlinedTextFieldDefaults.colors(
+          focusedContainerColor = Color.White,
+          unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+          focusedTextColor = LXR_FROST_NAVY,
+          unfocusedTextColor = LXR_FROST_NAVY,
+          focusedBorderColor = LXR_GLOW_BLUE,
+          unfocusedBorderColor = LXR_FROST_BLUE,
+          focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+          unfocusedLabelColor = LXR_FROST_SUBTEXT,
+        )
       Column(
         modifier =
           Modifier
             .fillMaxWidth()
-            .background(CYBER_CARD, RoundedCornerShape(16.dp))
-            .border(1.dp, CYBER_CYAN.copy(alpha = 0.3f), RoundedCornerShape(16.dp))
+            .lxrFrostedCard(cornerRadius = 20.dp)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text("নতুন হাওলাত যোগ করুন", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("নতুন হাওলাত যোগ করুন", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           LoanDirection.entries.forEach { d ->
             FilterChip(
               selected = direction == d,
               onClick = { direction = d },
-              label = { Text(d.labelBn, fontSize = 12.sp) },
+              label = { Text(d.labelBn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
               colors =
                 FilterChipDefaults.filterChipColors(
-                  selectedContainerColor = if (d == LoanDirection.GAVE) CYBER_GREEN else CYBER_RED,
-                  selectedLabelColor = Color.Black,
-                  labelColor = Color.White,
+                  containerColor = LXR_FROST_CHIP_BG,
+                  labelColor = LXR_FROST_NAVY,
+                  selectedContainerColor = if (d == LoanDirection.GAVE) Color(0xFF047857) else Color(0xFFE11D48),
+                  selectedLabelColor = Color.White,
                 ),
             )
           }
@@ -168,69 +179,50 @@ fun LoanTrackerPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         OutlinedTextField(
           value = personInput,
           onValueChange = { personInput = it },
-          label = { Text("ব্যক্তির নাম (যেমন: রহিম)", color = Color(0xFFB7C4E0)) },
+          label = { Text("ব্যক্তির নাম (যেমন: রহিম)") },
           modifier = Modifier.fillMaxWidth().testTag("loan_person_input"),
+          shape = RoundedCornerShape(16.dp),
           singleLine = true,
-          colors =
-            OutlinedTextFieldDefaults.colors(
-              focusedTextColor = Color.White,
-              unfocusedTextColor = Color.White,
-              focusedBorderColor = CYBER_CYAN,
-              unfocusedBorderColor = Color(0xFF475073),
-            ),
+          colors = lightFieldColors,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           OutlinedTextField(
             value = amountInput,
             onValueChange = { amountInput = it },
-            label = { Text("টাকার পরিমাণ", color = Color(0xFFB7C4E0)) },
+            label = { Text("টাকার পরিমাণ") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.weight(1f).testTag("loan_amount_input"),
+            shape = RoundedCornerShape(16.dp),
             singleLine = true,
-            colors =
-              OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = CYBER_CYAN,
-                unfocusedBorderColor = Color(0xFF475073),
-              ),
+            colors = lightFieldColors,
           )
           OutlinedTextField(
             value = dueInput,
             onValueChange = { dueInput = it },
-            label = { Text("পরিশোধের তারিখ", color = Color(0xFFB7C4E0)) },
+            label = { Text("পরিশোধের তারিখ") },
             modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(16.dp),
             singleLine = true,
-            colors =
-              OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = CYBER_CYAN,
-                unfocusedBorderColor = Color(0xFF475073),
-              ),
+            colors = lightFieldColors,
           )
         }
         OutlinedTextField(
           value = phoneInput,
           onValueChange = { phoneInput = it },
-          label = { Text("মোবাইল নম্বর (BD +880 অটো ফরম্যাট)", color = Color(0xFFB7C4E0)) },
+          label = { Text("মোবাইল নম্বর (BD +880 অটো ফরম্যাট)") },
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
           modifier = Modifier.fillMaxWidth().testTag("loan_phone_input"),
+          shape = RoundedCornerShape(16.dp),
           singleLine = true,
-          colors =
-            OutlinedTextFieldDefaults.colors(
-              focusedTextColor = Color.White,
-              unfocusedTextColor = Color.White,
-              focusedBorderColor = CYBER_CYAN,
-              unfocusedBorderColor = Color(0xFF475073),
-            ),
+          colors = lightFieldColors,
         )
-        Button(
+        LxrGlossyPillButton(
+          text = "হাওলাত সংরক্ষণ করুন",
           onClick = {
             val amt = amountInput.trim().toDoubleOrNull()
             if (personInput.isBlank() || amt == null || amt <= 0.0) {
               Toast.makeText(ctx, "সঠিক নাম ও টাকার পরিমাণ লিখুন বস", Toast.LENGTH_SHORT).show()
-              return@Button
+              return@LxrGlossyPillButton
             }
             LxrUtilitiesRepository.addLoan(
               c = ctx,
@@ -246,13 +238,12 @@ fun LoanTrackerPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             dueInput = ""
             reload()
           },
-          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("loan_add_btn"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN),
-        ) {
-          Icon(Icons.Filled.Add, contentDescription = null, tint = Color.Black)
-          Spacer(Modifier.width(6.dp))
-          Text("হাওলাত সংরক্ষণ করুন", color = Color.Black, fontWeight = FontWeight.Bold)
-        }
+          modifier = Modifier.fillMaxWidth().testTag("loan_add_btn"),
+          colors = listOf(Color(0xFF38BDF8), Color(0xFF2563EB)),
+          leadingContent = {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+          },
+        )
       }
     }
 
@@ -260,7 +251,7 @@ fun LoanTrackerPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       item {
         Text(
           "এখনো কোনো হাওলাত লেখা হয়নি বস। ভয়েসেও বলতে পারেন: 'রহিমকে ৫০০ টাকা হাওলাত দিলাম'।",
-          color = Color(0xFFB7C4E0),
+          color = LXR_FROST_SUBTEXT,
           fontSize = 13.sp,
           modifier = Modifier.padding(8.dp),
         )
@@ -329,51 +320,51 @@ private fun LoanRecordCard(
     modifier =
       Modifier
         .fillMaxWidth()
-        .background(CYBER_CARD, RoundedCornerShape(14.dp))
-        .border(
-          1.dp,
-          if (rec.isSettled) CYBER_GREEN.copy(alpha = 0.4f) else Color.White.copy(alpha = 0.14f),
-          RoundedCornerShape(14.dp),
-        )
-        .padding(12.dp),
+        .lxrFrostedCard(cornerRadius = 18.dp, glowColor = if (rec.isSettled) CYBER_GREEN else LXR_GLOW_SKY)
+        .padding(14.dp),
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f)) {
-        Text(rec.person, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(rec.person, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(
           "${rec.direction.labelBn} • মোট ${LxrUtilitiesRepository.formatTaka(rec.amountTaka)} ৳ • বাকি ${LxrUtilitiesRepository.formatTaka(rec.remainingTaka)} ৳",
-          color = if (rec.isSettled) CYBER_GREEN else CYBER_AMBER,
+          color = if (rec.isSettled) LXR_FROST_GREEN_TEXT else LXR_FROST_AMBER_TEXT,
           fontSize = 12.sp,
+          fontWeight = FontWeight.SemiBold,
         )
         if (rec.dueDateLabel.isNotBlank()) {
-          Text("তারিখ: ${rec.dueDateLabel}", color = Color(0xFFB7C4E0), fontSize = 11.sp)
+          Text("তারিখ: ${rec.dueDateLabel}", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
         }
       }
       IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
-        Icon(Icons.Filled.Delete, contentDescription = "মুছুন", tint = CYBER_RED)
+        Icon(Icons.Filled.Delete, contentDescription = "মুছুন", tint = LXR_FROST_RED_TEXT)
       }
     }
 
     if (!rec.isSettled) {
       Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = onTogglePartPay, modifier = Modifier.weight(1f).height(48.dp)) {
-          Icon(Icons.Filled.Payments, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(4.dp))
-          Text("আংশিক পরিশোধ", color = CYBER_CYAN, fontSize = 12.sp)
-        }
-        Button(
+        LxrGlossyOutlinedButton(
+          text = "আংশিক পরিশোধ",
+          onClick = onTogglePartPay,
+          modifier = Modifier.weight(1f),
+          accentColor = LXR_FROST_ACCENT_TEXT,
+          leadingContent = {
+            Icon(Icons.Filled.Payments, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
+          },
+        )
+        LxrGlossyPillButton(
+          text = "WhatsApp তাগাদা",
           onClick = onWhatsAppRemind,
-          modifier = Modifier.weight(1f).height(48.dp),
-          colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF15803D)),
-        ) {
-          Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
-          Spacer(Modifier.width(4.dp))
-          Text("WhatsApp তাগাদা", color = Color.White, fontSize = 12.sp)
-        }
+          modifier = Modifier.weight(1f),
+          colors = listOf(Color(0xFF16A34A), Color(0xFF15803D)),
+          leadingContent = {
+            Icon(Icons.AutoMirrored.Filled.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+          },
+        )
       }
     } else {
-      Text("সম্পূর্ণ পরিশোধিত ✓", color = CYBER_GREEN, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+      Text("সম্পূর্ণ পরিশোধিত ✓", color = LXR_FROST_GREEN_TEXT, fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 
     if (isPartPaying) {
@@ -381,19 +372,24 @@ private fun LoanRecordCard(
         OutlinedTextField(
           value = partPayAmount,
           onValueChange = onPartPayAmountChange,
-          label = { Text("কত টাকা দিলেন/পেলেন?", color = Color(0xFFB7C4E0)) },
+          label = { Text("কত টাকা দিলেন/পেলেন?") },
           keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
           modifier = Modifier.weight(1f),
+          shape = RoundedCornerShape(16.dp),
           singleLine = true,
           colors =
             OutlinedTextFieldDefaults.colors(
-              focusedTextColor = Color.White,
-              unfocusedTextColor = Color.White,
-              focusedBorderColor = CYBER_CYAN,
-              unfocusedBorderColor = Color(0xFF475073),
+              focusedContainerColor = Color.White,
+              unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+              focusedTextColor = LXR_FROST_NAVY,
+              unfocusedTextColor = LXR_FROST_NAVY,
+              focusedBorderColor = LXR_GLOW_BLUE,
+              unfocusedBorderColor = LXR_FROST_BLUE,
+              focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+              unfocusedLabelColor = LXR_FROST_SUBTEXT,
             ),
         )
-        Button(onClick = onConfirmPartPay, modifier = Modifier.height(48.dp)) { Text("সেভ") }
+        LxrGlossyPillButton(text = "সেভ", onClick = onConfirmPartPay)
       }
     }
   }
@@ -443,72 +439,68 @@ fun MessBazarPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     }
 
     item {
+      val lightFieldColors =
+        OutlinedTextFieldDefaults.colors(
+          focusedContainerColor = Color.White,
+          unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+          focusedTextColor = LXR_FROST_NAVY,
+          unfocusedTextColor = LXR_FROST_NAVY,
+          focusedBorderColor = LXR_GLOW_BLUE,
+          unfocusedBorderColor = LXR_FROST_BLUE,
+          focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+          unfocusedLabelColor = LXR_FROST_SUBTEXT,
+        )
       Column(
         modifier =
           Modifier
             .fillMaxWidth()
-            .background(CYBER_CARD, RoundedCornerShape(16.dp))
-            .border(1.dp, CYBER_AMBER.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .lxrFrostedCard(cornerRadius = 20.dp, glowColor = CYBER_AMBER)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Text(
           "মোট বাজার: ${LxrUtilitiesRepository.formatTaka(totalAmount)} টাকা • সদস্য: ${memberTotals.size} জন",
-          color = CYBER_AMBER,
+          color = LXR_FROST_AMBER_TEXT,
           fontWeight = FontWeight.Bold,
           fontSize = 15.sp,
         )
         OutlinedTextField(
           value = memberInput,
           onValueChange = { memberInput = it },
-          label = { Text("সদস্যের নাম (যেমন: শাকিল)", color = Color(0xFFB7C4E0)) },
+          label = { Text("সদস্যের নাম (যেমন: শাকিল)") },
           modifier = Modifier.fillMaxWidth().testTag("mess_member_input"),
+          shape = RoundedCornerShape(16.dp),
           singleLine = true,
-          colors =
-            OutlinedTextFieldDefaults.colors(
-              focusedTextColor = Color.White,
-              unfocusedTextColor = Color.White,
-              focusedBorderColor = CYBER_CYAN,
-              unfocusedBorderColor = Color(0xFF475073),
-            ),
+          colors = lightFieldColors,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           OutlinedTextField(
             value = itemInput,
             onValueChange = { itemInput = it },
-            label = { Text("কী কিনেছে (ঐচ্ছিক)", color = Color(0xFFB7C4E0)) },
+            label = { Text("কী কিনেছে (ঐচ্ছিক)") },
             modifier = Modifier.weight(1f),
+            shape = RoundedCornerShape(16.dp),
             singleLine = true,
-            colors =
-              OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = CYBER_CYAN,
-                unfocusedBorderColor = Color(0xFF475073),
-              ),
+            colors = lightFieldColors,
           )
           OutlinedTextField(
             value = amountInput,
             onValueChange = { amountInput = it },
-            label = { Text("টাকা", color = Color(0xFFB7C4E0)) },
+            label = { Text("টাকা") },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.weight(1f).testTag("mess_amount_input"),
+            shape = RoundedCornerShape(16.dp),
             singleLine = true,
-            colors =
-              OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White,
-                unfocusedTextColor = Color.White,
-                focusedBorderColor = CYBER_CYAN,
-                unfocusedBorderColor = Color(0xFF475073),
-              ),
+            colors = lightFieldColors,
           )
         }
-        Button(
+        LxrGlossyPillButton(
+          text = "বাজার এন্ট্রি যোগ করুন",
           onClick = {
             val amt = amountInput.trim().toDoubleOrNull()
             if (memberInput.isBlank() || amt == null || amt <= 0.0) {
               Toast.makeText(ctx, "সদস্যের নাম ও টাকার অঙ্ক দিন বস", Toast.LENGTH_SHORT).show()
-              return@Button
+              return@LxrGlossyPillButton
             }
             LxrUtilitiesRepository.addMessExpense(ctx, memberInput, itemInput, amt)
             memberInput = ""
@@ -517,13 +509,12 @@ fun MessBazarPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             closedSummary = null
             reload()
           },
-          modifier = Modifier.fillMaxWidth().height(48.dp).testTag("mess_add_btn"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_AMBER),
-        ) {
-          Icon(Icons.Filled.Add, contentDescription = null, tint = Color.Black)
-          Spacer(Modifier.width(6.dp))
-          Text("বাজার এন্ট্রি যোগ করুন", color = Color.Black, fontWeight = FontWeight.Bold)
-        }
+          modifier = Modifier.fillMaxWidth().testTag("mess_add_btn"),
+          colors = listOf(Color(0xFFF59E0B), Color(0xFFD97706)),
+          leadingContent = {
+            Icon(Icons.Filled.Add, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+          },
+        )
       }
     }
 
@@ -533,17 +524,17 @@ fun MessBazarPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           modifier =
             Modifier
               .fillMaxWidth()
-              .background(Color(0xFF0A1E36), RoundedCornerShape(14.dp))
-              .border(1.dp, CYBER_CYAN.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-              .padding(12.dp),
+              .lxrFrostedCard(cornerRadius = 18.dp, glowColor = LXR_GLOW_SKY)
+              .padding(14.dp),
           verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-          Text("কে কাকে কত দেবে (অটো হিসাব)", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+          Text("কে কাকে কত দেবে (অটো হিসাব)", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 14.sp)
           settlements.forEach { t ->
             Text(
               "• ${t.fromMember} ➔ ${t.toMember}: ${LxrUtilitiesRepository.formatTaka(t.amountTaka)} টাকা",
-              color = Color.White,
+              color = LXR_FROST_NAVY,
               fontSize = 13.sp,
+              fontWeight = FontWeight.Medium,
             )
           }
         }
@@ -553,7 +544,8 @@ fun MessBazarPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     if (expenses.isNotEmpty()) {
       item {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedButton(
+          LxrGlossyOutlinedButton(
+            text = "হিসাব শেয়ার",
             onClick = {
               val txt = LxrUtilitiesRepository.formatMessSummaryShareText(expenses)
               val uri = LxrUtilitiesRepository.buildWhatsAppUri("", txt)
@@ -564,22 +556,21 @@ fun MessBazarPage(back: () -> Unit, onNavigate: (String) -> Unit) {
                 Toast.makeText(ctx, "মেস হিসাব ক্লিপবোর্ডে কপি হয়েছে", Toast.LENGTH_SHORT).show()
               }
             },
-            modifier = Modifier.weight(1f).height(48.dp),
-          ) {
-            Icon(Icons.Filled.Share, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
-            Spacer(Modifier.width(4.dp))
-            Text("হিসাব শেয়ার", color = CYBER_CYAN, fontSize = 12.sp)
-          }
-          Button(
+            modifier = Modifier.weight(1f),
+            accentColor = LXR_FROST_ACCENT_TEXT,
+            leadingContent = {
+              Icon(Icons.Filled.Share, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
+            },
+          )
+          LxrGlossyPillButton(
+            text = "বাজার ক্লোজ করুন",
             onClick = {
               closedSummary = LxrUtilitiesRepository.closeAndSettleMessPeriod(ctx)
               reload()
             },
-            modifier = Modifier.weight(1f).height(48.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED),
-          ) {
-            Text("বাজার ক্লোজ করুন", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-          }
+            modifier = Modifier.weight(1f),
+            colors = listOf(Color(0xFFF43F5E), Color(0xFFE11D48)),
+          )
         }
       }
     }
@@ -590,12 +581,12 @@ fun MessBazarPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           modifier =
             Modifier
               .fillMaxWidth()
-              .background(Color(0xFF0A241A), RoundedCornerShape(14.dp))
-              .border(1.dp, CYBER_GREEN.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
-              .padding(12.dp),
+              .lxrFrostedCard(cornerRadius = 18.dp, glowColor = CYBER_GREEN)
+              .border(1.dp, LXR_FROST_GREEN_TEXT.copy(alpha = 0.45f), RoundedCornerShape(18.dp))
+              .padding(14.dp),
         ) {
-          Text("সর্বশেষ ক্লোজ হওয়া হিসাব ✓", color = CYBER_GREEN, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-          Text(summary, color = Color.White, fontSize = 12.sp)
+          Text("সর্বশেষ ক্লোজ হওয়া হিসাব ✓", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+          Text(summary, color = LXR_FROST_NAVY, fontSize = 12.sp)
         }
       }
     }
@@ -605,13 +596,13 @@ fun MessBazarPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
-            .background(CYBER_CARD, RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .lxrFrostedCard(cornerRadius = 16.dp)
+            .padding(horizontal = 14.dp, vertical = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Column(Modifier.weight(1f)) {
-          Text("${e.memberName} • ${e.itemNote}", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-          Text("${LxrUtilitiesRepository.formatTaka(e.amountTaka)} টাকা", color = CYBER_AMBER, fontSize = 12.sp)
+          Text("${e.memberName} • ${e.itemNote}", color = LXR_FROST_NAVY, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+          Text("${LxrUtilitiesRepository.formatTaka(e.amountTaka)} টাকা", color = LXR_FROST_AMBER_TEXT, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
         IconButton(
           onClick = {
@@ -620,7 +611,7 @@ fun MessBazarPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           },
           modifier = Modifier.size(48.dp),
         ) {
-          Icon(Icons.Filled.Delete, contentDescription = "মুছুন", tint = CYBER_RED)
+          Icon(Icons.Filled.Delete, contentDescription = "মুছুন", tint = LXR_FROST_RED_TEXT)
         }
       }
     }

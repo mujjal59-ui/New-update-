@@ -31,6 +31,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -93,6 +94,18 @@ fun LxrOsintReportViewerDialog(
       }
   }
 
+  val frostFieldColors =
+    OutlinedTextFieldDefaults.colors(
+      focusedTextColor = LXR_FROST_NAVY,
+      unfocusedTextColor = LXR_FROST_NAVY,
+      focusedContainerColor = Color.White,
+      unfocusedContainerColor = Color(0xFFF8FBFF),
+      focusedBorderColor = LXR_GLOW_BLUE,
+      unfocusedBorderColor = LXR_FROST_BLUE,
+      focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+      unfocusedLabelColor = LXR_FROST_SUBTEXT,
+    )
+
   Dialog(onDismissRequest = onDismiss) {
     Column(
       modifier =
@@ -101,9 +114,9 @@ fun LxrOsintReportViewerDialog(
           .widthIn(max = 560.dp)
           .heightIn(max = 680.dp)
           .testTag("osint_report_viewer_dialog")
-          .clip(RoundedCornerShape(22.dp))
-          .background(Color(0xFF0A1024))
-          .border(1.3.dp, CYBER_CYAN.copy(alpha = 0.7f), RoundedCornerShape(22.dp))
+          .clip(RoundedCornerShape(24.dp))
+          .background(LXR_FROST_SURFACE_BRUSH)
+          .border(1.4.dp, Color.White.copy(alpha = 0.92f), RoundedCornerShape(24.dp))
           .padding(16.dp)
           .verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -114,20 +127,25 @@ fun LxrOsintReportViewerDialog(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-          Icon(Icons.Filled.Public, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(22.dp))
-          Spacer(Modifier.width(8.dp))
+          PremiumIconBadge(
+            icon = Icons.Filled.Public,
+            contentDescription = "OSINT",
+            colors = listOf(Color(0xFF38BDF8), Color(0xFF2563EB)),
+            sizeDp = 34,
+          )
+          Spacer(Modifier.width(10.dp))
           Text(
             text = "অটোনোমাস OSINT ইন্টেলিজেন্স",
-            color = Color.White,
+            color = LXR_FROST_NAVY,
             fontSize = 16.sp,
-            fontWeight = FontWeight.Bold,
+            fontWeight = FontWeight.ExtraBold,
           )
         }
         IconButton(
           onClick = onDismiss,
           modifier = Modifier.size(48.dp).testTag("osint_dialog_close_btn"),
         ) {
-          Icon(Icons.Filled.Close, contentDescription = "Close", tint = Color.White)
+          Icon(Icons.Filled.Close, contentDescription = "Close", tint = LXR_FROST_NAVY)
         }
       }
 
@@ -137,6 +155,7 @@ fun LxrOsintReportViewerDialog(
         modifier = Modifier.fillMaxWidth().testTag("osint_target_input"),
         label = { Text("লক্ষ্য (নাম, ডোমেইন, ইউজারনেম বা বিষয়)") },
         singleLine = true,
+        colors = frostFieldColors,
       )
       OutlinedTextField(
         value = objectiveInput,
@@ -144,6 +163,7 @@ fun LxrOsintReportViewerDialog(
         modifier = Modifier.fillMaxWidth().testTag("osint_objective_input"),
         label = { Text("উদ্দেশ্য / প্রসঙ্গ (ঐচ্ছিক)") },
         singleLine = true,
+        colors = frostFieldColors,
       )
 
       Button(
@@ -159,12 +179,18 @@ fun LxrOsintReportViewerDialog(
           }
         },
         enabled = !progress.isRunning && targetInput.isNotBlank(),
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("osint_run_button"),
-        colors = ButtonDefaults.buttonColors(containerColor = CYBER_CYAN),
+        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).lxrPressBounce().testTag("osint_run_button"),
+        colors =
+          ButtonDefaults.buttonColors(
+            containerColor = LXR_GLOW_BLUE,
+            contentColor = Color.White,
+            disabledContainerColor = Color(0xFFCBD5E1),
+            disabledContentColor = LXR_FROST_SUBTEXT,
+          ),
       ) {
-        Icon(Icons.Filled.VerifiedUser, contentDescription = null, tint = Color.Black, modifier = Modifier.size(18.dp))
+        Icon(Icons.Filled.VerifiedUser, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("পাবলিক OSINT তদন্ত শুরু করুন", color = Color.Black, fontWeight = FontWeight.Bold)
+        Text("পাবলিক OSINT তদন্ত শুরু করুন", fontWeight = FontWeight.Bold)
       }
 
       if (progress.isRunning || progress.currentStageIndex > 0) {
@@ -172,15 +198,16 @@ fun LxrOsintReportViewerDialog(
           modifier =
             Modifier
               .fillMaxWidth()
-              .background(Color(0xFF101933), RoundedCornerShape(12.dp))
-              .padding(10.dp),
+              .lxrFrostedCard(cornerRadius = 14.dp, glowColor = LXR_GLOW_SKY)
+              .padding(12.dp),
           verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
-          Text(progress.stageTitleBn, color = CYBER_CYAN, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+          Text(progress.stageTitleBn, color = LXR_FROST_ACCENT_TEXT, fontSize = 12.sp, fontWeight = FontWeight.Bold)
           LinearProgressIndicator(
             progress = { (progress.currentStageIndex.toFloat() / progress.totalStages.coerceAtLeast(1)).coerceIn(0f, 1f) },
             modifier = Modifier.fillMaxWidth(),
-            color = CYBER_GREEN,
+            color = LXR_FROST_GREEN_TEXT,
+            trackColor = Color(0xFFDCEEFF),
           )
         }
       }
@@ -188,27 +215,27 @@ fun LxrOsintReportViewerDialog(
       lastMessage?.let { msg ->
         Text(
           text = msg,
-          color = Color(0xFFE5E7EB),
+          color = LXR_FROST_NAVY,
           fontSize = 12.sp,
           modifier =
             Modifier
               .fillMaxWidth()
-              .background(Color(0xFF0E172E), RoundedCornerShape(12.dp))
-              .border(1.dp, CYBER_GREEN.copy(alpha = 0.4f), RoundedCornerShape(12.dp))
-              .padding(10.dp),
+              .background(LXR_FROST_CARD_BRUSH, RoundedCornerShape(14.dp))
+              .border(1.dp, LXR_FROST_GREEN_TEXT.copy(alpha = 0.45f), RoundedCornerShape(14.dp))
+              .padding(12.dp),
         )
       }
 
       Text(
         text = "সংরক্ষিত তদন্তসমূহ (Download/LxR/OSINT): ${reports.size}টি",
-        color = CYBER_CYAN,
-        fontWeight = FontWeight.SemiBold,
+        color = LXR_FROST_ACCENT_TEXT,
+        fontWeight = FontWeight.Bold,
         fontSize = 13.sp,
         modifier = Modifier.testTag("osint_saved_count_text"),
       )
 
       if (reports.isEmpty()) {
-        Text("এখনো কোনো OSINT রিপোর্ট সংরক্ষিত নেই।", color = Color.Gray, fontSize = 12.sp)
+        Text("এখনো কোনো OSINT রিপোর্ট সংরক্ষিত নেই।", color = LXR_FROST_SUBTEXT, fontSize = 12.sp)
       } else {
         reports.take(6).forEach { rep ->
           val isSel = selectedReport?.investigationId == rep.investigationId
@@ -216,18 +243,19 @@ fun LxrOsintReportViewerDialog(
             modifier =
               Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
-                .background(if (isSel) Color(0xFF15254A) else Color(0xFF10182E))
-                .border(1.dp, if (isSel) CYBER_CYAN else Color(0xFF233252), RoundedCornerShape(12.dp))
+                .lxrPressBounce()
+                .clip(RoundedCornerShape(14.dp))
+                .background(if (isSel) Color(0xFFD8EBFF) else Color.White.copy(alpha = 0.9f))
+                .border(1.2.dp, if (isSel) LXR_GLOW_BLUE else LXR_FROST_BLUE, RoundedCornerShape(14.dp))
                 .clickable { selectedReport = rep }
                 .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
+            Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-              Text(rep.displayTitle, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-              Text(rep.investigationId, color = Color.LightGray, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              Text(rep.displayTitle, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              Text(rep.investigationId, color = LXR_FROST_SUBTEXT, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
           }
         }
@@ -235,24 +263,43 @@ fun LxrOsintReportViewerDialog(
 
       selectedReport?.let { rep ->
         Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-          OutlinedButton(onClick = { activeTab = "final" }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-            Text("Final", color = if (activeTab == "final") CYBER_CYAN else Color.White, fontSize = 11.sp)
+          OutlinedButton(
+            onClick = { activeTab = "final" },
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+              containerColor = if (activeTab == "final") Color(0xFFD8EBFF) else Color.White,
+            ),
+          ) {
+            Text("Final", color = if (activeTab == "final") LXR_FROST_ACCENT_TEXT else LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.sp)
           }
-          OutlinedButton(onClick = { activeTab = "summary" }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-            Text("Summary", color = if (activeTab == "summary") CYBER_CYAN else Color.White, fontSize = 11.sp)
+          OutlinedButton(
+            onClick = { activeTab = "summary" },
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+              containerColor = if (activeTab == "summary") Color(0xFFD8EBFF) else Color.White,
+            ),
+          ) {
+            Text("Summary", color = if (activeTab == "summary") LXR_FROST_ACCENT_TEXT else LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.sp)
           }
-          OutlinedButton(onClick = { activeTab = "claims" }, modifier = Modifier.weight(1f).heightIn(min = 48.dp)) {
-            Text("JSON", color = if (activeTab == "claims") CYBER_CYAN else Color.White, fontSize = 11.sp)
+          OutlinedButton(
+            onClick = { activeTab = "claims" },
+            modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+            colors = ButtonDefaults.outlinedButtonColors(
+              containerColor = if (activeTab == "claims") Color(0xFFD8EBFF) else Color.White,
+            ),
+          ) {
+            Text("JSON", color = if (activeTab == "claims") LXR_FROST_ACCENT_TEXT else LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.sp)
           }
         }
         Text(
           text = previewText.ifBlank { "লোড হচ্ছে..." }.take(2800),
-          color = Color(0xFFD1D5DB),
+          color = LXR_FROST_NAVY,
           fontSize = 11.5.sp,
           modifier =
             Modifier
               .fillMaxWidth()
-              .background(Color(0xFF060B17), RoundedCornerShape(10.dp))
+              .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
+              .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(12.dp))
               .padding(10.dp),
         )
         Button(
@@ -265,12 +312,12 @@ fun LxrOsintReportViewerDialog(
               }
             runCatching { ctx.startActivity(Intent.createChooser(shareIntent, "OSINT রিপোর্ট শেয়ার করুন")) }
           },
-          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("osint_share_report_btn"),
-          colors = ButtonDefaults.buttonColors(containerColor = CYBER_GREEN),
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).lxrPressBounce().testTag("osint_share_report_btn"),
+          colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669), contentColor = Color.White),
         ) {
-          Icon(Icons.Filled.Share, contentDescription = null, tint = Color.Black, modifier = Modifier.size(16.dp))
+          Icon(Icons.Filled.Share, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(6.dp))
-          Text("রিপোর্ট শেয়ার / এক্সপোর্ট করুন", color = Color.Black, fontWeight = FontWeight.Bold)
+          Text("রিপোর্ট শেয়ার / এক্সপোর্ট করুন", fontWeight = FontWeight.Bold)
         }
       }
       Spacer(Modifier.height(4.dp))

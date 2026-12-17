@@ -230,23 +230,6 @@ fun LxrSplashAndLaunchOverlay(
         }
       }
 
-      // Official L.X.R / By The MD UJJAL HOSSAIN top branding pill
-      Box(
-        modifier =
-          Modifier
-            .align(Alignment.TopCenter)
-            .statusBarsPadding()
-            .padding(top = 18.dp)
-            .clip(RoundedCornerShape(22.dp))
-            .background(Color(0x66061229))
-            .border(1.dp, Color(0x997DD3FC), RoundedCornerShape(22.dp))
-            .padding(horizontal = 20.dp, vertical = 10.dp)
-            .testTag("splash_brand_banner"),
-        contentAlignment = Alignment.Center,
-      ) {
-        LxrBrandIdentityBanner()
-      }
-
       // Clean "Loading..." text strictly below ring (ZERO percentage digits)
       Text(
         text = "Loading...",

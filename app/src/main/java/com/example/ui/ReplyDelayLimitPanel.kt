@@ -44,17 +44,16 @@ import androidx.compose.ui.unit.sp
 import com.example.data.ReplyDelayOption
 import com.example.data.ReplyLimitOption
 
-private val PANEL_BG = Color(0xFF071022)
-private val PANEL_BORDER = Color(0xFF1A3A68)
-private val SECTION_BLUE = Color(0xFF56B8FF)
-private val PILL_SELECTED_BG = Color(0xFF0E2929)
-private val PILL_SELECTED_BORDER = Color(0xFF34D399)
-private val PILL_SELECTED_DOT = Color(0xFF4ADE80)
-private val PILL_SELECTED_TEXT = Color(0xFFD1FAE5)
-private val PILL_UNSELECTED_BG = Color(0xFF141F35)
-private val PILL_UNSELECTED_BORDER = Color(0xFF3E5278)
-private val PILL_UNSELECTED_TEXT = Color(0xFFB6C3DA)
-private val FOOTNOTE_MUTED = Color(0xFF93A5C0)
+private val PANEL_BORDER = Color.White.copy(alpha = 0.9f)
+private val SECTION_BLUE = LXR_FROST_ACCENT_TEXT
+private val PILL_SELECTED_BG = Color(0xFFD1FAE5)
+private val PILL_SELECTED_BORDER = Color(0xFF059669)
+private val PILL_SELECTED_DOT = Color(0xFF10B981)
+private val PILL_SELECTED_TEXT = Color(0xFF065F46)
+private val PILL_UNSELECTED_BG = LXR_FROST_CHIP_BG
+private val PILL_UNSELECTED_BORDER = LXR_FROST_BLUE
+private val PILL_UNSELECTED_TEXT = LXR_FROST_NAVY
+private val FOOTNOTE_MUTED = LXR_FROST_SUBTEXT
 
 @Composable
 fun ReplyDelayLimitPanel(
@@ -71,23 +70,23 @@ fun ReplyDelayLimitPanel(
       modifier
         .fillMaxWidth()
         .testTag("reply_delay_limit_card")
-        .background(PANEL_BG, RoundedCornerShape(20.dp))
+        .lxrFrostedCard(cornerRadius = 20.dp, glowColor = LXR_GLOW_SKY)
         .border(1.2.dp, PANEL_BORDER, RoundedCornerShape(20.dp))
         .padding(18.dp),
     verticalArrangement = Arrangement.spacedBy(12.dp),
   ) {
     Text(
       text = "Reply Delay and Reply Limit",
-      color = SECTION_BLUE,
+      color = LXR_FROST_NAVY,
       fontSize = 18.sp,
-      fontWeight = FontWeight.SemiBold,
+      fontWeight = FontWeight.ExtraBold,
     )
 
     Text(
       text = "Reply Delay",
       color = SECTION_BLUE,
       fontSize = 15.sp,
-      fontWeight = FontWeight.Medium,
+      fontWeight = FontWeight.SemiBold,
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -103,7 +102,7 @@ fun ReplyDelayLimitPanel(
 
     Text(
       text = selectedDelay.selectedLabel,
-      color = Color.White,
+      color = LXR_FROST_NAVY,
       fontSize = 14.5.sp,
       fontWeight = FontWeight.SemiBold,
       modifier = Modifier.testTag("reply_delay_selected_text"),
@@ -113,7 +112,7 @@ fun ReplyDelayLimitPanel(
       text = "Reply Limit",
       color = SECTION_BLUE,
       fontSize = 15.sp,
-      fontWeight = FontWeight.Medium,
+      fontWeight = FontWeight.SemiBold,
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -136,7 +135,7 @@ fun ReplyDelayLimitPanel(
       Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(
           text = selectedLimit.selectedLabel,
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontSize = 14.5.sp,
           fontWeight = FontWeight.SemiBold,
           modifier = Modifier.testTag("reply_limit_selected_text"),
@@ -148,10 +147,10 @@ fun ReplyDelayLimitPanel(
           text = quotaText,
           color =
             if (selectedLimit.maxReplies > 0 && dispatchedCount >= selectedLimit.maxReplies)
-              Color(0xFFFCA5A5)
-            else PILL_SELECTED_BORDER,
+              LXR_FROST_RED_TEXT
+            else LXR_FROST_GREEN_TEXT,
           fontSize = 12.sp,
-          fontWeight = FontWeight.Medium,
+          fontWeight = FontWeight.Bold,
           modifier = Modifier.testTag("reply_limit_usage_text"),
         )
       }
@@ -160,20 +159,21 @@ fun ReplyDelayLimitPanel(
         Box(
           modifier =
             Modifier
-              .heightIn(min = 38.dp)
+              .heightIn(min = 48.dp)
               .testTag("reply_limit_reset_btn")
+              .lxrPressBounce()
               .clip(RoundedCornerShape(50))
-              .background(Color(0xFF1A2844))
-              .border(1.dp, SECTION_BLUE.copy(alpha = 0.55f), RoundedCornerShape(50))
+              .background(LXR_FROST_CARD_BRUSH)
+              .border(1.2.dp, SECTION_BLUE.copy(alpha = 0.55f), RoundedCornerShape(50))
               .clickable(onClick = onResetCount)
-              .padding(horizontal = 14.dp, vertical = 8.dp),
+              .padding(horizontal = 16.dp, vertical = 10.dp),
           contentAlignment = Alignment.Center,
         ) {
           Text(
             text = "Reset",
             color = SECTION_BLUE,
             fontSize = 12.5.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
           )
         }
       }
@@ -230,7 +230,7 @@ private fun RadioPillChip(
         .clip(RoundedCornerShape(50))
         .background(bg)
         .border(
-          width = if (selected) 1.5.dp else 1.dp,
+          width = if (selected) 1.5.dp else 1.1.dp,
           color = borderCol,
           shape = RoundedCornerShape(50),
         )
@@ -256,7 +256,7 @@ private fun RadioPillChip(
         modifier =
           Modifier
             .size(9.dp)
-            .border(1.4.dp, PILL_UNSELECTED_TEXT.copy(alpha = 0.75f), CircleShape)
+            .border(1.4.dp, LXR_FROST_SUBTEXT.copy(alpha = 0.75f), CircleShape)
       )
     }
     Spacer(Modifier.width(10.dp))
@@ -264,7 +264,7 @@ private fun RadioPillChip(
       text = label,
       color = if (selected) PILL_SELECTED_TEXT else PILL_UNSELECTED_TEXT,
       fontSize = 14.sp,
-      fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+      fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
     )
   }
 }

@@ -82,10 +82,10 @@ class LxrV268UpdateTest {
 
   @Test
   fun v268_newVideoAssetPresent_andLegacyAndLipSyncAssetsDeleted() {
-    assertEquals(89, BuildConfig.VERSION_CODE)
-    assertEquals("2.70.1", BuildConfig.VERSION_NAME)
-    assertTrue(RiyaPersona.TEXT.contains("v2.70.1"))
-    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.1"))
+    assertEquals(90, BuildConfig.VERSION_CODE)
+    assertEquals("2.70.2", BuildConfig.VERSION_NAME)
+    assertTrue(RiyaPersona.TEXT.contains("v2.70.2"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.2"))
 
     // 60fps reference video (>1 MB) + frame-0 poster (720x1280)
     val videoBytes = ctx.resources.openRawResource(R.raw.ai_girlfriend_avatar).use { it.available() }
@@ -233,7 +233,7 @@ class LxrV268UpdateTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version 2.70.1 (build 89)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version 2.70.2 (build 90)").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("Moods & 4 Live Themes").performScrollTo().assertIsDisplayed()
   }
 }

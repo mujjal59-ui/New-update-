@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
@@ -95,8 +96,7 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
-            .background(CYBER_CARD, RoundedCornerShape(16.dp))
-            .border(1.dp, CYBER_CYAN.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .lxrFrostedCard(cornerRadius = 20.dp, glowColor = LXR_GLOW_SKY)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
@@ -104,15 +104,16 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
           "বর্তমান অবস্থা: ${controlState.labelBn}",
           color =
             when (controlState) {
-              AutomationControlState.ACTIVE -> CYBER_GREEN
-              AutomationControlState.PAUSED -> CYBER_AMBER
-              AutomationControlState.STOPPED -> CYBER_RED
+              AutomationControlState.ACTIVE -> LXR_FROST_GREEN_TEXT
+              AutomationControlState.PAUSED -> LXR_FROST_AMBER_TEXT
+              AutomationControlState.STOPPED -> LXR_FROST_RED_TEXT
             },
           fontWeight = FontWeight.Bold,
           fontSize = 15.sp,
         )
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          Button(
+          LxrGlossyPillButton(
+            text = if (controlState == AutomationControlState.PAUSED) "Resume" else "Pause",
             onClick = {
               val next =
                 if (controlState == AutomationControlState.PAUSED) AutomationControlState.ACTIVE
@@ -122,23 +123,20 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
               LxrUtilitiesRepository.logAutomationEvent(ctx, "অটোমেশন অবস্থা: ${next.labelBn}")
               auditLogs = LxrUtilitiesRepository.loadAutomationEvents(ctx)
             },
-            modifier = Modifier.weight(1f).height(48.dp).testTag("automation_pause_btn"),
-            colors = ButtonDefaults.buttonColors(containerColor = CYBER_AMBER),
-          ) {
-            Icon(
-              if (controlState == AutomationControlState.PAUSED) Icons.Filled.PlayArrow else Icons.Filled.Pause,
-              contentDescription = null,
-              tint = Color.Black,
-            )
-            Spacer(Modifier.width(4.dp))
-            Text(
-              if (controlState == AutomationControlState.PAUSED) "Resume" else "Pause",
-              color = Color.Black,
-              fontWeight = FontWeight.Bold,
-            )
-          }
+            modifier = Modifier.weight(1f).testTag("automation_pause_btn"),
+            colors = listOf(Color(0xFFF59E0B), Color(0xFFD97706)),
+            leadingContent = {
+              Icon(
+                if (controlState == AutomationControlState.PAUSED) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.size(16.dp),
+              )
+            },
+          )
 
-          Button(
+          LxrGlossyPillButton(
+            text = if (controlState == AutomationControlState.STOPPED) "Restart All" else "Stop All",
             onClick = {
               val next =
                 if (controlState == AutomationControlState.STOPPED) AutomationControlState.ACTIVE
@@ -148,17 +146,12 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
               LxrUtilitiesRepository.logAutomationEvent(ctx, "জরুরি Stop All অবস্থা: ${next.labelBn}")
               auditLogs = LxrUtilitiesRepository.loadAutomationEvents(ctx)
             },
-            modifier = Modifier.weight(1f).height(48.dp).testTag("automation_stop_btn"),
-            colors = ButtonDefaults.buttonColors(containerColor = CYBER_RED),
-          ) {
-            Icon(Icons.Filled.Stop, contentDescription = null, tint = Color.White)
-            Spacer(Modifier.width(4.dp))
-            Text(
-              if (controlState == AutomationControlState.STOPPED) "Restart All" else "Stop All",
-              color = Color.White,
-              fontWeight = FontWeight.Bold,
-            )
-          }
+            modifier = Modifier.weight(1f).testTag("automation_stop_btn"),
+            colors = listOf(Color(0xFFF43F5E), Color(0xFFE11D48)),
+            leadingContent = {
+              Icon(Icons.Filled.Stop, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+            },
+          )
         }
       }
     }
@@ -168,14 +161,13 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
-            .background(CYBER_CARD, RoundedCornerShape(16.dp))
-            .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
+            .lxrFrostedCard(cornerRadius = 20.dp)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Text(
           "স্বাভাবিক মানবিক রিপ্লাই ডিলে: ${delaySec.roundToInt()} সেকেন্ড (২–৫ সেকেন্ড)",
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontWeight = FontWeight.SemiBold,
           fontSize = 14.sp,
         )
@@ -188,7 +180,7 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
           },
           valueRange = 2f..5f,
           steps = 2,
-          colors = SliderDefaults.colors(thumbColor = CYBER_CYAN, activeTrackColor = CYBER_CYAN),
+          colors = SliderDefaults.colors(thumbColor = LXR_GLOW_BLUE, activeTrackColor = LXR_GLOW_BLUE, inactiveTrackColor = LXR_FROST_BLUE),
         )
 
         OutlinedTextField(
@@ -197,22 +189,27 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
             bdCode = it.filter { ch -> ch.isDigit() }
             Store.setBdCountryCode(ctx, bdCode)
           },
-          label = { Text("দেশের ডায়াল কোড (ডিফল্ট BD: 880)", color = Color(0xFFB7C4E0)) },
+          label = { Text("দেশের ডায়াল কোড (ডিফল্ট BD: 880)") },
           modifier = Modifier.fillMaxWidth(),
+          shape = RoundedCornerShape(16.dp),
           singleLine = true,
           colors =
             OutlinedTextFieldDefaults.colors(
-              focusedTextColor = Color.White,
-              unfocusedTextColor = Color.White,
-              focusedBorderColor = CYBER_CYAN,
-              unfocusedBorderColor = Color(0xFF475073),
+              focusedContainerColor = Color.White,
+              unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+              focusedTextColor = LXR_FROST_NAVY,
+              unfocusedTextColor = LXR_FROST_NAVY,
+              focusedBorderColor = LXR_GLOW_BLUE,
+              unfocusedBorderColor = LXR_FROST_BLUE,
+              focusedLabelColor = LXR_FROST_ACCENT_TEXT,
+              unfocusedLabelColor = LXR_FROST_SUBTEXT,
             ),
         )
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) {
-            Text("ইনকামিং মেসেজ নোটিফিকেশন", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Text("সেফটি হোল্ডে থাকা চ্যাট (২৪ ঘণ্টা): $holdCount টি", color = Color(0xFFB7C4E0), fontSize = 12.sp)
+            Text("ইনকামিং মেসেজ নোটিফিকেশন", color = LXR_FROST_NAVY, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text("সেফটি হোল্ডে থাকা চ্যাট (২৪ ঘণ্টা): $holdCount টি", color = LXR_FROST_SUBTEXT, fontSize = 12.sp)
           }
           LxrGlossySwitch(
             checked = notifyIncoming,
@@ -223,15 +220,15 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
           )
         }
         if (holdCount > 0) {
-          OutlinedButton(
+          LxrGlossyOutlinedButton(
+            text = "২৪ ঘণ্টার সেফটি হোল্ড রিসেট করুন",
             onClick = {
               LxrUtilitiesRepository.clearAllSafetyHolds(ctx)
               holdCount = 0
             },
-            modifier = Modifier.fillMaxWidth().height(48.dp),
-          ) {
-            Text("২৪ ঘণ্টার সেফটি হোল্ড রিসেট করুন", color = CYBER_CYAN)
-          }
+            modifier = Modifier.fillMaxWidth(),
+            accentColor = LXR_FROST_ACCENT_TEXT,
+          )
         }
       }
     }
@@ -241,20 +238,19 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
-            .background(CYBER_CARD, RoundedCornerShape(16.dp))
-            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.35f), RoundedCornerShape(16.dp))
+            .lxrFrostedCard(cornerRadius = 20.dp, glowColor = CYBER_PURPLE)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Text(
           "বসের ব্যক্তিগত প্রোফাইল বায়ো (${bio.length}/3000 অক্ষর)",
-          color = Color.White,
+          color = LXR_FROST_NAVY,
           fontWeight = FontWeight.Bold,
           fontSize = 14.sp,
         )
         Text(
           "LxR আপনার পছন্দ-অপছন্দ, কাজ ও পরিচিতজন মনে রাখতে এটি ব্যবহার করবে।",
-          color = Color(0xFFB7C4E0),
+          color = LXR_FROST_SUBTEXT,
           fontSize = 12.sp,
         )
         OutlinedTextField(
@@ -264,15 +260,18 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
             Store.setPersonalProfileBio(ctx, bio)
           },
           modifier = Modifier.fillMaxWidth().testTag("personal_bio_input"),
+          shape = RoundedCornerShape(16.dp),
           minLines = 3,
           maxLines = 6,
-          placeholder = { Text("তোমার পছন্দ, পেশা বা জরুরি তথ্য লিখে রাখো বস...", color = Color.Gray) },
+          placeholder = { Text("তোমার পছন্দ, পেশা বা জরুরি তথ্য লিখে রাখো বস...", color = LXR_FROST_SUBTEXT) },
           colors =
             OutlinedTextFieldDefaults.colors(
-              focusedTextColor = Color.White,
-              unfocusedTextColor = Color.White,
-              focusedBorderColor = CYBER_CYAN,
-              unfocusedBorderColor = Color(0xFF475073),
+              focusedContainerColor = Color.White,
+              unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
+              focusedTextColor = LXR_FROST_NAVY,
+              unfocusedTextColor = LXR_FROST_NAVY,
+              focusedBorderColor = LXR_GLOW_BLUE,
+              unfocusedBorderColor = LXR_FROST_BLUE,
             ),
         )
       }
@@ -283,58 +282,60 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier =
           Modifier
             .fillMaxWidth()
-            .background(CYBER_CARD, RoundedCornerShape(16.dp))
+            .lxrFrostedCard(cornerRadius = 20.dp)
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedButton(
+          LxrGlossyOutlinedButton(
+            text = "ক্লিপবোর্ড পড়ুন",
             onClick = {
               clipboardPreview =
                 LxrUtilitiesRepository.getClipboardText(ctx).ifBlank { "(ক্লিপবোর্ড খালি)" }
             },
-            modifier = Modifier.weight(1f).height(48.dp),
-          ) {
-            Icon(Icons.Filled.ContentPaste, contentDescription = null, tint = CYBER_CYAN)
-            Spacer(Modifier.width(4.dp))
-            Text("ক্লিপবোর্ড পড়ুন", color = CYBER_CYAN, fontSize = 12.sp)
-          }
-          OutlinedButton(
+            modifier = Modifier.weight(1f),
+            accentColor = LXR_FROST_ACCENT_TEXT,
+            leadingContent = {
+              Icon(Icons.Filled.ContentPaste, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
+            },
+          )
+          LxrGlossyOutlinedButton(
+            text = "Root স্ট্যাটাস চেক",
             onClick = {
               val res = LxrUtilitiesRepository.checkRootAccessReadOnly()
               rootReport = res.detailBn
               Toast.makeText(ctx, res.detailBn, Toast.LENGTH_SHORT).show()
             },
-            modifier = Modifier.weight(1f).height(48.dp).testTag("root_check_btn"),
-          ) {
-            Icon(Icons.Filled.Security, contentDescription = null, tint = CYBER_AMBER)
-            Spacer(Modifier.width(4.dp))
-            Text("Root স্ট্যাটাস চেক", color = CYBER_AMBER, fontSize = 12.sp)
-          }
+            modifier = Modifier.weight(1f).testTag("root_check_btn"),
+            accentColor = LXR_FROST_AMBER_TEXT,
+            leadingContent = {
+              Icon(Icons.Filled.Security, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(16.dp))
+            },
+          )
         }
         if (clipboardPreview.isNotBlank()) {
-          Text("ক্লিপবোর্ড: $clipboardPreview", color = Color(0xFFE0F2FE), fontSize = 12.sp)
+          Text("ক্লিপবোর্ড: $clipboardPreview", color = LXR_FROST_NAVY, fontSize = 12.sp, fontWeight = FontWeight.Medium)
         }
         rootReport?.let { rep ->
-          Text(rep, color = Color(0xFFFDE68A), fontSize = 12.sp)
+          Text(rep, color = LXR_FROST_AMBER_TEXT, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
         }
       }
     }
 
     if (auditLogs.isNotEmpty()) {
       item {
-        Text("সেফটি ও অটোমেশন অডিট লগ", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+        Text("সেফটি ও অটোমেশন অডিট লগ", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 14.sp)
       }
       items(auditLogs) { entry ->
         Text(
           text = entry,
-          color = Color(0xFFCBD5E1),
+          color = LXR_FROST_NAVY,
           fontSize = 12.sp,
           modifier =
             Modifier
               .fillMaxWidth()
-              .background(Color(0xFF0A1628), RoundedCornerShape(10.dp))
-              .padding(10.dp),
+              .lxrFrostedCard(cornerRadius = 14.dp)
+              .padding(12.dp),
         )
       }
     }

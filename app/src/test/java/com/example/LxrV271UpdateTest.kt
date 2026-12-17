@@ -427,7 +427,7 @@ class LxrV271UpdateTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithTag("splash_brand_banner").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("splash_brand_banner").assertDoesNotExist()
     composeTestRule.onNodeWithTag("splash_loading_label").assertIsDisplayed()
     composeTestRule.onNodeWithTag("splash_skip_button").assertIsDisplayed()
   }
