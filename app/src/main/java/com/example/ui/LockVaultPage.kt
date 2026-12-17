@@ -287,11 +287,10 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           fontWeight = FontWeight.Medium,
           modifier = Modifier.weight(1f),
         )
-        Switch(
+        LxrGlossySwitch(
           checked = appSameAsPhone,
           onCheckedChange = { appSameAsPhone = it },
           modifier = Modifier.testTag("app_lock_same_switch"),
-          colors = SwitchDefaults.colors(checkedTrackColor = CYBER_PURPLE, checkedThumbColor = Color.White),
         )
       }
 
@@ -367,11 +366,10 @@ fun LockVaultPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             fontSize = 11.5.sp,
           )
         }
-        Switch(
+        LxrGlossySwitch(
           checked = autoUnlockEnabled,
           onCheckedChange = { autoUnlockEnabled = it },
           modifier = Modifier.testTag("auto_unlock_switch"),
-          colors = SwitchDefaults.colors(checkedTrackColor = CYBER_GREEN, checkedThumbColor = Color.White),
         )
       }
       Text(

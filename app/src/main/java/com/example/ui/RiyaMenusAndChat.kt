@@ -41,6 +41,7 @@ import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.AddPhotoAlternate
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DeleteSweep
 import androidx.compose.material.icons.filled.Hub
@@ -160,13 +161,15 @@ fun PremiumThreeDotButton(
         Modifier
           .size(48.dp)
           .testTag("three_dot_menu_button")
-          .background(Color(0x661C1538), CircleShape)
-          .border(1.dp, CYBER_CYAN.copy(alpha = 0.45f), CircleShape),
+          .shadow(8.dp, CircleShape, spotColor = LXR_GLOW_BLUE.copy(alpha = 0.30f))
+          .clip(CircleShape)
+          .background(LXR_FROST_CARD_BRUSH)
+          .border(1.2.dp, Color.White.copy(alpha = 0.9f), CircleShape),
     ) {
       Icon(
         imageVector = Icons.Filled.MoreVert,
         contentDescription = "Three Dot Menu",
-        tint = Color.White,
+        tint = LXR_FROST_NAVY,
       )
     }
 
@@ -175,8 +178,8 @@ fun PremiumThreeDotButton(
       onDismissRequest = { expanded = false },
       modifier =
         Modifier
-          .background(Color(0xFF140D2C))
-          .border(1.dp, CYBER_CYAN.copy(alpha = 0.4f), RoundedCornerShape(14.dp)),
+          .background(LXR_FROST_WHITE)
+          .border(1.2.dp, LXR_FROST_BLUE, RoundedCornerShape(16.dp)),
     ) {
       val items =
         listOf(
@@ -233,7 +236,7 @@ fun PremiumThreeDotButton(
             Row(verticalAlignment = Alignment.CenterVertically) {
               PremiumIconBadge(iconPair.first, label, iconPair.second, sizeDp = 30)
               Spacer(Modifier.width(10.dp))
-              Text(label, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+              Text(label, color = LXR_FROST_NAVY, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
           },
           onClick = {
@@ -242,7 +245,7 @@ fun PremiumThreeDotButton(
           },
         )
       }
-      HorizontalDivider(color = Color.White.copy(alpha = 0.1f))
+      HorizontalDivider(color = LXR_FROST_BLUE.copy(alpha = 0.6f))
       DropdownMenuItem(
         text = {
           Row(verticalAlignment = Alignment.CenterVertically) {
@@ -253,7 +256,7 @@ fun PremiumThreeDotButton(
               sizeDp = 30,
             )
             Spacer(Modifier.width(10.dp))
-            Text("স্পষ্ট ভয়েস টেস্ট", color = Color.White, fontSize = 14.sp)
+            Text("স্পষ্ট ভয়েস টেস্ট", color = LXR_FROST_NAVY, fontSize = 14.sp, fontWeight = FontWeight.Medium)
           }
         },
         onClick = {
@@ -271,7 +274,7 @@ fun PremiumThreeDotButton(
               sizeDp = 30,
             )
             Spacer(Modifier.width(10.dp))
-            Text("Accessibility রি-চেক", color = Color.White, fontSize = 14.sp)
+            Text("Accessibility রি-চেক", color = LXR_FROST_NAVY, fontSize = 14.sp, fontWeight = FontWeight.Medium)
           }
         },
         onClick = {
@@ -300,7 +303,8 @@ fun RiyaThreeLineMenuDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    containerColor = CYBER_SURFACE,
+    containerColor = Color(0xFFE6F2FF),
+    shape = RoundedCornerShape(30.dp),
     title = {
       Row(
         modifier = Modifier.fillMaxWidth(),
@@ -308,18 +312,19 @@ fun RiyaThreeLineMenuDialog(
       ) {
         PremiumIconBadge(
           icon = Icons.Filled.AutoAwesome,
-          contentDescription = "LXR--AI Menu",
-          colors = listOf(CYBER_RED, CYBER_PURPLE, CYBER_BLUE),
-          sizeDp = 40,
+          contentDescription = "L.X.R Menu",
+          colors = listOf(Color(0xFF00C6FF), Color(0xFF2563EB)),
+          sizeDp = 44,
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
-          Text("LXR--AI Menu", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+          LxrBrandIdentityBanner(compact = true, lightSurface = true)
+          Spacer(Modifier.height(2.dp))
           Text(
             if (health.isAccessibilityTrulyActive) "অ্যাক্সেসিবিলিটি: সচল ✓"
             else "অ্যাক্সেসিবিলিটি: বন্ধ ⚠",
-            color = if (health.isAccessibilityTrulyActive) CYBER_GREEN else CYBER_RED,
-            fontSize = 12.sp,
+            color = if (health.isAccessibilityTrulyActive) Color(0xFF047857) else Color(0xFFB91C1C),
+            fontSize = 11.5.sp,
             fontWeight = FontWeight.SemiBold,
           )
         }
@@ -340,7 +345,7 @@ fun RiyaThreeLineMenuDialog(
     text = {
       Column(
         modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         MenuSectionRow(
           icon = Icons.Filled.TaskAlt,
@@ -538,10 +543,23 @@ fun RiyaThreeLineMenuDialog(
       }
     },
     confirmButton = {
-      TextButton(onClick = onDismiss) {
-        Icon(Icons.Filled.Close, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(4.dp))
-        Text("Close", color = CYBER_CYAN, fontWeight = FontWeight.Bold)
+      Row(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .shadow(6.dp, RoundedCornerShape(999.dp), spotColor = LXR_GLOW_BLUE.copy(alpha = 0.25f))
+            .clip(RoundedCornerShape(999.dp))
+            .background(LXR_FROST_CARD_BRUSH)
+            .border(1.2.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(999.dp))
+            .clickable(onClick = onDismiss)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically,
+      ) {
+        Icon(Icons.Filled.Close, contentDescription = null, tint = LXR_FROST_NAVY, modifier = Modifier.size(18.dp))
+        Spacer(Modifier.width(6.dp))
+        Text("Close", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
       }
     },
   )
@@ -563,6 +581,7 @@ private fun MenuSectionRow(
     animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessMediumLow),
     label = "menu_row_scale",
   )
+  val isFeatured = tag == "menu_tasks"
   Row(
     modifier =
       Modifier
@@ -572,24 +591,49 @@ private fun MenuSectionRow(
           scaleY = scale
         }
         .testTag(tag)
-        .lxrAnimatedGlowBorder(
-          cornerRadiusDp = 14.dp,
-          colors = colors,
-          strokeWidthDp = 1.15.dp,
-          durationMs = 3800,
+        .shadow(
+          elevation = if (isFeatured) 10.dp else 6.dp,
+          shape = RoundedCornerShape(26.dp),
+          spotColor = if (isFeatured) LXR_GLOW_BLUE.copy(alpha = 0.48f) else LXR_GLOW_SKY.copy(alpha = 0.22f),
         )
-        .clip(RoundedCornerShape(14.dp))
-        .background(CYBER_CARD)
+        .clip(RoundedCornerShape(26.dp))
+        .background(
+          if (isFeatured) Brush.horizontalGradient(listOf(Color(0xFF2FA8FF), Color(0xFF1D6DFF)))
+          else LXR_FROST_CARD_BRUSH
+        )
+        .border(
+          1.2.dp,
+          if (isFeatured) Color(0xFFBAE6FD) else Color.White.copy(alpha = 0.92f),
+          RoundedCornerShape(26.dp),
+        )
         .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-        .padding(horizontal = 12.dp, vertical = 10.dp),
+        .padding(horizontal = 14.dp, vertical = 11.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    PremiumIconBadge(icon = icon, contentDescription = title, colors = colors, sizeDp = 36)
+    PremiumIconBadge(icon = icon, contentDescription = title, colors = colors, sizeDp = 38)
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
-      Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp, letterSpacing = 0.2.sp)
-      Text(subtitle, color = Color(0xFFAAB4D0), fontSize = 11.sp, maxLines = 1)
+      Text(
+        title,
+        color = if (isFeatured) Color.White else LXR_FROST_NAVY,
+        fontWeight = FontWeight.Bold,
+        fontSize = 14.5.sp,
+        letterSpacing = 0.15.sp,
+      )
+      Text(
+        subtitle,
+        color = if (isFeatured) Color(0xFFE0F2FE) else LXR_FROST_SUBTEXT,
+        fontSize = 11.sp,
+        maxLines = 1,
+      )
     }
+    Spacer(Modifier.width(8.dp))
+    Icon(
+      imageVector = Icons.Filled.ChevronRight,
+      contentDescription = null,
+      tint = if (isFeatured) Color.White else LXR_GLOW_BLUE,
+      modifier = Modifier.size(20.dp),
+    )
   }
 }
 
@@ -732,7 +776,8 @@ fun RiyaChatDialog(close: () -> Unit) {
 
   AlertDialog(
     onDismissRequest = close,
-    containerColor = CYBER_SURFACE,
+    containerColor = Color(0xFF0A142D),
+    shape = RoundedCornerShape(26.dp),
     title = {
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PremiumIconBadge(

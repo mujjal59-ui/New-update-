@@ -78,12 +78,13 @@ class LxrV270UpdateTest {
 
   @Test
   fun v270_versionPersonaCapabilitiesAndAboutPageReflectLxrTermuxTerminal() {
-    assertEquals(88, BuildConfig.VERSION_CODE)
-    assertEquals("2.70.0", BuildConfig.VERSION_NAME)
+    assertEquals(89, BuildConfig.VERSION_CODE)
+    assertEquals("2.70.1", BuildConfig.VERSION_NAME)
+    assertTrue(RiyaPersona.TEXT.contains("v2.70.1"))
     assertTrue(RiyaPersona.TEXT.contains("v2.70.0"))
     assertTrue(RiyaPersona.TEXT.contains("v2.69.0"))
     assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
-    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.0"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.1"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.51.0"))
     assertTrue(RiyaPersona.SPEAKABLE_CAPABILITIES_SUMMARY_BN.contains("LxR-Termux"))
 
@@ -103,7 +104,7 @@ class LxrV270UpdateTest {
     }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithText("Version 2.70.0 (build 88)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version 2.70.1 (build 89)").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("App builder & LxR-Termux Terminal").performScrollTo().assertIsDisplayed()
   }
 
@@ -124,16 +125,14 @@ class LxrV270UpdateTest {
     composeTestRule.onNodeWithTag("builder_tab_lxr_termux").performScrollTo().assertIsDisplayed().performClick()
     composeTestRule.waitForIdle()
 
-    // Screenshot hero card, 3 emerald right feature cards & bottom pill render cleanly
+    // Upgraded Reference-1 Terminal header, identity bar, dark workspace, empty state, cursor, quick chips & pill input
     composeTestRule.onNodeWithTag("lxr_termux_terminal_root").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("lxr_termux_hero_card").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithText("TOOL #3 • LxR-TERMUX").assertIsDisplayed()
-    composeTestRule.onNodeWithText("মোবাইলে কমান্ড লাইন পরিবেশ").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("lxr_termux_live_output_box").assertIsDisplayed()
-    composeTestRule.onNodeWithTag("lxr_termux_card_files").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("lxr_termux_card_packages").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("lxr_termux_card_build").performScrollTo().assertIsDisplayed()
-    composeTestRule.onNodeWithTag("lxr_termux_bottom_pill").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("lxr_termux_header").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("lxr_termux_identity_bar").assertIsDisplayed()
+    composeTestRule.onNodeWithTag("lxr_termux_live_output_box").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("lxr_termux_empty_state").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("lxr_termux_cursor").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithTag("lxr_termux_quick_chips_row").performScrollTo().assertIsDisplayed()
 
     // Live Monitoring card + Interactive Shell + Command Auto-Fix controls
     composeTestRule.onNodeWithTag("lxr_termux_live_monitor_card").performScrollTo().assertIsDisplayed()
@@ -142,7 +141,7 @@ class LxrV270UpdateTest {
     composeTestRule.onNodeWithTag("lxr_termux_cmd_run_btn").performScrollTo().performClick()
     composeTestRule.waitForIdle()
 
-    assertTrue(vm.uiState.value.terminalLines.any { it.text.contains("LxR-Termux কমান্ড তালিকা") })
+    assertTrue(vm.uiState.value.terminalLines.any { it.text.contains("LxR-Termux") && it.text.contains("কমান্ড") })
     composeTestRule.onNodeWithTag("lxr_termux_autofix_btn").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("lxr_termux_clean_btn").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("lxr_termux_pkg_check_btn").performScrollTo().assertIsDisplayed()

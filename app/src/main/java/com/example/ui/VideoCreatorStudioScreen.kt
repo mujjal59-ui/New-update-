@@ -776,10 +776,9 @@ private fun CameraMovement22AndDirectorCard(state: VideoStudioUiState, vm: Video
 
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
       Text("Character Face Consistency Lock (সব দৃশ্যে একই মুখ)", color = Color.White, fontSize = 11.5.sp, modifier = Modifier.weight(1f))
-      Switch(
+      LxrGlossySwitch(
         checked = state.settings.characterConsistencyLocked,
         onCheckedChange = { vm.toggleCharacterConsistencyLocked(it) },
-        colors = SwitchDefaults.colors(checkedTrackColor = CYBER_GREEN),
       )
     }
 

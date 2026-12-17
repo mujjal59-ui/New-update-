@@ -684,8 +684,21 @@ fun IdeBuildAndTermuxTab(
     }
   }
 
-  // 3. Error Panel + Automatic & Gemini AI Error Fixing
+  // 3. Error Panel + 11-Status Root-Cause & Rollback Engine
   state.errorDiagnosis?.let { diag ->
+    val statusBadgeColor =
+      when (diag.repairStatus) {
+        com.example.builder.RepairLifecycleStatus.VERIFIED -> CYBER_GREEN
+        com.example.builder.RepairLifecycleStatus.PATCH_PREPARED,
+        com.example.builder.RepairLifecycleStatus.VALIDATING,
+        com.example.builder.RepairLifecycleStatus.REBUILDING -> CYBER_CYAN
+        com.example.builder.RepairLifecycleStatus.NEEDS_APPROVAL,
+        com.example.builder.RepairLifecycleStatus.ROOT_CAUSE_FOUND,
+        com.example.builder.RepairLifecycleStatus.FIXING -> CYBER_AMBER
+        com.example.builder.RepairLifecycleStatus.BLOCKED,
+        com.example.builder.RepairLifecycleStatus.FAILED -> CYBER_RED
+        else -> Color(0xFF93C5FD)
+      }
     Column(
       modifier =
         Modifier
@@ -693,7 +706,7 @@ fun IdeBuildAndTermuxTab(
           .testTag("builder_error_panel")
           .lxrAnimatedGlowBorder(
             cornerRadiusDp = 16.dp,
-            colors = listOf(CYBER_RED, CYBER_AMBER, CYBER_RED),
+            colors = listOf(statusBadgeColor, CYBER_AMBER, CYBER_RED),
             strokeWidthDp = 1.4.dp,
           )
           .clip(RoundedCornerShape(16.dp))
@@ -701,21 +714,76 @@ fun IdeBuildAndTermuxTab(
           .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-      Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = CYBER_RED, modifier = Modifier.size(20.dp))
+      Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
+        Icon(Icons.Filled.ErrorOutline, contentDescription = null, tint = statusBadgeColor, modifier = Modifier.size(20.dp))
         Spacer(Modifier.width(8.dp))
         Text(
-          text = if (diag.isRepeatedSameError) "Error Panel — একই ত্রুটি বারবার হচ্ছে" else "Error Diagnosis (প্রচেষ্টা ${diag.attemptCount})",
+          text = "Error Diagnosis (প্রচেষ্টা ${diag.attemptCount})",
           color = Color.White,
           fontWeight = FontWeight.Bold,
           fontSize = 13.5.sp,
+          modifier = Modifier.weight(1f),
         )
+        Box(
+          modifier =
+            Modifier
+              .testTag("builder_repair_status_badge")
+              .clip(RoundedCornerShape(999.dp))
+              .background(statusBadgeColor.copy(alpha = 0.2f))
+              .border(1.dp, statusBadgeColor, RoundedCornerShape(999.dp))
+              .padding(horizontal = 8.dp, vertical = 3.dp),
+        ) {
+          Text(
+            text = diag.repairStatus.badgeText,
+            color = statusBadgeColor,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 10.sp,
+          )
+        }
       }
+
+      Text(
+        text = "ক্যাটাগরি: ${diag.errorCategory.labelEn}${if (diag.errorFingerprint.isNotBlank()) " • FP: ${diag.errorFingerprint}" else ""}",
+        color = Color(0xFF93C5FD),
+        fontSize = 10.5.sp,
+        fontFamily = FontFamily.Monospace,
+      )
       Text("কারণ: ${diag.rootCauseBn}", color = Color(0xFFFFD1DC), fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
       Text("সমাধান: ${diag.suggestedFixBn}", color = Color(0xFFCBD5E1), fontSize = 11.5.sp)
+
       if (!diag.affectedFile.isNullOrBlank()) {
-        Text("ফাইল: ${diag.affectedFile}", color = CYBER_AMBER, fontSize = 11.sp, fontFamily = FontFamily.Monospace)
+        val lineStr = if (diag.lineNumber != null) ":${diag.lineNumber}" else ""
+        Text(
+          text = "ফাইল: ${diag.affectedFile}$lineStr",
+          color = CYBER_AMBER,
+          fontSize = 11.sp,
+          fontFamily = FontFamily.Monospace,
+        )
       }
+
+      if (diag.networkReportSummary.isNotBlank()) {
+        Text(
+          text = "নেটওয়ার্ক স্তর পরীক্ষা: ${diag.networkReportSummary}",
+          color = Color(0xFFBAE6FD),
+          fontSize = 11.sp,
+        )
+      }
+
+      if (diag.patchDiffPreview.isNotBlank()) {
+        Text(
+          text = diag.patchDiffPreview,
+          color = Color(0xFF86EFAC),
+          fontSize = 10.sp,
+          fontFamily = FontFamily.Monospace,
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .testTag("builder_patch_diff_box")
+              .background(Color(0xFF071A12), RoundedCornerShape(8.dp))
+              .padding(8.dp),
+        )
+      }
+
       Text(
         text = diag.rawLogSnippet,
         color = Color(0xFFFDA4AF),
@@ -727,7 +795,8 @@ fun IdeBuildAndTermuxTab(
             .background(Color(0xFF14040A), RoundedCornerShape(8.dp))
             .padding(8.dp),
       )
-      if (diag.autoFixApplied && !diag.isRepeatedSameError) {
+
+      if (diag.autoFixApplied && diag.repairStatus != com.example.builder.RepairLifecycleStatus.BLOCKED && !diag.isRepeatedSameError) {
         Button(
           onClick = { vm.syncAndBuildViaTermux() },
           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("builder_retry_autofix_btn"),
@@ -735,19 +804,39 @@ fun IdeBuildAndTermuxTab(
         ) {
           Icon(Icons.Filled.AutoFixHigh, contentDescription = null, modifier = Modifier.size(16.dp))
           Spacer(Modifier.width(6.dp))
-          Text("অটো-ফিক্স প্রয়োগ হয়েছে — পুনরায় Build দিন", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+          Text("যাচাইকৃত প্যাচ প্রয়োগ হয়েছে — পুনরায় Build দিন", fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
       }
-      OutlinedButton(
-        onClick = {
-          Toast.makeText(ctx, "Gemini AI দিয়ে বিল্ড ত্রুটি অটো-ফিক্স চলছে...", Toast.LENGTH_SHORT).show()
-          vm.requestAiAutoRepair(rebuildAfterFix = false)
-        },
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("builder_ai_autofix_btn"),
-      ) {
-        Icon(Icons.Filled.AutoFixHigh, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
-        Spacer(Modifier.width(6.dp))
-        Text("🤖 Gemini AI দিয়ে কঠিন ত্রুটি অটো-ফিক্স করুন", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+
+      Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
+        OutlinedButton(
+          onClick = {
+            Toast.makeText(ctx, "Root-Cause পরিদর্শন ও AI রিপিয়ার চলছে...", Toast.LENGTH_SHORT).show()
+            vm.requestAiAutoRepair(rebuildAfterFix = false)
+          },
+          enabled = diag.repairStatus != com.example.builder.RepairLifecycleStatus.BLOCKED,
+          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_ai_autofix_btn"),
+        ) {
+          Icon(Icons.Filled.AutoFixHigh, contentDescription = null, tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+          Spacer(Modifier.width(5.dp))
+          Text("AI Root-Cause Fix", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+        }
+
+        OutlinedButton(
+          onClick = { vm.runNetworkDiagnostics(logToTerminal = false) },
+          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_network_diag_btn"),
+        ) {
+          Text("Net & Repo Check", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+        }
+      }
+
+      if (state.fileBackups.isNotEmpty()) {
+        OutlinedButton(
+          onClick = { vm.rollbackLastBackup() },
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("builder_rollback_patch_btn"),
+        ) {
+          Text("↩ পূর্বের ফাইল ব্যাকআপে Rollback করুন (${state.fileBackups.last().filePath})", color = CYBER_AMBER, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
+        }
       }
     }
   }

@@ -88,6 +88,9 @@ object AppProjectTemplates {
     // 2. Module build.gradle.kts
     files["app/build.gradle.kts"] =
       buildString {
+        appendLine("import java.io.InputStream")
+        appendLine("import java.util.Properties")
+        appendLine()
         appendLine("plugins {")
         appendLine("""  id("com.android.application")""")
         if (isCompose) {
@@ -100,8 +103,8 @@ object AppProjectTemplates {
         appendLine("""  compileSdk = 36""")
         appendLine()
         appendLine("""  val keystorePropsFile = rootProject.file("keystore.properties")""")
-        appendLine("""  val releaseProps = java.util.Properties()""")
-        appendLine("""  if (keystorePropsFile.exists()) { keystorePropsFile.inputStream().use { releaseProps.load(it) } }""")
+        appendLine("""  val releaseProps = Properties()""")
+        appendLine("""  if (keystorePropsFile.exists()) { keystorePropsFile.inputStream().use<InputStream, Unit> { stream -> releaseProps.load(stream) } }""")
         appendLine()
         appendLine("  defaultConfig {")
         appendLine("""    applicationId = "$pkg"""")

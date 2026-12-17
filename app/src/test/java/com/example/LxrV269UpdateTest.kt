@@ -81,11 +81,11 @@ class LxrV269UpdateTest {
 
   @Test
   fun v269_metadataAboutPageAndLayerFreeTheme04VideoRenderCleanly() {
-    assertEquals(88, BuildConfig.VERSION_CODE)
-    assertEquals("2.70.0", BuildConfig.VERSION_NAME)
-    assertTrue(RiyaPersona.TEXT.contains("v2.70.0"))
+    assertEquals(89, BuildConfig.VERSION_CODE)
+    assertEquals("2.70.1", BuildConfig.VERSION_NAME)
+    assertTrue(RiyaPersona.TEXT.contains("v2.70.1"))
     assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
-    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.0"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.1"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.51.0"))
 
     // Deleted lip-sync asset must stay absent
@@ -133,7 +133,7 @@ class LxrV269UpdateTest {
     }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithText("Version 2.70.0 (build 88)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version 2.70.1 (build 89)").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("Moods & 4 Live Themes").performScrollTo().assertIsDisplayed()
   }
 

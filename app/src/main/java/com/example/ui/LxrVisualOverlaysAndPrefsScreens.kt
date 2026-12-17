@@ -261,7 +261,7 @@ fun VisualOverlaysPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             Text("Edge Glow", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("স্ক্রিনের চারপাশে রঙিন আলোর বর্ডার", color = Color(0xFFB7C4E0), fontSize = 12.sp)
           }
-          Switch(checked = glowCfg.enabled, onCheckedChange = { saveGlow(glowCfg.copy(enabled = it)) })
+          LxrGlossySwitch(checked = glowCfg.enabled, onCheckedChange = { saveGlow(glowCfg.copy(enabled = it)) })
         }
 
         Text("When should it glow?", color = Color(0xFF93C5FD), fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
@@ -388,7 +388,7 @@ fun VisualOverlaysPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             Text("Camera Pill", color = CYBER_CYAN, fontWeight = FontWeight.Bold, fontSize = 16.sp)
             Text("ফ্রন্ট ক্যামেরা হোল ঘিরে অ্যানিমেটেড ইকুয়ালাইজার ও চোখ", color = Color(0xFFB7C4E0), fontSize = 12.sp)
           }
-          Switch(checked = pillCfg.enabled, onCheckedChange = { savePill(pillCfg.copy(enabled = it)) })
+          LxrGlossySwitch(checked = pillCfg.enabled, onCheckedChange = { savePill(pillCfg.copy(enabled = it)) })
         }
 
         CameraPillPosition.entries.forEach { pos ->

@@ -194,31 +194,37 @@ fun SubPageTopBar(
     modifier =
       Modifier
         .fillMaxWidth()
-        .lxrAnimatedGlowBorder(
-          cornerRadiusDp = 18.dp,
-          colors = listOf(iconColors.firstOrNull() ?: CYBER_CYAN, CYBER_PURPLE, CYBER_BLUE),
-          strokeWidthDp = 1.2.dp,
-          durationMs = 4200,
-        )
-        .clip(RoundedCornerShape(18.dp))
-        .background(Color(0xB309112A))
-        .padding(horizontal = 4.dp, vertical = 4.dp),
+        .shadow(12.dp, RoundedCornerShape(28.dp), spotColor = LXR_GLOW_SKY.copy(alpha = 0.35f))
+        .clip(RoundedCornerShape(28.dp))
+        .background(LXR_FROST_HEADER_BRUSH)
+        .border(1.4.dp, Color.White.copy(alpha = 0.92f), RoundedCornerShape(28.dp))
+        .padding(horizontal = 8.dp, vertical = 6.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
+    IconButton(
+      onClick = onBack,
+      modifier =
+        Modifier
+          .size(48.dp)
+          .shadow(6.dp, CircleShape, spotColor = LXR_GLOW_BLUE.copy(alpha = 0.25f))
+          .clip(CircleShape)
+          .background(LXR_FROST_CARD_BRUSH)
+          .border(1.dp, Color.White, CircleShape),
+    ) {
       Icon(
         imageVector = Icons.AutoMirrored.Filled.ArrowBack,
         contentDescription = "Back",
-        tint = Color.White,
+        tint = LXR_FROST_NAVY,
       )
     }
+    Spacer(Modifier.width(8.dp))
     PremiumIconBadge(icon = icon, contentDescription = title, colors = iconColors, sizeDp = 34)
     Spacer(Modifier.width(10.dp))
     Text(
       text = title,
-      fontSize = 19.sp,
-      color = Color.White,
-      fontWeight = FontWeight.Bold,
+      fontSize = 17.5.sp,
+      color = LXR_FROST_NAVY,
+      fontWeight = FontWeight.ExtraBold,
       modifier = Modifier.weight(1f),
     )
     PremiumThreeDotButton(
@@ -1165,14 +1171,13 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             fontSize = 11.5.sp,
           )
         }
-        Switch(
+        LxrGlossySwitch(
           checked = ttsCloud,
           onCheckedChange = {
             ttsCloud = it
             Store.setTtsCloudEnabled(ctx, it)
             RiyaVoiceManager.refreshVoicePreferences(ctx)
           },
-          colors = SwitchDefaults.colors(checkedTrackColor = CYBER_CYAN, checkedThumbColor = Color.White),
         )
       }
 
@@ -1766,10 +1771,9 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Text("LxR Bluetooth ও ফিসফিস মাইক বুস্ট", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
           Text("আস্তে কথা বললেও LxR ব্লুটুথ ও ফোনের মাইক স্পষ্ট শুনবে", color = Color(0xFFAAB4D0), fontSize = 11.sp)
         }
-        Switch(
+        LxrGlossySwitch(
           checked = whisperBoost,
           onCheckedChange = { whisperBoost = it },
-          colors = SwitchDefaults.colors(checkedTrackColor = CYBER_GREEN, checkedThumbColor = Color.White),
         )
       }
       Row(verticalAlignment = Alignment.CenterVertically) {
@@ -1779,10 +1783,9 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Text("অল্প নেট স্পিড ফাস্ট রেসপন্স মোড", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.5.sp)
           Text("কম ইন্টারনেট স্পিডেও দ্রুত উত্তর ও হালকা ডেটা ট্রান্সফার", color = Color(0xFFAAB4D0), fontSize = 11.sp)
         }
-        Switch(
+        LxrGlossySwitch(
           checked = lowNetFast,
           onCheckedChange = { lowNetFast = it },
-          colors = SwitchDefaults.colors(checkedTrackColor = CYBER_BLUE, checkedThumbColor = Color.White),
         )
       }
     }
@@ -1845,14 +1848,13 @@ fun KeyPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             fontSize = 11.5.sp,
           )
         }
-        Switch(
+        LxrGlossySwitch(
           checked = vmEnabled,
           onCheckedChange = {
             vmEnabled = it
             Store.setVoiceMatchEnabled(ctx, it)
           },
           modifier = Modifier.testTag("voice_match_toggle"),
-          colors = SwitchDefaults.colors(checkedTrackColor = CYBER_PURPLE, checkedThumbColor = Color.White),
         )
       }
 
@@ -2876,7 +2878,7 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         )
       }
       Spacer(Modifier.width(8.dp))
-      Switch(
+      LxrGlossySwitch(
         checked = floatingOrbOn,
         onCheckedChange = { enabled ->
           floatingOrbOn = enabled
@@ -2895,7 +2897,6 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           }
         },
         modifier = Modifier.testTag("floating_orb_toggle"),
-        colors = SwitchDefaults.colors(checkedTrackColor = Color(0xFFFF4D9D), checkedThumbColor = Color.White),
       )
     }
 
@@ -2997,7 +2998,7 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         )
       }
       Spacer(Modifier.width(8.dp))
-      Switch(
+      LxrGlossySwitch(
         checked = alwaysListening,
         onCheckedChange = { enabled ->
           alwaysListening = enabled
@@ -3005,7 +3006,6 @@ fun SettingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           note = if (enabled) "Always Listening চালু (ON) করা হয়েছে ✓" else "Always Listening বন্ধ (OFF) করা হয়েছে ✓"
         },
         modifier = Modifier.testTag("settings_always_listening_toggle"),
-        colors = SwitchDefaults.colors(checkedTrackColor = CYBER_GREEN, checkedThumbColor = Color.White),
       )
     }
 
@@ -3356,7 +3356,9 @@ fun AboutPage(
               .padding(14.dp),
           verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-          Text("LXR--AI", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+          LxrBrandIdentityBanner()
+          Spacer(Modifier.height(2.dp))
+          Text("LXR--AI", color = Color(0xFF93C5FD), fontSize = 14.sp, fontWeight = FontWeight.Bold)
           Text(
             "Version $versionName (build ${BuildConfig.VERSION_CODE})",
             color = Color(0xFF38BDF8),
@@ -3380,7 +3382,7 @@ fun AboutPage(
               RiyaVoiceManager.initialize(ctx)
               RiyaVoiceManager.speakUrgent(
                 ctx,
-                "আমি এল এক্স আর, সংস্করণ ২.৭০.০ — তোমার এ টু জেড ব্যক্তিগত এআই অপারেটর। আমার নির্মাতা মোঃ উজ্জল হোসেন। অ্যাপস তৈরি সেকশনে নতুন এল এক্স আর টার্মাক্স টার্মিনাল দিয়ে ফাইল ম্যানেজ, প্যাকেজ ইনস্টল, লাইভ মনিটরিং ও কমান্ডের মাধ্যমে স্বয়ংক্রিয় ত্রুটি ফিক্সসহ ৪টি লাইভ থিম, ক্লিন ও স্মুথ ৬০এফপিএস এআই গার্লফ্রেন্ড ভিডিও অবতার, ট্রান্সপারেন্ট ভাসমান লাইভ অরব, ১২টি ব্যক্তিত্ব (৫টি ওয়াইফ সাব-পার্সোনালিটি ও 'বন্ধু' বেস্ট ফ্রেন্ড মোডসহ), জার্ভিস মোড, ২৯১ প্লাস অ্যাপ কন্ট্রোল, ক্যামেরা ভিশন, অটো রিপ্লাই, ১৫টি জেনারেল ও ১৬টি ইউটিউব এজেন্টসহ সব কাজে আমি প্রস্তুত!",
+                "আমি এল এক্স আর, সংস্করণ ২.৭০.১ — তোমার এ টু জেড ব্যক্তিগত এআই অপারেটর। আমার নির্মাতা মোঃ উজ্জল হোসেন। অ্যাপস তৈরি সেকশনে আপগ্রেডেড এল এক্স আর টার্মাক্স টার্মিনাল দিয়ে ফাইল অপারেশন, রুট-কজ এরর বিশ্লেষণ, ইউনিফাইড ডিফ ও রোলব্যাক, ৭-লেয়ার নেটওয়ার্ক ডায়াগনস্টিকস, ৪টি লাইভ থিম, ক্লিন ৬০এফপিএস এআই গার্লফ্রেন্ড ভিডিও অবতার, ১২টি ব্যক্তিত্ব (৫টি ওয়াইফ সাব-পার্সোনালিটি ও 'বন্ধু' বেস্ট ফ্রেন্ড মোডসহ), জার্ভিস মোড, ২৯১ প্লাস অ্যাপ কন্ট্রোল ও সব কাজে আমি প্রস্তুত!",
               )
             },
             modifier = Modifier.height(48.dp).testTag("about_read_aloud_btn"),

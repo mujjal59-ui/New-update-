@@ -1867,20 +1867,18 @@ fun YoutubeChannelManagerTabContent(
       }
       Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
         Text("শুধু Wi-Fi তে চেক", color = Color(0xFFD5DEF5), fontSize = 11.5.sp)
-        Switch(
+        LxrGlossySwitch(
           checked = monitorConfig.wifiOnly,
           onCheckedChange = {
             monitorConfig = LxrYoutubeChannelEngine.configureChannelMonitor(ctx, monitorConfig.copy(wifiOnly = it))
           },
-          colors = SwitchDefaults.colors(checkedTrackColor = CYBER_GREEN),
         )
         Text("ব্যাটারি গার্ড", color = Color(0xFFD5DEF5), fontSize = 11.5.sp)
-        Switch(
+        LxrGlossySwitch(
           checked = monitorConfig.batteryGuard,
           onCheckedChange = {
             monitorConfig = LxrYoutubeChannelEngine.configureChannelMonitor(ctx, monitorConfig.copy(batteryGuard = it))
           },
-          colors = SwitchDefaults.colors(checkedTrackColor = CYBER_GREEN),
         )
       }
       Row(horizontalArrangement = Arrangement.spacedBy(6.dp), modifier = Modifier.fillMaxWidth()) {

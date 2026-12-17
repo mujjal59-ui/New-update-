@@ -204,6 +204,77 @@ enum class BuildStatus(val labelBn: String) {
   FAILED("বিল্ড ত্রুটি — Error Panel দেখুন"),
 }
 
+enum class RepairLifecycleStatus(val badgeText: String, val labelBn: String) {
+  DETECTED("DETECTED", "ত্রুটি শনাক্ত হয়েছে"),
+  INVESTIGATING("INVESTIGATING", "সোর্স ফাইল ও লগ পরীক্ষা চলছে"),
+  ROOT_CAUSE_FOUND("ROOT CAUSE FOUND", "মূল কারণ নিশ্চিত হয়েছে"),
+  PATCH_PREPARED("PATCH PREPARED", "টার্গেটেড প্যাচ প্রস্তুত"),
+  FIXING("FIXING", "সোর্স ফাইলে প্যাচ প্রয়োগ হচ্ছে"),
+  VALIDATING("VALIDATING", "পরিবর্তিত সোর্স যাচাই চলছে"),
+  REBUILDING("REBUILDING", "পুনরায় বিল্ড চলছে"),
+  VERIFIED("VERIFIED", "সংশোধন ও বিল্ড যাচাই সফল ✓"),
+  FAILED("FAILED", "সংশোধন ব্যর্থ হয়েছে"),
+  NEEDS_APPROVAL("NEEDS APPROVAL", "ব্যবহারকারীর অনুমতি প্রয়োজন"),
+  BLOCKED("BLOCKED", "টুল, ফাইল বা অনুমতি অনুপস্থিত / লুপ প্রতিরোধ"),
+}
+
+enum class ErrorCategory(val labelEn: String) {
+  GRADLE_KOTLIN_DSL("Gradle Kotlin DSL"),
+  KOTLIN_SOURCE("Kotlin Source"),
+  JAVA_SOURCE("Java Source"),
+  DEPENDENCY_RESOLUTION("Dependency Resolution"),
+  ANDROID_MANIFEST("Android Manifest"),
+  ANDROID_RESOURCE_XML("Android XML / Resources"),
+  RUNTIME_CRASH("Runtime Exception"),
+  NETWORK_DIAGNOSTIC("Network / Repository"),
+  ENVIRONMENT_TOOLING("Termux / SDK Environment"),
+  UNKNOWN("Needs Investigation"),
+}
+
+data class FailedRepairAttempt(
+  val fingerprint: String,
+  val category: ErrorCategory,
+  val rootCause: String,
+  val failedCommand: String,
+  val affectedFile: String? = null,
+  val lineNumber: Int? = null,
+  val attemptNumber: Int,
+  val attemptedSolution: String,
+  val patchHash: String = "",
+  val previousResult: String,
+  val isTransientNetworkError: Boolean = false,
+  val timestampMs: Long = System.currentTimeMillis(),
+)
+
+data class FileBackupSnapshot(
+  val filePath: String,
+  val originalContent: String,
+  val savedAtMs: Long = System.currentTimeMillis(),
+  val reason: String = "",
+)
+
+data class NetworkDiagnosticReport(
+  val deviceConnected: Boolean,
+  val dnsWorking: Boolean,
+  val tlsGoogleWorking: Boolean,
+  val mavenRepoWorking: Boolean,
+  val failureLayer: String,
+  val detailBn: String,
+  val checkedAtMs: Long = System.currentTimeMillis(),
+)
+
+data class TerminalExecutionRecord(
+  val command: String,
+  val stdout: String,
+  val stderr: String,
+  val exitCode: Int?,
+  val durationMs: Long,
+  val buildResult: String,
+  val newErrors: String = "",
+  val verificationStatus: String = "PENDING",
+  val timestampLabel: String = "",
+)
+
 data class BuildErrorDiagnosis(
   val rawLogSnippet: String,
   val rootCauseBn: String,
@@ -212,6 +283,16 @@ data class BuildErrorDiagnosis(
   val autoFixApplied: Boolean = false,
   val attemptCount: Int = 1,
   val isRepeatedSameError: Boolean = false,
+  val repairStatus: RepairLifecycleStatus = RepairLifecycleStatus.DETECTED,
+  val errorCategory: ErrorCategory = ErrorCategory.UNKNOWN,
+  val errorFingerprint: String = "",
+  val lineNumber: Int? = null,
+  val patchDiffPreview: String = "",
+  val patchHash: String = "",
+  val requiresUserApproval: Boolean = false,
+  val approvalReasonBn: String = "",
+  val isTemporaryNetworkFailure: Boolean = false,
+  val networkReportSummary: String = "",
 )
 
 data class ApkVerificationResult(
@@ -299,5 +380,14 @@ sealed class BuilderConfirmationRequest {
     override val title = "Deploy / Install নিশ্চিত করবেন?"
     override val message =
       "'$projectName' প্রজেক্টের চূড়ান্ত Deploy ধাপ (APK এক্সপোর্ট ও ইনস্টল প্রস্তুতি) শুরু করতে আপনার অনুমতি দিন।"
+  }
+
+  data class SensitiveTerminalOrPatchAction(
+    val actionTitle: String,
+    val actionDetails: String,
+    val onApprove: () -> Unit,
+  ) : BuilderConfirmationRequest() {
+    override val title = actionTitle
+    override val message = actionDetails
   }
 }

@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -227,6 +228,23 @@ fun LxrSplashAndLaunchOverlay(
             style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round),
           )
         }
+      }
+
+      // Official L.X.R / By The MD UJJAL HOSSAIN top branding pill
+      Box(
+        modifier =
+          Modifier
+            .align(Alignment.TopCenter)
+            .statusBarsPadding()
+            .padding(top = 18.dp)
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0x66061229))
+            .border(1.dp, Color(0x997DD3FC), RoundedCornerShape(22.dp))
+            .padding(horizontal = 20.dp, vertical = 10.dp)
+            .testTag("splash_brand_banner"),
+        contentAlignment = Alignment.Center,
+      ) {
+        LxrBrandIdentityBanner()
       }
 
       // Clean "Loading..." text strictly below ring (ZERO percentage digits)

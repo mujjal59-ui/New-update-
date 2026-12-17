@@ -214,7 +214,7 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
             Text("ইনকামিং মেসেজ নোটিফিকেশন", color = Color.White, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
             Text("সেফটি হোল্ডে থাকা চ্যাট (২৪ ঘণ্টা): $holdCount টি", color = Color(0xFFB7C4E0), fontSize = 12.sp)
           }
-          Switch(
+          LxrGlossySwitch(
             checked = notifyIncoming,
             onCheckedChange = {
               notifyIncoming = it

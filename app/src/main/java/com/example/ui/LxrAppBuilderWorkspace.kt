@@ -89,150 +89,177 @@ fun LxrAppBuilderWorkspace(
   onNavigate: (String) -> Unit,
   vm: AppBuilderViewModel = viewModel(),
 ) {
-  BackHandler(onBack = back)
   val state by vm.uiState.collectAsState()
+  val terminalFullscreen = state.isTerminalFullscreen && state.activeTab == IdeWorkspaceTab.LXR_TERMUX
+  BackHandler {
+    if (terminalFullscreen) vm.setTerminalFullscreen(false) else back()
+  }
   var renameTarget by remember { mutableStateOf<AppBuilderProject?>(null) }
 
-  Column(
-    modifier =
-      Modifier
-        .fillMaxSize()
-        .testTag("app_builder_screen")
-        .background(FULL_BG_GRADIENT)
-        .statusBarsPadding()
-        .navigationBarsPadding()
-        .verticalScroll(rememberScrollState())
-        .padding(14.dp),
-    horizontalAlignment = Alignment.CenterHorizontally,
-    verticalArrangement = Arrangement.spacedBy(12.dp),
-  ) {
+  if (terminalFullscreen) {
+    Box(
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .testTag("app_builder_screen")
+          .background(Color(0xFF05070B))
+          .statusBarsPadding()
+          .navigationBarsPadding()
+          .padding(8.dp),
+    ) {
+      LxrTermuxTerminalTab(
+        state = state,
+        vm = vm,
+        onBack = { vm.setTerminalFullscreen(false) },
+      )
+    }
+  } else {
     Column(
-      modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(),
+      modifier =
+        Modifier
+          .fillMaxSize()
+          .testTag("app_builder_screen")
+          .background(FULL_BG_GRADIENT)
+          .statusBarsPadding()
+          .navigationBarsPadding()
+          .verticalScroll(rememberScrollState())
+          .padding(14.dp),
+      horizontalAlignment = Alignment.CenterHorizontally,
       verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-      SubPageTopBar(
-        title = "AI App Builder IDE",
-        icon = Icons.Filled.Apps,
-        iconColors = listOf(Color(0xFFA855F7), CYBER_BLUE),
-        onBack = back,
-        onNavigate = onNavigate,
-      )
-
-      // Free-Only Open-Source Toolchain Banner
-      Row(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
-            .background(Color(0xFF0A241E))
-            .border(1.dp, CYBER_GREEN.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
+      Column(
+        modifier = Modifier.widthIn(max = 680.dp).fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
-        Icon(Icons.Filled.Verified, contentDescription = null, tint = CYBER_GREEN, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(
-          text = "১০০% ফ্রি ও ওপেন-সোর্স • কোনো Paid API নেই • Termux Local Build",
-          color = Color(0xFFD1FAE5),
-          fontSize = 11.5.sp,
-          fontWeight = FontWeight.SemiBold,
-          modifier = Modifier.weight(1f),
+        SubPageTopBar(
+          title = "AI App Builder IDE",
+          icon = Icons.Filled.Apps,
+          iconColors = listOf(Color(0xFFA855F7), CYBER_BLUE),
+          onBack = back,
+          onNavigate = onNavigate,
         )
-      }
 
-      // Status feedback banner
-      state.statusBanner?.let { banner ->
+        // Free-Only Open-Source Toolchain Banner
         Row(
           modifier =
             Modifier
               .fillMaxWidth()
               .clip(RoundedCornerShape(12.dp))
-              .background(Color(0xFF10213F))
-              .border(1.dp, CYBER_CYAN.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+              .background(Color(0xFF0A241E))
+              .border(1.dp, CYBER_GREEN.copy(alpha = 0.55f), RoundedCornerShape(12.dp))
               .padding(horizontal = 12.dp, vertical = 8.dp),
           verticalAlignment = Alignment.CenterVertically,
         ) {
+          Icon(Icons.Filled.Verified, contentDescription = null, tint = CYBER_GREEN, modifier = Modifier.size(18.dp))
+          Spacer(Modifier.width(8.dp))
           Text(
-            text = banner,
-            color = Color.White,
-            fontSize = 12.sp,
+            text = "১০০% ফ্রি ও ওপেন-সোর্স • কোনো Paid API নেই • Termux Local Build",
+            color = Color(0xFFD1FAE5),
+            fontSize = 11.5.sp,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier.weight(1f),
           )
-          IconButton(onClick = { vm.dismissBanner() }, modifier = Modifier.size(48.dp)) {
-            Icon(Icons.Filled.Close, contentDescription = "Close Banner", tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
-          }
         }
-      }
 
-      // IDE Tab Switcher (4 Tabs incl. LxR- Termux)
-      Row(
-        modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        IdeWorkspaceTab.entries.forEach { tab ->
-          val active = state.activeTab == tab
-          val activeGrad =
-            if (tab == IdeWorkspaceTab.LXR_TERMUX) listOf(Color(0xFF10B981), Color(0xFF06B6D4))
-            else listOf(Color(0xFFA855F7), CYBER_BLUE)
-          Box(
+        // Status feedback banner
+        state.statusBanner?.let { banner ->
+          Row(
             modifier =
               Modifier
-                .widthIn(min = 96.dp)
-                .heightIn(min = 48.dp)
-                .testTag("builder_tab_${tab.name.lowercase()}")
+                .fillMaxWidth()
                 .clip(RoundedCornerShape(12.dp))
-                .background(
-                  if (active) Brush.linearGradient(activeGrad)
-                  else Brush.linearGradient(listOf(CYBER_CARD, CYBER_CARD))
-                )
-                .border(
-                  1.dp,
-                  if (active && tab == IdeWorkspaceTab.LXR_TERMUX) Color(0xFF34D399)
-                  else if (active) CYBER_CYAN
-                  else Color(0xFF334155),
-                  RoundedCornerShape(12.dp),
-                )
-                .clickable { vm.selectTab(tab) }
-                .padding(horizontal = 12.dp, vertical = 10.dp),
-            contentAlignment = Alignment.Center,
+                .background(Color(0xFF10213F))
+                .border(1.dp, CYBER_CYAN.copy(alpha = 0.6f), RoundedCornerShape(12.dp))
+                .padding(horizontal = 12.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
-              text = tab.titleBn,
+              text = banner,
               color = Color.White,
               fontSize = 12.sp,
-              fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-              maxLines = 1,
+              modifier = Modifier.weight(1f),
             )
+            IconButton(onClick = { vm.dismissBanner() }, modifier = Modifier.size(48.dp)) {
+              Icon(Icons.Filled.Close, contentDescription = "Close Banner", tint = CYBER_CYAN, modifier = Modifier.size(16.dp))
+            }
           }
         }
-      }
 
-      when (state.activeTab) {
-        IdeWorkspaceTab.DASHBOARD ->
-          IdeDashboardTab(
-            state = state,
-            vm = vm,
-            onRequestRename = { renameTarget = it },
+        // IDE Tab Switcher (4 Tabs incl. LxR- Termux)
+        Row(
+          modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          IdeWorkspaceTab.entries.forEach { tab ->
+            val active = state.activeTab == tab
+            val activeGrad =
+              if (tab == IdeWorkspaceTab.LXR_TERMUX) listOf(Color(0xFF38BDF8), Color(0xFF2563EB))
+              else listOf(Color(0xFFA855F7), CYBER_BLUE)
+            Box(
+              modifier =
+                Modifier
+                  .widthIn(min = 96.dp)
+                  .heightIn(min = 48.dp)
+                  .testTag("builder_tab_${tab.name.lowercase()}")
+                  .clip(RoundedCornerShape(12.dp))
+                  .background(
+                    if (active) Brush.linearGradient(activeGrad)
+                    else Brush.linearGradient(listOf(CYBER_CARD, CYBER_CARD))
+                  )
+                  .border(
+                    1.dp,
+                    if (active && tab == IdeWorkspaceTab.LXR_TERMUX) Color(0xFF93C5FD)
+                    else if (active) CYBER_CYAN
+                    else Color(0xFF334155),
+                    RoundedCornerShape(12.dp),
+                  )
+                  .clickable { vm.selectTab(tab) }
+                  .padding(horizontal = 12.dp, vertical = 10.dp),
+              contentAlignment = Alignment.Center,
+            ) {
+              Text(
+                text = tab.titleBn,
+                color = Color.White,
+                fontSize = 12.sp,
+                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                maxLines = 1,
+              )
+            }
+          }
+        }
+
+        when (state.activeTab) {
+          IdeWorkspaceTab.DASHBOARD ->
+            IdeDashboardTab(
+              state = state,
+              vm = vm,
+              onRequestRename = { renameTarget = it },
+            )
+          IdeWorkspaceTab.EDITOR -> IdeCodeEditorTab(state = state, vm = vm)
+          IdeWorkspaceTab.BUILD -> IdeBuildAndTermuxTab(state = state, vm = vm)
+          IdeWorkspaceTab.LXR_TERMUX ->
+            LxrTermuxTerminalTab(
+              state = state,
+              vm = vm,
+              onBack = { vm.selectTab(IdeWorkspaceTab.DASHBOARD) },
+            )
+        }
+
+        OutlinedButton(
+          onClick = back,
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("app_builder_screen_back_btn"),
+          colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
+        ) {
+          Icon(
+            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+            contentDescription = null,
+            tint = Color(0xFFA855F7),
+            modifier = Modifier.size(18.dp),
           )
-        IdeWorkspaceTab.EDITOR -> IdeCodeEditorTab(state = state, vm = vm)
-        IdeWorkspaceTab.BUILD -> IdeBuildAndTermuxTab(state = state, vm = vm)
-        IdeWorkspaceTab.LXR_TERMUX -> LxrTermuxTerminalTab(state = state, vm = vm)
-      }
-
-      OutlinedButton(
-        onClick = back,
-        modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("app_builder_screen_back_btn"),
-        colors = ButtonDefaults.outlinedButtonColors(contentColor = Color.White),
-      ) {
-        Icon(
-          imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-          contentDescription = null,
-          tint = Color(0xFFA855F7),
-          modifier = Modifier.size(18.dp),
-        )
-        Spacer(Modifier.width(8.dp))
-        Text(text = stringResource(R.string.back_to_home_label), fontWeight = FontWeight.Bold)
+          Spacer(Modifier.width(8.dp))
+          Text(text = stringResource(R.string.back_to_home_label), fontWeight = FontWeight.Bold)
+        }
       }
     }
   }

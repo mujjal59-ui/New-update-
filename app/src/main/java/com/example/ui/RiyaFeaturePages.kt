@@ -628,10 +628,9 @@ private fun ToggleRowCard(
       Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
       Text(subtitle, color = Color(0xFFAAB4D0), fontSize = 11.sp)
     }
-    Switch(
+    LxrGlossySwitch(
       checked = checked,
       onCheckedChange = onCheckedChange,
-      colors = SwitchDefaults.colors(checkedThumbColor = Color.White, checkedTrackColor = CYBER_CYAN),
     )
   }
 }

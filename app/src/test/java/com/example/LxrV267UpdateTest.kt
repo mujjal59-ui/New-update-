@@ -82,10 +82,10 @@ class LxrV267UpdateTest {
 
   @Test
   fun version267_metadataAndFirstVideoFramePosterExistCleanly() {
-    assertEquals(88, BuildConfig.VERSION_CODE)
-    assertEquals("2.70.0", BuildConfig.VERSION_NAME)
-    assertTrue(RiyaPersona.TEXT.contains("v2.70.0"))
-    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.0"))
+    assertEquals(89, BuildConfig.VERSION_CODE)
+    assertEquals("2.70.1", BuildConfig.VERSION_NAME)
+    assertTrue(RiyaPersona.TEXT.contains("v2.70.1"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.1"))
 
     // 60fps ~11s video resource & matching frame-0 poster drawable both exist cleanly
     val videoBytes = ctx.resources.openRawResource(R.raw.ai_girlfriend_avatar).use { it.available() }
@@ -216,7 +216,7 @@ class LxrV267UpdateTest {
     composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("about_page_root").assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_version_badge").assertIsDisplayed()
-    composeTestRule.onNodeWithText("Version 2.70.0 (build 88)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version 2.70.1 (build 89)").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_a_to_z_card").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_back_button").performClick()
     composeTestRule.waitForIdle()

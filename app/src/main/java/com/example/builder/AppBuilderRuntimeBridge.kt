@@ -35,6 +35,10 @@ data class AppBuilderRuntimeSnapshot(
   val statusBanner: String? = null,
   val lastErrorSignature: String? = null,
   val autoFixAttempts: Int = 0,
+  val repairStatus: RepairLifecycleStatus? = null,
+  val attemptHistory: List<FailedRepairAttempt> = emptyList(),
+  val fileBackups: List<FileBackupSnapshot> = emptyList(),
+  val lastNetworkReport: NetworkDiagnosticReport? = null,
   val versionSeq: Long = 0L,
 )
 
@@ -115,9 +119,13 @@ object AppBuilderRuntimeBridge {
     context: Context,
     project: AppBuilderProject,
     narrateByVoice: Boolean = true,
+    resetSessionHistory: Boolean = false,
   ) {
     val appCtx = context.applicationContext
     activeMonitorJob?.cancel()
+    if (resetSessionHistory) {
+      _snapshot.update { it.copy(attemptHistory = emptyList(), errorDiagnosis = null, repairStatus = null) }
+    }
     activeMonitorJob =
       scope.launch {
         val repo = AppBuilderFileRepository(appCtx)
@@ -129,6 +137,21 @@ object AppBuilderRuntimeBridge {
           attempt = 0,
         )
       }
+  }
+
+  fun stopActiveBuild(reasonBn: String = "ব্যবহারকারীর নির্দেশে চলমান কাজ/বিল্ড থামানো হয়েছে") {
+    activeMonitorJob?.cancel()
+    activeMonitorJob = null
+    _snapshot.update {
+      it.copy(
+        isGenerating = false,
+        isBuilding = false,
+        termuxStepLabel = "থামানো হয়েছে (Stopped)",
+        statusBanner = reasonBn,
+        consoleLogs = (it.consoleLogs + "■ ^C $reasonBn").takeLast(140),
+        versionSeq = it.versionSeq + 1,
+      )
+    }
   }
 
   private suspend fun runFullGenerationAndTermuxBuild(
@@ -425,6 +448,7 @@ object AppBuilderRuntimeBridge {
         sharedFolderPath = savedDownload,
         consoleLogs = mergedLogs,
         errorDiagnosis = null,
+        repairStatus = RepairLifecycleStatus.VERIFIED,
         statusBanner = "'${updated.name}' সফলভাবে তৈরি ও টেস্ট হয়েছে (${verified.sizeBytes / 1024} KB) • পাথ: $savedDownload ✓",
         versionSeq = it.versionSeq + 1,
       )
@@ -458,40 +482,51 @@ object AppBuilderRuntimeBridge {
     narrateByVoice: Boolean,
     attempt: Int,
   ) {
-    val prevSig = _snapshot.value.lastErrorSignature
-    val nextAttempt = attempt + 1
-    var (diagnosis, repairedFiles) =
-      AutoErrorFixer.diagnoseAndRepair(project, errorLog, prevSig, nextAttempt)
+    val termuxStatus = TermuxBuildBridge.inspectEnvironment(ctx, repo, project)
+    val sharedDir = repo.sharedWorkspaceDir(project.slug)
+    val priorHistory = _snapshot.value.attemptHistory
+    val repair =
+      LxrRootCauseRepairEngine.runRootCauseRepair(
+        project = project,
+        errorLog = errorLog,
+        failedCommand = "bash lxr_termux_build.sh (${project.buildMode.gradleTask})",
+        attemptHistory = priorHistory,
+        sharedDir = sharedDir,
+        termuxStatus = termuxStatus,
+        context = ctx,
+      )
 
-    if (!diagnosis.autoFixApplied && !diagnosis.isRepeatedSameError && attempt < MAX_AUTO_FIX_RETRIES) {
-      val termuxStatus = TermuxBuildBridge.inspectEnvironment(ctx, repo, project)
-      val cmdOutcome =
-        LxrTermuxTerminalEngine.diagnoseAndBuildFixCommand(
-          project = project,
-          consoleLogs = _snapshot.value.consoleLogs + errorLog.lines().takeLast(20),
-          existingDiagnosis = diagnosis,
-          termuxStatus = termuxStatus,
-          attemptCount = nextAttempt,
-        )
-      if (cmdOutcome.applied && cmdOutcome.diagnosis != null) {
-        diagnosis = cmdOutcome.diagnosis
-        repairedFiles = cmdOutcome.updatedFiles
-        TermuxBuildBridge.dispatchCommandToTermux(
-          context = ctx,
-          commandLine = cmdOutcome.repairCommand,
-          requestId = "lxr_termux_terminal",
-          runInBackground = false,
-        )
-      }
+    var diagnosis = repair.diagnosis
+    var repairedFiles = repair.updatedFiles
+    val newHistory = (priorHistory + repair.newAttemptRecord).takeLast(20)
+    val newBackups = (_snapshot.value.fileBackups + repair.backups).takeLast(25)
+
+    // Only dispatch supplementary repair command if NOT blocked and NOT awaiting user approval
+    if (diagnosis.autoFixApplied && !repair.blockedByAntiLoop && !diagnosis.requiresUserApproval && !repair.repairCommand.isNullOrBlank()) {
+      TermuxBuildBridge.dispatchCommandToTermux(
+        context = ctx,
+        commandLine = repair.repairCommand,
+        requestId = "lxr_termux_terminal",
+        runInBackground = false,
+      )
     }
 
-    val signature =
-      errorLog.lineSequence().firstOrNull {
-        it.contains("error", ignoreCase = true) || it.contains("failed", ignoreCase = true)
-      }?.trim()?.take(120) ?: errorLog.trim().take(120)
-
     val willAutoRetry =
-      diagnosis.autoFixApplied && !diagnosis.isRepeatedSameError && attempt < MAX_AUTO_FIX_RETRIES
+      !repair.blockedByAntiLoop &&
+        !diagnosis.requiresUserApproval &&
+        attempt < MAX_AUTO_FIX_RETRIES &&
+        (diagnosis.autoFixApplied || (diagnosis.isTemporaryNetworkFailure && priorHistory.none { it.fingerprint == diagnosis.errorFingerprint }))
+
+    val finalDiag =
+      diagnosis.copy(
+        repairStatus =
+          when {
+            repair.blockedByAntiLoop -> RepairLifecycleStatus.BLOCKED
+            diagnosis.requiresUserApproval -> RepairLifecycleStatus.NEEDS_APPROVAL
+            willAutoRetry -> RepairLifecycleStatus.REBUILDING
+            else -> diagnosis.repairStatus
+          }
+      )
 
     val updated =
       repo.saveProject(
@@ -499,7 +534,7 @@ object AppBuilderRuntimeBridge {
           files = repairedFiles,
           buildStatus = if (willAutoRetry) BuildStatus.AUTO_FIXING else BuildStatus.FAILED,
           buildLogs = (_snapshot.value.consoleLogs + errorLog.lines().filter { it.isNotBlank() }.takeLast(20)).takeLast(140),
-          lastDiagnosis = diagnosis,
+          lastDiagnosis = finalDiag,
         )
       )
     TermuxBuildBridge.syncProjectToSharedWorkspace(repo, updated)
@@ -508,26 +543,44 @@ object AppBuilderRuntimeBridge {
       it.copy(
         activeProject = updated,
         isBuilding = willAutoRetry,
-        errorDiagnosis = diagnosis,
-        lastErrorSignature = signature,
-        autoFixAttempts = nextAttempt,
-        termuxStepLabel = if (willAutoRetry) "ত্রুটি শনাক্ত — অটো-ফিক্স করে আবার বিল্ড হচ্ছে..." else "বিল্ড ত্রুটি: ${diagnosis.rootCauseBn}",
+        errorDiagnosis = finalDiag,
+        lastErrorSignature = finalDiag.errorFingerprint,
+        autoFixAttempts = newHistory.size,
+        repairStatus = finalDiag.repairStatus,
+        attemptHistory = newHistory,
+        fileBackups = newBackups,
+        termuxStepLabel =
+          when {
+            repair.blockedByAntiLoop -> "BLOCKED: পুনরাবৃত্ত ত্রুটি রোধ করা হয়েছে"
+            finalDiag.requiresUserApproval -> "NEEDS APPROVAL: আপনার অনুমতি প্রয়োজন"
+            willAutoRetry -> "VALIDATING & REBUILDING (${finalDiag.errorCategory.labelEn})..."
+            else -> "বিল্ড ত্রুটি (${finalDiag.repairStatus.badgeText}): ${finalDiag.rootCauseBn}"
+          },
         consoleLogs = updated.buildLogs,
         statusBanner =
-          if (willAutoRetry) "ত্রুটি ধরে অটো-ফিক্স প্রয়োগ হয়েছে — পুনরায় Termux বিল্ড চালানো হচ্ছে (প্রচেষ্টা ${nextAttempt + 1})..."
-          else diagnosis.rootCauseBn,
+          when {
+            repair.blockedByAntiLoop -> finalDiag.suggestedFixBn
+            finalDiag.requiresUserApproval -> finalDiag.approvalReasonBn
+            willAutoRetry && finalDiag.isTemporaryNetworkFailure ->
+              "অস্থায়ী নেটওয়ার্ক সমস্যা (ইন্টারনেট ও DNS সচল) — ১ বার নিরাপদ রিট্রাই চলছে..."
+            willAutoRetry ->
+              "Root-Cause ফিক্স (${finalDiag.affectedFile ?: finalDiag.errorCategory.labelEn}) যাচাই হয়েছে — পুনরায় বিল্ড চলছে..."
+            else -> finalDiag.rootCauseBn
+          },
         versionSeq = it.versionSeq + 1,
       )
     }
 
     if (willAutoRetry) {
       if (narrateByVoice) {
-        safeSpeak(ctx, "বস, বিল্ডে একটি সমস্যা ধরা পড়েছে: ${diagnosis.rootCauseBn}। আমি নিজেই ফাইল ঠিক করে আবার বিল্ড দিচ্ছি।")
+        safeSpeak(ctx, "বস, মূল সমস্যা পাওয়া গেছে: ${finalDiag.rootCauseBn}। টার্গেটেড প্যাচ দিয়ে যাচাই করে আবার বিল্ড দিচ্ছি।")
       }
       delay(1200L)
       dispatchAndMonitorTermuxLoop(ctx, repo, updated, narrateByVoice, attempt + 1)
     } else if (narrateByVoice) {
-      val failMsg = "বস, Termux বিল্ডে ত্রুটি হয়েছে: ${diagnosis.rootCauseBn}। ${diagnosis.suggestedFixBn}"
+      val failMsg =
+        if (repair.blockedByAntiLoop) "বস, একই ত্রুটি পুনরাবৃত্তি হওয়ায় অপ্রয়োজনীয় রিট্রাই বন্ধ করেছি: ${finalDiag.rootCauseBn}"
+        else "বস, Termux বিল্ডে ত্রুটি হয়েছে: ${finalDiag.rootCauseBn}। ${finalDiag.suggestedFixBn}"
       val liveActive = com.example.data.RiyaState.live?.isReady() == true
       LxrBackgroundTaskManager.emitExternalCompletionNotice(
         ctx = ctx,

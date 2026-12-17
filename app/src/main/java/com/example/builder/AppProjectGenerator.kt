@@ -340,6 +340,8 @@ object AutoErrorFixer {
         line.contains("* What went wrong:", ignoreCase = true) ||
           line.contains("FAILURE: Build failed", ignoreCase = true) ||
           line.contains("Execution failed for task", ignoreCase = true) ||
+          line.contains("Script compilation errors:", ignoreCase = true) ||
+          line.contains("FATAL EXCEPTION", ignoreCase = true) ||
           line.contains("error:", ignoreCase = true)
       }
     if (focusIdx >= 0) {
@@ -360,6 +362,7 @@ object AutoErrorFixer {
           line.contains("error:", ignoreCase = true) ||
           line.contains("exception", ignoreCase = true) ||
           line.contains("unresolved reference", ignoreCase = true) ||
+          line.contains("cannot infer type", ignoreCase = true) ||
           line.contains("BUILD FAILED", ignoreCase = true) ||
           line.contains("failed with exit code", ignoreCase = true)
       }
@@ -367,244 +370,107 @@ object AutoErrorFixer {
       ?.take(120)
       ?: errorLog.trim().take(120)
 
-  /**
-   * Analyzes Gradle / AAPT2 / Kotlin / Java / XML error logs and returns a diagnosis + optional
-   * automatic file repair map. If [previousSignature] matches the current error signature (or
-   * repeated auto-fix attempts exceed safe limit), sets [BuildErrorDiagnosis.isRepeatedSameError] = true
-   * and [BuildErrorDiagnosis.autoFixApplied] = false to prevent infinite retry loops.
-   */
   fun diagnoseAndRepair(
     project: AppBuilderProject,
     errorLog: String,
     previousSignature: String?,
     attemptCount: Int,
+    attemptHistory: List<FailedRepairAttempt> = emptyList(),
+    sharedDir: java.io.File? = null,
+    context: Context? = null,
   ): Pair<BuildErrorDiagnosis, Map<String, String>> {
-    val lower = errorLog.lowercase()
-    val signature = computeErrorSignature(errorLog)
-    val repeatedSignature = previousSignature != null && previousSignature == signature && attemptCount > 1
-    val updatedFiles = project.files.toMutableMap()
-    val realSnippet = extractRealErrorSnippet(errorLog)
-
-    // Rule 0: Gradle OOM / Daemon / Kotlin compiler daemon crash in Termux -> force low-memory in-process build
-    if (lower.contains("outofmemory") || lower.contains("daemon disappeared") || lower.contains("metaspace") || lower.contains("heap space")) {
-      val gp = updatedFiles["gradle.properties"].orEmpty()
-      val patched = buildString {
-        appendLine("org.gradle.jvmargs=-Xmx768m -Dfile.encoding=UTF-8")
-        appendLine("org.gradle.daemon=false")
-        appendLine("kotlin.compiler.execution.strategy=in-process")
-        appendLine("android.useAndroidX=true")
-        appendLine("android.nonTransitiveRClass=true")
-        if (gp.contains("android.aapt2FromMavenOverride=")) {
-          val line = gp.lineSequence().firstOrNull { it.startsWith("android.aapt2FromMavenOverride=") }
-          if (line != null) appendLine(line)
-        }
-      }.trimEnd()
-      if (!repeatedSignature && attemptCount < 3) {
-        updatedFiles["gradle.properties"] = patched
-        return BuildErrorDiagnosis(
-          rawLogSnippet = realSnippet,
-          rootCauseBn = "Termux র‍্যাম সীমাবদ্ধতার কারণে Gradle/Kotlin Daemon ক্র্যাশ করেছে।",
-          suggestedFixBn = "gradle.properties-এ কম মেমোরি (-Xmx768m) ও in-process কম্পাইলার সেট করা হয়েছে।",
-          affectedFile = "gradle.properties",
-          autoFixApplied = true,
-          attemptCount = attemptCount,
-          isRepeatedSameError = false,
-        ) to updatedFiles
-      }
-    }
-
-    // Rule 0b: Termux Exit Code 130 / SIGINT / Phantom Process Killer
-    if (lower.contains("exit code 130") || lower.contains("sigint") || lower.contains("phantom process") || (lower.contains("killed") && lower.contains("gradle"))) {
-      val gp = updatedFiles["gradle.properties"].orEmpty()
-      val patched = buildString {
-        appendLine("org.gradle.jvmargs=-Xmx640m -Dfile.encoding=UTF-8")
-        appendLine("org.gradle.daemon=false")
-        appendLine("org.gradle.parallel=false")
-        appendLine("org.gradle.workers.max=2")
-        appendLine("kotlin.compiler.execution.strategy=in-process")
-        appendLine("android.useAndroidX=true")
-        appendLine("android.nonTransitiveRClass=true")
-        if (gp.contains("android.aapt2FromMavenOverride=")) {
-          val line = gp.lineSequence().firstOrNull { it.startsWith("android.aapt2FromMavenOverride=") }
-          if (line != null) appendLine(line)
-        }
-      }.trimEnd()
-      if (!repeatedSignature && attemptCount < 3) {
-        updatedFiles["gradle.properties"] = patched
-        return BuildErrorDiagnosis(
-          rawLogSnippet = realSnippet,
-          rootCauseBn = "Android সিস্টেম (Phantom Process Killer / Battery Saver) বা ব্যবহারকারী Termux Gradle প্রক্রিয়াটি Exit 130-এ বন্ধ করেছে।",
-          suggestedFixBn = "gradle.properties-এ আল্ট্রা-লো মেমোরি (-Xmx640m) ও ২টি ওয়ার্কার সীমা প্রয়োগ করা হয়েছে; অনুগ্রহ করে Termux-এর Battery Optimization 'Unrestricted' রাখুন।",
-          affectedFile = "gradle.properties",
-          autoFixApplied = true,
-          attemptCount = attemptCount,
-          isRepeatedSameError = false,
-        ) to updatedFiles
-      }
-    }
-
-    // Rule 1: Genuine Termux ARM64 AAPT2 binary incompatibility (NOT triggered by "Using Termux AAPT2" + "Daemon will be stopped")
-    val isRealAapt2Failure =
-      lower.contains("exec format error") ||
-        (lower.contains("aapt2") &&
-          (lower.contains("cannot run program") ||
-            lower.contains("aapt2daemon") ||
-            lower.contains("failed to execute aapt2") ||
-            lower.contains("error while loading shared libraries") ||
-            lower.contains("aapt2 process unexpectedly exit")))
-    if (isRealAapt2Failure) {
-      val gp = updatedFiles["gradle.properties"].orEmpty()
-      val aapt2OverrideLine = "android.aapt2FromMavenOverride=/data/data/com.termux/files/usr/bin/aapt2"
-      val alreadyPatched = gp.contains(aapt2OverrideLine)
-      val repeatedAapt2 = repeatedSignature || attemptCount >= 3 || (alreadyPatched && attemptCount > 1)
-      if (!repeatedAapt2) {
-        val filteredLines = gp.lines().filterNot { it.trim().startsWith("android.aapt2FromMavenOverride=") }
-        val patched = (filteredLines + aapt2OverrideLine).joinToString("\n").trim() + "\n"
-        updatedFiles["gradle.properties"] = patched
-      }
-      return BuildErrorDiagnosis(
-        rawLogSnippet = realSnippet,
-        rootCauseBn = "Termux ARM64 ফোনে AAPT2 বাইনারি বা শেয়ার্ড লাইব্রেরি চালানো যায়নি।",
-        suggestedFixBn =
-          if (repeatedAapt2) "অটো-ফিক্স ইতিমধ্যেই gradle.properties-এ প্রয়োগ করা আছে, কিন্তু ত্রুটিটি রয়ে গেছে — অনুগ্রহ করে Error Details দেখে Termux-এ 'pkg install aapt2' যাচাই করুন।"
-          else "gradle.properties-এ Termux নেটিভ aapt2 পাথ ও LD_LIBRARY_PATH override আপডেট করা হয়েছে।",
-        affectedFile = "gradle.properties",
-        autoFixApplied = !repeatedAapt2,
-        attemptCount = attemptCount,
-        isRepeatedSameError = repeatedAapt2,
-      ) to updatedFiles
-    }
-    val repeated = repeatedSignature || attemptCount >= 3
-
-    // Rule 2: Missing dependency / unresolved material or appcompat
-    if (lower.contains("unresolved reference") || lower.contains("package androidx.appcompat") || lower.contains("does not exist")) {
-      val buildFile = updatedFiles["app/build.gradle.kts"].orEmpty()
-      var patched = buildFile
-      if (!patched.contains("appcompat")) {
-        patched = patched.replace(
-          "dependencies {",
-          "dependencies {\n  implementation(\"androidx.appcompat:appcompat:1.7.0\")\n  implementation(\"com.google.android.material:material:1.12.0\")",
+    val effectiveHistory =
+      if (attemptHistory.isNotEmpty()) {
+        attemptHistory
+      } else if (previousSignature != null && attemptCount > 1) {
+        val site = LxrRootCauseRepairEngine.parseErrorSite(errorLog, project)
+        val cat = LxrRootCauseRepairEngine.classifyErrorCategory(errorLog, site)
+        val fp = LxrRootCauseRepairEngine.computeNormalizedFingerprint(errorLog, cat, site)
+        listOf(
+          FailedRepairAttempt(
+            fingerprint = fp,
+            category = cat,
+            rootCause = "Previous failed attempt ($previousSignature)",
+            failedCommand = "./gradlew ${project.buildMode.gradleTask}",
+            affectedFile = site.relativeFilePath,
+            lineNumber = site.lineNumber,
+            attemptNumber = attemptCount - 1,
+            attemptedSolution = "Previous repair did not resolve error",
+            previousResult = "FAILED",
+          )
         )
-      }
-      if (!patched.contains("core-ktx") && project.language != ProgrammingLanguage.JAVA) {
-        patched = patched.replace("dependencies {", "dependencies {\n  implementation(\"androidx.core:core-ktx:1.15.0\")")
-      }
-      if (patched != buildFile && !repeated) {
-        updatedFiles["app/build.gradle.kts"] = patched
-        return BuildErrorDiagnosis(
-          rawLogSnippet = realSnippet,
-          rootCauseBn = "অপ্রস্তুত বা মিসিং AndroidX/Material ডিপেন্ডেন্সি বা ইম্পোর্ট শনাক্ত হয়েছে।",
-          suggestedFixBn = "app/build.gradle.kts-এ প্রয়োজনীয় AndroidX ও Material ডিপেন্ডেন্সি যোগ করা হয়েছে।",
-          affectedFile = "app/build.gradle.kts",
-          autoFixApplied = true,
-          attemptCount = attemptCount,
-          isRepeatedSameError = false,
-        ) to updatedFiles
-      }
-    }
-
-    // Rule 2b: Unresolved Jetpack Compose or Permission missing
-    if (lower.contains("compose") && (lower.contains("unresolved") || lower.contains("does not exist"))) {
-      val buildFile = updatedFiles["app/build.gradle.kts"].orEmpty()
-      if (buildFile.isNotBlank() && !buildFile.contains("compose.material3") && !repeated) {
-        val patched = buildFile.replace(
-          "dependencies {",
-          "dependencies {\n  implementation(platform(\"androidx.compose:compose-bom:2024.12.01\"))\n  implementation(\"androidx.compose.material3:material3\")",
-        )
-        updatedFiles["app/build.gradle.kts"] = patched
-        return BuildErrorDiagnosis(
-          rawLogSnippet = realSnippet,
-          rootCauseBn = "Jetpack Compose BOM বা Material 3 ডিপেন্ডেন্সি মিসিং আছে।",
-          suggestedFixBn = "app/build.gradle.kts-এ Compose BOM ও Material 3 যোগ করা হয়েছে।",
-          affectedFile = "app/build.gradle.kts",
-          autoFixApplied = true,
-          attemptCount = attemptCount,
-          isRepeatedSameError = false,
-        ) to updatedFiles
-      }
-    }
-
-    // Rule 3: XML parsing error -> regenerate valid clean XML resources
-    if (lower.contains("xml") && (lower.contains("parse") || lower.contains("not well-formed") || lower.contains("strings.xml") || lower.contains("activity_main.xml"))) {
-      val cleanTemplate = AppProjectTemplates.generateFullProjectFiles(project)
-      if (!repeated) {
-        cleanTemplate.filterKeys { it.endsWith(".xml") }.forEach { (k, v) -> updatedFiles[k] = v }
-        return BuildErrorDiagnosis(
-          rawLogSnippet = realSnippet,
-          rootCauseBn = "XML রিসোর্স ফাইলে সিনট্যাক্স বা ক্যারেক্টার ত্রুটি পাওয়া গেছে।",
-          suggestedFixBn = "সব XML রিসোর্স ও ম্যানিফেস্ট ফাইল স্বয়ংক্রিয়ভাবে পরিষ্কার XML-এ মেরামত করা হয়েছে।",
-          affectedFile = "app/src/main/res/",
-          autoFixApplied = true,
-          attemptCount = attemptCount,
-          isRepeatedSameError = false,
-        ) to updatedFiles
-      }
-    }
-
-    // Rule 4: Kotlin/Java MainActivity syntax error -> restore verified clean MainActivity
-    if (lower.contains("mainactivity.kt") || lower.contains("mainactivity.java") || lower.contains("syntax error") || lower.contains("expecting")) {
-      val cleanTemplate = AppProjectTemplates.generateFullProjectFiles(project)
-      val pkgPath = project.packageName.replace('.', '/')
-      val target =
-        if (project.language == ProgrammingLanguage.JAVA) "app/src/main/java/$pkgPath/MainActivity.java"
-        else "app/src/main/java/$pkgPath/MainActivity.kt"
-      val fallbackMain = cleanTemplate[target]
-      if (fallbackMain != null && updatedFiles[target] != fallbackMain && !repeated) {
-        updatedFiles[target] = fallbackMain
-        return BuildErrorDiagnosis(
-          rawLogSnippet = realSnippet,
-          rootCauseBn = "$target ফাইলে কম্পাইলেশন বা সিনট্যাক্স ত্রুটি পাওয়া গেছে।",
-          suggestedFixBn = "সোর্স কোডটি ভেরিফাইড কম্পাইলেবল কোডে অটো-ফিক্স করা হয়েছে।",
-          affectedFile = target,
-          autoFixApplied = true,
-          attemptCount = attemptCount,
-          isRepeatedSameError = false,
-        ) to updatedFiles
-      }
-    }
-
-    // Rule 5: Missing Termux packages / SDK / permission / generic repeated error -> report clearly
-    val cause =
-      when {
-        lower.contains("sdk location not found") || lower.contains("android_home") ->
-          "Android SDK পাথ (`local.properties` বা `ANDROID_HOME`) পাওয়া যায়নি — Termux সেটআপ পুনরায় চালান।"
-        lower.contains("termux") && lower.contains("permission") ->
-          "Termux-এ 'allow-external-apps=true' অথবা RUN_COMMAND পারমিশন চালু নেই।"
-        lower.contains("gradle: command not found") || lower.contains("command not found") ->
-          "Termux-এ Gradle বা OpenJDK ইনস্টল করা নেই — প্রথমে সেটআপ কমান্ড চালান।"
-        lower.contains("network") || lower.contains("unknownhost") || lower.contains("resolve") ->
-          "ডিপেন্ডেন্সি ডাউনলোডের সময় ইন্টারনেট সংযোগ বিচ্ছিন্ন হয়েছে।"
-        else -> "বিল্ড লগে প্রকৃত ত্রুটি (* What went wrong) শনাক্ত হয়েছে — নিচের লগ দেখে যাচাই করুন।"
+      } else {
+        emptyList()
       }
 
-    return BuildErrorDiagnosis(
-      rawLogSnippet = realSnippet,
-      rootCauseBn = cause,
-      suggestedFixBn =
-        if (repeated) "একই ত্রুটি বারবার হচ্ছে — নিচের AI অটো-ফিক্স চাপুন অথবা Error Details দেখে Termux সেটআপ ঠিক করুন।"
-        else "Termux সেটআপ নির্দেশনা অনুসরণ করে অথবা AI অটো-ফিক্স চালিয়ে আবার বিল্ড দিন।",
-      affectedFile = null,
-      autoFixApplied = false,
-      attemptCount = attemptCount,
-      isRepeatedSameError = repeated,
-    ) to updatedFiles
+    val result =
+      LxrRootCauseRepairEngine.runRootCauseRepair(
+        project = project,
+        errorLog = errorLog,
+        failedCommand = "./gradlew ${project.buildMode.gradleTask}",
+        attemptHistory = effectiveHistory,
+        sharedDir = sharedDir,
+        context = context,
+      )
+    return result.diagnosis.copy(attemptCount = attemptCount) to result.updatedFiles
   }
 
-  /**
-   * Deep AI-assisted build repair using Gemini Code model when rule-based repair isn't enough.
-   * Parses JSON `{ "rootCauseBn": "...", "summaryBn": "...", "fixedFiles": { "rel/path": "content" } }`.
-   */
+  private val aiRepairSchema by lazy {
+    Schema.obj(
+      properties = mapOf(
+        "errorCategory" to Schema.string(description = "Error category e.g. GRADLE_KOTLIN_DSL, KOTLIN_SOURCE, DEPENDENCY_RESOLUTION, ANDROID_MANIFEST, ANDROID_RESOURCE_XML, RUNTIME_CRASH"),
+        "rootCauseBn" to Schema.string(description = "1 clear Bengali sentence identifying the exact technical root cause from logs and inspected source."),
+        "summaryBn" to Schema.string(description = "1-2 Bengali sentences summarizing the exact targeted patch applied."),
+        "affectedFile" to Schema.string(description = "Primary relative file path that failed."),
+        "filesToFix" to Schema.array(
+          items = Schema.obj(
+            properties = mapOf(
+              "path" to Schema.string(description = "Relative workspace file path"),
+              "content" to Schema.string(description = "Complete repaired file content"),
+            )
+          ),
+          description = "Repaired files with complete updated content.",
+        ),
+      )
+    )
+  }
+
   suspend fun autoRepairWithAi(
     context: Context,
     project: AppBuilderProject,
     errorLog: String,
     attemptCount: Int = 1,
+    attemptHistory: List<FailedRepairAttempt> = emptyList(),
+    sharedDir: java.io.File? = null,
   ): Result<Pair<BuildErrorDiagnosis, Map<String, String>>> = runCatching {
-    if (com.google.firebase.FirebaseApp.getApps(context).isEmpty()) {
-      error("Firebase AI প্রস্তুত নয় — অনুগ্রহ করে অ্যাপে ইন্টারনেট ও Firebase যাচাই করুন।")
+    // Step 1: ALWAYS run deterministic Root-Cause-First engine first (handles Gradle Kotlin DSL, XML, Manifest, imports, anti-loop)
+    val rootRes =
+      LxrRootCauseRepairEngine.runRootCauseRepair(
+        project = project,
+        errorLog = errorLog,
+        failedCommand = "./gradlew ${project.buildMode.gradleTask}",
+        attemptHistory = attemptHistory,
+        sharedDir = sharedDir,
+        context = context,
+      )
+    if (rootRes.blockedByAntiLoop) {
+      return@runCatching rootRes.diagnosis to project.files
     }
+    if (rootRes.diagnosis.autoFixApplied && rootRes.updatedFiles != project.files) {
+      return@runCatching rootRes.diagnosis to rootRes.updatedFiles
+    }
+
+    if (com.google.firebase.FirebaseApp.getApps(context).isEmpty()) {
+      error("Firebase AI প্রস্তুত নয় — অনুগ্রহ করে অ্যাপে Firebase ও নেটওয়ার্ক যাচাই করুন।")
+    }
+
+    val site = LxrRootCauseRepairEngine.parseErrorSite(errorLog, project)
+    val inspection = LxrRootCauseRepairEngine.inspectAffectedSource(project, site, sharedDir)
     val realSnippet = extractRealErrorSnippet(errorLog, maxChars = 1800)
+    val inspectedPath = inspection.resolvedFilePath
+    val inspectedSource = inspectedPath?.let { project.files[it] }.orEmpty().take(6500)
     val buildGradle = project.files["app/build.gradle.kts"].orEmpty().take(3500)
+    val settingsGradle = project.files["settings.gradle.kts"].orEmpty().take(1200)
     val gradleProps = project.files["gradle.properties"].orEmpty().take(1200)
     val manifest = project.files["app/src/main/AndroidManifest.xml"].orEmpty().take(2500)
     val pkgPath = project.packageName.replace('.', '/')
@@ -613,74 +479,148 @@ object AutoErrorFixer {
       else "app/src/main/java/$pkgPath/MainActivity.kt"
     val mainCode = project.files[mainPath].orEmpty().take(6500)
 
+    val historySummary =
+      if (attemptHistory.isEmpty()) "None"
+      else attemptHistory.joinToString("\n") { a ->
+        "- Attempt #${a.attemptNumber} [${a.category.labelEn}] file=${a.affectedFile ?: "?"}:${a.lineNumber ?: "?"} | patchHash=${a.patchHash} | tried=${a.attemptedSolution} | result=${a.previousResult}"
+      }
+
     val prompt = """
-      You are LxR Senior Android/Termux Gradle Auto-Fix Engineer.
-      Fix the following Android/Termux build failure surgically.
+      You are LxR PRO Senior Software & Android Root-Cause Repair Engineer.
+      ROOT-CAUSE-FIRST POLICY: Read error -> inspect actual source -> propose targeted minimal patch.
+      NEVER blame "Internet Disconnected" unless real network/DNS/Maven error exists.
+      NEVER repeat any previously failed solution below.
+
       Project: ${project.name} (${project.packageName}), language=${project.language.name}
-      Build Error Snippet:
+      Parsed Error Site: file=${inspectedPath ?: "unknown"}, line=${site.lineNumber ?: "?"}
+      Source Context Around Error:
+      ${inspection.surroundingWindow.ifBlank { "(N/A)" }}
+
+      Previous Failed Attempts (DO NOT REPEAT):
+      $historySummary
+
+      Full Build / Runtime Error Snippet:
       $realSnippet
 
-      Current app/build.gradle.kts:
+      settings.gradle.kts:
+      $settingsGradle
+
+      app/build.gradle.kts:
       $buildGradle
 
-      Current gradle.properties:
+      gradle.properties:
       $gradleProps
 
-      Current AndroidManifest.xml:
+      AndroidManifest.xml:
       $manifest
 
-      Current $mainPath:
+      ${if (inspectedPath != null && inspectedPath != "app/build.gradle.kts" && inspectedPath != mainPath) "Affected file ($inspectedPath):\n$inspectedSource\n" else ""}
+      $mainPath:
       $mainCode
 
-      Return ONLY valid JSON (no markdown fences) with schema:
-      {
-        "rootCauseBn": "১ বাক্যে বাংলায় আসল কারণ",
-        "summaryBn": "১-২ বাক্যে বাংলায় কী ঠিক করা হলো",
-        "fixedFiles": {
-          "relative/file/path": "complete updated file content"
-        }
-      }
-      Only include files that genuinely need changes. Keep `package ${project.packageName}` and `MainActivity` intact if modifying MainActivity.
+      Return valid JSON adhering strictly to the schema (`filesToFix` array of `{ "path", "content" }`).
+      Include ONLY files that genuinely change and compile cleanly.
     """.trimIndent()
 
     val models = listOf(AppProjectGenerator.resolveConfiguredCodeModelName(context), "gemini-2.5-flash").distinct()
     var rawResp = ""
     for (m in models) {
       val candidate = runCatching {
-        withTimeout(22_000L) { Firebase.ai.generativeModel(modelName = m).generateContent(prompt).text.orEmpty() }
-      }.getOrNull().orEmpty()
+        withTimeout(24_000L) {
+          Firebase.ai.generativeModel(
+            modelName = m,
+            generationConfig = generationConfig {
+              responseMimeType = "application/json"
+              responseSchema = aiRepairSchema
+            },
+          ).generateContent(prompt).text.orEmpty()
+        }
+      }.getOrNull().orEmpty().ifBlank {
+        // Fallback without responseSchema if custom model rejects schema constraint
+        runCatching {
+          withTimeout(24_000L) {
+            Firebase.ai.generativeModel(modelName = m).generateContent(prompt).text.orEmpty()
+          }
+        }.getOrNull().orEmpty()
+      }
       if (candidate.isNotBlank()) {
         rawResp = candidate
         break
       }
     }
+
     val cleanJson = Regex("```(?:json)?\\s*([\\s\\S]*?)```").find(rawResp)?.groupValues?.getOrNull(1)?.trim() ?: rawResp.trim()
     val startIdx = cleanJson.indexOf('{')
     val endIdx = cleanJson.lastIndexOf('}')
-    if (startIdx < 0 || endIdx <= startIdx) error("AI থেকে বৈধ JSON ফিক্স পাওয়া যায়নি।")
+    if (startIdx < 0 || endIdx <= startIdx) {
+      error("Gemini AI থেকে বৈধ JSON ফিক্স পাওয়া যায়নি — অনুগ্রহ করে Error Details দেখে ম্যানুয়ালি এডিট বা নেটওয়ার্ক যাচাই করুন।")
+    }
     val obj = JSONObject(cleanJson.substring(startIdx, endIdx + 1))
-    val fixedObj = obj.optJSONObject("fixedFiles") ?: JSONObject()
+
     val updatedFiles = project.files.toMutableMap()
     val appliedPaths = mutableListOf<String>()
-    val keys = fixedObj.keys()
-    while (keys.hasNext()) {
-      val path = keys.next().trim().trimStart('/').replace("..", "")
-      val content = fixedObj.optString(path)
-      if (path.isNotBlank() && content.isNotBlank()) {
-        updatedFiles[path] = content
-        appliedPaths += path
+    val diffChunks = mutableListOf<String>()
+
+    // Support both array `filesToFix` (schema) and legacy map `fixedFiles`
+    val arr = obj.optJSONArray("filesToFix")
+    if (arr != null) {
+      for (i in 0 until arr.length()) {
+        val entry = arr.optJSONObject(i) ?: continue
+        val path = entry.optString("path").trim().trimStart('/').replace("..", "")
+        val content = entry.optString("content")
+        if (path.isNotBlank() && content.isNotBlank() && content != project.files[path]) {
+          val valRes = LxrRootCauseRepairEngine.validatePatchedContent(path, content)
+          if (!valRes.valid) error("AI প্যাচ যাচাই ব্যর্থ: ${valRes.reasonBn}")
+          val approval = LxrRootCauseRepairEngine.requiresSensitiveApproval(path, project.files[path], content, null)
+          if (approval != null) error(approval)
+          diffChunks += LxrRootCauseRepairEngine.buildUnifiedDiff(path, project.files[path].orEmpty(), content)
+          updatedFiles[path] = content
+          appliedPaths += path
+        }
       }
     }
-    if (appliedPaths.isEmpty()) error("AI কোনো ফাইল পরিবর্তনের প্রয়োজন দেখেনি।")
+
+    val fixedObj = obj.optJSONObject("fixedFiles")
+    if (fixedObj != null) {
+      val keys = fixedObj.keys()
+      while (keys.hasNext()) {
+        val path = keys.next().trim().trimStart('/').replace("..", "")
+        val content = fixedObj.optString(path)
+        if (path.isNotBlank() && content.isNotBlank() && content != project.files[path]) {
+          val valRes = LxrRootCauseRepairEngine.validatePatchedContent(path, content)
+          if (!valRes.valid) error("AI প্যাচ যাচাই ব্যর্থ: ${valRes.reasonBn}")
+          val approval = LxrRootCauseRepairEngine.requiresSensitiveApproval(path, project.files[path], content, null)
+          if (approval != null) error(approval)
+          diffChunks += LxrRootCauseRepairEngine.buildUnifiedDiff(path, project.files[path].orEmpty(), content)
+          updatedFiles[path] = content
+          appliedPaths += path
+        }
+      }
+    }
+
+    if (appliedPaths.isEmpty()) {
+      error("AI কোনো কার্যকর সোর্স ফাইল পরিবর্তন তৈরি করেনি — লুপ প্রতিরোধে একই কোড আবার বিল্ড করা হয়নি।")
+    }
+
+    val patchHash = LxrRootCauseRepairEngine.sha256(diffChunks.joinToString("\n"))
+    if (attemptHistory.any { it.patchHash == patchHash }) {
+      error("এই একই প্যাচ আগেও ব্যর্থ হয়েছে (patchHash=$patchHash) — লুপ প্রতিরোধে প্রত্যাখ্যান করা হয়েছে।")
+    }
 
     val diag = BuildErrorDiagnosis(
       rawLogSnippet = realSnippet.take(900),
-      rootCauseBn = obj.optString("rootCauseBn").ifBlank { "Gemini AI দ্বারা বিল্ড ত্রুটি বিশ্লেষণ সম্পন্ন।" },
-      suggestedFixBn = obj.optString("summaryBn").ifBlank { "AI দ্বারা ফাইল অটো-ফিক্স প্রয়োগ হয়েছে (${appliedPaths.joinToString(", ")})।" },
+      rootCauseBn = obj.optString("rootCauseBn").ifBlank { rootRes.diagnosis.rootCauseBn },
+      suggestedFixBn = obj.optString("summaryBn").ifBlank { "AI দ্বারা টার্গেটেড প্যাচ প্রয়োগ ও ভ্যালিডেট হয়েছে (${appliedPaths.joinToString(", ")})।" },
       affectedFile = appliedPaths.joinToString(", "),
       autoFixApplied = true,
       attemptCount = attemptCount,
       isRepeatedSameError = false,
+      repairStatus = RepairLifecycleStatus.VALIDATING,
+      errorCategory = rootRes.diagnosis.errorCategory,
+      errorFingerprint = rootRes.diagnosis.errorFingerprint,
+      lineNumber = site.lineNumber,
+      patchDiffPreview = diffChunks.joinToString("\n\n").take(1200),
+      patchHash = patchHash,
     )
     diag to updatedFiles
   }

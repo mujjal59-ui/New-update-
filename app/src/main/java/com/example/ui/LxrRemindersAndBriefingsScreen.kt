@@ -118,7 +118,7 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             Text("দৈনিক ব্রিফিং (সকাল / দুপুর / রাত)", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
             Text("আবহাওয়া, আজকের কাজ ও আন্তরিক শুভেচ্ছা", color = Color(0xFFB7C4E0), fontSize = 12.sp)
           }
-          Switch(
+          LxrGlossySwitch(
             checked = cfg.enabled,
             onCheckedChange = {
               cfg = cfg.copy(enabled = it)
@@ -292,7 +292,7 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           Text(rem.title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
           Text("$timeStr • ${rem.recurrence.labelBn}", color = CYBER_CYAN, fontSize = 12.sp)
         }
-        Switch(
+        LxrGlossySwitch(
           checked = rem.enabled,
           onCheckedChange = {
             LxrBriefingEngine.toggleRecurringReminder(ctx, rem.id, it)

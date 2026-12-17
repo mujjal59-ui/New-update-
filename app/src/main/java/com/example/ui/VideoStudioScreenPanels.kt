@@ -218,18 +218,16 @@ fun ToolCardVoicePanel(
     )
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
       Text("AI নিজে বিষয় ও চরিত্র অনুযায়ী Voice নির্বাচন করুক", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-      Switch(
+      LxrGlossySwitch(
         checked = settings.autoSelectVoiceByAi,
         onCheckedChange = { v -> vm.updateSettings { it.copy(autoSelectVoiceByAi = v) } },
-        colors = SwitchDefaults.colors(checkedTrackColor = CYBER_PURPLE),
       )
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
       Text("প্রতি চরিত্রে ভিন্ন ভিন্ন ভয়েস (Scene-wise Character Voice)", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-      Switch(
+      LxrGlossySwitch(
         checked = settings.useCharacterVoicesPerScene,
         onCheckedChange = { v -> vm.updateSettings { it.copy(useCharacterVoicesPerScene = v) } },
-        colors = SwitchDefaults.colors(checkedTrackColor = CYBER_CYAN),
       )
     }
 
@@ -326,18 +324,16 @@ fun ToolCardImageVisualPanel(
     )
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
       Text("Image-to-Video মোশন, হাঁটা, নাচ ও ৩৬০° এফেক্ট", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-      Switch(
+      LxrGlossySwitch(
         checked = state.settings.imageToVideoMotionEnabled,
         onCheckedChange = { v -> vm.updateSettings { it.copy(imageToVideoMotionEnabled = v) } },
-        colors = SwitchDefaults.colors(checkedTrackColor = CYBER_BLUE),
       )
     }
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth()) {
       Text("মুখ নাড়িয়ে কথা বলা ও লিপ-সিঙ্ক (Audio Lip-Sync)", color = Color.White, fontSize = 12.sp, modifier = Modifier.weight(1f))
-      Switch(
+      LxrGlossySwitch(
         checked = state.settings.lipSyncEnabled,
         onCheckedChange = { v -> vm.updateSettings { it.copy(lipSyncEnabled = v) } },
-        colors = SwitchDefaults.colors(checkedTrackColor = CYBER_CYAN),
       )
     }
 

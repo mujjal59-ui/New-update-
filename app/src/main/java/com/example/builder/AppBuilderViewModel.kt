@@ -73,6 +73,18 @@ data class AppBuilderUiState(
   val terminalLines: List<LxrTerminalLine> = emptyList(),
   val terminalCommandInput: String = "",
   val lastTerminalAutoFixSummary: String = "",
+  val commandHistory: List<String> = emptyList(),
+  val isTerminalFullscreen: Boolean = false,
+  val showTerminalHistoryDialog: Boolean = false,
+  val showTerminalNotificationsSheet: Boolean = false,
+  val showTerminalEditPickerDialog: Boolean = false,
+  val repairStatus: RepairLifecycleStatus? = null,
+  val attemptHistory: List<FailedRepairAttempt> = emptyList(),
+  val fileBackups: List<FileBackupSnapshot> = emptyList(),
+  val executionRecords: List<TerminalExecutionRecord> = emptyList(),
+  val lastNetworkReport: NetworkDiagnosticReport? = null,
+  val lastTerminalDispatchedAtMs: Long = 0L,
+  val lastTerminalCommandRun: String = "",
 )
 
 class AppBuilderViewModel(application: Application) : AndroidViewModel(application) {
@@ -126,19 +138,24 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
             errorDiagnosis = snap.errorDiagnosis,
             lastErrorSignature = snap.lastErrorSignature,
             autoFixAttempts = snap.autoFixAttempts,
+            repairStatus = snap.repairStatus ?: state.repairStatus,
+            attemptHistory = if (snap.attemptHistory.isNotEmpty()) snap.attemptHistory else state.attemptHistory,
+            fileBackups = if (snap.fileBackups.isNotEmpty()) snap.fileBackups else state.fileBackups,
+            lastNetworkReport = snap.lastNetworkReport ?: state.lastNetworkReport,
             statusBanner = snap.statusBanner ?: state.statusBanner,
             terminalLines =
-              if (state.lxrTermuxLiveMonitorEnabled && snap.termuxStepLabel.isNotBlank()) {
+              if (state.lxrTermuxLiveMonitorEnabled &&
+                snap.termuxStepLabel.isNotBlank() &&
+                (snap.isBuilding || snap.isGenerating || snap.errorDiagnosis != null)
+              ) {
                 val monitorLine =
                   LxrTerminalLine(
                     kind = LxrTerminalLineKind.MONITOR,
                     text = "[LxR-LIVE] ${snap.termuxStepLabel}",
                     timestampLabel = dhakaTimeLabel(),
                   )
-                val base =
-                  if (state.terminalLines.isEmpty()) LxrTermuxTerminalEngine.defaultWelcomeLines(proj)
-                  else state.terminalLines
-                if (base.lastOrNull()?.text == monitorLine.text) base else (base + monitorLine).takeLast(120)
+                if (state.terminalLines.lastOrNull()?.text == monitorLine.text) state.terminalLines
+                else (state.terminalLines + monitorLine).takeLast(160)
               } else {
                 state.terminalLines
               },
@@ -199,17 +216,34 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
 
         if (res.projectId == "lxr_termux_terminal") {
           val kind = if (res.exitCode == 0) LxrTerminalLineKind.SUCCESS else LxrTerminalLineKind.ERROR
+          val elapsed =
+            _uiState.value.lastTerminalDispatchedAtMs
+              .takeIf { it > 0L }
+              ?.let { (System.currentTimeMillis() - it).coerceAtLeast(0L) }
+              ?: 0L
+          val record =
+            TerminalExecutionRecord(
+              command = _uiState.value.lastTerminalCommandRun.ifBlank { "termux-command" },
+              stdout = LxrSecretRedactor.redactSecrets(res.stdout),
+              stderr = LxrSecretRedactor.redactSecrets(listOf(res.stderr, res.errmsg).filter { it.isNotBlank() }.joinToString("\n")),
+              exitCode = res.exitCode,
+              durationMs = elapsed,
+              buildResult = if (res.exitCode == 0) "SUCCEEDED" else "FAILED",
+              newErrors = if (res.exitCode != 0) combinedLog.take(300) else "",
+              verificationStatus = if (res.exitCode == 0) "VERIFIED" else "FAILED",
+              timestampLabel = dhakaTimeLabel(),
+            )
           val lines =
             if (combinedLog.isBlank()) {
               listOf(
                 LxrTerminalLine(
                   kind = kind,
-                  text = "Termux Exit=${res.exitCode}",
+                  text = "Process exited (${res.exitCode}) in ${elapsed}ms",
                   timestampLabel = dhakaTimeLabel(),
                 )
               )
             } else {
-              combinedLog.lines().filter { it.isNotBlank() }.takeLast(30).map { line ->
+              combinedLog.lines().filter { it.isNotBlank() }.takeLast(45).map { line ->
                 LxrTerminalLine(
                   kind = kind,
                   text = LxrSecretRedactor.redactSecrets(line),
@@ -217,8 +251,22 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
                 )
               }
             }
+          _uiState.update { cur ->
+            cur.copy(
+              executionRecords = (cur.executionRecords + record).takeLast(30),
+              termuxTelemetry =
+                cur.termuxTelemetry.copy(
+                  state = if (res.exitCode == 0) TermuxExecutionState.SUCCEEDED else TermuxExecutionState.FAILED,
+                  exitCode = res.exitCode,
+                  finishedAtLabel = dhakaTimeLabel(),
+                ),
+            )
+          }
           appendTerminalLines(lines)
-          if (res.exitCode != 0 && _uiState.value.lxrTermuxLiveMonitorEnabled) {
+          if (res.exitCode != 0 &&
+            _uiState.value.lxrTermuxLiveMonitorEnabled &&
+            _uiState.value.repairStatus != RepairLifecycleStatus.BLOCKED
+          ) {
             runCommandAutoFixAndRebuild(rebuildAfterFix = false)
           }
           return@collect
@@ -612,9 +660,11 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
       }
       is BuilderConfirmationRequest.OverwriteExistingProject -> pending.onConfirmAction()
       is BuilderConfirmationRequest.DeployProject -> pending.onConfirmDeploy()
+      is BuilderConfirmationRequest.SensitiveTerminalOrPatchAction -> pending.onApprove()
       is BuilderConfirmationRequest.OverwriteEditedFile -> {
         val project = _uiState.value.activeProject ?: return
         val nextFiles = project.files.toMutableMap().apply { put(pending.filePath, pending.newContent) }
+        val prevContent = project.files[pending.filePath]
         viewModelScope.launch(Dispatchers.IO) {
           val saved = repo.saveProject(project.copy(files = nextFiles))
           TermuxBuildBridge.syncProjectToSharedWorkspace(repo, saved)
@@ -622,6 +672,9 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
             it.copy(
               activeProject = saved,
               editorModified = false,
+              fileBackups =
+                if (prevContent != null) (it.fileBackups + FileBackupSnapshot(pending.filePath, prevContent, reason = "Before editor save")).takeLast(25)
+                else it.fileBackups,
               statusBanner = "'${pending.filePath}' সংরক্ষণ করা হয়েছে ✓",
             )
           }
@@ -669,6 +722,8 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
       it.copy(
         isBuilding = true,
         errorDiagnosis = null,
+        repairStatus = RepairLifecycleStatus.REBUILDING,
+        attemptHistory = emptyList(),
         replicaStage = ReplicaPipelineStage.LAUNCH,
         termuxStepLabel = "Termux বিল্ড শুরু হচ্ছে...",
         termuxTelemetry =
@@ -686,10 +741,10 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
                 ApkBuildMode.DEBUG -> "Debug APK (debugConfig)"
               },
           ),
-        activeTab = IdeWorkspaceTab.BUILD,
+        activeTab = if (it.activeTab == IdeWorkspaceTab.LXR_TERMUX) IdeWorkspaceTab.LXR_TERMUX else IdeWorkspaceTab.BUILD,
       )
     }
-    AppBuilderRuntimeBridge.startUiBuildMonitor(ctx, project, narrateByVoice = true)
+    AppBuilderRuntimeBridge.startUiBuildMonitor(ctx, project, narrateByVoice = true, resetSessionHistory = true)
   }
 
   fun verifyAndFinalizeSharedBuild(extraLog: String = "") {
@@ -785,19 +840,29 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
   fun handleBuildFailureLog(errorLog: String) {
     val project = _uiState.value.activeProject ?: return
     val redactedError = LxrSecretRedactor.redactSecrets(errorLog)
-    val nextAttempt = _uiState.value.autoFixAttempts + 1
-    val prevSig = _uiState.value.lastErrorSignature
-    val (diagnosis, repairedFiles) =
-      AutoErrorFixer.diagnoseAndRepair(project, redactedError, prevSig, nextAttempt)
-
-    val signature = AutoErrorFixer.computeErrorSignature(redactedError)
-
     viewModelScope.launch(Dispatchers.IO) {
+      val termuxStatus = TermuxBuildBridge.inspectEnvironment(ctx, repo, project)
+      val sharedDir = repo.sharedWorkspaceDir(project.slug)
+      val priorHistory = _uiState.value.attemptHistory
+      val repair =
+        LxrRootCauseRepairEngine.runRootCauseRepair(
+          project = project,
+          errorLog = redactedError,
+          failedCommand = _uiState.value.lastTerminalCommandRun.ifBlank { project.buildMode.gradleTask },
+          attemptHistory = priorHistory,
+          sharedDir = sharedDir,
+          termuxStatus = termuxStatus,
+          context = ctx,
+        )
+      val diagnosis = repair.diagnosis
+      val newHistory = (priorHistory + repair.newAttemptRecord).takeLast(20)
+      val newBackups = (_uiState.value.fileBackups + repair.backups).takeLast(25)
+
       val updatedProject =
         repo.saveProject(
           project.copy(
-            files = repairedFiles,
-            buildStatus = if (diagnosis.autoFixApplied && !diagnosis.isRepeatedSameError) BuildStatus.AUTO_FIXING else BuildStatus.FAILED,
+            files = repair.updatedFiles,
+            buildStatus = if (diagnosis.autoFixApplied && !repair.blockedByAntiLoop) BuildStatus.AUTO_FIXING else BuildStatus.FAILED,
             buildLogs = (_uiState.value.consoleLogs + redactedError.lines().takeLast(20)).map { LxrSecretRedactor.redactSecrets(it) }.takeLast(140),
             lastDiagnosis = diagnosis,
           )
@@ -805,12 +870,26 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
       TermuxBuildBridge.syncProjectToSharedWorkspace(repo, updatedProject)
 
       _uiState.update {
+        val nextPending =
+          if (diagnosis.requiresUserApproval) {
+            BuilderConfirmationRequest.SensitiveTerminalOrPatchAction(
+              actionTitle = "সতর্কতা — প্যাচ অনুমোদন প্রয়োজন",
+              actionDetails = diagnosis.approvalReasonBn,
+              onApprove = { runCommandAutoFixAndRebuild(rebuildAfterFix = false) },
+            )
+          } else {
+            it.pendingConfirmation
+          }
         it.copy(
           isBuilding = false,
           activeProject = updatedProject,
           errorDiagnosis = diagnosis,
-          lastErrorSignature = signature,
-          autoFixAttempts = nextAttempt,
+          lastErrorSignature = diagnosis.errorFingerprint,
+          autoFixAttempts = newHistory.size,
+          repairStatus = diagnosis.repairStatus,
+          attemptHistory = newHistory,
+          fileBackups = newBackups,
+          pendingConfirmation = nextPending,
           consoleLogs = updatedProject.buildLogs,
           termuxTelemetry =
             it.termuxTelemetry.copy(
@@ -819,9 +898,12 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
               finishedAtLabel = dhakaTimeLabel(),
             ),
           statusBanner =
-            if (diagnosis.isRepeatedSameError) "একই Error বারবার হচ্ছে — নিচে Gemini AI অটো-ফিক্স ব্যবহার করুন।"
-            else if (diagnosis.autoFixApplied) "অটো-ফিক্স প্রয়োগ হয়েছে — পুনরায় Build দিন।"
-            else diagnosis.rootCauseBn,
+            when {
+              repair.blockedByAntiLoop -> diagnosis.suggestedFixBn
+              diagnosis.requiresUserApproval -> diagnosis.approvalReasonBn
+              diagnosis.autoFixApplied -> "Root-Cause ফিক্স প্রয়োগ ও যাচাই হয়েছে — এখন Build দিন।"
+              else -> diagnosis.rootCauseBn
+            },
         )
       }
     }
@@ -831,23 +913,60 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
     val project = _uiState.value.activeProject ?: return
     val diagSnippet = _uiState.value.errorDiagnosis?.rawLogSnippet.orEmpty()
     val errorLog =
-      listOf(diagSnippet, _uiState.value.consoleLogs.takeLast(30).joinToString("\n"))
+      listOf(diagSnippet, _uiState.value.consoleLogs.takeLast(35).joinToString("\n"))
         .filter { it.isNotBlank() }
         .joinToString("\n")
         .ifBlank { "Build failed in Termux (${project.slug})" }
-    val nextAttempt = _uiState.value.autoFixAttempts + 1
+    val priorHistory = _uiState.value.attemptHistory
+    val nextAttempt = priorHistory.size + 1
 
     _uiState.update {
       it.copy(
-        statusBanner = "🤖 Gemini AI দিয়ে কঠিন বিল্ড ত্রুটি বিশ্লেষণ ও অটো-ফিক্স চলছে...",
-        termuxStepLabel = "AI অটো-ফিক্স চলছে...",
+        repairStatus = RepairLifecycleStatus.INVESTIGATING,
+        statusBanner = "🤖 সোর্স ফাইল পরিদর্শন ও স্ট্রাকচার্ড Gemini AI রিপিয়ার চলছে...",
+        termuxStepLabel = "INVESTIGATING & ROOT CAUSE CHECK...",
       )
     }
 
     viewModelScope.launch(Dispatchers.IO) {
-      val result = AutoErrorFixer.autoRepairWithAi(getApplication(), project, errorLog, nextAttempt)
+      val sharedDir = repo.sharedWorkspaceDir(project.slug)
+      val result =
+        AutoErrorFixer.autoRepairWithAi(
+          context = getApplication(),
+          project = project,
+          errorLog = errorLog,
+          attemptCount = nextAttempt,
+          attemptHistory = priorHistory,
+          sharedDir = sharedDir,
+        )
       result.fold(
         onSuccess = { (diag, repairedFiles) ->
+          if (diag.repairStatus == RepairLifecycleStatus.BLOCKED) {
+            _uiState.update { cur ->
+              cur.copy(
+                errorDiagnosis = diag,
+                repairStatus = RepairLifecycleStatus.BLOCKED,
+                termuxStepLabel = "BLOCKED: পুনরাবৃত্ত ত্রুটি রোধ",
+                statusBanner = diag.suggestedFixBn,
+              )
+            }
+            appendTerminalLines(
+              listOf(
+                LxrTerminalLine(LxrTerminalLineKind.ERROR, "[BLOCKED] ${diag.rootCauseBn}", dhakaTimeLabel()),
+                LxrTerminalLine(LxrTerminalLineKind.OUTPUT, diag.suggestedFixBn, dhakaTimeLabel()),
+              )
+            )
+            return@fold
+          }
+
+          val changedBackups =
+            repairedFiles.mapNotNull { (path, newContent) ->
+              val old = project.files[path]
+              if (old != null && old != newContent) {
+                FileBackupSnapshot(path, old, reason = "Before AI Root-Cause Repair #$nextAttempt")
+              } else null
+            }
+
           val updated =
             repo.saveProject(
               project.copy(
@@ -864,22 +983,54 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
               activeProject = updated,
               editorText = updatedEditor,
               errorDiagnosis = diag,
+              repairStatus = diag.repairStatus,
+              fileBackups = (it.fileBackups + changedBackups).takeLast(25),
               autoFixAttempts = nextAttempt,
-              termuxStepLabel = "AI অটো-ফিক্স প্রয়োগ হয়েছে ✓",
-              statusBanner = "🤖 ${diag.suggestedFixBn} — এখন পুনরায় Build দিন।",
+              termuxStepLabel = "${diag.repairStatus.badgeText} ✓",
+              statusBanner = "🤖 ${diag.suggestedFixBn}",
             )
           }
-          if (rebuildAfterFix) {
+          appendTerminalLines(
+            listOfNotNull(
+              LxrTerminalLine(LxrTerminalLineKind.AUTO_FIX, "[${diag.repairStatus.badgeText}] ${diag.rootCauseBn}", dhakaTimeLabel()),
+              LxrTerminalLine(LxrTerminalLineKind.SUCCESS, diag.suggestedFixBn, dhakaTimeLabel()),
+              diag.patchDiffPreview.takeIf { it.isNotBlank() }?.let {
+                LxrTerminalLine(LxrTerminalLineKind.MONITOR, it, dhakaTimeLabel())
+              },
+            )
+          )
+          if (rebuildAfterFix && diag.autoFixApplied) {
             withContext(Dispatchers.Main) { syncAndBuildViaTermux() }
           }
         },
         onFailure = { err ->
+          val errMsg = err.message ?: "AI থেকে বৈধ প্যাচ পাওয়া যায়নি"
+          val site = LxrRootCauseRepairEngine.parseErrorSite(errorLog, project)
+          val cat = LxrRootCauseRepairEngine.classifyErrorCategory(errorLog, site)
+          val fp = LxrRootCauseRepairEngine.computeNormalizedFingerprint(errorLog, cat, site)
+          val failedRec =
+            FailedRepairAttempt(
+              fingerprint = fp,
+              category = cat,
+              rootCause = errMsg,
+              failedCommand = "ai-fix",
+              affectedFile = site.relativeFilePath,
+              lineNumber = site.lineNumber,
+              attemptNumber = nextAttempt,
+              attemptedSolution = "Gemini Structured AI Repair",
+              previousResult = "FAILED: $errMsg",
+            )
           _uiState.update {
             it.copy(
-              termuxStepLabel = "AI অটো-ফিক্স সম্পন্ন হয়নি",
-              statusBanner = "AI অটো-ফিক্স ব্যর্থ: ${err.message ?: "নেটওয়ার্ক বা কী যাচাই করুন"}",
+              repairStatus = RepairLifecycleStatus.FAILED,
+              attemptHistory = (it.attemptHistory + failedRec).takeLast(20),
+              termuxStepLabel = "FAILED: AI রিপিয়ার সম্পন্ন হয়নি",
+              statusBanner = "AI রিপিয়ার ব্যর্থ: $errMsg",
             )
           }
+          appendTerminalLines(
+            listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "[FAILED] AI Repair: $errMsg", dhakaTimeLabel()))
+          )
         },
       )
     }
@@ -975,6 +1126,111 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
     _uiState.update { it.copy(terminalCommandInput = commandText) }
   }
 
+  fun toggleTerminalFullscreen() {
+    _uiState.update { it.copy(isTerminalFullscreen = !it.isTerminalFullscreen) }
+  }
+
+  fun setTerminalFullscreen(fullscreen: Boolean) {
+    _uiState.update { it.copy(isTerminalFullscreen = fullscreen) }
+  }
+
+  fun setShowTerminalHistoryDialog(show: Boolean) {
+    _uiState.update { it.copy(showTerminalHistoryDialog = show) }
+  }
+
+  fun setShowTerminalNotificationsSheet(show: Boolean) {
+    _uiState.update { it.copy(showTerminalNotificationsSheet = show) }
+  }
+
+  fun setShowTerminalEditPickerDialog(show: Boolean) {
+    _uiState.update { it.copy(showTerminalEditPickerDialog = show) }
+  }
+
+  fun stopTerminalOrBuildExecution() {
+    AppBuilderRuntimeBridge.stopActiveBuild()
+    _uiState.update { cur ->
+      cur.copy(
+        isGenerating = false,
+        isBuilding = false,
+        isVerifyingApk = false,
+        termuxStepLabel = "থামানো হয়েছে (Stopped)",
+        termuxTelemetry =
+          cur.termuxTelemetry.copy(
+            state = TermuxExecutionState.CANCELLED,
+            finishedAtLabel = dhakaTimeLabel(),
+          ),
+        terminalLines =
+          (cur.terminalLines + LxrTerminalLine(LxrTerminalLineKind.ERROR, "^C Execution stopped by user.", dhakaTimeLabel())).takeLast(160),
+        statusBanner = "চলমান প্রসেস/বিল্ড থামানো হয়েছে।",
+      )
+    }
+  }
+
+  fun rollbackLastBackup(filePath: String? = null) {
+    val backups = _uiState.value.fileBackups
+    val project = _uiState.value.activeProject
+    val targetBackup =
+      if (filePath.isNullOrBlank()) backups.lastOrNull()
+      else backups.lastOrNull { it.filePath.equals(filePath, ignoreCase = true) || it.filePath.endsWith(filePath, ignoreCase = true) }
+
+    if (project == null || targetBackup == null) {
+      appendTerminalLines(
+        listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "কোনো রোলব্যাকযোগ্য ফাইল ব্যাকআপ পাওয়া যায়নি।", dhakaTimeLabel()))
+      )
+      return
+    }
+
+    val restoredFiles = project.files.toMutableMap().apply { put(targetBackup.filePath, targetBackup.originalContent) }
+    val remainingBackups = backups.filterNot { it === targetBackup }
+    viewModelScope.launch(Dispatchers.IO) {
+      val saved = repo.saveProject(project.copy(files = restoredFiles))
+      TermuxBuildBridge.syncProjectToSharedWorkspace(repo, saved)
+      _uiState.update { cur ->
+        cur.copy(
+          activeProject = saved,
+          fileBackups = remainingBackups,
+          editorText = if (cur.selectedFilePath == targetBackup.filePath) targetBackup.originalContent else cur.editorText,
+          editorModified = false,
+          statusBanner = "রোলব্যাক সম্পন্ন: ${targetBackup.filePath} পূর্বের অবস্থায় ফিরেছে ✓",
+        )
+      }
+      appendTerminalLines(
+        listOf(LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "[ROLLBACK OK] Restored ${targetBackup.filePath} (${targetBackup.reason})", dhakaTimeLabel()))
+      )
+    }
+  }
+
+  fun runNetworkDiagnostics(logToTerminal: Boolean = false) {
+    viewModelScope.launch(Dispatchers.IO) {
+      val report = LxrRootCauseRepairEngine.diagnoseNetworkLayers(ctx)
+      val termux = TermuxBuildBridge.inspectEnvironment(ctx, repo, _uiState.value.activeProject)
+      _uiState.update { cur ->
+        cur.copy(
+          lastNetworkReport = report,
+          termuxStatus = termux,
+          statusBanner = report.detailBn,
+        )
+      }
+      if (logToTerminal) {
+        appendTerminalLines(
+          listOf(
+            LxrTerminalLine(LxrTerminalLineKind.MONITOR, "=== L.X.R 7-Layer Diagnostics ===", dhakaTimeLabel()),
+            LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "1. Device Network: ${if (report.deviceConnected) "Connected ✓" else "Disconnected ✗"}"),
+            LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "2. DNS Resolution: ${if (report.dnsWorking) "OK ✓" else "Failed ✗"}"),
+            LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "3. Google Maven TLS: ${if (report.tlsGoogleWorking) "OK ✓" else "Failed ✗"}"),
+            LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "4. Maven Central: ${if (report.mavenRepoWorking) "OK ✓" else "Failed ✗"}"),
+            LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "5. Termux App: ${if (termux.termuxInstalled) "Installed ✓" else "Missing ✗"} | RUN_COMMAND: ${if (termux.runCommandPermissionGranted) "Granted ✓" else "Denied ⚠"}"),
+            LxrTerminalLine(
+              kind = if (report.deviceConnected && report.dnsWorking) LxrTerminalLineKind.SUCCESS else LxrTerminalLineKind.ERROR,
+              text = "Summary (${report.failureLayer}): ${report.detailBn}",
+              timestampLabel = dhakaTimeLabel(),
+            ),
+          )
+        )
+      }
+    }
+  }
+
   fun setLxrLiveMonitoring(enabled: Boolean) {
     _uiState.update { cur ->
       val line =
@@ -985,10 +1241,9 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
             else "LxR Live Monitoring সাময়িকভাবে বন্ধ করা হয়েছে",
           timestampLabel = dhakaTimeLabel(),
         )
-      val base = if (cur.terminalLines.isEmpty()) LxrTermuxTerminalEngine.defaultWelcomeLines(cur.activeProject) else cur.terminalLines
       cur.copy(
         lxrTermuxLiveMonitorEnabled = enabled,
-        terminalLines = (base + line).takeLast(120),
+        terminalLines = (cur.terminalLines + line).takeLast(160),
         statusBanner = line.text,
       )
     }
@@ -1009,14 +1264,14 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
       return
     }
     val safePrompt = LxrSecretRedactor.redactSecrets(cmd)
+    val s = _uiState.value
+    val activeProj = s.activeProject
     val promptLine =
       LxrTerminalLine(
         kind = LxrTerminalLineKind.PROMPT,
-        text = "$ $safePrompt",
+        text = "${LxrTermuxTerminalEngine.promptPrefix(activeProj)} $safePrompt",
         timestampLabel = dhakaTimeLabel(),
       )
-    val s = _uiState.value
-    val activeProj = s.activeProject
     val sharedDir = activeProj?.let { repo.sharedWorkspaceDir(it.slug) }
     val action =
       LxrTermuxTerminalEngine.interpretCommand(
@@ -1028,27 +1283,105 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
       )
 
     _uiState.update { cur ->
-      val seed =
-        if (cur.terminalLines.isEmpty()) LxrTermuxTerminalEngine.defaultWelcomeLines(cur.activeProject)
-        else cur.terminalLines
+      val updatedHistory =
+        if (cur.commandHistory.lastOrNull() == safePrompt) cur.commandHistory
+        else (cur.commandHistory + safePrompt).takeLast(40)
       val nextLines =
         if (action is LxrTerminalCommandAction.LocalOutput && action.clearFirst) {
           action.lines
         } else {
-          (seed + promptLine).takeLast(120)
+          (cur.terminalLines + promptLine).takeLast(160)
         }
       cur.copy(
         terminalCommandInput = "",
+        commandHistory = updatedHistory,
+        lastTerminalCommandRun = safePrompt,
         terminalLines = nextLines,
       )
     }
 
+    executeTerminalAction(action)
+  }
+
+  private fun executeTerminalAction(action: LxrTerminalCommandAction) {
     when (action) {
       is LxrTerminalCommandAction.LocalOutput -> {
-        if (!action.clearFirst) {
-          appendTerminalLines(action.lines)
+        if (!action.clearFirst) appendTerminalLines(action.lines)
+      }
+      is LxrTerminalCommandAction.ApplyWorkspaceFileMutation -> {
+        val proj = _uiState.value.activeProject ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+          val saved = repo.saveProject(proj.copy(files = action.updatedFiles))
+          TermuxBuildBridge.syncProjectToSharedWorkspace(repo, saved)
+          _uiState.update { cur ->
+            cur.copy(
+              activeProject = saved,
+              selectedFilePath = action.changedPath,
+              editorText = saved.files[action.changedPath].orEmpty(),
+              editorModified = false,
+              fileBackups =
+                if (action.backup != null) (cur.fileBackups + action.backup).takeLast(25)
+                else cur.fileBackups,
+              statusBanner = "ফাইল আপডেট সম্পন্ন: ${action.changedPath} ✓",
+            )
+          }
+          appendTerminalLines(action.outputLines)
         }
       }
+      is LxrTerminalCommandAction.RequestDeleteProjectFile -> {
+        _uiState.update {
+          it.copy(
+            pendingConfirmation = BuilderConfirmationRequest.DeleteCodeFile(action.filePath),
+            repairStatus = RepairLifecycleStatus.NEEDS_APPROVAL,
+          )
+        }
+        appendTerminalLines(
+          listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, "[NEEDS APPROVAL] '${action.filePath}' ডিলিট করতে ডায়ালগে অনুমতি দিন।", dhakaTimeLabel()))
+        )
+      }
+      is LxrTerminalCommandAction.RequireUserApproval -> {
+        _uiState.update {
+          it.copy(
+            pendingConfirmation =
+              BuilderConfirmationRequest.SensitiveTerminalOrPatchAction(
+                actionTitle = action.title,
+                actionDetails = action.message,
+                onApprove = { executeTerminalAction(action.approvedAction) },
+              ),
+            repairStatus = RepairLifecycleStatus.NEEDS_APPROVAL,
+          )
+        }
+        appendTerminalLines(
+          listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, "[NEEDS APPROVAL] ${action.message}", dhakaTimeLabel()))
+        )
+      }
+      is LxrTerminalCommandAction.OpenFileInEditor -> {
+        selectEditorFile(action.filePath)
+        _uiState.update { it.copy(activeTab = IdeWorkspaceTab.EDITOR, isTerminalFullscreen = false) }
+      }
+      is LxrTerminalCommandAction.RollbackBackup -> rollbackLastBackup(action.filePath)
+      is LxrTerminalCommandAction.ShowDiffPreview -> {
+        val diff = _uiState.value.errorDiagnosis?.patchDiffPreview.orEmpty()
+        if (diff.isNotBlank()) {
+          appendTerminalLines(listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, diff, dhakaTimeLabel())))
+        } else {
+          appendTerminalLines(listOf(LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "এখনো কোনো প্যাচ diff তৈরি হয়নি।", dhakaTimeLabel())))
+        }
+      }
+      is LxrTerminalCommandAction.ShowBackupsList -> {
+        val backups = _uiState.value.fileBackups
+        if (backups.isEmpty()) {
+          appendTerminalLines(listOf(LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "কোনো ফাইল ব্যাকআপ সংরক্ষিত নেই।", dhakaTimeLabel())))
+        } else {
+          appendTerminalLines(
+            listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, "=== File Backups (${backups.size}) ===")) +
+              backups.mapIndexed { idx, b -> LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "${idx + 1}. ${b.filePath} (${b.reason})") }
+          )
+        }
+      }
+      is LxrTerminalCommandAction.ShowCommandHistory -> setShowTerminalHistoryDialog(true)
+      is LxrTerminalCommandAction.StopExecution -> stopTerminalOrBuildExecution()
+      is LxrTerminalCommandAction.TriggerNetworkDiagnostics -> runNetworkDiagnostics(logToTerminal = true)
       is LxrTerminalCommandAction.ToggleLiveMonitoring -> setLxrLiveMonitoring(action.enabled)
       is LxrTerminalCommandAction.TriggerVerifyApk -> {
         appendTerminalLines(
@@ -1057,10 +1390,16 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
         verifyAndFinalizeSharedBuild()
       }
       is LxrTerminalCommandAction.TriggerAiDeepFix -> {
-        appendTerminalLines(
-          listOf(LxrTerminalLine(LxrTerminalLineKind.AUTO_FIX, "🤖 Gemini AI দিয়ে গভীর ত্রুটি বিশ্লেষণ ও অটো-ফিক্স চলছে...", dhakaTimeLabel()))
-        )
-        requestAiAutoRepair(rebuildAfterFix = false)
+        if (_uiState.value.repairStatus == RepairLifecycleStatus.BLOCKED && _uiState.value.attemptHistory.size >= LxrRootCauseRepairEngine.MAX_SESSION_REPAIR_ATTEMPTS) {
+          appendTerminalLines(
+            listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "[BLOCKED] একই সেশনে সর্বোচ্চ রিট্রাই সীমা পূর্ণ হয়েছে — সোর্স পরিবর্তন বা 'rollback' অথবা নতুন তথ্য দিন।", dhakaTimeLabel()))
+          )
+        } else {
+          appendTerminalLines(
+            listOf(LxrTerminalLine(LxrTerminalLineKind.AUTO_FIX, "🤖 Root-Cause পরিদর্শন ও Gemini AI প্যাচ জেনারেশন চলছে...", dhakaTimeLabel()))
+          )
+          requestAiAutoRepair(rebuildAfterFix = false)
+        }
       }
       is LxrTerminalCommandAction.TriggerCommandAutoFix -> runCommandAutoFixAndRebuild(rebuildAfterFix = true)
       is LxrTerminalCommandAction.TriggerSyncAndBuildDebug -> {
@@ -1109,8 +1448,10 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
       )
       return
     }
-    val nextAttempt = _uiState.value.autoFixAttempts + 1
+    val priorHistory = _uiState.value.attemptHistory
+    val nextAttempt = priorHistory.size + 1
     viewModelScope.launch(Dispatchers.IO) {
+      val sharedDir = repo.sharedWorkspaceDir(project.slug)
       val outcome =
         LxrTermuxTerminalEngine.diagnoseAndBuildFixCommand(
           project = project,
@@ -1118,7 +1459,51 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
           existingDiagnosis = _uiState.value.errorDiagnosis,
           termuxStatus = _uiState.value.termuxStatus,
           attemptCount = nextAttempt,
+          attemptHistory = priorHistory,
+          sharedDir = sharedDir,
+          context = ctx,
         )
+
+      if (outcome.blockedByAntiLoop) {
+        val newHist = if (outcome.attemptRecord != null) (priorHistory + outcome.attemptRecord).takeLast(20) else priorHistory
+        _uiState.update { cur ->
+          cur.copy(
+            errorDiagnosis = outcome.diagnosis,
+            repairStatus = RepairLifecycleStatus.BLOCKED,
+            attemptHistory = newHist,
+            autoFixAttempts = newHist.size,
+            lastTerminalAutoFixSummary = outcome.summaryBn,
+            statusBanner = outcome.summaryBn,
+          )
+        }
+        appendTerminalLines(
+          listOf(
+            LxrTerminalLine(LxrTerminalLineKind.ERROR, "[BLOCKED] ${outcome.diagnosis?.rootCauseBn ?: "পুনরাবৃত্ত ত্রুটি"}", dhakaTimeLabel()),
+            LxrTerminalLine(LxrTerminalLineKind.OUTPUT, outcome.summaryBn, dhakaTimeLabel()),
+          )
+        )
+        return@launch
+      }
+
+      if (outcome.repairStatus == RepairLifecycleStatus.NEEDS_APPROVAL) {
+        _uiState.update { cur ->
+          cur.copy(
+            errorDiagnosis = outcome.diagnosis,
+            repairStatus = RepairLifecycleStatus.NEEDS_APPROVAL,
+            pendingConfirmation =
+              BuilderConfirmationRequest.SensitiveTerminalOrPatchAction(
+                actionTitle = "প্যাচ অনুমোদন প্রয়োজন",
+                actionDetails = outcome.summaryBn,
+                onApprove = { runCommandAutoFixAndRebuild(rebuildAfterFix = rebuildAfterFix) },
+              ),
+          )
+        }
+        appendTerminalLines(
+          listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, "[NEEDS APPROVAL] ${outcome.summaryBn}", dhakaTimeLabel()))
+        )
+        return@launch
+      }
+
       val savedProj =
         if (outcome.updatedFiles != project.files) {
           val p = repo.saveProject(project.copy(files = outcome.updatedFiles, lastDiagnosis = outcome.diagnosis))
@@ -1127,27 +1512,37 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
         } else {
           project
         }
-      val fixLines =
-        listOf(
-          LxrTerminalLine(LxrTerminalLineKind.AUTO_FIX, "🔧 [AUTO-FIX] ${outcome.summaryBn}", dhakaTimeLabel()),
-          LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "$ ${outcome.repairCommand}", dhakaTimeLabel()),
-        )
+      val newHist = if (outcome.attemptRecord != null) (priorHistory + outcome.attemptRecord).takeLast(20) else priorHistory
+      val newBackups = (_uiState.value.fileBackups + outcome.backups).takeLast(25)
+      val fixLines = buildList {
+        add(LxrTerminalLine(LxrTerminalLineKind.AUTO_FIX, "[${outcome.repairStatus.badgeText}] ${outcome.summaryBn}", dhakaTimeLabel()))
+        val diff = outcome.diagnosis?.patchDiffPreview.orEmpty()
+        if (diff.isNotBlank()) add(LxrTerminalLine(LxrTerminalLineKind.MONITOR, diff, dhakaTimeLabel()))
+        if (outcome.repairCommand.isNotBlank()) {
+          add(LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "$ ${outcome.repairCommand}", dhakaTimeLabel()))
+        }
+      }
       _uiState.update { cur ->
-        val seed = if (cur.terminalLines.isEmpty()) LxrTermuxTerminalEngine.defaultWelcomeLines(savedProj) else cur.terminalLines
         cur.copy(
           activeProject = savedProj,
+          editorText = savedProj.files[cur.selectedFilePath] ?: cur.editorText,
           errorDiagnosis = outcome.diagnosis,
-          autoFixAttempts = nextAttempt,
+          repairStatus = outcome.repairStatus,
+          attemptHistory = newHist,
+          fileBackups = newBackups,
+          autoFixAttempts = newHist.size,
           lastTerminalAutoFixSummary = outcome.summaryBn,
-          terminalLines = (seed + fixLines).takeLast(120),
+          terminalLines = (cur.terminalLines + fixLines).takeLast(160),
           statusBanner = outcome.summaryBn,
         )
       }
-      dispatchShellCommandWithLiveFeedback(
-        shellCommand = outcome.repairCommand,
-        descriptionBn = "স্বয়ংক্রিয় সমাধান কমান্ড Termux-এ পাঠানো হয়েছে",
-        suppressRebuild = !rebuildAfterFix || outcome.repairCommand.contains("lxr_termux_build.sh"),
-      )
+      if (outcome.applied && outcome.repairCommand.isNotBlank()) {
+        dispatchShellCommandWithLiveFeedback(
+          shellCommand = outcome.repairCommand,
+          descriptionBn = "যাচাইকৃত সমাধান কমান্ড Termux-এ পাঠানো হয়েছে",
+          suppressRebuild = !rebuildAfterFix || outcome.repairCommand.contains("lxr_termux_build.sh"),
+        )
+      }
     }
   }
 
@@ -1157,16 +1552,30 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
     suppressRebuild: Boolean = true,
   ) {
     val safePreview = LxrSecretRedactor.redactSecrets(shellCommand.take(110))
+    val nowMs = System.currentTimeMillis()
+    _uiState.update { cur ->
+      cur.copy(
+        lastTerminalDispatchedAtMs = nowMs,
+        lastTerminalCommandRun = safePreview,
+        termuxTelemetry =
+          cur.termuxTelemetry.copy(
+            commandPreview = safePreview,
+            state = TermuxExecutionState.RUNNING,
+            startedAtLabel = dhakaTimeLabel(),
+          ),
+      )
+    }
     appendTerminalLines(
       listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, descriptionBn, dhakaTimeLabel()))
     )
     viewModelScope.launch(Dispatchers.IO) {
       val termux = TermuxBuildBridge.inspectEnvironment(ctx, repo, _uiState.value.activeProject)
+      _uiState.update { it.copy(termuxStatus = termux) }
       val outcomeLine: LxrTerminalLine =
         if (!termux.termuxInstalled) {
           LxrTerminalLine(
             kind = LxrTerminalLineKind.ERROR,
-            text = "⚠ ডিভাইসে Termux ইনস্টল নেই — কমান্ডটি ইন-অ্যাপ প্রিভিউ ও ক্লিপবোর্ডের জন্য প্রস্তুত: $safePreview",
+            text = "BLOCKED: ডিভাইসে Termux (com.termux) ইনস্টল নেই — কমান্ডটি চালানোর জন্য Termux প্রয়োজন।",
             timestampLabel = dhakaTimeLabel(),
           )
         } else if (termux.runCommandPermissionGranted) {
@@ -1198,14 +1607,14 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
             LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "✓ Termux UI Execution: $uiOut", dhakaTimeLabel())
           } else {
             LxrTerminalLine(
-              kind = LxrTerminalLineKind.MONITOR,
-              text = "⚠ RUN_COMMAND বা Accessibility চালু করুন — কমান্ড রেডি: $safePreview",
+              kind = LxrTerminalLineKind.ERROR,
+              text = "NEEDS PERMISSION: উপরের ব্যানার থেকে Termux RUN_COMMAND অনুমতি দিন।",
               timestampLabel = dhakaTimeLabel(),
             )
           }
         }
       appendTerminalLines(listOf(outcomeLine))
-      if (!suppressRebuild && _uiState.value.activeProject != null && termux.termuxInstalled) {
+      if (!suppressRebuild && _uiState.value.activeProject != null && termux.termuxInstalled && termux.runCommandPermissionGranted) {
         withContext(Dispatchers.Main) { syncAndBuildViaTermux() }
       }
     }
@@ -1214,10 +1623,7 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
   private fun appendTerminalLines(lines: List<LxrTerminalLine>) {
     if (lines.isEmpty()) return
     _uiState.update { cur ->
-      val seed =
-        if (cur.terminalLines.isEmpty()) LxrTermuxTerminalEngine.defaultWelcomeLines(cur.activeProject)
-        else cur.terminalLines
-      cur.copy(terminalLines = (seed + lines).takeLast(120))
+      cur.copy(terminalLines = (cur.terminalLines + lines).takeLast(160))
     }
   }
 

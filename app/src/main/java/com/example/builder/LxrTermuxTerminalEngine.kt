@@ -1,5 +1,6 @@
 package com.example.builder
 
+import android.content.Context
 import com.example.service.LxrSecretRedactor
 import java.io.File
 
@@ -24,6 +25,10 @@ data class LxrCommandFixOutcome(
   val repairCommand: String,
   val diagnosis: BuildErrorDiagnosis?,
   val updatedFiles: Map<String, String>,
+  val backups: List<FileBackupSnapshot> = emptyList(),
+  val attemptRecord: FailedRepairAttempt? = null,
+  val blockedByAntiLoop: Boolean = false,
+  val repairStatus: RepairLifecycleStatus = diagnosis?.repairStatus ?: RepairLifecycleStatus.DETECTED,
 )
 
 sealed class LxrTerminalCommandAction {
@@ -32,6 +37,27 @@ sealed class LxrTerminalCommandAction {
     val clearFirst: Boolean = false,
   ) : LxrTerminalCommandAction()
 
+  data class ApplyWorkspaceFileMutation(
+    val updatedFiles: Map<String, String>,
+    val changedPath: String,
+    val backup: FileBackupSnapshot? = null,
+    val outputLines: List<LxrTerminalLine>,
+  ) : LxrTerminalCommandAction()
+
+  data class RequestDeleteProjectFile(val filePath: String) : LxrTerminalCommandAction()
+  data class OpenFileInEditor(val filePath: String) : LxrTerminalCommandAction()
+  data class RollbackBackup(val filePath: String? = null) : LxrTerminalCommandAction()
+  data class RequireUserApproval(
+    val title: String,
+    val message: String,
+    val approvedAction: LxrTerminalCommandAction,
+  ) : LxrTerminalCommandAction()
+
+  data object ShowDiffPreview : LxrTerminalCommandAction()
+  data object ShowBackupsList : LxrTerminalCommandAction()
+  data object ShowCommandHistory : LxrTerminalCommandAction()
+  data object StopExecution : LxrTerminalCommandAction()
+  data object TriggerNetworkDiagnostics : LxrTerminalCommandAction()
   data object TriggerSyncAndBuildDebug : LxrTerminalCommandAction()
   data object TriggerSyncAndBuildRelease : LxrTerminalCommandAction()
   data object TriggerVerifyApk : LxrTerminalCommandAction()
@@ -45,9 +71,8 @@ sealed class LxrTerminalCommandAction {
 }
 
 /**
- * Core command parser and command-driven self-repair engine for the LxR-Termux workspace
- * inside the Apps Builder section. Keeps project file inspection deterministic and produces
- * concrete shell + source repairs without unsafe arbitrary side effects.
+ * Core command parser and root-cause-driven command/workspace repair engine for the LxR-Termux
+ * terminal inside the Apps Builder workspace. Never fabricates outputs or blind-retries errors.
  */
 object LxrTermuxTerminalEngine {
 
@@ -60,43 +85,41 @@ object LxrTermuxTerminalEngine {
   const val ENV_INSPECT_COMMAND =
     "for t in java gradle aapt2 wget unzip keytool sdkmanager; do which \$t >/dev/null 2>&1 && echo \"[OK] \$t\" || echo \"[MISSING] \$t\"; done"
 
-  fun defaultWelcomeLines(project: AppBuilderProject?): List<LxrTerminalLine> =
-    listOf(
-      LxrTerminalLine(
-        kind = LxrTerminalLineKind.MONITOR,
-        text = "LxR-Termux Live Monitoring প্রস্তুত • স্বয়ংক্রিয় সমস্যা শনাক্তকরণ ও কমান্ড-ভিত্তিক ফিক্স সক্রিয়",
-      ),
-      LxrTerminalLine(
-        kind = LxrTerminalLineKind.OUTPUT,
-        text = "\$ pkg install & build",
-      ),
-      LxrTerminalLine(
-        kind = LxrTerminalLineKind.OUTPUT,
-        text = "\$ ./gradlew ${project?.buildMode?.gradleTask ?: "assembleRelease"}",
-      ),
-      LxrTerminalLine(
-        kind = LxrTerminalLineKind.SUCCESS,
-        text =
-          if (project?.apkResult?.exists == true) "[OK] APK Build Ready: ${project.apkResult.apkFileName}"
-          else "[OK] LxR-Termux Terminal Ready (${project?.name ?: "কোনো প্রজেক্ট খোলা নেই"})",
-      ),
-    )
+  /** Clear empty-terminal state by default (zero fabricated build outputs). */
+  fun defaultWelcomeLines(@Suppress("UNUSED_PARAMETER") project: AppBuilderProject?): List<LxrTerminalLine> =
+    emptyList()
+
+  fun promptPrefix(project: AppBuilderProject?): String {
+    val slug = project?.slug ?: "MyApp"
+    return "LxR@Termux:~/$slug $"
+  }
 
   fun helpLines(): List<LxrTerminalLine> =
     listOf(
-      LxrTerminalLine(LxrTerminalLineKind.MONITOR, "=== LxR-Termux কমান্ড তালিকা ==="),
-      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "• help                  -> সব কমান্ড দেখান"),
-      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "• ls / tree             -> প্রজেক্ট ফাইল ও Download ওয়ার্কস্পেস দেখুন"),
-      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "• cat <file>            -> নির্দিষ্ট ফাইলের কোড দেখুন"),
-      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "• status / env          -> Termux, SDK, SAF, Live Monitor অবস্থা"),
-      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "• pkg install           -> Termux-এ openjdk-17, gradle, aapt2, wget ইনস্টল"),
-      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "• clean                 -> Gradle .lock ও ক্যাশ পরিষ্কার কমান্ড"),
-      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "• build / build release -> Live Monitoring সহ APK বিল্ড শুরু"),
-      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "• verify                -> build.log ও APK আউটপুট যাচাই"),
-      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "• fix / ai-fix          -> কমান্ড ও কোড দিয়ে স্বয়ংক্রিয় সমস্যা ফিক্স"),
-      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "• monitor on | off      -> LxR Live মনিটরিং চালু/বন্ধ"),
-      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "• clear                 -> টার্মিনাল স্ক্রিন পরিষ্কার"),
-      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "• যেকোনো Termux শেল কমান্ড (যেমন: gradle -v, pkg list-installed, ls -la)"),
+      LxrTerminalLine(LxrTerminalLineKind.MONITOR, "=== L.X.R PRO (LxR-Termux) Terminal — কমান্ড রেফারেন্স ==="),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "Navigation & Files:"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  ls / tree / pwd       -> প্রজেক্ট ও ডিস্ক ফাইল তালিকা"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  find <query>          -> নাম দিয়ে ফাইল খুঁজুন"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  cat <file>            -> ফাইলের কোড দেখুন (লাইন নম্বরসহ)"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  grep <pat> [file]     -> প্রজেক্ট কোডের ভেতর টেক্সট খুঁজুন"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  mkdir <dir>           -> নতুন ফোল্ডার তৈরি"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  touch <file>          -> নতুন ফাইল তৈরি"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  write <file> <<< txt  -> ফাইলে কোড লিখুন (ভ্যালিডেশনসহ)"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  replace <f> a => b    -> নির্দিষ্ট কোড অংশ পরিবর্তন"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  mv <src> <dst> / cp   -> ফাইল সরান বা কপি করুন"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  rm <file>             -> ফাইল মুছুন (অনুমতিসহ)"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  edit <file>           -> কোড এডিটরে ফাইল খুলুন"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "Diagnostics, Patch & Rollback:"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  fix / ai-fix          -> Root-Cause বিশ্লেষণ ও টার্গেটেড প্যাচ"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  diff / backups        -> শেষ প্যাচের diff ও ব্যাকআপ দেখুন"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  rollback [file]       -> শেষ ব্যাকআপে নিরাপদ রোলব্যাক"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  doctor / netcheck     -> ৭-স্তর নেটওয়ার্ক, DNS ও Termux চেক"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "Build & Execution:"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  build / build release -> Live Monitoring সহ APK বিল্ড"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  test / verify         -> ইউনিট টেস্ট ও APK যাচাই"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  pkg install / check   -> Termux টুলস ইনস্টল ও পরীক্ষা"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  clean / stop / clear  -> লক পরিষ্কার, চলমান কাজ থামানো বা ক্লিয়ার"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  history / status      -> কমান্ড হিস্ট্রি ও পরিবেশ রিপোর্ট"),
     )
 
   fun interpretCommand(
@@ -110,13 +133,28 @@ object LxrTermuxTerminalEngine {
     val low = cmd.lowercase()
     return when {
       low == "clear" || low == "cls" ->
-        LxrTerminalCommandAction.LocalOutput(
-          lines = listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, "টার্মিনাল স্ক্রিন পরিষ্কার করা হয়েছে ✓")),
-          clearFirst = true,
-        )
+        LxrTerminalCommandAction.LocalOutput(lines = emptyList(), clearFirst = true)
 
       low == "help" || low == "?" ->
         LxrTerminalCommandAction.LocalOutput(helpLines())
+
+      low == "history" ->
+        LxrTerminalCommandAction.ShowCommandHistory
+
+      low == "stop" || low == "cancel" || low == "ctrl+c" ->
+        LxrTerminalCommandAction.StopExecution
+
+      low == "diff" ->
+        LxrTerminalCommandAction.ShowDiffPreview
+
+      low == "backups" || low == "backup list" ->
+        LxrTerminalCommandAction.ShowBackupsList
+
+      low == "rollback" || low.startsWith("rollback ") ->
+        LxrTerminalCommandAction.RollbackBackup(cmd.removePrefix("rollback").trim().ifBlank { null })
+
+      low == "doctor" || low == "netcheck" || low == "net check" ->
+        LxrTerminalCommandAction.TriggerNetworkDiagnostics
 
       low == "monitor on" || low == "live on" ->
         LxrTerminalCommandAction.ToggleLiveMonitoring(true)
@@ -124,55 +162,210 @@ object LxrTermuxTerminalEngine {
       low == "monitor off" || low == "live off" ->
         LxrTerminalCommandAction.ToggleLiveMonitoring(false)
 
-      low == "ls" || low == "dir" || low == "tree" -> {
+      low == "pwd" -> {
+        val slug = project?.slug ?: "MyApp"
+        val disk = sharedDir?.absolutePath ?: termuxStatus.sharedDownloadDirPath.ifBlank { "/sdcard/Download/LXR-AppBuilder/$slug" }
+        LxrTerminalCommandAction.LocalOutput(
+          listOf(
+            LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "~/LXR-AppBuilder/$slug"),
+            LxrTerminalLine(LxrTerminalLineKind.MONITOR, "Disk Path: $disk"),
+          )
+        )
+      }
+
+      low == "ls" || low == "ls -la" || low == "ls -l" || low == "dir" || low == "tree" -> {
         val lines = mutableListOf<LxrTerminalLine>()
         if (project == null) {
-          lines += LxrTerminalLine(LxrTerminalLineKind.ERROR, "কোনো প্রজেক্ট সক্রিয় নেই — প্রথমে Dashboard থেকে অ্যাপ তৈরি বা History থেকে খুলুন।")
+          if (sharedDir != null && sharedDir.exists()) {
+            val top = sharedDir.listFiles()?.sortedBy { it.name }.orEmpty()
+            if (top.isEmpty()) {
+              lines += LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "(empty workspace)")
+            } else {
+              top.forEach { f ->
+                val tag = if (f.isDirectory) "dir " else "file"
+                lines += LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "$tag  ${f.name}")
+              }
+            }
+          } else {
+            lines += LxrTerminalLine(LxrTerminalLineKind.ERROR, "কোনো প্রজেক্ট খোলা নেই — Dashboard থেকে প্রজেক্ট তৈরি বা History থেকে খুলুন।")
+          }
         } else {
-          lines += LxrTerminalLine(LxrTerminalLineKind.MONITOR, "প্রজেক্ট: ${project.name} (${project.files.size}টি ফাইল)")
+          lines += LxrTerminalLine(LxrTerminalLineKind.MONITOR, "Workspace: ${project.name} (${project.files.size} files)")
           project.files.keys.sorted().forEach { p ->
-            val bytes = project.files[p]?.length ?: 0
-            lines += LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  • $p ($bytes chars)")
+            val len = project.files[p]?.length ?: 0
+            lines += LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  $p  (${len} B)")
           }
           if (sharedDir != null && sharedDir.exists()) {
-            val diskCount = sharedDir.listFiles()?.size ?: 0
-            lines += LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "[SYNC DIR] ${sharedDir.absolutePath} ($diskCount top items)")
+            val diskItems = sharedDir.listFiles()?.size ?: 0
+            lines += LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "[DISK] ${sharedDir.absolutePath} ($diskItems top entries)")
           }
         }
         LxrTerminalCommandAction.LocalOutput(lines)
       }
 
-      low.startsWith("cat ") -> {
-        val query = cmd.substring(4).trim()
-        if (project == null) {
-          LxrTerminalCommandAction.LocalOutput(
-            listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "কোনো প্রজেক্ট খোলা নেই।"))
-          )
+      low.startsWith("find ") -> {
+        val q = cmd.substring(5).trim()
+        if (q.isBlank()) {
+          LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ব্যবহার: find <filename-pattern>")))
         } else {
-          val matchKey =
-            project.files.keys.firstOrNull { it.equals(query, ignoreCase = true) }
-              ?: project.files.keys.firstOrNull { it.endsWith(query, ignoreCase = true) }
-              ?: project.files.keys.firstOrNull { it.contains(query, ignoreCase = true) }
-          if (matchKey == null) {
-            LxrTerminalCommandAction.LocalOutput(
-              listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ফাইল '$query' পাওয়া যায়নি।"))
-            )
+          val matches = project?.files?.keys?.filter { it.contains(q, ignoreCase = true) }?.sorted().orEmpty()
+          if (matches.isEmpty()) {
+            LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "কোনো ম্যাচিং ফাইল '$q' পাওয়া যায়নি।")))
           } else {
-            val previewLines =
-              LxrSecretRedactor.redactSecrets(project.files[matchKey].orEmpty())
-                .lines()
-                .take(40)
-                .mapIndexed { idx, line ->
-                  LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "${(idx + 1).toString().padStart(3)}: $line")
-                }
             LxrTerminalCommandAction.LocalOutput(
-              listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, "=== $matchKey ===")) + previewLines
+              listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, "${matches.size}টি ফাইল পাওয়া গেছে:")) +
+                matches.map { LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  $it") }
             )
           }
         }
       }
 
-      low == "status" || low == "env" || low == "pwd" -> {
+      low.startsWith("cat ") -> {
+        val query = cmd.substring(4).trim()
+        if (project == null) {
+          LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "কোনো প্রজেক্ট খোলা নেই।")))
+        } else {
+          val matchKey = resolveProjectFileKey(project, query)
+          if (matchKey == null) {
+            LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "cat: $query: No such file in workspace")))
+          } else {
+            val diskFile = sharedDir?.let { File(it, matchKey) }
+            val rawText =
+              if (diskFile != null && diskFile.exists() && diskFile.isFile && diskFile.canRead()) {
+                runCatching { diskFile.readText(Charsets.UTF_8) }.getOrNull() ?: project.files[matchKey].orEmpty()
+              } else {
+                project.files[matchKey].orEmpty()
+              }
+            val lines =
+              LxrSecretRedactor.redactSecrets(rawText)
+                .lines()
+                .take(150)
+                .mapIndexed { idx, line ->
+                  LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "${(idx + 1).toString().padStart(3)}: $line")
+                }
+            LxrTerminalCommandAction.LocalOutput(
+              listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, "=== $matchKey ===")) + lines
+            )
+          }
+        }
+      }
+
+      low.startsWith("grep ") -> {
+        if (project == null) {
+          LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "কোনো প্রজেক্ট খোলা নেই।")))
+        } else {
+          val args = cmd.substring(5).trim()
+          val parts = args.split(Regex("\\s+"), limit = 2)
+          val pattern = parts.getOrNull(0).orEmpty().trim('"', '\'')
+          val fileFilter = parts.getOrNull(1)?.trim()
+          if (pattern.isBlank()) {
+            LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ব্যবহার: grep <pattern> [file]")))
+          } else {
+            val candidateKeys =
+              if (fileFilter.isNullOrBlank()) project.files.keys.sorted()
+              else listOfNotNull(resolveProjectFileKey(project, fileFilter))
+            val hits = mutableListOf<LxrTerminalLine>()
+            candidateKeys.forEach { key ->
+              val content = LxrSecretRedactor.redactSecrets(project.files[key].orEmpty())
+              content.lines().forEachIndexed { idx, line ->
+                if (line.contains(pattern, ignoreCase = true) && hits.size < 60) {
+                  hits += LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "$key:${idx + 1}: ${line.trim()}")
+                }
+              }
+            }
+            if (hits.isEmpty()) {
+              LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "grep: '$pattern' এর কোনো মিল পাওয়া যায়নি।")))
+            } else {
+              LxrTerminalCommandAction.LocalOutput(
+                listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, "=== grep '$pattern' (${hits.size} matches) ===")) + hits
+              )
+            }
+          }
+        }
+      }
+
+      low.startsWith("mkdir ") -> {
+        val dirArg = sanitizeRelPath(cmd.substring(6))
+        if (dirArg.isBlank()) {
+          LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ব্যবহার: mkdir <directory>")))
+        } else {
+          val target = sharedDir?.let { File(it, dirArg) }
+          if (target != null) {
+            runCatching { target.mkdirs() }
+          }
+          if (project != null) {
+            val keepPath = "$dirArg/.gitkeep"
+            val nextFiles = project.files.toMutableMap()
+            if (!nextFiles.containsKey(keepPath)) nextFiles[keepPath] = ""
+            LxrTerminalCommandAction.ApplyWorkspaceFileMutation(
+              updatedFiles = nextFiles,
+              changedPath = keepPath,
+              outputLines = listOf(LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "[OK] Directory ready: $dirArg")),
+            )
+          } else {
+            LxrTerminalCommandAction.LocalOutput(
+              listOf(LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "[OK] Directory created: $dirArg"))
+            )
+          }
+        }
+      }
+
+      low.startsWith("touch ") -> {
+        val filePath = sanitizeRelPath(cmd.substring(6))
+        if (project == null) {
+          LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "প্রথমে একটি প্রজেক্ট খুলুন।")))
+        } else if (filePath.isBlank()) {
+          LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ব্যবহার: touch <relative/file/path>")))
+        } else {
+          val existing = project.files[filePath]
+          val nextFiles = project.files.toMutableMap()
+          if (!nextFiles.containsKey(filePath)) nextFiles[filePath] = ""
+          LxrTerminalCommandAction.ApplyWorkspaceFileMutation(
+            updatedFiles = nextFiles,
+            changedPath = filePath,
+            backup = existing?.let { FileBackupSnapshot(filePath, it, reason = "Before touch $filePath") },
+            outputLines = listOf(LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "[OK] File ready: $filePath")),
+          )
+        }
+      }
+
+      low.startsWith("write ") -> handleWriteCommand(cmd, project)
+
+      low.startsWith("replace ") -> handleReplaceCommand(cmd, project)
+
+      low.startsWith("mv ") -> handleMoveOrCopyCommand(cmd, project, isCopy = false)
+
+      low.startsWith("cp ") -> handleMoveOrCopyCommand(cmd, project, isCopy = true)
+
+      low.startsWith("rm ") -> {
+        val query = cmd.substring(3).trim()
+        if (project == null) {
+          LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "প্রথমে একটি প্রজেক্ট খুলুন।")))
+        } else {
+          val matchKey = resolveProjectFileKey(project, query)
+          if (matchKey == null) {
+            LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "rm: $query: No such file")))
+          } else {
+            LxrTerminalCommandAction.RequestDeleteProjectFile(matchKey)
+          }
+        }
+      }
+
+      low.startsWith("edit ") -> {
+        val query = cmd.substring(5).trim()
+        if (project == null) {
+          LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "প্রথমে একটি প্রজেক্ট খুলুন।")))
+        } else {
+          val matchKey = resolveProjectFileKey(project, query)
+          if (matchKey == null) {
+            LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ফাইল '$query' পাওয়া যায়নি।")))
+          } else {
+            LxrTerminalCommandAction.OpenFileInEditor(matchKey)
+          }
+        }
+      }
+
+      low == "status" || low == "env" -> {
         val lines =
           listOf(
             LxrTerminalLine(LxrTerminalLineKind.MONITOR, "=== LxR-Termux লাইভ পরিবেশ রিপোর্ট ==="),
@@ -220,6 +413,14 @@ object LxrTermuxTerminalEngine {
       low == "build release" || low == "./gradlew assemblerelease" || low == "gradle assemblerelease" ->
         LxrTerminalCommandAction.TriggerSyncAndBuildRelease
 
+      low == "test" || low == "./gradlew test" || low == "./gradlew testdebugunittest" -> {
+        val slug = project?.slug ?: "workspace"
+        LxrTerminalCommandAction.DispatchTermuxShell(
+          shellCommand = "cd ~/LXR-AppBuilder/$slug && ./gradlew testDebugUnitTest --stacktrace",
+          descriptionBn = "প্রজেক্টের Gradle ইউনিট টেস্ট চালানো হচ্ছে...",
+        )
+      }
+
       low == "verify" || low == "check apk" ->
         LxrTerminalCommandAction.TriggerVerifyApk
 
@@ -229,18 +430,186 @@ object LxrTermuxTerminalEngine {
       low == "ai-fix" || low == "aifix" ->
         LxrTerminalCommandAction.TriggerAiDeepFix
 
-      else ->
-        LxrTerminalCommandAction.DispatchTermuxShell(
-          shellCommand = cmd,
-          descriptionBn = "Termux শেল কমান্ড চালানো হচ্ছে: $cmd",
-        )
+      else -> {
+        val dangerReason =
+          LxrRootCauseRepairEngine.requiresSensitiveApproval(
+            targetPath = null,
+            before = null,
+            after = null,
+            repairCommand = cmd,
+          )
+        val dispatchAction =
+          LxrTerminalCommandAction.DispatchTermuxShell(
+            shellCommand = cmd,
+            descriptionBn = "Termux শেল কমান্ড চালানো হচ্ছে: $cmd",
+          )
+        if (dangerReason != null) {
+          LxrTerminalCommandAction.RequireUserApproval(
+            title = "ঝুঁকিপূর্ণ কমান্ডের অনুমতি প্রয়োজন",
+            message = dangerReason,
+            approvedAction = dispatchAction,
+          )
+        } else {
+          dispatchAction
+        }
+      }
     }
   }
 
+  private fun handleWriteCommand(cmd: String, project: AppBuilderProject?): LxrTerminalCommandAction {
+    if (project == null) {
+      return LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "প্রথমে একটি প্রজেক্ট খুলুন।")))
+    }
+    val sep = "<<<"
+    val bodyIdx = cmd.indexOf(sep)
+    if (bodyIdx <= 6) {
+      return LxrTerminalCommandAction.LocalOutput(
+        listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ব্যবহার: write <file> <<< <content>"))
+      )
+    }
+    val rawPath = cmd.substring(6, bodyIdx).trim()
+    val resolved = resolveProjectFileKey(project, rawPath) ?: sanitizeRelPath(rawPath)
+    if (resolved.isBlank()) {
+      return LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "অবৈধ ফাইল পাথ।")))
+    }
+    val content = cmd.substring(bodyIdx + sep.length).trimStart().replace("\\n", "\n")
+    val validation = LxrRootCauseRepairEngine.validatePatchedContent(resolved, content)
+    if (!validation.valid) {
+      return LxrTerminalCommandAction.LocalOutput(
+        listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ভ্যালিডেশন ব্যর্থ: ${validation.reasonBn}"))
+      )
+    }
+    val orig = project.files[resolved]
+    val nextFiles = project.files.toMutableMap().apply { put(resolved, content) }
+    val diffPreview = LxrRootCauseRepairEngine.buildUnifiedDiff(resolved, orig.orEmpty(), content)
+    val mutation =
+      LxrTerminalCommandAction.ApplyWorkspaceFileMutation(
+        updatedFiles = nextFiles,
+        changedPath = resolved,
+        backup = orig?.let { FileBackupSnapshot(resolved, it, reason = "Before terminal write $resolved") },
+        outputLines =
+          listOf(
+            LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "[OK] Written & validated: $resolved"),
+            LxrTerminalLine(LxrTerminalLineKind.MONITOR, diffPreview),
+          ),
+      )
+    val approvalReason = LxrRootCauseRepairEngine.requiresSensitiveApproval(resolved, orig, content, null)
+    return if (approvalReason != null) {
+      LxrTerminalCommandAction.RequireUserApproval(
+        title = "সংবেদনশীল ফাইল পরিবর্তনের অনুমতি",
+        message = approvalReason,
+        approvedAction = mutation,
+      )
+    } else {
+      mutation
+    }
+  }
+
+  private fun handleReplaceCommand(cmd: String, project: AppBuilderProject?): LxrTerminalCommandAction {
+    if (project == null) {
+      return LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "প্রথমে একটি প্রজেক্ট খুলুন।")))
+    }
+    val rest = cmd.substring(8).trim()
+    val firstSpace = rest.indexOf(' ')
+    val arrowIdx = rest.indexOf("=>")
+    if (firstSpace <= 0 || arrowIdx <= firstSpace) {
+      return LxrTerminalCommandAction.LocalOutput(
+        listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ব্যবহার: replace <file> <old> => <new>"))
+      )
+    }
+    val query = rest.substring(0, firstSpace).trim()
+    val matched = resolveProjectFileKey(project, query)
+      ?: return LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ফাইল '$query' পাওয়া যায়নি।")))
+    val oldText = rest.substring(firstSpace + 1, arrowIdx).trim().replace("\\n", "\n")
+    val newText = rest.substring(arrowIdx + 2).trim().replace("\\n", "\n")
+    val orig = project.files[matched].orEmpty()
+    if (!orig.contains(oldText)) {
+      return LxrTerminalCommandAction.LocalOutput(
+        listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "replace: '$oldText' অংশটি $matched-এ পাওয়া যায়নি।"))
+      )
+    }
+    val updated = orig.replaceFirst(oldText, newText)
+    val validation = LxrRootCauseRepairEngine.validatePatchedContent(matched, updated)
+    if (!validation.valid) {
+      return LxrTerminalCommandAction.LocalOutput(
+        listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "প্যাচ ভ্যালিডেশন ব্যর্থ: ${validation.reasonBn}"))
+      )
+    }
+    val diff = LxrRootCauseRepairEngine.buildUnifiedDiff(matched, orig, updated)
+    val nextFiles = project.files.toMutableMap().apply { put(matched, updated) }
+    val mutation =
+      LxrTerminalCommandAction.ApplyWorkspaceFileMutation(
+        updatedFiles = nextFiles,
+        changedPath = matched,
+        backup = FileBackupSnapshot(matched, orig, reason = "Before terminal replace $matched"),
+        outputLines =
+          listOf(
+            LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "[PATCH VALIDATED] $matched"),
+            LxrTerminalLine(LxrTerminalLineKind.MONITOR, diff),
+          ),
+      )
+    val approvalReason = LxrRootCauseRepairEngine.requiresSensitiveApproval(matched, orig, updated, null)
+    return if (approvalReason != null) {
+      LxrTerminalCommandAction.RequireUserApproval(
+        title = "সংবেদনশীল ফাইল প্যাচের অনুমতি",
+        message = approvalReason,
+        approvedAction = mutation,
+      )
+    } else {
+      mutation
+    }
+  }
+
+  private fun handleMoveOrCopyCommand(
+    cmd: String,
+    project: AppBuilderProject?,
+    isCopy: Boolean,
+  ): LxrTerminalCommandAction {
+    if (project == null) {
+      return LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "প্রথমে একটি প্রজেক্ট খুলুন।")))
+    }
+    val parts = cmd.substring(3).trim().split(Regex("\\s+"), limit = 2)
+    val srcQuery = parts.getOrNull(0).orEmpty()
+    val dstRaw = sanitizeRelPath(parts.getOrNull(1).orEmpty())
+    val srcKey = resolveProjectFileKey(project, srcQuery)
+    if (srcKey == null || dstRaw.isBlank()) {
+      val op = if (isCopy) "cp" else "mv"
+      return LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ব্যবহার: $op <source> <dest>")))
+    }
+    val content = project.files[srcKey].orEmpty()
+    val nextFiles = project.files.toMutableMap()
+    nextFiles[dstRaw] = content
+    if (!isCopy && srcKey != dstRaw) nextFiles.remove(srcKey)
+    val verb = if (isCopy) "Copied" else "Moved"
+    return LxrTerminalCommandAction.ApplyWorkspaceFileMutation(
+      updatedFiles = nextFiles,
+      changedPath = dstRaw,
+      backup = FileBackupSnapshot(srcKey, content, reason = "Before $verb $srcKey -> $dstRaw"),
+      outputLines = listOf(LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "[OK] $verb $srcKey -> $dstRaw")),
+    )
+  }
+
+  fun resolveProjectFileKey(project: AppBuilderProject, query: String): String? {
+    val clean = query.trim().trimStart('/')
+    if (clean.isBlank()) return null
+    return project.files.keys.firstOrNull { it.equals(clean, ignoreCase = true) }
+      ?: project.files.keys.firstOrNull { it.endsWith("/$clean", ignoreCase = true) }
+      ?: project.files.keys.firstOrNull { it.endsWith(clean, ignoreCase = true) }
+      ?: project.files.keys.firstOrNull { it.contains(clean, ignoreCase = true) }
+  }
+
+  private fun sanitizeRelPath(raw: String): String =
+    raw.trim()
+      .trim('"', '\'')
+      .replace('\\', '/')
+      .split('/')
+      .filter { it.isNotBlank() && it != "." && it != ".." }
+      .joinToString("/")
+
   /**
-   * Diagnoses build, environment, lock, AAPT2, SDK, permission, or source errors and returns BOTH:
-   * 1) repaired workspace files (when applicable), and
-   * 2) the concrete Termux repair shell command to execute automatically.
+   * Delegates all failure analysis and repair strictly through LxrRootCauseRepairEngine:
+   * READ ERROR -> IDENTIFY ROOT CAUSE -> INSPECT SOURCE -> CREATE FIX -> APPLY PATCH -> VALIDATE.
+   * Respects anti-loop blocking and sensitive user-approval gates.
    */
   fun diagnoseAndBuildFixCommand(
     project: AppBuilderProject,
@@ -248,124 +617,91 @@ object LxrTermuxTerminalEngine {
     existingDiagnosis: BuildErrorDiagnosis?,
     termuxStatus: TermuxEnvironmentStatus,
     attemptCount: Int = 1,
+    attemptHistory: List<FailedRepairAttempt> = emptyList(),
+    sharedDir: File? = null,
+    context: Context? = null,
   ): LxrCommandFixOutcome {
     val combinedLog =
       listOfNotNull(
         existingDiagnosis?.rawLogSnippet,
-        consoleLogs.takeLast(35).joinToString("\n"),
+        consoleLogs.takeLast(45).joinToString("\n"),
       ).joinToString("\n").trim()
-    val low = combinedLog.lowercase()
 
-    // Case 1: Missing Termux setup / RUN_COMMAND external apps setting
-    if (low.contains("allow-external-apps") || (low.contains("termux") && low.contains("permission"))) {
-      val setupCmd =
-        "mkdir -p ~/.termux && (grep -q 'allow-external-apps' ~/.termux/termux.properties 2>/dev/null || echo 'allow-external-apps=true' >> ~/.termux/termux.properties) && termux-reload-settings && echo '[OK] allow-external-apps enabled'"
-      val diag =
-        BuildErrorDiagnosis(
-          rawLogSnippet = combinedLog.takeLast(600),
-          rootCauseBn = "Termux-এ বাহ্যিক কমান্ড চালানোর অনুমতি (`allow-external-apps=true`) সক্রিয় নেই।",
-          suggestedFixBn = "Termux কনফিগারেশন ফিক্স কমান্ড (`allow-external-apps=true` + reload) প্রস্তুত ও পাঠানো হয়েছে।",
-          affectedFile = "~/.termux/termux.properties",
-          autoFixApplied = true,
-          attemptCount = attemptCount,
-          isRepeatedSameError = false,
+    val effectiveHistory =
+      if (attemptHistory.isNotEmpty()) {
+        attemptHistory
+      } else if (existingDiagnosis != null && existingDiagnosis.errorFingerprint.isNotBlank()) {
+        listOf(
+          FailedRepairAttempt(
+            fingerprint = existingDiagnosis.errorFingerprint,
+            category = existingDiagnosis.errorCategory,
+            rootCause = existingDiagnosis.rootCauseBn,
+            failedCommand = "previous",
+            affectedFile = existingDiagnosis.affectedFile,
+            lineNumber = existingDiagnosis.lineNumber,
+            attemptNumber = existingDiagnosis.attemptCount.coerceAtLeast(1),
+            attemptedSolution = existingDiagnosis.suggestedFixBn,
+            patchHash = existingDiagnosis.patchHash,
+            previousResult = existingDiagnosis.repairStatus.badgeText,
+            isTransientNetworkError = existingDiagnosis.isTemporaryNetworkFailure,
+          )
         )
-      return LxrCommandFixOutcome(
-        applied = true,
-        summaryBn = diag.suggestedFixBn,
-        repairCommand = setupCmd,
-        diagnosis = diag,
-        updatedFiles = project.files,
-      )
-    }
+      } else {
+        emptyList()
+      }
 
-    // Case 2: Missing command (java / gradle / aapt2 / wget / unzip)
-    if (low.contains("command not found") || low.contains("not found") && (low.contains("gradle") || low.contains("aapt2") || low.contains("java"))) {
-      val diag =
-        BuildErrorDiagnosis(
-          rawLogSnippet = combinedLog.takeLast(600),
-          rootCauseBn = "Termux-এ প্রয়োজনীয় বিল্ড টুলস (OpenJDK 17, Gradle বা AAPT2) ইনস্টল নেই।",
-          suggestedFixBn = "অটো-প্যাকেজ ইনস্টল কমান্ড (`pkg install -y openjdk-17 gradle aapt2 wget unzip`) চালু করা হয়েছে।",
-          affectedFile = "Termux packages",
-          autoFixApplied = true,
-          attemptCount = attemptCount,
-          isRepeatedSameError = false,
-        )
-      return LxrCommandFixOutcome(
-        applied = true,
-        summaryBn = diag.suggestedFixBn,
-        repairCommand = PACKAGE_INSTALL_COMMAND,
-        diagnosis = diag,
-        updatedFiles = project.files,
-      )
-    }
-
-    // Case 3: Missing Android SDK / ANDROID_HOME
-    if (low.contains("sdk location not found") || low.contains("android_home") || low.contains("failed to find target with hash string")) {
-      val sdkCmd =
-        "mkdir -p ~/android-sdk/cmdline-tools && export ANDROID_HOME=~/android-sdk ANDROID_SDK_ROOT=~/android-sdk && printf 'sdk.dir=%s\\n' \"\$ANDROID_HOME\" > ~/LXR-AppBuilder/${project.slug}/local.properties && (yes | sdkmanager --licenses >/dev/null 2>&1 || true) && sdkmanager 'platforms;android-36' 'build-tools;35.0.0'"
-      val diag =
-        BuildErrorDiagnosis(
-          rawLogSnippet = combinedLog.takeLast(600),
-          rootCauseBn = "Android SDK (`ANDROID_HOME` / `local.properties`) বা টার্গেট প্ল্যাটফর্ম ৩৬ মিসিং আছে।",
-          suggestedFixBn = "`local.properties` + `sdkmanager platforms;android-36` ফিক্স কমান্ড পাঠানো হয়েছে।",
-          affectedFile = "local.properties",
-          autoFixApplied = true,
-          attemptCount = attemptCount,
-          isRepeatedSameError = false,
-        )
-      return LxrCommandFixOutcome(
-        applied = true,
-        summaryBn = diag.suggestedFixBn,
-        repairCommand = sdkCmd,
-        diagnosis = diag,
-        updatedFiles = project.files,
-      )
-    }
-
-    // Case 4: Delegate to AutoErrorFixer (OOM, Exit 130, AAPT2 ARM64, Dependencies, Compose, XML, MainActivity)
-    val prevSig = existingDiagnosis?.let { AutoErrorFixer.computeErrorSignature(it.rawLogSnippet) }
-    val (diag, repairedFiles) =
-      AutoErrorFixer.diagnoseAndRepair(
+    val repair =
+      LxrRootCauseRepairEngine.runRootCauseRepair(
         project = project,
-        errorLog = combinedLog.ifBlank { "check gradle lock and project health" },
-        previousSignature = prevSig,
-        attemptCount = attemptCount,
+        errorLog = combinedLog.ifBlank { "check project source and build environment" },
+        failedCommand = "fix",
+        attemptHistory = effectiveHistory,
+        sharedDir = sharedDir,
+        termuxStatus = termuxStatus,
+        context = context,
       )
 
-    if (diag.autoFixApplied) {
-      val cleanAndRebuildCmd =
-        "$LOCK_CLEANUP_COMMAND && bash /sdcard/Download/LXR-AppBuilder/${project.slug}/lxr_termux_build.sh"
+    if (repair.blockedByAntiLoop || repair.diagnosis.requiresUserApproval) {
       return LxrCommandFixOutcome(
-        applied = true,
-        summaryBn = "${diag.suggestedFixBn} (সোর্স ফাইল সিঙ্ক ও Termux লক পরিষ্কার করা হয়েছে)",
-        repairCommand = cleanAndRebuildCmd,
-        diagnosis = diag,
-        updatedFiles = repairedFiles,
+        applied = false,
+        summaryBn = repair.diagnosis.approvalReasonBn.ifBlank { repair.diagnosis.suggestedFixBn },
+        repairCommand = "",
+        diagnosis = repair.diagnosis.copy(attemptCount = maxOf(attemptCount, repair.diagnosis.attemptCount)),
+        updatedFiles = project.files,
+        backups = emptyList(),
+        attemptRecord = repair.newAttemptRecord,
+        blockedByAntiLoop = repair.blockedByAntiLoop,
+        repairStatus = repair.diagnosis.repairStatus,
       )
     }
 
-    // Case 5: Preventive health check & Gradle lock clear + workspace refresh
-    val preventiveCmd =
-      if (!termuxStatus.termuxInstalled) LOCK_CLEANUP_COMMAND
-      else "$LOCK_CLEANUP_COMMAND && $ENV_INSPECT_COMMAND"
-    val fallbackDiag =
-      BuildErrorDiagnosis(
-        rawLogSnippet = combinedLog.takeLast(600),
-        rootCauseBn = if (combinedLog.isBlank()) "সক্রিয় বিল্ড কোনো গুরুতর ত্রুটি দেখায়নি।" else diag.rootCauseBn,
-        suggestedFixBn =
-          "Gradle .lock ফাইল পরিষ্কার ও পরিবেশ যাচাই কমান্ড চালানো হয়েছে; জটিল কোড ত্রুটির জন্য AI Deep Fix ব্যবহার করুন।",
-        affectedFile = diag.affectedFile,
-        autoFixApplied = false,
-        attemptCount = attemptCount,
-        isRepeatedSameError = diag.isRepeatedSameError,
+    if (repair.diagnosis.autoFixApplied) {
+      val repairCmd =
+        repair.repairCommand
+          ?: "$LOCK_CLEANUP_COMMAND && bash /sdcard/Download/LXR-AppBuilder/${project.slug}/lxr_termux_build.sh"
+      return LxrCommandFixOutcome(
+        applied = true,
+        summaryBn = repair.diagnosis.suggestedFixBn,
+        repairCommand = repairCmd,
+        diagnosis = repair.diagnosis.copy(attemptCount = maxOf(attemptCount, repair.diagnosis.attemptCount)),
+        updatedFiles = repair.updatedFiles,
+        backups = repair.backups,
+        attemptRecord = repair.newAttemptRecord,
+        blockedByAntiLoop = false,
+        repairStatus = repair.diagnosis.repairStatus,
       )
+    }
+
     return LxrCommandFixOutcome(
       applied = false,
-      summaryBn = fallbackDiag.suggestedFixBn,
-      repairCommand = preventiveCmd,
-      diagnosis = fallbackDiag,
+      summaryBn = repair.diagnosis.suggestedFixBn,
+      repairCommand = "",
+      diagnosis = repair.diagnosis.copy(attemptCount = maxOf(attemptCount, repair.diagnosis.attemptCount)),
       updatedFiles = project.files,
+      backups = emptyList(),
+      attemptRecord = repair.newAttemptRecord,
+      blockedByAntiLoop = false,
+      repairStatus = repair.diagnosis.repairStatus,
     )
   }
 }
