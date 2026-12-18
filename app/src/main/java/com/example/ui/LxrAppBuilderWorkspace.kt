@@ -66,6 +66,8 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -121,7 +123,7 @@ fun LxrAppBuilderWorkspace(
         Modifier
           .fillMaxSize()
           .testTag("app_builder_screen")
-          .background(FULL_BG_GRADIENT)
+          .lxrPageBackground()
           .statusBarsPadding()
           .navigationBarsPadding()
           .verticalScroll(rememberScrollState())
@@ -256,7 +258,7 @@ fun LxrAppBuilderWorkspace(
           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("app_builder_screen_back_btn"),
           shape = RoundedCornerShape(999.dp),
           border = BorderStroke(1.3.dp, LXR_FROST_BLUE),
-          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
+          colors = lxrNeonOutlinedButtonColors(LXR_FROST_NAVY),
         ) {
           Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -298,17 +300,7 @@ private fun IdeDashboardTab(
   vm: AppBuilderViewModel,
   onRequestRename: (AppBuilderProject) -> Unit,
 ) {
-  val fieldColors =
-    OutlinedTextFieldDefaults.colors(
-      focusedTextColor = LXR_FROST_NAVY,
-      unfocusedTextColor = LXR_FROST_NAVY,
-      focusedContainerColor = Color.White,
-      unfocusedContainerColor = Color(0xFFF8FBFF),
-      focusedBorderColor = LXR_GLOW_BLUE,
-      unfocusedBorderColor = LXR_FROST_BLUE,
-      focusedLabelColor = LXR_FROST_ACCENT_TEXT,
-      unfocusedLabelColor = LXR_FROST_SUBTEXT,
-    )
+  val fieldColors = lxrNeonTextFieldColors()
 
   // Project Creation Card
   Column(
@@ -368,13 +360,7 @@ private fun IdeDashboardTab(
           onClick = { vm.updateForm(category = cat) },
           modifier = Modifier.testTag("builder_cat_${cat.name.lowercase()}"),
           label = { Text("${cat.titleEn} (${cat.titleBn})", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-          colors =
-            FilterChipDefaults.filterChipColors(
-              containerColor = LXR_FROST_CHIP_BG,
-              labelColor = LXR_FROST_NAVY,
-              selectedContainerColor = Color(0xFF7E22CE),
-              selectedLabelColor = Color.White,
-            ),
+          colors = lxrNeonChipColors(selectedColor = Color(0xFF7E22CE)),
         )
       }
     }
@@ -421,12 +407,7 @@ private fun IdeDashboardTab(
           onClick = { vm.updateForm(language = lang) },
           modifier = Modifier.testTag("builder_lang_${lang.name.lowercase()}"),
           label = { Text(lang.labelBn, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-          colors = FilterChipDefaults.filterChipColors(
-            containerColor = LXR_FROST_CHIP_BG,
-            labelColor = LXR_FROST_NAVY,
-            selectedContainerColor = LXR_GLOW_BLUE,
-            selectedLabelColor = Color.White,
-          ),
+          colors = lxrNeonChipColors(selectedColor = LXR_GLOW_BLUE),
         )
       }
     }
@@ -438,12 +419,7 @@ private fun IdeDashboardTab(
           selected = state.minSdk == api,
           onClick = { vm.updateForm(minSdk = api) },
           label = { Text("API ${api.sdkInt}", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-          colors = FilterChipDefaults.filterChipColors(
-            containerColor = LXR_FROST_CHIP_BG,
-            labelColor = LXR_FROST_NAVY,
-            selectedContainerColor = LXR_FROST_PURPLE_TEXT,
-            selectedLabelColor = Color.White,
-          ),
+          colors = lxrNeonChipColors(selectedColor = LXR_FROST_PURPLE_TEXT),
         )
       }
       ApkBuildMode.entries.forEach { mode ->
@@ -451,12 +427,7 @@ private fun IdeDashboardTab(
           selected = state.buildMode == mode,
           onClick = { vm.updateForm(buildMode = mode) },
           label = { Text(mode.labelBn, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-          colors = FilterChipDefaults.filterChipColors(
-            containerColor = LXR_FROST_CHIP_BG,
-            labelColor = LXR_FROST_NAVY,
-            selectedContainerColor = LXR_FROST_GREEN_TEXT,
-            selectedLabelColor = Color.White,
-          ),
+          colors = lxrNeonChipColors(selectedColor = LXR_FROST_GREEN_TEXT),
         )
       }
     }
@@ -552,37 +523,39 @@ private fun RenameProjectDialog(
   onConfirm: (String) -> Unit,
 ) {
   var name by remember { mutableStateOf(initialName) }
-  AlertDialog(
+  Dialog(
     onDismissRequest = onDismiss,
-    containerColor = CYBER_SURFACE,
-    title = { Text("প্রজেক্ট Rename করুন", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-    text = {
+    properties = DialogProperties(usePlatformDefaultWidth = false),
+  ) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth(0.92f)
+          .lxrNeonGlassDialogFrame(28.dp)
+          .padding(18.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Text("প্রজেক্ট Rename করুন", color = LXR_FROST_NAVY, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
       OutlinedTextField(
         value = name,
         onValueChange = { name = it },
         label = { Text("নতুন নাম") },
         singleLine = true,
-        colors =
-          OutlinedTextFieldDefaults.colors(
-            focusedTextColor = LXR_FROST_NAVY,
-            unfocusedTextColor = LXR_FROST_NAVY,
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color(0xFFF8FBFF),
-            focusedBorderColor = LXR_GLOW_BLUE,
-            unfocusedBorderColor = LXR_FROST_BLUE,
-            focusedLabelColor = LXR_FROST_ACCENT_TEXT,
-            unfocusedLabelColor = LXR_FROST_SUBTEXT,
-          ),
+        colors = lxrNeonTextFieldColors(),
+        modifier = Modifier.fillMaxWidth(),
       )
-    },
-    confirmButton = {
-      Button(
-        onClick = { onConfirm(name) },
-        colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
-      ) { Text("সংরক্ষণ", fontWeight = FontWeight.Bold) }
-    },
-    dismissButton = {
-      TextButton(onClick = onDismiss) { Text("বাতিল", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold) }
-    },
-  )
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LxrGlossyOutlinedButton(
+          text = "বাতিল",
+          onClick = onDismiss,
+          modifier = Modifier.weight(1f),
+        )
+        LxrGlossyPillButton(
+          text = "সংরক্ষণ",
+          onClick = { onConfirm(name) },
+          modifier = Modifier.weight(1f),
+        )
+      }
+    }
+  }
 }

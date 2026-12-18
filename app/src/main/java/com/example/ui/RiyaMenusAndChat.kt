@@ -108,14 +108,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+
 val CYBER_RED = Color(0xFFFF0D55)
 val CYBER_BLUE = Color(0xFF0051FF)
 val CYBER_CYAN = Color(0xFF00E5FF)
 val CYBER_PURPLE = Color(0xFF9C27B0)
 val CYBER_GREEN = Color(0xFF00E676)
 val CYBER_AMBER = Color(0xFFFFB300)
-val CYBER_SURFACE = Color(0xFFEAF3FF)
-val CYBER_CARD = Color(0xF6FFFFFF)
+val CYBER_SURFACE = Color(0xFFE3F0FF)
+val CYBER_CARD = Color(0xF0ECF5FF)
 
 val FULL_BG_GRADIENT = LXR_FROST_SURFACE_BRUSH
 
@@ -125,24 +130,32 @@ fun PremiumIconBadge(
   contentDescription: String,
   colors: List<Color>,
   sizeDp: Int = 36,
+  shape: Shape = CircleShape,
 ) {
+  val glowBase = colors.firstOrNull() ?: LXR_GLOW_SKY
   Box(
     modifier =
       Modifier
         .size(sizeDp.dp)
-        .shadow(8.dp, RoundedCornerShape((sizeDp * 0.34f).dp), spotColor = colors.first().copy(alpha = 0.55f))
-        .clip(RoundedCornerShape((sizeDp * 0.34f).dp))
-        .background(Brush.linearGradient(colors))
-        .border(1.2.dp, Color.White.copy(alpha = 0.72f), RoundedCornerShape((sizeDp * 0.34f).dp)),
+        .shadow(10.dp, shape, spotColor = glowBase.copy(alpha = 0.68f))
+        .clip(shape)
+        .background(Brush.verticalGradient(colors))
+        .border(1.5.dp, Color.White.copy(alpha = 0.88f), shape),
     contentAlignment = Alignment.Center,
   ) {
+    // Upper glossy 3D dome highlight matching Reference Design 1 circular orbs
     Box(
       modifier =
         Modifier
           .matchParentSize()
           .background(
             Brush.verticalGradient(
-              listOf(Color.White.copy(alpha = 0.34f), Color.Transparent, Color.Black.copy(alpha = 0.10f)),
+              listOf(
+                Color.White.copy(alpha = 0.44f),
+                Color.White.copy(alpha = 0.08f),
+                Color.Transparent,
+                Color.Black.copy(alpha = 0.14f),
+              ),
             ),
           ),
     )
@@ -171,15 +184,19 @@ fun PremiumThreeDotButton(
         Modifier
           .size(48.dp)
           .testTag("three_dot_menu_button")
-          .shadow(8.dp, CircleShape, spotColor = LXR_GLOW_BLUE.copy(alpha = 0.30f))
+          .shadow(10.dp, CircleShape, spotColor = LXR_GLOW_SKY.copy(alpha = 0.45f))
           .clip(CircleShape)
-          .background(LXR_FROST_CARD_BRUSH)
-          .border(1.2.dp, Color.White.copy(alpha = 0.9f), CircleShape),
+          .background(lxrCardBrush())
+          .border(
+            1.4.dp,
+            Brush.linearGradient(listOf(Color.White.copy(alpha = 0.8f), LXR_GLOW_SKY.copy(alpha = 0.7f), LXR_FROST_BLUE)),
+            CircleShape,
+          ),
     ) {
       Icon(
         imageVector = Icons.Filled.MoreVert,
         contentDescription = "Three Dot Menu",
-        tint = LXR_FROST_NAVY,
+        tint = lxrPrimaryInk(),
       )
     }
 
@@ -188,8 +205,12 @@ fun PremiumThreeDotButton(
       onDismissRequest = { expanded = false },
       modifier =
         Modifier
-          .background(LXR_FROST_WHITE)
-          .border(1.2.dp, LXR_FROST_BLUE, RoundedCornerShape(16.dp)),
+          .background(lxrDialogFrameBrush())
+          .border(
+            1.5.dp,
+            Brush.linearGradient(listOf(CYBER_CYAN, Color.White.copy(alpha = 0.8f), LXR_GLOW_BLUE)),
+            RoundedCornerShape(18.dp),
+          ),
     ) {
       val items =
         listOf(
@@ -246,7 +267,7 @@ fun PremiumThreeDotButton(
             Row(verticalAlignment = Alignment.CenterVertically) {
               PremiumIconBadge(iconPair.first, label, iconPair.second, sizeDp = 30)
               Spacer(Modifier.width(10.dp))
-              Text(label, color = LXR_FROST_NAVY, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
+              Text(label, color = lxrPrimaryInk(), fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
             }
           },
           onClick = {
@@ -266,7 +287,7 @@ fun PremiumThreeDotButton(
               sizeDp = 30,
             )
             Spacer(Modifier.width(10.dp))
-            Text("স্পষ্ট ভয়েস টেস্ট", color = LXR_FROST_NAVY, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text("স্পষ্ট ভয়েস টেস্ট", color = lxrPrimaryInk(), fontSize = 14.sp, fontWeight = FontWeight.Medium)
           }
         },
         onClick = {
@@ -284,7 +305,7 @@ fun PremiumThreeDotButton(
               sizeDp = 30,
             )
             Spacer(Modifier.width(10.dp))
-            Text("Accessibility রি-চেক", color = LXR_FROST_NAVY, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+            Text("Accessibility রি-চেক", color = lxrPrimaryInk(), fontSize = 14.sp, fontWeight = FontWeight.Medium)
           }
         },
         onClick = {
@@ -311,11 +332,21 @@ fun RiyaThreeLineMenuDialog(
 ) {
   val ctx = LocalContext.current
 
-  AlertDialog(
+  Dialog(
     onDismissRequest = onDismiss,
-    containerColor = Color(0xFFE6F2FF),
-    shape = RoundedCornerShape(30.dp),
-    title = {
+    properties = DialogProperties(usePlatformDefaultWidth = false),
+  ) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 14.dp, vertical = 18.dp)
+          .widthIn(max = 420.dp)
+          .heightIn(max = 680.dp)
+          .lxrNeonGlassDialogFrame(cornerRadius = 30.dp)
+          .padding(horizontal = 16.dp, vertical = 18.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
       Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -323,19 +354,19 @@ fun RiyaThreeLineMenuDialog(
         PremiumIconBadge(
           icon = Icons.Filled.AutoAwesome,
           contentDescription = "L.X.R Menu",
-          colors = listOf(Color(0xFF00C6FF), Color(0xFF2563EB)),
-          sizeDp = 44,
+          colors = listOf(Color(0xFF00C6FF), Color(0xFF1D4ED8), Color(0xFF0A1D45)),
+          sizeDp = 48,
         )
         Spacer(Modifier.width(12.dp))
         Column(Modifier.weight(1f)) {
           LxrBrandIdentityBanner(compact = true, lightSurface = true)
-          Spacer(Modifier.height(2.dp))
+          Spacer(Modifier.height(3.dp))
           Text(
             if (health.isAccessibilityTrulyActive) "অ্যাক্সেসিবিলিটি: সচল ✓"
             else "অ্যাক্সেসিবিলিটি: বন্ধ ⚠",
-            color = if (health.isAccessibilityTrulyActive) Color(0xFF047857) else Color(0xFFB91C1C),
+            color = if (health.isAccessibilityTrulyActive) lxrGreenInk() else lxrRedInk(),
             fontSize = 11.5.sp,
-            fontWeight = FontWeight.SemiBold,
+            fontWeight = FontWeight.Bold,
           )
         }
         PremiumThreeDotButton(
@@ -351,10 +382,14 @@ fun RiyaThreeLineMenuDialog(
           },
         )
       }
-    },
-    text = {
+
       Column(
-        modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .weight(1f, fill = false)
+            .heightIn(max = 460.dp)
+            .verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(10.dp),
       ) {
         MenuSectionRow(
@@ -532,7 +567,7 @@ fun RiyaThreeLineMenuDialog(
           icon = Icons.Filled.Person,
           colors = listOf(CYBER_RED, CYBER_PURPLE),
           title = "Profile & Personality Mode",
-          subtitle = "Care / Extra Caring / Boss / Friend / AI Girlfriend",
+          subtitle = "13 Modes • Wife / Boss / Friend / Girlfriend / DEVIL",
           tag = "menu_profile",
         ) {
           onDismiss()
@@ -551,28 +586,18 @@ fun RiyaThreeLineMenuDialog(
           },
         )
       }
-    },
-    confirmButton = {
-      Row(
-        modifier =
-          Modifier
-            .fillMaxWidth()
-            .heightIn(min = 48.dp)
-            .shadow(6.dp, RoundedCornerShape(999.dp), spotColor = LXR_GLOW_BLUE.copy(alpha = 0.25f))
-            .clip(RoundedCornerShape(999.dp))
-            .background(LXR_FROST_CARD_BRUSH)
-            .border(1.2.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(999.dp))
-            .clickable(onClick = onDismiss)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.Center,
-        verticalAlignment = Alignment.CenterVertically,
-      ) {
-        Icon(Icons.Filled.Close, contentDescription = null, tint = LXR_FROST_NAVY, modifier = Modifier.size(18.dp))
-        Spacer(Modifier.width(6.dp))
-        Text("Close", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-      }
-    },
-  )
+
+      LxrGlossyOutlinedButton(
+        text = "Close",
+        onClick = onDismiss,
+        modifier = Modifier.fillMaxWidth().testTag("menu_close_button"),
+        accentColor = lxrPrimaryInk(),
+        leadingContent = {
+          Icon(Icons.Filled.Close, contentDescription = null, tint = lxrPrimaryInk(), modifier = Modifier.size(18.dp))
+        },
+      )
+    }
+  }
 }
 
 @Composable
@@ -601,39 +626,30 @@ private fun MenuSectionRow(
           scaleY = scale
         }
         .testTag(tag)
-        .shadow(
-          elevation = if (isFeatured) 10.dp else 6.dp,
-          shape = RoundedCornerShape(26.dp),
-          spotColor = if (isFeatured) LXR_GLOW_BLUE.copy(alpha = 0.48f) else LXR_GLOW_SKY.copy(alpha = 0.22f),
-        )
-        .clip(RoundedCornerShape(26.dp))
-        .background(
-          if (isFeatured) Brush.horizontalGradient(listOf(Color(0xFF2FA8FF), Color(0xFF1D6DFF)))
-          else LXR_FROST_CARD_BRUSH
-        )
-        .border(
-          1.2.dp,
-          if (isFeatured) Color(0xFFBAE6FD) else Color.White.copy(alpha = 0.92f),
-          RoundedCornerShape(26.dp),
+        .lxrNeonGlassCapsule(
+          selected = isFeatured,
+          accentColor = colors.firstOrNull() ?: LXR_GLOW_BLUE,
+          cornerRadius = 28.dp,
         )
         .clickable(interactionSource = interaction, indication = null, onClick = onClick)
-        .padding(horizontal = 14.dp, vertical = 11.dp),
+        .padding(horizontal = 13.dp, vertical = 11.dp),
     verticalAlignment = Alignment.CenterVertically,
   ) {
-    PremiumIconBadge(icon = icon, contentDescription = title, colors = colors, sizeDp = 38)
+    PremiumIconBadge(icon = icon, contentDescription = title, colors = colors, sizeDp = 40)
     Spacer(Modifier.width(12.dp))
     Column(Modifier.weight(1f)) {
       Text(
         title,
-        color = if (isFeatured) Color.White else LXR_FROST_NAVY,
-        fontWeight = FontWeight.Bold,
+        color = if (isFeatured) Color.White else lxrPrimaryInk(),
+        fontWeight = FontWeight.ExtraBold,
         fontSize = 14.5.sp,
         letterSpacing = 0.15.sp,
       )
       Text(
         subtitle,
-        color = if (isFeatured) Color(0xFFE0F2FE) else LXR_FROST_SUBTEXT,
+        color = if (isFeatured) Color(0xFFE0F2FE) else lxrSubInk(),
         fontSize = 11.sp,
+        fontWeight = FontWeight.Medium,
         maxLines = 1,
       )
     }
@@ -642,7 +658,7 @@ private fun MenuSectionRow(
       imageVector = Icons.Filled.ChevronRight,
       contentDescription = null,
       tint = if (isFeatured) Color.White else LXR_GLOW_BLUE,
-      modifier = Modifier.size(20.dp),
+      modifier = Modifier.size(21.dp),
     )
   }
 }
@@ -784,24 +800,34 @@ fun RiyaChatDialog(close: () -> Unit) {
     }
   }
 
-  AlertDialog(
+  Dialog(
     onDismissRequest = close,
-    containerColor = Color(0xFFEAF3FF),
-    shape = RoundedCornerShape(30.dp),
-    title = {
+    properties = DialogProperties(usePlatformDefaultWidth = false),
+  ) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth()
+          .padding(horizontal = 14.dp, vertical = 18.dp)
+          .widthIn(max = 440.dp)
+          .heightIn(max = 680.dp)
+          .lxrNeonGlassDialogFrame(cornerRadius = 28.dp)
+          .padding(horizontal = 16.dp, vertical = 16.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
       Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         PremiumIconBadge(
           Icons.Filled.CheckCircle,
           "$activeAiName Chat",
           if (isGirlfriendMode) listOf(Color(0xFFFF4DA6), CYBER_PURPLE) else listOf(Color(0xFF38BDF8), Color(0xFF2563EB)),
-          sizeDp = 38,
+          sizeDp = 40,
         )
         Spacer(Modifier.width(10.dp))
         Column(Modifier.weight(1f)) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
               if (isGirlfriendMode) "$activeAiName • AI Girlfriend" else "LXR--AI Chat",
-              color = LXR_FROST_NAVY,
+              color = lxrPrimaryInk(),
               fontWeight = FontWeight.ExtraBold,
               fontSize = 17.sp,
             )
@@ -818,7 +844,7 @@ fun RiyaChatDialog(close: () -> Unit) {
                   )
                   .border(
                     1.dp,
-                    (if (isSleeping) LXR_FROST_AMBER_TEXT else LXR_FROST_GREEN_TEXT).copy(alpha = 0.45f),
+                    (if (isSleeping) LXR_FROST_AMBER_TEXT else LXR_FROST_GREEN_TEXT).copy(alpha = 0.50f),
                     RoundedCornerShape(10.dp),
                   )
                   .padding(horizontal = 7.dp, vertical = 2.dp),
@@ -833,9 +859,9 @@ fun RiyaChatDialog(close: () -> Unit) {
             },
             color =
               when {
-                jarvisOn -> LXR_FROST_AMBER_TEXT
-                isGirlfriendMode -> Color(0xFFBE185D)
-                else -> LXR_FROST_ACCENT_TEXT
+                jarvisOn -> lxrAmberInk()
+                isGirlfriendMode -> Color(0xFFF472B6)
+                else -> lxrAccentInk()
               },
             fontSize = 11.sp,
             fontWeight = FontWeight.SemiBold,
@@ -849,12 +875,11 @@ fun RiyaChatDialog(close: () -> Unit) {
               .size(48.dp)
               .testTag("chat_clear_btn"),
         ) {
-          Icon(Icons.Filled.DeleteSweep, contentDescription = "Clear Chat", tint = LXR_FROST_SUBTEXT)
+          Icon(Icons.Filled.DeleteSweep, contentDescription = "Clear Chat", tint = lxrSubInk())
         }
       }
-    },
-    text = {
-      Column {
+
+      Column(Modifier.weight(1f, fill = false)) {
         Row(
           modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
           horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -870,12 +895,7 @@ fun RiyaChatDialog(close: () -> Unit) {
               Toast.makeText(ctx, "Model: 3.1 Flash Live ✓", Toast.LENGTH_SHORT).show()
             },
             label = { Text("3.1 Live", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-            colors = FilterChipDefaults.filterChipColors(
-              containerColor = Color.White.copy(alpha = 0.85f),
-              labelColor = LXR_FROST_NAVY,
-              selectedContainerColor = Color(0xFF2563EB),
-              selectedLabelColor = Color.White,
-            ),
+            colors = lxrNeonChipColors(selectedColor = Color(0xFF2563EB)),
           )
           FilterChip(
             selected = is38,
@@ -885,12 +905,7 @@ fun RiyaChatDialog(close: () -> Unit) {
               Toast.makeText(ctx, "Model: 3.8 Live ✓", Toast.LENGTH_SHORT).show()
             },
             label = { Text("3.8 Live", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-            colors = FilterChipDefaults.filterChipColors(
-              containerColor = Color.White.copy(alpha = 0.85f),
-              labelColor = LXR_FROST_NAVY,
-              selectedContainerColor = Color(0xFF1D4ED8),
-              selectedLabelColor = Color.White,
-            ),
+            colors = lxrNeonChipColors(selectedColor = Color(0xFF1D4ED8)),
           )
           FilterChip(
             selected = isThinkingOnly,
@@ -901,12 +916,7 @@ fun RiyaChatDialog(close: () -> Unit) {
               Toast.makeText(ctx, "Model: ${cfg.badgeLabel} ✓", Toast.LENGTH_SHORT).show()
             },
             label = { Text("3.8 Thinking", fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-            colors = FilterChipDefaults.filterChipColors(
-              containerColor = Color.White.copy(alpha = 0.85f),
-              labelColor = LXR_FROST_NAVY,
-              selectedContainerColor = Color(0xFF047857),
-              selectedLabelColor = Color.White,
-            ),
+            colors = lxrNeonChipColors(selectedColor = Color(0xFF047857)),
           )
           FilterChip(
             selected = jarvisOn,
@@ -917,12 +927,7 @@ fun RiyaChatDialog(close: () -> Unit) {
             },
             modifier = Modifier.testTag("chat_jarvis_mode_chip"),
             label = { Text("JARVIS", fontSize = 11.sp, fontWeight = FontWeight.Bold) },
-            colors = FilterChipDefaults.filterChipColors(
-              containerColor = Color.White.copy(alpha = 0.85f),
-              labelColor = LXR_FROST_NAVY,
-              selectedContainerColor = Color(0xFFD97706),
-              selectedLabelColor = Color.White,
-            ),
+            colors = lxrNeonChipColors(selectedColor = Color(0xFFD97706)),
           )
         }
         Spacer(Modifier.height(6.dp))
@@ -932,15 +937,15 @@ fun RiyaChatDialog(close: () -> Unit) {
               .fillMaxWidth()
               .heightIn(min = 120.dp, max = 260.dp)
               .clip(RoundedCornerShape(18.dp))
-              .background(LXR_FROST_CARD_BRUSH)
-              .border(1.dp, Color.White.copy(alpha = 0.9f), RoundedCornerShape(18.dp))
+              .background(lxrCardBrush())
+              .border(1.dp, LXR_FROST_BLUE.copy(alpha = 0.72f), RoundedCornerShape(18.dp))
               .padding(horizontal = 10.dp, vertical = 8.dp),
         ) {
           itemsIndexed(log, key = { idx, _ -> idx }) { _, rawLine ->
             val cleanLine = remember(rawLine, isGirlfriendMode) {
               RiyaVoiceManager.validateAndNormalizeSpeechOutput(rawLine, preserveAiTransparency = isGirlfriendMode).ifBlank { rawLine }
             }
-            Text(cleanLine, Modifier.padding(vertical = 3.dp), fontSize = 13.5.sp, color = LXR_FROST_NAVY)
+            Text(cleanLine, Modifier.padding(vertical = 3.dp), fontSize = 13.5.sp, color = lxrPrimaryInk())
           }
           if (streamText.isNotBlank()) {
             item {
@@ -952,7 +957,7 @@ fun RiyaChatDialog(close: () -> Unit) {
                 Modifier.padding(vertical = 3.dp),
                 fontSize = 13.5.sp,
                 fontWeight = FontWeight.SemiBold,
-                color = LXR_FROST_ACCENT_TEXT,
+                color = lxrAccentInk(),
               )
             }
           }
@@ -970,7 +975,7 @@ fun RiyaChatDialog(close: () -> Unit) {
               .padding(top = 6.dp, bottom = 6.dp)
               .testTag("chat_shared_inbound_banner")
               .clip(RoundedCornerShape(14.dp))
-              .background(Color.White.copy(alpha = 0.92f))
+              .background(lxrInnerCardBrush())
               .border(1.dp, LXR_GLOW_SKY.copy(alpha = 0.6f), RoundedCornerShape(14.dp))
               .padding(horizontal = 8.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -981,7 +986,7 @@ fun RiyaChatDialog(close: () -> Unit) {
               } else {
                 "${sharedInboundItems.size}টি শেয়ার করা ফাইল প্রস্তুত"
               },
-              color = LXR_FROST_ACCENT_TEXT,
+              color = lxrAccentInk(),
               fontSize = 11.sp,
               fontWeight = FontWeight.SemiBold,
               modifier = Modifier.weight(1f),
@@ -998,19 +1003,19 @@ fun RiyaChatDialog(close: () -> Unit) {
                   }
                 },
               ) {
-                Text("ছবি দেখো", color = LXR_FROST_GREEN_TEXT, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+                Text("ছবি দেখো", color = lxrGreenInk(), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
               }
             }
             TextButton(
               onClick = { com.example.service.LxrUniversalShareManager.clearAll(ctx) },
               modifier = Modifier.testTag("chat_clear_shared_btn"),
             ) {
-              Text("Clear", color = LXR_FROST_RED_TEXT, fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
+              Text("Clear", color = lxrRedInk(), fontSize = 10.5.sp, fontWeight = FontWeight.Bold)
             }
           }
         }
         attachedImageLabel?.let { lbl ->
-          Text(lbl, color = LXR_FROST_GREEN_TEXT, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
+          Text(lbl, color = lxrGreenInk(), fontSize = 11.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 4.dp, bottom = 4.dp))
         }
         Spacer(Modifier.height(8.dp))
         OutlinedTextField(
@@ -1020,19 +1025,11 @@ fun RiyaChatDialog(close: () -> Unit) {
           shape = RoundedCornerShape(18.dp),
           placeholder = {
             Text(
-              if (isGirlfriendMode) "$activeAiName কে মনের কথা লিখো $activeUserNickname…" else "LXR--AI কে কিছু লিখুন বস…",
-              color = LXR_FROST_SUBTEXT,
+              if (isGirlfriendMode) "$activeAiName কে মনের কথা লিখো $activeUserNickname…" else "LXR--AI কে কিছু লিখুন $activeUserNickname…",
+              color = lxrSubInk(),
             )
           },
-          colors =
-            OutlinedTextFieldDefaults.colors(
-              focusedContainerColor = Color.White,
-              unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
-              focusedTextColor = LXR_FROST_NAVY,
-              unfocusedTextColor = LXR_FROST_NAVY,
-              focusedBorderColor = LXR_GLOW_BLUE,
-              unfocusedBorderColor = LXR_FROST_BLUE,
-            ),
+          colors = lxrNeonTextFieldColors(),
           leadingIcon = {
             IconButton(
               onClick = {
@@ -1050,24 +1047,23 @@ fun RiyaChatDialog(close: () -> Unit) {
               onClick = { submitMessage() },
               modifier = Modifier.testTag("chat_send_button"),
             ) {
-              Text("Send", color = LXR_GLOW_BLUE, fontWeight = FontWeight.ExtraBold)
+              Text("Send", color = lxrAccentInk(), fontWeight = FontWeight.ExtraBold)
             }
           },
         )
       }
-    },
-    confirmButton = {
+
       LxrGlossyOutlinedButton(
         text = "Close",
         onClick = close,
         modifier = Modifier.fillMaxWidth(),
-        accentColor = LXR_FROST_NAVY,
+        accentColor = lxrPrimaryInk(),
         leadingContent = {
-          Icon(Icons.Filled.Close, contentDescription = null, tint = LXR_FROST_NAVY, modifier = Modifier.size(16.dp))
+          Icon(Icons.Filled.Close, contentDescription = null, tint = lxrPrimaryInk(), modifier = Modifier.size(16.dp))
         },
       )
-    },
-  )
+    }
+  }
 }
 
 private data class Tuple5<A, B, C, D, E>(

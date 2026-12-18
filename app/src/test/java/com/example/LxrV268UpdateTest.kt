@@ -82,10 +82,10 @@ class LxrV268UpdateTest {
 
   @Test
   fun v268_newVideoAssetPresent_andLegacyAndLipSyncAssetsDeleted() {
-    assertEquals(90, BuildConfig.VERSION_CODE)
-    assertEquals("2.70.2", BuildConfig.VERSION_NAME)
-    assertTrue(RiyaPersona.TEXT.contains("v2.70.2"))
-    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.2"))
+    assertEquals(91, BuildConfig.VERSION_CODE)
+    assertEquals("2.70.3", BuildConfig.VERSION_NAME)
+    assertTrue(RiyaPersona.TEXT.contains("v2.70.3"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.3"))
 
     // 60fps reference video (>1 MB) + frame-0 poster (720x1280)
     val videoBytes = ctx.resources.openRawResource(R.raw.ai_girlfriend_avatar).use { it.available() }
@@ -165,7 +165,7 @@ class LxrV268UpdateTest {
 
   @Test
   fun twelvePersonalities_fiveWifeSubModes_singleIntroAndNoAutoSwitchGuard() {
-    assertEquals(12, LxrPersonalityMode.entries.size)
+    assertEquals(13, LxrPersonalityMode.entries.size)
     assertEquals(5, WifeSubPersonality.entries.size)
 
     // Legacy ID mapping preserves upgrades cleanly
@@ -192,7 +192,7 @@ class LxrV268UpdateTest {
     val directives = LxrPersonalityMode.entries.map {
       RiyaPersona.buildPersonalityDirectiveBn(it, wifeSubPersonality = WifeSubPersonality.PROTECTIVE)
     }
-    assertEquals(12, directives.distinct().size)
+    assertEquals(13, directives.distinct().size)
     assertTrue(directives.any { it.contains("PROTECTIVE WIFE") })
 
     // Scope isolation across new modes (Badass / Flirty Swag / Boss / Wife / Friend)
@@ -223,7 +223,7 @@ class LxrV268UpdateTest {
   @Test
   fun aboutPage_displaysV268AndMouthTrackedAvatarCapabilities() {
     val cap = LxrCapabilityRegistry.buildAllCapabilities(ctx).first { it.id == "core_personality_modes" }
-    assertTrue(cap.titleEn.contains("12 Personality Modes"))
+    assertTrue(cap.titleEn.contains("13 Personality Modes"))
     assertTrue(cap.titleEn.contains("5 Wife Sub-Personalities"))
     assertTrue(abs(cap.titleBn.length) > 20)
 
@@ -233,7 +233,7 @@ class LxrV268UpdateTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version 2.70.2 (build 90)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version 2.70.3 (build 91)").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("Moods & 4 Live Themes").performScrollTo().assertIsDisplayed()
   }
 }

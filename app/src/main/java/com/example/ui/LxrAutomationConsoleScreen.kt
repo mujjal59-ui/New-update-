@@ -75,7 +75,7 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
       Modifier
         .fillMaxSize()
         .testTag("automation_console_page")
-        .background(FULL_BG_GRADIENT)
+        .lxrPageBackground()
         .statusBarsPadding()
         .navigationBarsPadding()
         .padding(16.dp),
@@ -104,9 +104,9 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
           "বর্তমান অবস্থা: ${controlState.labelBn}",
           color =
             when (controlState) {
-              AutomationControlState.ACTIVE -> LXR_FROST_GREEN_TEXT
-              AutomationControlState.PAUSED -> LXR_FROST_AMBER_TEXT
-              AutomationControlState.STOPPED -> LXR_FROST_RED_TEXT
+              AutomationControlState.ACTIVE -> lxrGreenInk()
+              AutomationControlState.PAUSED -> lxrAmberInk()
+              AutomationControlState.STOPPED -> lxrRedInk()
             },
           fontWeight = FontWeight.Bold,
           fontSize = 15.sp,
@@ -167,7 +167,7 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
       ) {
         Text(
           "স্বাভাবিক মানবিক রিপ্লাই ডিলে: ${delaySec.roundToInt()} সেকেন্ড (২–৫ সেকেন্ড)",
-          color = LXR_FROST_NAVY,
+          color = lxrPrimaryInk(),
           fontWeight = FontWeight.SemiBold,
           fontSize = 14.sp,
         )
@@ -193,23 +193,13 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
           modifier = Modifier.fillMaxWidth(),
           shape = RoundedCornerShape(16.dp),
           singleLine = true,
-          colors =
-            OutlinedTextFieldDefaults.colors(
-              focusedContainerColor = Color.White,
-              unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
-              focusedTextColor = LXR_FROST_NAVY,
-              unfocusedTextColor = LXR_FROST_NAVY,
-              focusedBorderColor = LXR_GLOW_BLUE,
-              unfocusedBorderColor = LXR_FROST_BLUE,
-              focusedLabelColor = LXR_FROST_ACCENT_TEXT,
-              unfocusedLabelColor = LXR_FROST_SUBTEXT,
-            ),
+          colors = lxrNeonTextFieldColors(),
         )
 
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) {
-            Text("ইনকামিং মেসেজ নোটিফিকেশন", color = LXR_FROST_NAVY, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-            Text("সেফটি হোল্ডে থাকা চ্যাট (২৪ ঘণ্টা): $holdCount টি", color = LXR_FROST_SUBTEXT, fontSize = 12.sp)
+            Text("ইনকামিং মেসেজ নোটিফিকেশন", color = lxrPrimaryInk(), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+            Text("সেফটি হোল্ডে থাকা চ্যাট (২৪ ঘণ্টা): $holdCount টি", color = lxrSubInk(), fontSize = 12.sp)
           }
           LxrGlossySwitch(
             checked = notifyIncoming,
@@ -244,13 +234,13 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
       ) {
         Text(
           "বসের ব্যক্তিগত প্রোফাইল বায়ো (${bio.length}/3000 অক্ষর)",
-          color = LXR_FROST_NAVY,
+          color = lxrPrimaryInk(),
           fontWeight = FontWeight.Bold,
           fontSize = 14.sp,
         )
         Text(
           "LxR আপনার পছন্দ-অপছন্দ, কাজ ও পরিচিতজন মনে রাখতে এটি ব্যবহার করবে।",
-          color = LXR_FROST_SUBTEXT,
+          color = lxrSubInk(),
           fontSize = 12.sp,
         )
         OutlinedTextField(
@@ -263,16 +253,8 @@ fun AutomationConsolePage(back: () -> Unit, onNavigate: (String) -> Unit) {
           shape = RoundedCornerShape(16.dp),
           minLines = 3,
           maxLines = 6,
-          placeholder = { Text("তোমার পছন্দ, পেশা বা জরুরি তথ্য লিখে রাখো বস...", color = LXR_FROST_SUBTEXT) },
-          colors =
-            OutlinedTextFieldDefaults.colors(
-              focusedContainerColor = Color.White,
-              unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
-              focusedTextColor = LXR_FROST_NAVY,
-              unfocusedTextColor = LXR_FROST_NAVY,
-              focusedBorderColor = LXR_GLOW_BLUE,
-              unfocusedBorderColor = LXR_FROST_BLUE,
-            ),
+          placeholder = { Text("তোমার পছন্দ, পেশা বা জরুরি তথ্য লিখে রাখো বস...", color = lxrSubInk()) },
+          colors = lxrNeonTextFieldColors(),
         )
       }
     }

@@ -220,32 +220,14 @@ fun LxrVoiceModelPopupDialog(
   )
 
   Dialog(onDismissRequest = onDismiss) {
-    val dialogShape = RoundedCornerShape(30.dp)
     Column(
       modifier =
         Modifier
           .fillMaxWidth()
-          .widthIn(max = 380.dp)
+          .widthIn(max = 390.dp)
           .heightIn(max = 620.dp)
           .testTag("voice_model_dialog")
-          .shadow(24.dp, dialogShape, spotColor = LXR_GLOW_BLUE.copy(alpha = 0.40f))
-          .clip(dialogShape)
-          .background(
-            Brush.verticalGradient(listOf(Color(0xFFF5FAFF), Color(0xFFE1EFFF))),
-            dialogShape,
-          )
-          .border(
-            width = 1.4.dp,
-            brush =
-              Brush.linearGradient(
-                listOf(
-                  Color.White.copy(alpha = 0.95f),
-                  Color(0xFF60A5FA).copy(alpha = borderGlow * 0.85f),
-                  Color.White.copy(alpha = 0.90f),
-                )
-              ),
-            shape = dialogShape,
-          )
+          .lxrNeonGlassDialogFrame(cornerRadius = 30.dp)
           .padding(horizontal = 18.dp, vertical = 20.dp),
     ) {
       Row(
@@ -313,21 +295,10 @@ fun LxrVoiceModelPopupDialog(
                 .scale(rowScale)
                 .heightIn(min = 54.dp)
                 .testTag("voice_model_option_$index")
-                .shadow(
-                  elevation = if (isSelected) 10.dp else 4.dp,
-                  shape = rowShape,
-                  spotColor = if (isSelected) LXR_GLOW_BLUE.copy(alpha = 0.45f) else LXR_GLOW_SKY.copy(alpha = 0.2f),
-                )
-                .clip(rowShape)
-                .background(
-                  if (isSelected) Brush.horizontalGradient(listOf(Color(0xFF2FA8FF), Color(0xFF1D6DFF)))
-                  else LXR_FROST_CARD_BRUSH,
-                  rowShape,
-                )
-                .border(
-                  1.2.dp,
-                  if (isSelected) Color(0xFFBAE6FD) else Color.White.copy(alpha = 0.92f),
-                  rowShape,
+                .lxrNeonGlassCapsule(
+                  selected = isSelected,
+                  accentColor = badgeColors.first(),
+                  cornerRadius = 24.dp,
                 )
                 .clickable(interactionSource = rowInteraction, indication = null) {
                   localJarvis = false
@@ -341,10 +312,11 @@ fun LxrVoiceModelPopupDialog(
             Box(
               modifier =
                 Modifier
-                  .size(36.dp)
-                  .clip(RoundedCornerShape(12.dp))
-                  .background(Brush.linearGradient(badgeColors))
-                  .border(1.1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
+                  .size(38.dp)
+                  .shadow(8.dp, androidx.compose.foundation.shape.CircleShape, spotColor = badgeColors.first().copy(alpha = 0.6f))
+                  .clip(androidx.compose.foundation.shape.CircleShape)
+                  .background(Brush.verticalGradient(badgeColors))
+                  .border(1.3.dp, Color.White.copy(alpha = 0.85f), androidx.compose.foundation.shape.CircleShape),
               contentAlignment = Alignment.Center,
             ) {
               Text("✦", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -385,21 +357,10 @@ fun LxrVoiceModelPopupDialog(
               .lxrPressBounce()
               .heightIn(min = 54.dp)
               .testTag("voice_model_thinking_option")
-              .shadow(
-                elevation = if (thinkingSelected) 10.dp else 4.dp,
-                shape = thinkingShape,
-                spotColor = if (thinkingSelected) Color(0xFF059669).copy(alpha = 0.45f) else LXR_GLOW_SKY.copy(alpha = 0.2f),
-              )
-              .clip(thinkingShape)
-              .background(
-                if (thinkingSelected) Brush.horizontalGradient(listOf(Color(0xFF10B981), Color(0xFF047857)))
-                else LXR_FROST_CARD_BRUSH,
-                thinkingShape,
-              )
-              .border(
-                1.2.dp,
-                if (thinkingSelected) Color(0xFFA7F3D0) else Color.White.copy(alpha = 0.92f),
-                thinkingShape,
+              .lxrNeonGlassCapsule(
+                selected = thinkingSelected,
+                accentColor = Color(0xFF059669),
+                cornerRadius = 24.dp,
               )
               .clickable {
                 val next = !(localThinking && !localJarvis)
@@ -418,10 +379,11 @@ fun LxrVoiceModelPopupDialog(
           Box(
             modifier =
               Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF34D399), Color(0xFF059669))))
-                .border(1.1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
+                .size(38.dp)
+                .shadow(8.dp, androidx.compose.foundation.shape.CircleShape, spotColor = Color(0xFF059669).copy(alpha = 0.6f))
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Brush.verticalGradient(listOf(Color(0xFF34D399), Color(0xFF059669))))
+                .border(1.3.dp, Color.White.copy(alpha = 0.85f), androidx.compose.foundation.shape.CircleShape),
             contentAlignment = Alignment.Center,
           ) {
             Text("✦", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
@@ -459,21 +421,10 @@ fun LxrVoiceModelPopupDialog(
               .lxrPressBounce()
               .heightIn(min = 54.dp)
               .testTag("voice_model_jarvis_option")
-              .shadow(
-                elevation = if (localJarvis) 10.dp else 4.dp,
-                shape = jarvisShape,
-                spotColor = if (localJarvis) Color(0xFFD97706).copy(alpha = 0.45f) else LXR_GLOW_SKY.copy(alpha = 0.2f),
-              )
-              .clip(jarvisShape)
-              .background(
-                if (localJarvis) Brush.horizontalGradient(listOf(Color(0xFFF59E0B), Color(0xFFD97706)))
-                else LXR_FROST_CARD_BRUSH,
-                jarvisShape,
-              )
-              .border(
-                1.2.dp,
-                if (localJarvis) Color(0xFFFDE68A) else Color.White.copy(alpha = 0.92f),
-                jarvisShape,
+              .lxrNeonGlassCapsule(
+                selected = localJarvis,
+                accentColor = Color(0xFFD97706),
+                cornerRadius = 24.dp,
               )
               .clickable {
                 localJarvis = true
@@ -487,10 +438,11 @@ fun LxrVoiceModelPopupDialog(
           Box(
             modifier =
               Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(12.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFFFBBF24), Color(0xFFD97706))))
-                .border(1.1.dp, Color.White.copy(alpha = 0.7f), RoundedCornerShape(12.dp)),
+                .size(38.dp)
+                .shadow(8.dp, androidx.compose.foundation.shape.CircleShape, spotColor = Color(0xFFD97706).copy(alpha = 0.6f))
+                .clip(androidx.compose.foundation.shape.CircleShape)
+                .background(Brush.verticalGradient(listOf(Color(0xFFFBBF24), Color(0xFFD97706))))
+                .border(1.3.dp, Color.White.copy(alpha = 0.85f), androidx.compose.foundation.shape.CircleShape),
             contentAlignment = Alignment.Center,
           ) {
             Text("⚡", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)

@@ -84,6 +84,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.FileProvider
 import com.example.video.AndroidVideoRendererAndExporter
 import com.example.video.PipelineRunStatus
@@ -839,12 +841,23 @@ fun VideoPreviewPlayerDialog(
     }
   }
 
-  AlertDialog(
+  Dialog(
     onDismissRequest = onDismiss,
-    containerColor = LXR_FROST_WHITE,
-    title = { Text(project.title, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
-    text = {
-      Column(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.verticalScroll(rememberScrollState())) {
+    properties = DialogProperties(usePlatformDefaultWidth = false),
+  ) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth(0.93f)
+          .lxrNeonGlassDialogFrame(28.dp)
+          .padding(18.dp),
+      verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+      Text(project.title, color = LXR_FROST_NAVY, fontWeight = FontWeight.ExtraBold, fontSize = 15.5.sp)
+      Column(
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+        modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp).verticalScroll(rememberScrollState()),
+      ) {
         if (!useFallbackSlideshow && mp4File.exists()) {
           val playUri = remember(mp4File.absolutePath) {
             runCatching {
@@ -872,7 +885,7 @@ fun VideoPreviewPlayerDialog(
                   VideoAspectRatio.LANDSCAPE_16_9 -> 16f / 9f
                 }
               )
-              .clip(RoundedCornerShape(10.dp)),
+              .clip(RoundedCornerShape(12.dp)),
           )
         } else {
           val framePath = project.previewFramePaths.getOrNull(slideIndex % project.previewFramePaths.size.coerceAtLeast(1))
@@ -891,7 +904,7 @@ fun VideoPreviewPlayerDialog(
                     VideoAspectRatio.LANDSCAPE_16_9 -> 16f / 9f
                   }
                 )
-                .clip(RoundedCornerShape(10.dp)),
+                .clip(RoundedCornerShape(12.dp)),
               contentScale = ContentScale.Crop,
             )
           }
@@ -902,20 +915,27 @@ fun VideoPreviewPlayerDialog(
           Text("${cue.index}. ${cue.text}", color = LXR_FROST_NAVY, fontSize = 11.sp)
         }
       }
-    },
-    confirmButton = {
-      Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         if (mp4File.exists()) {
-          TextButton(onClick = {
-            val intent = AndroidVideoRendererAndExporter.createShareIntent(ctx, mp4File.absolutePath, "video/mp4", project.title)
-            if (intent != null) {
-              runCatching { ctx.startActivity(Intent.createChooser(intent, "এক্সটার্নাল প্লেয়ারে চালান")) }
-                .onFailure { Toast.makeText(ctx, "প্লেয়ার খোলা যায়নি", Toast.LENGTH_SHORT).show() }
-            }
-          }) { Text("প্লেয়ারে ওপেন", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold) }
+          LxrGlossyPillButton(
+            text = "প্লেয়ারে ওপেন",
+            onClick = {
+              val intent = AndroidVideoRendererAndExporter.createShareIntent(ctx, mp4File.absolutePath, "video/mp4", project.title)
+              if (intent != null) {
+                runCatching { ctx.startActivity(Intent.createChooser(intent, "এক্সটার্নাল প্লেয়ারে চালান")) }
+                  .onFailure { Toast.makeText(ctx, "প্লেয়ার খোলা যায়নি", Toast.LENGTH_SHORT).show() }
+              }
+            },
+            colors = listOf(Color(0xFF10B981), LXR_FROST_GREEN_TEXT),
+            modifier = Modifier.weight(1f),
+          )
         }
-        TextButton(onClick = onDismiss) { Text("বন্ধ করুন", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold) }
+        LxrGlossyOutlinedButton(
+          text = "বন্ধ করুন",
+          onClick = onDismiss,
+          modifier = Modifier.weight(1f),
+        )
       }
-    },
-  )
+    }
+  }
 }

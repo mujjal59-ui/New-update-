@@ -74,7 +74,7 @@ fun ExtraLogicAgentsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
   Column(
     Modifier
       .fillMaxSize()
-      .background(FULL_BG_GRADIENT)
+      .lxrPageBackground()
       .statusBarsPadding()
       .navigationBarsPadding()
       .verticalScroll(rememberScrollState())
@@ -99,10 +99,10 @@ fun ExtraLogicAgentsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
           .padding(14.dp),
       verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-      Text("স্বয়ংক্রিয় মাল্টি-এজেন্ট সহযোগিতা (Autonomous Workflow)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+      Text("স্বয়ংক্রিয় মাল্টি-এজেন্ট সহযোগিতা (Autonomous Workflow)", color = lxrPrimaryInk(), fontWeight = FontWeight.Bold, fontSize = 15.sp)
       Text(
         "ORCHESTRATOR → PLANNING → প্রাসঙ্গিক Specialist (সব ১৫টি নয়) → CODE_SECURITY → QA_AGENT যাচাই ও ডকুমেন্টেশন",
-        color = LXR_FROST_ACCENT_TEXT,
+        color = lxrAccentInk(),
         fontSize = 11.5.sp,
         fontWeight = FontWeight.SemiBold,
       )
@@ -112,17 +112,7 @@ fun ExtraLogicAgentsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         modifier = Modifier.fillMaxWidth().testTag("extra_logic_task_input"),
         shape = RoundedCornerShape(16.dp),
         label = { Text("জটিল কাজ বা কমান্ড লিখুন (যেমন Python কোড ও নিরাপত্তা অডিট)") },
-        colors =
-          OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
-            focusedBorderColor = LXR_GLOW_BLUE,
-            unfocusedBorderColor = LXR_FROST_BLUE,
-            focusedTextColor = LXR_FROST_NAVY,
-            unfocusedTextColor = LXR_FROST_NAVY,
-            focusedLabelColor = LXR_FROST_ACCENT_TEXT,
-            unfocusedLabelColor = LXR_FROST_SUBTEXT,
-          ),
+        colors = lxrNeonTextFieldColors(),
       )
       LxrGlossyPillButton(
         text = if (runningWorkflow) "এজেন্ট সমন্বয় চলছে..." else "স্বয়ংক্রিয় মাল্টি-এজেন্ট চালাও",

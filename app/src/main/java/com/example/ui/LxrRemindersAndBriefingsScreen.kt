@@ -87,7 +87,7 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       Modifier
         .fillMaxSize()
         .testTag("reminders_briefings_page")
-        .background(FULL_BG_GRADIENT)
+        .lxrPageBackground()
         .statusBarsPadding()
         .navigationBarsPadding()
         .padding(16.dp),
@@ -114,8 +114,8 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       ) {
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
           Column(Modifier.weight(1f)) {
-            Text("দৈনিক ব্রিফিং (সকাল / দুপুর / রাত)", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-            Text("আবহাওয়া, আজকের কাজ ও আন্তরিক শুভেচ্ছা", color = LXR_FROST_SUBTEXT, fontSize = 12.sp)
+            Text("দৈনিক ব্রিফিং (সকাল / দুপুর / রাত)", color = lxrPrimaryInk(), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+            Text("আবহাওয়া, আজকের কাজ ও আন্তরিক শুভেচ্ছা", color = lxrSubInk(), fontSize = 12.sp)
           }
           LxrGlossySwitch(
             checked = cfg.enabled,
@@ -132,13 +132,7 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               selected = selectedSlot == slot,
               onClick = { selectedSlot = slot },
               label = { Text(slot.titleBn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
-              colors =
-                FilterChipDefaults.filterChipColors(
-                  containerColor = LXR_FROST_CHIP_BG,
-                  labelColor = LXR_FROST_NAVY,
-                  selectedContainerColor = Color(0xFF2563EB),
-                  selectedLabelColor = Color.White,
-                ),
+              colors = lxrNeonChipColors(selectedColor = Color(0xFF2563EB)),
             )
           }
         }
@@ -166,12 +160,12 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
         if (previewText.isNotBlank()) {
           Text(
             text = previewText,
-            color = LXR_FROST_NAVY,
+            color = lxrPrimaryInk(),
             fontSize = 13.sp,
             modifier =
               Modifier
                 .fillMaxWidth()
-                .background(LXR_FROST_INNER_CARD_BRUSH, RoundedCornerShape(14.dp))
+                .background(lxrInnerCardBrush(), RoundedCornerShape(14.dp))
                 .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(14.dp))
                 .padding(10.dp),
           )
@@ -188,18 +182,8 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text("পুনরাবৃত্তিমূলক অ্যালার্ম / রিমাইন্ডার", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        val lightFieldColors =
-          OutlinedTextFieldDefaults.colors(
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
-            focusedTextColor = LXR_FROST_NAVY,
-            unfocusedTextColor = LXR_FROST_NAVY,
-            focusedBorderColor = LXR_GLOW_BLUE,
-            unfocusedBorderColor = LXR_FROST_BLUE,
-            focusedLabelColor = LXR_FROST_ACCENT_TEXT,
-            unfocusedLabelColor = LXR_FROST_SUBTEXT,
-          )
+        Text("পুনরাবৃত্তিমূলক অ্যালার্ম / রিমাইন্ডার", color = lxrPrimaryInk(), fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        val lightFieldColors = lxrNeonTextFieldColors()
         OutlinedTextField(
           value = titleInput,
           onValueChange = { titleInput = it },
@@ -237,13 +221,7 @@ fun RemindersBriefingsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               selected = ruleInput == r,
               onClick = { ruleInput = r },
               label = { Text(r.labelBn, fontSize = 11.sp, fontWeight = FontWeight.SemiBold) },
-              colors =
-                FilterChipDefaults.filterChipColors(
-                  containerColor = LXR_FROST_CHIP_BG,
-                  labelColor = LXR_FROST_NAVY,
-                  selectedContainerColor = Color(0xFF7C3AED),
-                  selectedLabelColor = Color.White,
-                ),
+              colors = lxrNeonChipColors(selectedColor = Color(0xFF7C3AED)),
             )
           }
         }

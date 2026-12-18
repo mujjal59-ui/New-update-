@@ -13,6 +13,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
+import android.util.DisplayMetrics
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
@@ -25,6 +26,7 @@ import com.example.data.Store
 import kotlin.math.sin
 
 object LxrEdgeGlowAndPillOverlay {
+  data class FullScreenBoundsPx(val widthPx: Int, val heightPx: Int)
   val EDGE_GLOW_PALETTE: List<Pair<String, Long>> =
     listOf(
       "Cyan" to 0xFF00E5FFL,
@@ -156,6 +158,32 @@ object LxrEdgeGlowAndPillOverlay {
     }
   }
 
+  fun computeFullScreenOverlayBoundsPx(wm: WindowManager?, c: Context): FullScreenBoundsPx {
+    if (wm != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+      val maxBounds = runCatching { wm.maximumWindowMetrics.bounds }.getOrNull()
+      if (maxBounds != null && maxBounds.width() > 0 && maxBounds.height() > 0) {
+        return FullScreenBoundsPx(maxBounds.width(), maxBounds.height())
+      }
+    }
+    if (wm != null) {
+      @Suppress("DEPRECATION")
+      val disp = runCatching { wm.defaultDisplay }.getOrNull()
+      if (disp != null) {
+        val dm = DisplayMetrics()
+        @Suppress("DEPRECATION")
+        runCatching { disp.getRealMetrics(dm) }
+        if (dm.widthPixels > 0 && dm.heightPixels > 0) {
+          return FullScreenBoundsPx(dm.widthPixels, dm.heightPixels)
+        }
+      }
+    }
+    val resDm = c.resources.displayMetrics
+    return FullScreenBoundsPx(
+      widthPx = resDm.widthPixels.coerceAtLeast(1),
+      heightPx = resDm.heightPixels.coerceAtLeast(1),
+    )
+  }
+
   private fun showOrUpdateGlow(wm: WindowManager, c: Context, cfg: EdgeGlowConfig) {
     val overlayType =
       if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
@@ -164,17 +192,26 @@ object LxrEdgeGlowAndPillOverlay {
         @Suppress("DEPRECATION")
         WindowManager.LayoutParams.TYPE_PHONE
       }
+    val bounds = computeFullScreenOverlayBoundsPx(wm, c)
     val lp =
       WindowManager.LayoutParams(
-        WindowManager.LayoutParams.MATCH_PARENT,
-        WindowManager.LayoutParams.MATCH_PARENT,
+        bounds.widthPx,
+        bounds.heightPx,
         overlayType,
         WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
           WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
           WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
           WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
         PixelFormat.TRANSLUCENT,
-      ).also { applyDisplayCutoutMode(it) }
+      ).also {
+        it.gravity = Gravity.TOP or Gravity.START
+        it.x = 0
+        it.y = 0
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+          it.fitInsetsTypes = 0
+        }
+        applyDisplayCutoutMode(it)
+      }
 
     val existing = glowView
     if (existing == null || !existing.isAttachedToWindow) {
@@ -296,6 +333,11 @@ object LxrEdgeGlowAndPillOverlay {
 
     init {
       setLayerType(LAYER_TYPE_HARDWARE, null)
+      @Suppress("DEPRECATION")
+      systemUiVisibility =
+        SYSTEM_UI_FLAG_LAYOUT_STABLE or
+          SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN or
+          SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {

@@ -207,9 +207,10 @@ fun CartoonSeriesStudioPanel(
         Column(
           modifier = Modifier
             .width(126.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(if (selected) Color(ch.primaryColorHex).copy(alpha = 0.14f) else LXR_FROST_WHITE)
-            .border(if (selected) 1.6.dp else 1.dp, if (selected) Color(ch.primaryColorHex) else LXR_FROST_BLUE, RoundedCornerShape(14.dp))
+            .lxrFrostedCard(
+              cornerRadius = 14.dp,
+              glowColor = if (selected) Color(ch.primaryColorHex) else LXR_GLOW_SKY,
+            )
             .clickable { vm.toggleCastMember(ch.id) }
             .padding(8.dp),
           verticalArrangement = Arrangement.spacedBy(4.dp),
@@ -245,7 +246,7 @@ fun CartoonSeriesStudioPanel(
             },
             shape = RoundedCornerShape(999.dp),
             border = BorderStroke(1.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.5f)),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = LXR_FROST_AMBER_TEXT),
+            colors = lxrNeonOutlinedButtonColors(LXR_FROST_AMBER_TEXT),
             contentPadding = PaddingValues(horizontal = 6.dp, vertical = 2.dp),
             modifier = Modifier.fillMaxWidth().height(28.dp),
           ) {

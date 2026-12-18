@@ -64,7 +64,7 @@ class LxrV263GirlfriendPersonalityTest {
 
   @Test
   fun existingFourPersonalitiesAndJarvisMode_areUnchanged() {
-    assertEquals(12, LxrPersonalityMode.entries.size)
+    assertEquals(13, LxrPersonalityMode.entries.size)
     assertEquals("Dashing Lover Mode", LxrPersonalityMode.CARE.titleEn)
     assertEquals("Wife Mode", LxrPersonalityMode.EXTRA_CARING.titleEn)
     assertEquals("Boss Mode", LxrPersonalityMode.BOSS.titleEn)
@@ -88,7 +88,7 @@ class LxrV263GirlfriendPersonalityTest {
     // Capability registry lists all 12 personalities
     val cap = LxrCapabilityRegistry.buildAllCapabilities(ctx).firstOrNull { it.id == "core_personality_modes" }
     assertNotNull(cap)
-    assertTrue(cap!!.titleEn.contains("12 Personality Modes"))
+    assertTrue(cap!!.titleEn.contains("13 Personality Modes"))
     assertTrue(cap.titleEn.contains("AI Girlfriend"))
   }
 

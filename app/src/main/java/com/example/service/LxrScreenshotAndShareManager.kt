@@ -1,10 +1,14 @@
 package com.example.service
 
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import androidx.core.content.FileProvider
 import com.example.BuildConfig
 import com.example.data.RiyaState
@@ -201,6 +205,7 @@ object LxrScreenshotAndShareManager {
     )
     val updated = listOf(record) + loadHistory(context).filterNot { it.id == record.id }
     persistHistory(context, updated)
+    exportToPublicGallery(context, outFile)
     RiyaState.addLog("LXR Screenshot saved: ${record.fileName} (${w}x$h)")
     Store.remember(context, "[SCREENSHOT]: ${record.label} (${record.fileName}, ${w}x$h)")
     return ScreenshotCaptureOutcome(
@@ -238,8 +243,46 @@ object LxrScreenshotAndShareManager {
     )
     val next = listOf(item) + loadHistory(context).filterNot { it.id == item.id }
     persistHistory(context, next)
+    exportToPublicGallery(context, outFile)
     item
   }
+
+  /**
+   * Exports a persisted screenshot PNG into the device's public Gallery (Pictures/LXR Screenshots)
+   * via MediaStore without requesting legacy broad storage permissions. Returns null safely if
+   * the platform environment does not support external MediaStore writes (e.g., headless tests).
+   */
+  fun exportToPublicGallery(context: Context, file: File): Uri? =
+    runCatching {
+      if (!file.exists() || file.length() <= 0L) return@runCatching null
+      val resolver = context.applicationContext.contentResolver
+      val values =
+        ContentValues().apply {
+          put(MediaStore.Images.Media.DISPLAY_NAME, file.name)
+          put(MediaStore.Images.Media.MIME_TYPE, "image/png")
+          if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            put(
+              MediaStore.Images.Media.RELATIVE_PATH,
+              Environment.DIRECTORY_PICTURES + "/LXR Screenshots",
+            )
+            put(MediaStore.Images.Media.IS_PENDING, 1)
+          }
+        }
+      val uri = resolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
+        ?: return@runCatching null
+      resolver.openOutputStream(uri)?.use { out ->
+        file.inputStream().use { input -> input.copyTo(out) }
+        out.flush()
+      }
+      if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val done = ContentValues().apply { put(MediaStore.Images.Media.IS_PENDING, 0) }
+        resolver.update(uri, done, null, null)
+      }
+      uri
+    }.getOrNull()
+
+  fun latestPersistedScreenshot(context: Context): LxrCapturedScreenshot? =
+    loadHistory(context).firstOrNull()
 
   fun findScreenshots(context: Context, query: String): List<LxrCapturedScreenshot> {
     val all = loadHistory(context)

@@ -94,17 +94,7 @@ fun LxrOsintReportViewerDialog(
       }
   }
 
-  val frostFieldColors =
-    OutlinedTextFieldDefaults.colors(
-      focusedTextColor = LXR_FROST_NAVY,
-      unfocusedTextColor = LXR_FROST_NAVY,
-      focusedContainerColor = Color.White,
-      unfocusedContainerColor = Color(0xFFF8FBFF),
-      focusedBorderColor = LXR_GLOW_BLUE,
-      unfocusedBorderColor = LXR_FROST_BLUE,
-      focusedLabelColor = LXR_FROST_ACCENT_TEXT,
-      unfocusedLabelColor = LXR_FROST_SUBTEXT,
-    )
+  val frostFieldColors = lxrNeonTextFieldColors()
 
   Dialog(onDismissRequest = onDismiss) {
     Column(
@@ -114,9 +104,7 @@ fun LxrOsintReportViewerDialog(
           .widthIn(max = 560.dp)
           .heightIn(max = 680.dp)
           .testTag("osint_report_viewer_dialog")
-          .clip(RoundedCornerShape(24.dp))
-          .background(LXR_FROST_SURFACE_BRUSH)
-          .border(1.4.dp, Color.White.copy(alpha = 0.92f), RoundedCornerShape(24.dp))
+          .lxrNeonGlassDialogFrame(cornerRadius = 26.dp)
           .padding(16.dp)
           .verticalScroll(rememberScrollState()),
       verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -244,18 +232,38 @@ fun LxrOsintReportViewerDialog(
               Modifier
                 .fillMaxWidth()
                 .lxrPressBounce()
-                .clip(RoundedCornerShape(14.dp))
-                .background(if (isSel) Color(0xFFD8EBFF) else Color.White.copy(alpha = 0.9f))
-                .border(1.2.dp, if (isSel) LXR_GLOW_BLUE else LXR_FROST_BLUE, RoundedCornerShape(14.dp))
+                .lxrNeonGlassCapsule(
+                  selected = isSel,
+                  accentColor = LXR_GLOW_BLUE,
+                  cornerRadius = 16.dp,
+                )
                 .clickable { selectedReport = rep }
                 .padding(10.dp),
             verticalAlignment = Alignment.CenterVertically,
           ) {
-            Icon(Icons.Filled.FolderOpen, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(18.dp))
+            Icon(
+              Icons.Filled.FolderOpen,
+              contentDescription = null,
+              tint = if (isSel) Color.White else LXR_FROST_ACCENT_TEXT,
+              modifier = Modifier.size(18.dp),
+            )
             Spacer(Modifier.width(8.dp))
             Column(Modifier.weight(1f)) {
-              Text(rep.displayTitle, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-              Text(rep.investigationId, color = LXR_FROST_SUBTEXT, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+              Text(
+                rep.displayTitle,
+                color = if (isSel) Color.White else LXR_FROST_NAVY,
+                fontWeight = FontWeight.Bold,
+                fontSize = 13.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Text(
+                rep.investigationId,
+                color = if (isSel) Color(0xFFE0F2FE) else LXR_FROST_SUBTEXT,
+                fontSize = 11.sp,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
             }
           }
         }
@@ -267,7 +275,7 @@ fun LxrOsintReportViewerDialog(
             onClick = { activeTab = "final" },
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             colors = ButtonDefaults.outlinedButtonColors(
-              containerColor = if (activeTab == "final") Color(0xFFD8EBFF) else Color.White,
+              containerColor = if (activeTab == "final") Color(0xFFCAE4FF) else Color(0xFFE4F2FF),
             ),
           ) {
             Text("Final", color = if (activeTab == "final") LXR_FROST_ACCENT_TEXT else LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -276,7 +284,7 @@ fun LxrOsintReportViewerDialog(
             onClick = { activeTab = "summary" },
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             colors = ButtonDefaults.outlinedButtonColors(
-              containerColor = if (activeTab == "summary") Color(0xFFD8EBFF) else Color.White,
+              containerColor = if (activeTab == "summary") Color(0xFFCAE4FF) else Color(0xFFE4F2FF),
             ),
           ) {
             Text("Summary", color = if (activeTab == "summary") LXR_FROST_ACCENT_TEXT else LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -285,7 +293,7 @@ fun LxrOsintReportViewerDialog(
             onClick = { activeTab = "claims" },
             modifier = Modifier.weight(1f).heightIn(min = 48.dp),
             colors = ButtonDefaults.outlinedButtonColors(
-              containerColor = if (activeTab == "claims") Color(0xFFD8EBFF) else Color.White,
+              containerColor = if (activeTab == "claims") Color(0xFFCAE4FF) else Color(0xFFE4F2FF),
             ),
           ) {
             Text("JSON", color = if (activeTab == "claims") LXR_FROST_ACCENT_TEXT else LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.sp)
@@ -298,8 +306,7 @@ fun LxrOsintReportViewerDialog(
           modifier =
             Modifier
               .fillMaxWidth()
-              .background(Color.White.copy(alpha = 0.92f), RoundedCornerShape(12.dp))
-              .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(12.dp))
+              .lxrFrostedCard(cornerRadius = 14.dp, glowColor = LXR_GLOW_SKY)
               .padding(10.dp),
         )
         Button(

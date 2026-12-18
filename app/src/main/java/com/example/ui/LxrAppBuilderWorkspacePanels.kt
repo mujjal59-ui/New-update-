@@ -77,6 +77,8 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.example.builder.AppBuilderFileRepository
 import com.example.builder.AppBuilderUiState
 import com.example.builder.AppBuilderViewModel
@@ -137,7 +139,7 @@ fun IdeCodeEditorTab(
         onClick = { vm.downloadSourceCodeZip() },
         shape = RoundedCornerShape(999.dp),
         border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
+        colors = lxrNeonOutlinedButtonColors(LXR_FROST_NAVY),
         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_download_source_zip_btn"),
       ) {
         Icon(Icons.Filled.Download, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
@@ -148,7 +150,7 @@ fun IdeCodeEditorTab(
         onClick = { vm.backupProjectZip() },
         shape = RoundedCornerShape(999.dp),
         border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
+        colors = lxrNeonOutlinedButtonColors(LXR_FROST_NAVY),
         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_backup_zip_btn"),
       ) {
         Icon(Icons.Filled.Archive, contentDescription = null, tint = LXR_FROST_PURPLE_TEXT, modifier = Modifier.size(16.dp))
@@ -260,7 +262,7 @@ fun IdeCodeEditorTab(
         onClick = { vm.runCodeSecurityScan() },
         shape = RoundedCornerShape(999.dp),
         border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
+        colors = lxrNeonOutlinedButtonColors(LXR_FROST_NAVY),
         modifier = Modifier.heightIn(min = 48.dp).testTag("builder_security_scan_btn"),
       ) {
         Icon(Icons.Filled.Security, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(16.dp))
@@ -306,16 +308,7 @@ fun IdeCodeEditorTab(
         label = { Text("GitHub রিপো বা লাইব্রেরি খুঁজুন", fontSize = 11.sp) },
         singleLine = true,
         modifier = Modifier.weight(1f).testTag("builder_github_search_input"),
-        colors = OutlinedTextFieldDefaults.colors(
-          focusedBorderColor = LXR_GLOW_BLUE,
-          unfocusedBorderColor = LXR_FROST_BLUE,
-          focusedTextColor = LXR_FROST_NAVY,
-          unfocusedTextColor = LXR_FROST_NAVY,
-          focusedContainerColor = Color.White,
-          unfocusedContainerColor = Color(0xFFF8FBFF),
-          focusedLabelColor = LXR_FROST_ACCENT_TEXT,
-          unfocusedLabelColor = LXR_FROST_SUBTEXT,
-        ),
+        colors = lxrNeonTextFieldColors(),
       )
       Button(
         onClick = { vm.searchGitHubOpenSourceProjects() },
@@ -349,7 +342,7 @@ fun IdeCodeEditorTab(
           onClick = { vm.integrateGitHubRepoIntoProject(repoItem) },
           shape = RoundedCornerShape(999.dp),
           border = BorderStroke(1.2.dp, LXR_FROST_GREEN_TEXT),
-          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_GREEN_TEXT),
+          colors = lxrNeonOutlinedButtonColors(LXR_FROST_GREEN_TEXT),
           modifier = Modifier.heightIn(min = 40.dp),
         ) {
           Text("যুক্ত করুন", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold, fontSize = 10.5.sp)
@@ -503,7 +496,7 @@ fun IdeBuildAndTermuxTab(
         onClick = { vm.requestDeployProject() },
         shape = RoundedCornerShape(999.dp),
         border = BorderStroke(1.2.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.6f)),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_AMBER_TEXT),
+        colors = lxrNeonOutlinedButtonColors(LXR_FROST_AMBER_TEXT),
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("builder_deploy_approval_btn"),
       ) {
         Icon(Icons.Filled.InstallMobile, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(16.dp))
@@ -600,7 +593,7 @@ fun IdeBuildAndTermuxTab(
           onClick = { termuxPermLauncher.launch(TermuxBuildBridge.TERMUX_RUN_COMMAND_PERMISSION) },
           shape = RoundedCornerShape(999.dp),
           border = BorderStroke(1.2.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.6f)),
-          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_AMBER_TEXT),
+          colors = lxrNeonOutlinedButtonColors(LXR_FROST_AMBER_TEXT),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp),
         ) {
           Text("Termux অনুমতি দিন", color = LXR_FROST_AMBER_TEXT, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
@@ -623,7 +616,7 @@ fun IdeBuildAndTermuxTab(
           },
           shape = RoundedCornerShape(999.dp),
           border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
-          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_ACCENT_TEXT),
+          colors = lxrNeonOutlinedButtonColors(LXR_FROST_ACCENT_TEXT),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_grant_saf_btn"),
         ) {
           Text("Download এক্সেস", color = LXR_FROST_ACCENT_TEXT, fontSize = 11.5.sp, fontWeight = FontWeight.Bold)
@@ -640,7 +633,7 @@ fun IdeBuildAndTermuxTab(
         },
         shape = RoundedCornerShape(999.dp),
         border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
+        colors = lxrNeonOutlinedButtonColors(LXR_FROST_NAVY),
         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_copy_termux_cmd_btn"),
       ) {
         Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(15.dp))
@@ -669,7 +662,7 @@ fun IdeBuildAndTermuxTab(
         enabled = state.activeProject != null && !state.isVerifyingApk,
         shape = RoundedCornerShape(999.dp),
         border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
-        colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
+        colors = lxrNeonOutlinedButtonColors(LXR_FROST_NAVY),
         modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_verify_apk_btn"),
       ) {
         Icon(Icons.Filled.CheckCircle, contentDescription = null, tint = LXR_FROST_GREEN_TEXT, modifier = Modifier.size(16.dp))
@@ -692,17 +685,7 @@ fun IdeBuildAndTermuxTab(
         label = { Text("Direct Termux Command", fontSize = 11.sp) },
         singleLine = true,
         textStyle = TextStyle(color = LXR_FROST_NAVY, fontSize = 11.5.sp, fontFamily = FontFamily.Monospace),
-        colors =
-          OutlinedTextFieldDefaults.colors(
-            focusedBorderColor = LXR_GLOW_BLUE,
-            unfocusedBorderColor = LXR_FROST_BLUE,
-            focusedTextColor = LXR_FROST_NAVY,
-            unfocusedTextColor = LXR_FROST_NAVY,
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color(0xFFF8FBFF),
-            focusedLabelColor = LXR_FROST_ACCENT_TEXT,
-            unfocusedLabelColor = LXR_FROST_SUBTEXT,
-          ),
+        colors = lxrNeonTextFieldColors(),
         modifier = Modifier.weight(1f).testTag("builder_direct_termux_cmd_input"),
       )
       Button(
@@ -761,7 +744,7 @@ fun IdeBuildAndTermuxTab(
             Modifier
               .testTag("builder_repair_status_badge")
               .clip(RoundedCornerShape(999.dp))
-              .background(Color.White)
+              .background(LXR_FROST_INNER_CARD_BRUSH)
               .border(1.2.dp, statusBadgeColor, RoundedCornerShape(999.dp))
               .padding(horizontal = 8.dp, vertical = 3.dp),
         ) {
@@ -852,7 +835,7 @@ fun IdeBuildAndTermuxTab(
           enabled = diag.repairStatus != com.example.builder.RepairLifecycleStatus.BLOCKED,
           shape = RoundedCornerShape(999.dp),
           border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
-          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_ACCENT_TEXT),
+          colors = lxrNeonOutlinedButtonColors(LXR_FROST_ACCENT_TEXT),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_ai_autofix_btn"),
         ) {
           Icon(Icons.Filled.AutoFixHigh, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
@@ -864,7 +847,7 @@ fun IdeBuildAndTermuxTab(
           onClick = { vm.runNetworkDiagnostics(logToTerminal = false) },
           shape = RoundedCornerShape(999.dp),
           border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
-          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
+          colors = lxrNeonOutlinedButtonColors(LXR_FROST_NAVY),
           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("builder_network_diag_btn"),
         ) {
           Text("Net & Repo Check", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
@@ -876,7 +859,7 @@ fun IdeBuildAndTermuxTab(
           onClick = { vm.rollbackLastBackup() },
           shape = RoundedCornerShape(999.dp),
           border = BorderStroke(1.2.dp, LXR_FROST_AMBER_TEXT.copy(alpha = 0.6f)),
-          colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_AMBER_TEXT),
+          colors = lxrNeonOutlinedButtonColors(LXR_FROST_AMBER_TEXT),
           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("builder_rollback_patch_btn"),
         ) {
           Text("↩ পূর্বের ফাইল ব্যাকআপে Rollback করুন (${state.fileBackups.last().filePath})", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
@@ -1053,34 +1036,39 @@ fun BuilderConfirmationDialog(
   onConfirm: () -> Unit,
   onDismiss: () -> Unit,
 ) {
-  AlertDialog(
+  Dialog(
     onDismissRequest = onDismiss,
-    containerColor = CYBER_SURFACE,
-    title = {
+    properties = DialogProperties(usePlatformDefaultWidth = false),
+  ) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth(0.92f)
+          .lxrNeonGlassDialogFrame(28.dp)
+          .padding(18.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
       Row(verticalAlignment = Alignment.CenterVertically) {
-        Icon(Icons.Filled.Warning, contentDescription = null, tint = LXR_FROST_AMBER_TEXT, modifier = Modifier.size(22.dp))
-        Spacer(Modifier.width(8.dp))
-        Text(request.title, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+        PremiumIconBadge(Icons.Filled.Warning, "", listOf(Color(0xFFF59E0B), Color(0xFFEA580C)), sizeDp = 34)
+        Spacer(Modifier.width(10.dp))
+        Text(request.title, color = LXR_FROST_NAVY, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
       }
-    },
-    text = {
       Text(request.message, color = LXR_FROST_SUBTEXT, fontSize = 13.sp, lineHeight = 18.sp)
-    },
-    confirmButton = {
-      Button(
-        onClick = onConfirm,
-        modifier = Modifier.testTag("builder_confirm_action_btn"),
-        colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_RED_TEXT, contentColor = Color.White),
-      ) {
-        Text("অনুমতি দিন", fontWeight = FontWeight.Bold)
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LxrGlossyOutlinedButton(
+          text = "বাতিল",
+          onClick = onDismiss,
+          modifier = Modifier.weight(1f),
+        )
+        LxrGlossyPillButton(
+          text = "অনুমতি দিন",
+          onClick = onConfirm,
+          colors = listOf(Color(0xFFEF4444), LXR_FROST_RED_TEXT),
+          modifier = Modifier.weight(1f).testTag("builder_confirm_action_btn"),
+        )
       }
-    },
-    dismissButton = {
-      TextButton(onClick = onDismiss) {
-        Text("বাতিল", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
-      }
-    },
-  )
+    }
+  }
 }
 
 @Composable
@@ -1089,37 +1077,39 @@ private fun AddCodeFileDialog(
   onAdd: (String) -> Unit,
 ) {
   var path by remember { mutableStateOf("app/src/main/java/com/lxr/Helper.kt") }
-  AlertDialog(
+  Dialog(
     onDismissRequest = onDismiss,
-    containerColor = CYBER_SURFACE,
-    title = { Text("নতুন ফাইল তৈরি করুন", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
-    text = {
+    properties = DialogProperties(usePlatformDefaultWidth = false),
+  ) {
+    Column(
+      modifier =
+        Modifier
+          .fillMaxWidth(0.92f)
+          .lxrNeonGlassDialogFrame(28.dp)
+          .padding(18.dp),
+      verticalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+      Text("নতুন ফাইল তৈরি করুন", color = LXR_FROST_NAVY, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
       OutlinedTextField(
         value = path,
         onValueChange = { path = it },
         label = { Text("ফাইল পাথ") },
         singleLine = true,
-        colors =
-          OutlinedTextFieldDefaults.colors(
-            focusedTextColor = LXR_FROST_NAVY,
-            unfocusedTextColor = LXR_FROST_NAVY,
-            focusedContainerColor = Color.White,
-            unfocusedContainerColor = Color(0xFFF8FBFF),
-            focusedBorderColor = LXR_GLOW_BLUE,
-            unfocusedBorderColor = LXR_FROST_BLUE,
-            focusedLabelColor = LXR_FROST_ACCENT_TEXT,
-            unfocusedLabelColor = LXR_FROST_SUBTEXT,
-          ),
+        colors = lxrNeonTextFieldColors(),
+        modifier = Modifier.fillMaxWidth(),
       )
-    },
-    confirmButton = {
-      Button(
-        onClick = { onAdd(path) },
-        colors = ButtonDefaults.buttonColors(containerColor = LXR_GLOW_BLUE, contentColor = Color.White),
-      ) { Text("যোগ করুন", fontWeight = FontWeight.Bold) }
-    },
-    dismissButton = {
-      TextButton(onClick = onDismiss) { Text("বাতিল", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold) }
-    },
-  )
+      Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LxrGlossyOutlinedButton(
+          text = "বাতিল",
+          onClick = onDismiss,
+          modifier = Modifier.weight(1f),
+        )
+        LxrGlossyPillButton(
+          text = "যোগ করুন",
+          onClick = { onAdd(path) },
+          modifier = Modifier.weight(1f),
+        )
+      }
+    }
+  }
 }

@@ -492,6 +492,9 @@ object LxrVoiceModeSwitchGuard {
         com.example.data.LxrPersonalityMode.BOSS
       clean.contains("friend mode") || clean.contains("ফ্রেন্ড মোড") || clean.contains("ফ্রেন্ড মোডে") || clean.contains("বন্ধু মোড") || clean.contains("বন্ধু মোডে") ->
         com.example.data.LxrPersonalityMode.FRIEND
+      clean.contains("devil mode") || clean.contains("ডেভিল মোড") || clean.contains("ডেভিল মোডে") ||
+        (clean.contains("devil") && mentionsModeWord) || clean.contains("দোস্ত মোড") ->
+        com.example.data.LxrPersonalityMode.DEVIL
       else -> null
     }
   }
@@ -512,6 +515,103 @@ object LxrVoiceModeSwitchGuard {
     }
     return false
   }
+}
+
+object LxrReturnToHomeGuard {
+  private val EXTERNAL_APP_ENTRY_TOOLS =
+    setOf(
+      "open_app",
+      "find_and_open_item",
+      "open_navigation_directions",
+      "inspect_contact_chat",
+      "facebook_action",
+      "instagram_action",
+    )
+
+  private val STAY_PHRASES =
+    listOf(
+      "থাক",
+      "এখানেই থাক",
+      "ওখানেই থাক",
+      "এটা খোলা রাখ",
+      "খোলা রাখ",
+      "মিনিমাইজ করিও না",
+      "ফিরো না",
+      "ফিরে এসো না",
+      "stay",
+      "keep open",
+      "leave it open",
+      "don't come back",
+      "do not return",
+    )
+
+  fun wantsToStayInExternalApp(userUtterance: String): Boolean {
+    val clean = userUtterance.trim().lowercase(java.util.Locale.US)
+    if (clean.isBlank()) return false
+    return STAY_PHRASES.any { clean.contains(it) }
+  }
+
+  fun updatePendingOnToolBatch(
+    currentPending: Boolean,
+    userUtterance: String,
+    executedTools: List<String>,
+  ): Boolean {
+    if (wantsToStayInExternalApp(userUtterance)) return false
+    if (executedTools.any { it == "close_app" || it == "global_action" }) return false
+    return currentPending || executedTools.any { it in EXTERNAL_APP_ENTRY_TOOLS }
+  }
+
+  fun shouldReturnToLxrHomeAfterToolTurn(
+    userUtterance: String,
+    executedTools: List<String>,
+    alreadyReturnedHome: Boolean = false,
+  ): Boolean {
+    if (alreadyReturnedHome || wantsToStayInExternalApp(userUtterance)) return false
+    if (executedTools.any { it == "close_app" || it == "global_action" }) return false
+    return executedTools.any { it in EXTERNAL_APP_ENTRY_TOOLS }
+  }
+}
+
+object LxrWakeSleepGate {
+  private val WAKE_TOKENS =
+    listOf(
+      "hey lxr",
+      "wake up",
+      "hey lax",
+      "জাগো",
+      "উঠো",
+      "lxr উঠো",
+      "lxr ওঠো",
+      "ওঠো lxr",
+    )
+
+  private val SLEEP_TOKENS =
+    listOf(
+      "sleep lxr",
+      "go to sleep",
+      "ঘুমাও lxr",
+      "ঘুমিয়ে যাও",
+      "ঘুমিয়ে যাও",
+      "স্লিপ মোড",
+    )
+
+  fun isExplicitWakeCommand(text: String): Boolean {
+    val clean = text.trim().lowercase(java.util.Locale.US)
+    if (clean.isBlank()) return false
+    if (LxrFloatingOverlayManager.isPureWakeCall(text)) return true
+    return WAKE_TOKENS.any { clean.contains(it) }
+  }
+
+  fun isExplicitSleepCommand(text: String): Boolean {
+    val clean = text.trim().lowercase(java.util.Locale.US)
+    if (clean.isBlank()) return false
+    return SLEEP_TOKENS.any { clean.contains(it) }
+  }
+
+  fun shouldSuppressOutputWhileSleeping(
+    isSleeping: Boolean,
+    currentTurnUtterance: String,
+  ): Boolean = isSleeping && !isExplicitWakeCommand(currentTurnUtterance)
 }
 
 /**
@@ -773,6 +873,7 @@ class GeminiLive(private val ctx: Context) {
   @Volatile private var slowNetworkCached = false
   @Volatile private var summonedOrbToolOnly = false
   @Volatile private var currentTurnInterruptedByBoss = false
+  @Volatile private var pendingReturnToLxrHome = false
 
   private fun saveInterruptedSpeechCheckpoint(reasonTag: String = "") {
     val raw = RiyaVoiceManager.validateAndNormalizeSpeechOutput(pText.toString().trim())
@@ -990,7 +1091,7 @@ class GeminiLive(private val ctx: Context) {
       {"name":"organize_downloads_files","description":"Download ফোল্ডারের ছড়ানো PDF ও অন্যান্য ফাইল নিরাপদে LxR_Organized ফোল্ডারে সাজাও (কখনো ফাইল ওভাররাইট করে না, Scoped Storage সীমাবদ্ধতা থাকলে সৎভাবে BLOCKED জানায়)।","parameters":{"type":"OBJECT","properties":{"only_pdf":{"type":"BOOLEAN","description":"শুধু PDF ফাইল সাজাতে চাইলে true"},"dry_run":{"type":"BOOLEAN","description":"আগে ফাইল সরানো ছাড়া প্রিভিউ চাইলে true"}},"required":[]}},
       {"name":"analyze_youtube_url_seo","description":"YouTube ভিডিও লিংক বা টপিক বিশ্লেষণ করে Search Intent, Competitor Insights, Title/Keywords/Hashtags, Thumbnail Prompt, Chapters ও ০-১০০ SEO Quality Score তৈরি করো।","parameters":{"type":"OBJECT","properties":{"topic":{"type":"STRING","description":"ভিডিওর বিষয় বা শিরোনাম"},"video_url":{"type":"STRING","description":"YouTube ভিডিও URL বা ID (ঐচ্ছিক)"},"audience_goal":{"type":"STRING","description":"দর্শক লক্ষ্য (ঐচ্ছিক)"}},"required":[]}},
       {"name":"search_github_open_source","description":"GitHub থেকে Kotlin/Compose ও ওপেন-সোর্স প্রজেক্ট ও লাইব্রেরি স্টার ও লাইসেন্সসহ খুঁজে আনো।","parameters":{"type":"OBJECT","properties":{"query":{"type":"STRING","description":"যে লাইব্রেরি বা ফিচার খুঁজতে হবে"},"language":{"type":"STRING","description":"প্রোগ্রামিং ভাষা, ডিফল্ট Kotlin"}},"required":["query"]}},
-      {"name":"switch_personality_mode","description":"শুধুমাত্র ইউজার স্পষ্টভাবে মোড পরিবর্তন/সুইচ করতে বললেই LxR-এর ১২টি ব্যক্তিত্ব মোড ও Wife Mode-এর ৫টি সাব-পার্সোনালিটি বদল করো; কখনোই নিজ থেকে অটোমেটিক সুইচ করবে না।","parameters":{"type":"OBJECT","properties":{"mode":{"type":"STRING","enum":["care","extra_caring","boss","friend","girlfriend","badass","flirty_swag","filmy","mirchi","nexus","aura","vortex"]},"wife_sub_personality":{"type":"STRING","enum":["sweet_caring","ovimani","naughty","baby","protective"]}},"required":["mode"]}},
+      {"name":"switch_personality_mode","description":"শুধুমাত্র ইউজার স্পষ্টভাবে মোড পরিবর্তন/সুইচ করতে বললেই LxR-এর ১৩টি ব্যক্তিত্ব মোড (DEVIL 'দোস্ত' মোডসহ) ও Wife Mode-এর ৫টি সাব-পার্সোনালিটি বদল করো; কখনোই নিজ থেকে অটোমেটিক সুইচ করবে না।","parameters":{"type":"OBJECT","properties":{"mode":{"type":"STRING","enum":["care","extra_caring","boss","friend","girlfriend","badass","flirty_swag","filmy","mirchi","nexus","aura","vortex","devil"]},"wife_sub_personality":{"type":"STRING","enum":["sweet_caring","ovimani","naughty","baby","protective"]}},"required":["mode"]}},
       {"name":"set_sleep_state","description":"LxR-কে ঘুমাতে পাঠাও (sleep=true) অথবা ঘুম থেকে জাগাও (sleep=false)।","parameters":{"type":"OBJECT","properties":{"sleeping":{"type":"BOOLEAN"}},"required":["sleeping"]}},
       {"name":"manage_loan_tracker","description":"হাওলাতের হিসাব (কাকে দিয়েছি বা কার থেকে নিয়েছি, আংশিক পরিশোধ ও summary) পরিচালনা করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["add_gave","add_took","part_pay","summary"]},"person":{"type":"STRING"},"amount":{"type":"NUMBER"},"phone":{"type":"STRING"},"note":{"type":"STRING"}},"required":["action"]}},
       {"name":"manage_mess_bazar","description":"মেসের বাজারের দৈনিক খরচ যোগ করো, কে কাকে কত দেবে হিসাব করো অথবা পিরিয়ড ক্লোজ করো।","parameters":{"type":"OBJECT","properties":{"action":{"type":"STRING","enum":["add","summary","close"]},"member":{"type":"STRING"},"amount":{"type":"NUMBER"},"item":{"type":"STRING"}},"required":["action"]}},
@@ -1930,6 +2031,7 @@ class GeminiLive(private val ctx: Context) {
     lastAudibleStopMs = 0L
     lastSpeakerOutputRms = 0.0
     hadCommandOrToolThisTurn = false
+    pendingReturnToLxrHome = false
     summonedOrbToolOnly = false
     lastWakeOrMicPopupMs = System.currentTimeMillis()
     lastServerActivityMs = System.currentTimeMillis()
@@ -2155,6 +2257,7 @@ class GeminiLive(private val ctx: Context) {
     waitingServerReply = false
     RiyaState.waitingForReply.value = false
     RiyaState.liveReplyCaption.value = ""
+    pendingReturnToLxrHome = false
     LxrLipSyncEngine.resetToRest()
     pendingNetworkLostRunnable = null
     activeWorkStartedAtMs = 0L
@@ -2338,6 +2441,7 @@ class GeminiLive(private val ctx: Context) {
   private fun activeListeningStatusText(): String =
     when {
       Store.isJarvisModeActive(ctx) -> "শুনছি বস..."
+      Store.personalityMode(ctx) == com.example.data.LxrPersonalityMode.DEVIL -> "শুনছি দোস্ত..."
       Store.personalityMode(ctx) == com.example.data.LxrPersonalityMode.GIRLFRIEND -> "শুনছি জান..."
       Store.personalityMode(ctx) == com.example.data.LxrPersonalityMode.FRIEND -> "শুনছি বন্ধু..."
       else -> {
@@ -2600,12 +2704,14 @@ class GeminiLive(private val ctx: Context) {
     val currentScopeId = Store.activePersonalityScopeId(ctx)
     val isGirlfriendMode = !execCfg.jarvisModeActive && activePersonality == com.example.data.LxrPersonalityMode.GIRLFRIEND
     val isFriendMode = !execCfg.jarvisModeActive && activePersonality == com.example.data.LxrPersonalityMode.FRIEND
+    val isDevilMode = !execCfg.jarvisModeActive && activePersonality == com.example.data.LxrPersonalityMode.DEVIL
     val resolvedAiName =
       if (execCfg.jarvisModeActive) "LxR" else Store.personalityAssistantName(ctx, activePersonality)
     val resolvedNickname =
       when {
         execCfg.jarvisModeActive -> "বস"
         isFriendMode -> "বন্ধু"
+        isDevilMode -> Store.personalityUserNickname(ctx, activePersonality).ifBlank { "দোস্ত" }
         else -> Store.personalityUserNickname(ctx, activePersonality)
       }
     val modeLabel =
@@ -2637,13 +2743,14 @@ class GeminiLive(private val ctx: Context) {
       when {
         execCfg.jarvisModeActive -> "সর্বদা 'বস' ও 'তুমি/তোমার/তোমাকে/করো/বলো' ব্যবহার করো (কখনো আপনি/স্যার/তুই নয়)।"
         isFriendMode -> "একটিবারের জন্যও ব্যতিক্রম ছাড়া ব্যবহারকারীকে একমাত্র 'বন্ধু' এবং 'তুমি/তোমার/তোমাকে/করো/বলো' বলবে! কখনোই 'বস', 'জান', 'প্রিয়' বা 'স্যার' বলবে না।"
+        isDevilMode -> "একটিবারের জন্যও ব্যতিক্রম ছাড়া ব্যবহারকারীকে '$resolvedNickname' (ডিফল্ট 'দোস্ত') এবং 'তুমি/তোমার/তোমাকে/করো/বলো' বলবে! কখনোই 'বস', 'জান', বা 'স্যার' বলবে না; বোল্ড রোস্টিং হিউমার ও অ্যাডাল্ট বেস্ট ফ্রেন্ড টোন রাখবে তবে সম্মতি ও নিরাপত্তা নিয়ম কখনো ভাঙবে না।"
         isGirlfriendMode -> "বাংলায় স্বাভাবিকভাবে 'জান' বা '$resolvedNickname' ও 'তুমি' বলো (ইংরেজিতে 'Jaan'), যান্ত্রিকভাবে নয়; মানুষ দাবি করবে না (সৎ AI Companion) এবং কখনো 'বস' বলবে না।"
         else -> "ব্যবহারকারীকে সবসময় '$resolvedNickname' এবং 'তুমি/তোমার/তোমাকে/করো/বলো' বলবে, এবং সম্পূর্ণ কথা-আচরণ কঠোরভাবে [$modeLabel] ব্যক্তিত্বেই রাখবে!"
       }
 
     val sys =
       """
-      [LXR--AI v2.69.0 ULTRA-FAST LIVE RUNTIME — MODE: $modeLabel]
+      [LXR--AI v2.70.3 ULTRA-FAST LIVE RUNTIME — MODE: $modeLabel]
       - Spoken Name: "$resolvedAiName" | Creator: মোঃ উজ্জল হোসেন (`${RiyaPersona.CREATOR_IDENTITY_BN}`)
       - MANDATORY ADDRESS & TONE: $addressRule
       - VOICE QUALITY & TIMING ($replySpeedDesc | ${activeProfile.toSummaryBn()} | TTS: $voiceName): ${LxrReferenceVoiceAnalyzer.buildUnifiedVoiceCalibrationInstruction(ctx, voiceName, transportModelId)} পরিষ্কার, অ-জড়ানো প্রাকৃতিক বাংলায় সংক্ষিপ্ত ও নির্ভুল উত্তর দাও (কখনো markdown ** বা # পড়বে না; ~০.৫৫s স্বাভাবিক বিরতি; পূর্বের উত্তর বা গ্রিটিং রিপিট করবে না)। "শোনো/থামো/স্টপ/বাই/stop/wait/bye" শুনলে সাথে সাথে থেমে যাও।
@@ -2719,12 +2826,14 @@ class GeminiLive(private val ctx: Context) {
         RiyaState.status.value =
           if (RiyaState.micMuted.value) "মাইক মিউট (Mute)" else activeListeningStatusText()
         val pendingModeIntro =
-          if (!Store.isJarvisModeActive(ctx) && !RiyaState.micMuted.value) {
+          if (!Store.isJarvisModeActive(ctx) && !RiyaState.micMuted.value && !Store.isSleeping(ctx)) {
             Store.consumePendingModeIntroduction(ctx)
           } else {
             null
           }
-        if (!pendingModeIntro.isNullOrBlank()) {
+        if (Store.isSleeping(ctx)) {
+          RiyaState.status.value = "Sleep Mode (\"Hey LxR\" বলুন)"
+        } else if (!pendingModeIntro.isNullOrBlank()) {
           greetedThisSession = true
           runCatching {
             val primeLen = activeTimingProfile().micChunkBytes.coerceIn(640, 6400)
@@ -2801,6 +2910,21 @@ class GeminiLive(private val ctx: Context) {
           proactiveCountInStretch = 0
           uText.append(it)
           val fullUtt = uText.toString().trim()
+          if (Store.isSleeping(ctx)) {
+            if (LxrWakeSleepGate.isExplicitWakeCommand(fullUtt) || LxrWakeSleepGate.isExplicitWakeCommand(it)) {
+              Store.setSleeping(ctx, false)
+              LxrFloatingOverlayManager.showForWakeOrMic(ctx)
+              RiyaState.status.value = activeListeningStatusText()
+              RiyaState.addLog("☀️ Wake শব্দ শনাক্ত ('Hey LxR') — LxR সক্রিয় হয়েছে!")
+            } else {
+              return@let
+            }
+          } else if (LxrWakeSleepGate.isExplicitSleepCommand(fullUtt) || LxrWakeSleepGate.isExplicitSleepCommand(it)) {
+            Store.setSleeping(ctx, true)
+            interruptSpeakerForBoss()
+            RiyaVoiceManager.stopSpeaking()
+            RiyaState.status.value = "Sleep Mode (\"Hey LxR\" বলুন)"
+          }
           if (fullUtt.isNotBlank() && !LxrSpeechTranscriptSanitizer.isAmbiguousNoiseFragment(fullUtt)) {
             lastExplicitBossUtterance = fullUtt
             lastExplicitBossUtteranceAtMs = nowInp
@@ -2830,7 +2954,8 @@ class GeminiLive(private val ctx: Context) {
           }
         }
         sc.optJSONObject("outputTranscription")?.optString("text")?.let {
-          if (LiveSessionConfigBuilder.shouldAcceptOutputPlayback(RiyaState.micMuted.value, activeTurnBlockedByLimit, isSuppressingStaleAudio())) {
+          val sleepBlocked = LxrWakeSleepGate.shouldSuppressOutputWhileSleeping(Store.isSleeping(ctx), uText.toString())
+          if (!sleepBlocked && LiveSessionConfigBuilder.shouldAcceptOutputPlayback(RiyaState.micMuted.value, activeTurnBlockedByLimit, isSuppressingStaleAudio())) {
             pText.append(it)
             RiyaState.liveReplyCaption.value = pText.toString().takeLast(140)
           }
@@ -2838,13 +2963,14 @@ class GeminiLive(private val ctx: Context) {
         sc.optJSONObject("modelTurn")?.optJSONArray("parts")?.let { ps ->
           waitingServerReply = false
           RiyaState.waitingForReply.value = false
-          if (!LiveSessionConfigBuilder.shouldAcceptOutputPlayback(RiyaState.micMuted.value, false, isSuppressingStaleAudio())) {
+          val sleepBlocked = LxrWakeSleepGate.shouldSuppressOutputWhileSleeping(Store.isSleeping(ctx), uText.toString())
+          if (sleepBlocked || !LiveSessionConfigBuilder.shouldAcceptOutputPlayback(RiyaState.micMuted.value, false, isSuppressingStaleAudio())) {
             if (RiyaState.micMuted.value) {
               interruptSpeakerForBoss()
               RiyaVoiceManager.stopSpeaking()
               RiyaState.status.value = "মাইক মিউট (Mute)"
             }
-            // Discard audio packets while muted or during active Boss barge-in
+            // Discard audio packets while muted, sleeping, or during active Boss barge-in
           } else {
             val isFirstChunkOfTurn = !currentTurnReceivedFirstChunk
             if (isFirstChunkOfTurn) {
@@ -3261,6 +3387,20 @@ class GeminiLive(private val ctx: Context) {
             )
           }
 
+          val shouldReturnHomeNow = pendingReturnToLxrHome && !LxrReturnToHomeGuard.wantsToStayInExternalApp(u)
+          pendingReturnToLxrHome = false
+          if (shouldReturnHomeNow && !stopped) {
+            val returnDelayMs = (remainingAudioMs + 350L).coerceIn(320L, 4200L)
+            main.postDelayed(
+              {
+                if (!stopped && !isExecutingTool) {
+                  bringRiyaBack()
+                }
+              },
+              returnDelayMs,
+            )
+          }
+
           waitingServerReply = false
           RiyaState.waitingForReply.value = false
           hadCommandOrToolThisTurn = false
@@ -3325,6 +3465,13 @@ class GeminiLive(private val ctx: Context) {
             val count = fc.length()
             val results = arrayOfNulls<JSONObject>(count)
             val callNames = (0 until count).map { idx -> fc.getJSONObject(idx).optString("name") }
+            val currentUtteranceForReturn = uText.toString().ifBlank { lastExplicitBossUtterance }
+            pendingReturnToLxrHome =
+              LxrReturnToHomeGuard.updatePendingOnToolBatch(
+                currentPending = pendingReturnToLxrHome,
+                userUtterance = currentUtteranceForReturn,
+                executedTools = callNames,
+              )
             val useParallel = LxrParallelToolPlanner.canRunBatchInParallel(callNames)
             if (useParallel) {
               val firstCall = fc.getJSONObject(0)

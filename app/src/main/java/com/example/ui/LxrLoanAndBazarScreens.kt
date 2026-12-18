@@ -86,7 +86,7 @@ fun LoanTrackerPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       Modifier
         .fillMaxSize()
         .testTag("loan_tracker_page")
-        .background(FULL_BG_GRADIENT)
+        .lxrPageBackground()
         .statusBarsPadding()
         .navigationBarsPadding()
         .padding(16.dp),
@@ -112,10 +112,10 @@ fun LoanTrackerPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               .border(1.dp, LXR_FROST_GREEN_TEXT.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
               .padding(14.dp),
         ) {
-          Text("বাকি পাবো", color = LXR_FROST_GREEN_TEXT, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+          Text("বাকি পাবো", color = lxrGreenInk(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
           Text(
             "${LxrUtilitiesRepository.formatTaka(totalReceivable)} টাকা",
-            color = LXR_FROST_NAVY,
+            color = lxrPrimaryInk(),
             fontSize = 18.sp,
             fontWeight = FontWeight.ExtraBold,
           )
@@ -128,10 +128,10 @@ fun LoanTrackerPage(back: () -> Unit, onNavigate: (String) -> Unit) {
               .border(1.dp, LXR_FROST_RED_TEXT.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
               .padding(14.dp),
         ) {
-          Text("দিতে হবে", color = LXR_FROST_RED_TEXT, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+          Text("দিতে হবে", color = lxrRedInk(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
           Text(
             "${LxrUtilitiesRepository.formatTaka(totalPayable)} টাকা",
-            color = LXR_FROST_NAVY,
+            color = lxrPrimaryInk(),
             fontSize = 18.sp,
             fontWeight = FontWeight.ExtraBold,
           )
@@ -140,17 +140,7 @@ fun LoanTrackerPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     }
 
     item {
-      val lightFieldColors =
-        OutlinedTextFieldDefaults.colors(
-          focusedContainerColor = Color.White,
-          unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
-          focusedTextColor = LXR_FROST_NAVY,
-          unfocusedTextColor = LXR_FROST_NAVY,
-          focusedBorderColor = LXR_GLOW_BLUE,
-          unfocusedBorderColor = LXR_FROST_BLUE,
-          focusedLabelColor = LXR_FROST_ACCENT_TEXT,
-          unfocusedLabelColor = LXR_FROST_SUBTEXT,
-        )
+      val lightFieldColors = lxrNeonTextFieldColors()
       Column(
         modifier =
           Modifier
@@ -159,20 +149,14 @@ fun LoanTrackerPage(back: () -> Unit, onNavigate: (String) -> Unit) {
             .padding(14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
       ) {
-        Text("নতুন হাওলাত যোগ করুন", color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text("নতুন হাওলাত যোগ করুন", color = lxrPrimaryInk(), fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           LoanDirection.entries.forEach { d ->
             FilterChip(
               selected = direction == d,
               onClick = { direction = d },
               label = { Text(d.labelBn, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) },
-              colors =
-                FilterChipDefaults.filterChipColors(
-                  containerColor = LXR_FROST_CHIP_BG,
-                  labelColor = LXR_FROST_NAVY,
-                  selectedContainerColor = if (d == LoanDirection.GAVE) Color(0xFF047857) else Color(0xFFE11D48),
-                  selectedLabelColor = Color.White,
-                ),
+              colors = lxrNeonChipColors(selectedColor = if (d == LoanDirection.GAVE) Color(0xFF047857) else Color(0xFFE11D48)),
             )
           }
         }
@@ -326,19 +310,19 @@ private fun LoanRecordCard(
   ) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
       Column(Modifier.weight(1f)) {
-        Text(rec.person, color = LXR_FROST_NAVY, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+        Text(rec.person, color = lxrPrimaryInk(), fontWeight = FontWeight.Bold, fontSize = 15.sp)
         Text(
           "${rec.direction.labelBn} • মোট ${LxrUtilitiesRepository.formatTaka(rec.amountTaka)} ৳ • বাকি ${LxrUtilitiesRepository.formatTaka(rec.remainingTaka)} ৳",
-          color = if (rec.isSettled) LXR_FROST_GREEN_TEXT else LXR_FROST_AMBER_TEXT,
+          color = if (rec.isSettled) lxrGreenInk() else lxrAmberInk(),
           fontSize = 12.sp,
           fontWeight = FontWeight.SemiBold,
         )
         if (rec.dueDateLabel.isNotBlank()) {
-          Text("তারিখ: ${rec.dueDateLabel}", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
+          Text("তারিখ: ${rec.dueDateLabel}", color = lxrSubInk(), fontSize = 11.sp)
         }
       }
       IconButton(onClick = onDelete, modifier = Modifier.size(48.dp)) {
-        Icon(Icons.Filled.Delete, contentDescription = "মুছুন", tint = LXR_FROST_RED_TEXT)
+        Icon(Icons.Filled.Delete, contentDescription = "মুছুন", tint = lxrRedInk())
       }
     }
 
@@ -348,9 +332,9 @@ private fun LoanRecordCard(
           text = "আংশিক পরিশোধ",
           onClick = onTogglePartPay,
           modifier = Modifier.weight(1f),
-          accentColor = LXR_FROST_ACCENT_TEXT,
+          accentColor = lxrAccentInk(),
           leadingContent = {
-            Icon(Icons.Filled.Payments, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
+            Icon(Icons.Filled.Payments, contentDescription = null, tint = lxrAccentInk(), modifier = Modifier.size(16.dp))
           },
         )
         LxrGlossyPillButton(
@@ -364,7 +348,7 @@ private fun LoanRecordCard(
         )
       }
     } else {
-      Text("সম্পূর্ণ পরিশোধিত ✓", color = LXR_FROST_GREEN_TEXT, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+      Text("সম্পূর্ণ পরিশোধিত ✓", color = lxrGreenInk(), fontSize = 12.sp, fontWeight = FontWeight.Bold)
     }
 
     if (isPartPaying) {
@@ -377,17 +361,7 @@ private fun LoanRecordCard(
           modifier = Modifier.weight(1f),
           shape = RoundedCornerShape(16.dp),
           singleLine = true,
-          colors =
-            OutlinedTextFieldDefaults.colors(
-              focusedContainerColor = Color.White,
-              unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
-              focusedTextColor = LXR_FROST_NAVY,
-              unfocusedTextColor = LXR_FROST_NAVY,
-              focusedBorderColor = LXR_GLOW_BLUE,
-              unfocusedBorderColor = LXR_FROST_BLUE,
-              focusedLabelColor = LXR_FROST_ACCENT_TEXT,
-              unfocusedLabelColor = LXR_FROST_SUBTEXT,
-            ),
+          colors = lxrNeonTextFieldColors(),
         )
         LxrGlossyPillButton(text = "সেভ", onClick = onConfirmPartPay)
       }
@@ -422,7 +396,7 @@ fun MessBazarPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       Modifier
         .fillMaxSize()
         .testTag("mess_bazar_page")
-        .background(FULL_BG_GRADIENT)
+        .lxrPageBackground()
         .statusBarsPadding()
         .navigationBarsPadding()
         .padding(16.dp),
@@ -439,17 +413,7 @@ fun MessBazarPage(back: () -> Unit, onNavigate: (String) -> Unit) {
     }
 
     item {
-      val lightFieldColors =
-        OutlinedTextFieldDefaults.colors(
-          focusedContainerColor = Color.White,
-          unfocusedContainerColor = Color.White.copy(alpha = 0.92f),
-          focusedTextColor = LXR_FROST_NAVY,
-          unfocusedTextColor = LXR_FROST_NAVY,
-          focusedBorderColor = LXR_GLOW_BLUE,
-          unfocusedBorderColor = LXR_FROST_BLUE,
-          focusedLabelColor = LXR_FROST_ACCENT_TEXT,
-          unfocusedLabelColor = LXR_FROST_SUBTEXT,
-        )
+      val lightFieldColors = lxrNeonTextFieldColors()
       Column(
         modifier =
           Modifier

@@ -88,6 +88,8 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -150,7 +152,7 @@ fun VideoCreatorStudioScreen(
     modifier = Modifier
       .fillMaxSize()
       .testTag("video_creator_screen")
-      .background(LXR_FROST_SURFACE_BRUSH)
+      .lxrPageBackground()
       .statusBarsPadding()
       .navigationBarsPadding(),
   ) {
@@ -361,34 +363,51 @@ fun VideoCreatorStudioScreen(
   state.pendingPaidProviderConsentId?.let { pendingId ->
     val provider = OpenMontageFrameworkBridge.findProvider(pendingId)
     if (provider != null) {
-      AlertDialog(
+      Dialog(
         onDismissRequest = { vm.declinePaidProviderConsent() },
-        containerColor = LXR_FROST_WHITE,
-        title = {
-          Text("Paid API অনুমতি প্রয়োজন (${provider.displayName})", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-        },
-        text = {
-          Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(provider.availabilityNoteBn, color = LXR_FROST_NAVY, fontSize = 12.sp)
-            Text("প্রয়োজনীয় API Key: ${provider.requiredEnvVar}", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.SemiBold, fontSize = 11.5.sp)
-            Text("আপনার স্পষ্ট অনুমতি ছাড়া LXR--AI কখনো কোনো Paid API ব্যবহার করে না।", color = LXR_FROST_SUBTEXT, fontSize = 11.sp)
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+      ) {
+        Column(
+          modifier =
+            Modifier
+              .fillMaxWidth(0.92f)
+              .lxrNeonGlassDialogFrame(28.dp)
+              .padding(18.dp),
+          verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+          Text(
+            "Paid API অনুমতি প্রয়োজন (${provider.displayName})",
+            color = LXR_FROST_AMBER_TEXT,
+            fontWeight = FontWeight.ExtraBold,
+            fontSize = 15.5.sp,
+          )
+          Text(provider.availabilityNoteBn, color = LXR_FROST_NAVY, fontSize = 12.5.sp, lineHeight = 18.sp)
+          Text(
+            "প্রয়োজনীয় API Key: ${provider.requiredEnvVar}",
+            color = LXR_FROST_ACCENT_TEXT,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 11.5.sp,
+          )
+          Text(
+            "আপনার স্পষ্ট অনুমতি ছাড়া LXR--AI কখনো কোনো Paid API ব্যবহার করে না।",
+            color = LXR_FROST_SUBTEXT,
+            fontSize = 11.sp,
+          )
+          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            LxrGlossyOutlinedButton(
+              text = "ফ্রি মোডে থাকুন",
+              onClick = { vm.declinePaidProviderConsent() },
+              modifier = Modifier.weight(1f),
+            )
+            LxrGlossyPillButton(
+              text = "অনুমতি দিন",
+              onClick = { vm.confirmPaidProviderConsent(provider.id) },
+              colors = listOf(Color(0xFFF59E0B), LXR_FROST_AMBER_TEXT),
+              modifier = Modifier.weight(1f),
+            )
           }
-        },
-        confirmButton = {
-          Button(
-            onClick = { vm.confirmPaidProviderConsent(provider.id) },
-            shape = RoundedCornerShape(999.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_AMBER_TEXT, contentColor = Color.White),
-          ) {
-            Text("অনুমতি দিন", fontWeight = FontWeight.Bold)
-          }
-        },
-        dismissButton = {
-          TextButton(onClick = { vm.declinePaidProviderConsent() }) {
-            Text("ফ্রি মোডে থাকুন", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
-          }
-        },
-      )
+        }
+      }
     }
   }
 }

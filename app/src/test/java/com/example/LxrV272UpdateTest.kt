@@ -69,10 +69,10 @@ class LxrV272UpdateTest {
 
   @Test
   fun v2702_versionMetadataAndAboutPage_reflectBuild90() {
-    assertEquals(90, BuildConfig.VERSION_CODE)
-    assertEquals("2.70.2", BuildConfig.VERSION_NAME)
-    assertTrue(RiyaPersona.TEXT.contains("v2.70.2"))
-    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.2"))
+    assertEquals(91, BuildConfig.VERSION_CODE)
+    assertEquals("2.70.3", BuildConfig.VERSION_NAME)
+    assertTrue(RiyaPersona.TEXT.contains("v2.70.3"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.3"))
 
     composeTestRule.setContent {
       MaterialTheme(colorScheme = darkColorScheme(primary = CYBER_RED, secondary = CYBER_BLUE)) {
@@ -80,7 +80,7 @@ class LxrV272UpdateTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version 2.70.2 (build 90)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version 2.70.3 (build 91)").performScrollTo().assertIsDisplayed()
   }
 
   @Test

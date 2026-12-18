@@ -82,6 +82,8 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.buildAnnotatedString
@@ -717,7 +719,7 @@ fun LxrTermuxTerminalTab(
             onClick = { vm.runLxrTermuxCommand("pkg check") },
             shape = RoundedCornerShape(999.dp),
             border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
+            colors = lxrNeonOutlinedButtonColors(LXR_FROST_NAVY),
             modifier = Modifier.heightIn(min = 48.dp).testTag("lxr_termux_pkg_check_btn"),
           ) {
             Icon(Icons.Filled.SystemUpdateAlt, contentDescription = null, tint = LXR_FROST_GREEN_TEXT, modifier = Modifier.size(15.dp))
@@ -729,7 +731,7 @@ fun LxrTermuxTerminalTab(
             onClick = { vm.runLxrTermuxCommand("clear") },
             shape = RoundedCornerShape(999.dp),
             border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_SUBTEXT),
+            colors = lxrNeonOutlinedButtonColors(LXR_FROST_SUBTEXT),
             modifier = Modifier.heightIn(min = 48.dp).testTag("lxr_termux_clear_btn"),
           ) {
             Text("Clear", color = LXR_FROST_SUBTEXT, fontWeight = FontWeight.Bold, fontSize = 11.5.sp)
@@ -745,7 +747,7 @@ fun LxrTermuxTerminalTab(
             },
             shape = RoundedCornerShape(999.dp),
             border = BorderStroke(1.2.dp, LXR_FROST_BLUE),
-            colors = ButtonDefaults.outlinedButtonColors(containerColor = LXR_FROST_WHITE, contentColor = LXR_FROST_NAVY),
+            colors = lxrNeonOutlinedButtonColors(LXR_FROST_NAVY),
             modifier = Modifier.heightIn(min = 48.dp).testTag("lxr_termux_open_app_btn"),
           ) {
             Icon(Icons.Filled.ContentCopy, contentDescription = null, tint = LXR_FROST_GREEN_TEXT, modifier = Modifier.size(15.dp))
@@ -759,19 +761,25 @@ fun LxrTermuxTerminalTab(
 
   // Modal 1: Command History Dialog
   if (state.showTerminalHistoryDialog) {
-    AlertDialog(
+    Dialog(
       onDismissRequest = { vm.setShowTerminalHistoryDialog(false) },
-      containerColor = CYBER_SURFACE,
-      title = {
+      properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth(0.92f)
+            .lxrNeonGlassDialogFrame(28.dp)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
         Text(
           text = "Command History (${state.commandHistory.size})",
           color = LXR_FROST_NAVY,
-          fontWeight = FontWeight.Bold,
+          fontWeight = FontWeight.ExtraBold,
           fontSize = 16.sp,
           modifier = Modifier.testTag("lxr_termux_history_dialog"),
         )
-      },
-      text = {
         Column(
           modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -785,14 +793,12 @@ fun LxrTermuxTerminalTab(
                   Modifier
                     .fillMaxWidth()
                     .defaultMinSize(minHeight = 48.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(Color.White)
-                    .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(10.dp))
+                    .lxrNeonGlassCapsule(selected = false, accentColor = CYBER_GREEN, cornerRadius = 16.dp)
                     .clickable {
                       vm.setShowTerminalHistoryDialog(false)
                       vm.updateLxrTermuxInput(pastCmd)
                     }
-                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
               ) {
                 Text(
@@ -815,30 +821,36 @@ fun LxrTermuxTerminalTab(
             }
           }
         }
-      },
-      confirmButton = {
-        TextButton(onClick = { vm.setShowTerminalHistoryDialog(false) }) {
-          Text("বন্ধ করুন", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
-        }
-      },
-    )
+        LxrGlossyOutlinedButton(
+          text = "বন্ধ করুন",
+          onClick = { vm.setShowTerminalHistoryDialog(false) },
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
+    }
   }
 
   // Modal 2: Terminal Bell Notifications (Execution Records, Failed Attempts, Network Check)
   if (state.showTerminalNotificationsSheet) {
-    AlertDialog(
+    Dialog(
       onDismissRequest = { vm.setShowTerminalNotificationsSheet(false) },
-      containerColor = CYBER_SURFACE,
-      title = {
+      properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth(0.92f)
+            .lxrNeonGlassDialogFrame(28.dp)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
         Text(
           text = "Terminal Execution & Repair Log",
           color = LXR_FROST_NAVY,
-          fontWeight = FontWeight.Bold,
+          fontWeight = FontWeight.ExtraBold,
           fontSize = 16.sp,
           modifier = Modifier.testTag("lxr_termux_notifications_dialog"),
         )
-      },
-      text = {
         Column(
           modifier = Modifier.fillMaxWidth().heightIn(max = 360.dp).verticalScroll(rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -854,7 +866,7 @@ fun LxrTermuxTerminalTab(
             Text("Failed Attempts (${state.attemptHistory.size}):", color = LXR_FROST_AMBER_TEXT, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             state.attemptHistory.forEach { a ->
               Column(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color(0xFFFFF1F2)).border(1.dp, LXR_FROST_RED_TEXT.copy(alpha = 0.35f), RoundedCornerShape(10.dp)).padding(8.dp),
+                modifier = Modifier.fillMaxWidth().lxrFrostedCard(cornerRadius = 12.dp, glowColor = LXR_FROST_RED_TEXT).padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
               ) {
                 Text("#${a.attemptNumber} [${a.category.labelEn}] fp=${a.fingerprint}", color = LXR_FROST_RED_TEXT, fontFamily = FontFamily.Monospace, fontSize = 10.5.sp)
@@ -867,7 +879,7 @@ fun LxrTermuxTerminalTab(
             Text("Shell Executions (${state.executionRecords.size}):", color = LXR_FROST_GREEN_TEXT, fontWeight = FontWeight.Bold, fontSize = 12.sp)
             state.executionRecords.reversed().forEach { rec ->
               Column(
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).background(Color.White).border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(10.dp)).padding(8.dp),
+                modifier = Modifier.fillMaxWidth().lxrFrostedCard(cornerRadius = 12.dp, glowColor = LXR_GLOW_BLUE).padding(8.dp),
                 verticalArrangement = Arrangement.spacedBy(2.dp),
               ) {
                 Text("${rec.command} • Exit=${rec.exitCode} (${rec.durationMs}ms)", color = LXR_FROST_ACCENT_TEXT, fontFamily = FontFamily.Monospace, fontSize = 11.sp)
@@ -876,31 +888,37 @@ fun LxrTermuxTerminalTab(
             }
           }
         }
-      },
-      confirmButton = {
-        TextButton(onClick = { vm.setShowTerminalNotificationsSheet(false) }) {
-          Text("ঠিক আছে", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
-        }
-      },
-    )
+        LxrGlossyOutlinedButton(
+          text = "ঠিক আছে",
+          onClick = { vm.setShowTerminalNotificationsSheet(false) },
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
+    }
   }
 
   // Modal 3: Quick Edit File Picker (`Edit` chip)
   if (state.showTerminalEditPickerDialog) {
     val files = state.activeProject?.files?.keys?.sorted().orEmpty()
-    AlertDialog(
+    Dialog(
       onDismissRequest = { vm.setShowTerminalEditPickerDialog(false) },
-      containerColor = CYBER_SURFACE,
-      title = {
+      properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth(0.92f)
+            .lxrNeonGlassDialogFrame(28.dp)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
         Text(
           text = "ফাইল এডিট করুন",
           color = LXR_FROST_NAVY,
-          fontWeight = FontWeight.Bold,
+          fontWeight = FontWeight.ExtraBold,
           fontSize = 16.sp,
           modifier = Modifier.testTag("lxr_termux_edit_picker_dialog"),
         )
-      },
-      text = {
         Column(
           modifier = Modifier.fillMaxWidth().heightIn(max = 320.dp).verticalScroll(rememberScrollState()),
           verticalArrangement = Arrangement.spacedBy(6.dp),
@@ -911,27 +929,25 @@ fun LxrTermuxTerminalTab(
                 Modifier
                   .fillMaxWidth()
                   .defaultMinSize(minHeight = 48.dp)
-                  .clip(RoundedCornerShape(10.dp))
-                  .background(Color.White)
-                  .border(1.dp, LXR_FROST_BLUE, RoundedCornerShape(10.dp))
+                  .lxrNeonGlassCapsule(selected = false, accentColor = LXR_GLOW_SKY, cornerRadius = 16.dp)
                   .clickable {
                     vm.setShowTerminalEditPickerDialog(false)
                     vm.runLxrTermuxCommand("edit $filePath")
                   }
-                  .padding(horizontal = 10.dp, vertical = 8.dp),
+                  .padding(horizontal = 12.dp, vertical = 8.dp),
               verticalAlignment = Alignment.CenterVertically,
             ) {
               Text(filePath, color = LXR_FROST_NAVY, fontFamily = FontFamily.Monospace, fontSize = 11.5.sp)
             }
           }
         }
-      },
-      confirmButton = {
-        TextButton(onClick = { vm.setShowTerminalEditPickerDialog(false) }) {
-          Text("বাতিল", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold)
-        }
-      },
-    )
+        LxrGlossyOutlinedButton(
+          text = "বাতিল",
+          onClick = { vm.setShowTerminalEditPickerDialog(false) },
+          modifier = Modifier.fillMaxWidth(),
+        )
+      }
+    }
   }
 }
 

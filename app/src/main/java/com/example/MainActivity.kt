@@ -34,6 +34,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -77,11 +78,14 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -166,12 +170,47 @@ import com.example.ui.SettingsPage
 import com.example.ui.TasksPage
 import com.example.ui.VideoCreatorScreen
 import com.example.ui.VisualOverlaysPage
+import com.example.ui.LXR_GLOW_BLUE
+import com.example.ui.LocalLxrDarkTheme
+import com.example.ui.PremiumIconBadge
 import com.example.ui.hasPerm
+import com.example.ui.lxrFrostedCard
+import com.example.ui.lxrNeonGlassCapsule
+import com.example.ui.lxrNeonGlassDialogFrame
+import com.example.ui.lxrPrimaryInk
+import com.example.ui.lxrSubInk
+import com.example.ui.personalityModeVisualSpec
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+
+object LxrNavigationBackstack {
+  fun push(stack: MutableList<String>, target: String): String {
+    if (target == "home") {
+      stack.clear()
+      stack.add("home")
+      return "home"
+    }
+    if (stack.isEmpty()) {
+      stack.add("home")
+    }
+    if (stack.lastOrNull() != target) {
+      stack.add(target)
+    }
+    return stack.last()
+  }
+
+  fun pop(stack: MutableList<String>): String {
+    if (stack.size > 1) {
+      stack.removeAt(stack.lastIndex)
+    } else if (stack.isEmpty()) {
+      stack.add("home")
+    }
+    return stack.lastOrNull() ?: "home"
+  }
+}
 
 object LxrDisplayRefreshHelper {
   data class DisplayModeInfo(
@@ -305,14 +344,22 @@ class MainActivity : ComponentActivity() {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
       }
 
+      val darkModePref by RiyaState.darkModeEnabled.collectAsState()
+      val systemModePref by RiyaState.systemThemeEnabled.collectAsState()
+      val isDarkActive = if (systemModePref) isSystemInDarkTheme() else darkModePref
+
       MaterialTheme(
-        colorScheme = darkColorScheme(primary = CYBER_RED, secondary = CYBER_BLUE)
+        colorScheme =
+          if (isDarkActive) darkColorScheme(primary = CYBER_RED, secondary = CYBER_BLUE)
+          else lightColorScheme(primary = LXR_GLOW_BLUE, secondary = CYBER_CYAN),
       ) {
-        RiyaApp(
-          showSplash = splashActive,
-          onSplashFinished = { splashActive = false },
-          onActiveUiChanged = { activeSubUi = it },
-        )
+        CompositionLocalProvider(LocalLxrDarkTheme provides isDarkActive) {
+          RiyaApp(
+            showSplash = splashActive,
+            onSplashFinished = { splashActive = false },
+            onActiveUiChanged = { activeSubUi = it },
+          )
+        }
       }
     }
   }
@@ -469,7 +516,10 @@ fun RiyaApp(
   val prefs = remember { RiyaPreferences(ctx) }
   val scope = rememberCoroutineScope()
 
-  var page by remember { mutableStateOf("home") }
+  val navStack = remember { mutableStateListOf("home") }
+  val page = navStack.lastOrNull() ?: "home"
+  val navigateTo: (String) -> Unit = { target -> LxrNavigationBackstack.push(navStack, target) }
+  val popBack: () -> Unit = { LxrNavigationBackstack.pop(navStack) }
   var menu by remember { mutableStateOf(false) }
   var chat by remember { mutableStateOf(false) }
   val camOn by RiyaState.visionCameraActive.collectAsState()
@@ -486,6 +536,8 @@ fun RiyaApp(
     RiyaState.personalityMode.value = Store.personalityMode(ctx)
     RiyaState.wifeSubPersonality.value = Store.wifeSubPersonality(ctx)
     RiyaState.isSleeping.value = Store.isSleeping(ctx)
+    RiyaState.darkModeEnabled.value = Store.darkModeEnabled(ctx)
+    RiyaState.systemThemeEnabled.value = Store.systemThemeEnabled(ctx)
     RiyaState.automationState.value = Store.automationControlState(ctx)
     RiyaState.voicePitch.value = Store.voicePitch(ctx)
     RiyaState.customCodeModel.value = Store.customCodeModelName(ctx)
@@ -528,7 +580,7 @@ fun RiyaApp(
   val requestedPage by RiyaRuntimeBridge.requestedUiPage.collectAsState()
   LaunchedEffect(requestedPage) {
     requestedPage?.let { target ->
-      page = target
+      navigateTo(target)
       RiyaRuntimeBridge.requestUiPage(null)
     }
   }
@@ -567,7 +619,7 @@ fun RiyaApp(
     }
   }
 
-  BackHandler(page != "home") { page = "home" }
+  BackHandler(page != "home") { popBack() }
   BackHandler(page == "home") {
     // Move task to background cleanly instead of finishing Activity so Infinix XOS never drops Accessibility
     com.example.service.LockVaultManager.markHomeOrAppExitTransition()
@@ -588,25 +640,25 @@ fun RiyaApp(
     label = "lxr_page_nav",
   ) { currentPage ->
     when (currentPage) {
-      "perm" -> PermPage(back = { page = "home" }, onNavigate = { page = it })
-      "key" -> KeyPage(back = { page = "home" }, onNavigate = { page = it })
-      "mem" -> MemPage(back = { page = "home" }, onNavigate = { page = it })
-      "settings" -> SettingsPage(back = { page = "home" }, onNavigate = { page = it })
-      "lockvault" -> LockVaultPage(back = { page = "home" }, onNavigate = { page = it })
-      "tasks" -> TasksPage(back = { page = "home" }, onNavigate = { page = it })
-      "autoreply" -> AutoReplyPage(back = { page = "home" }, onNavigate = { page = it })
-      "playbook" -> PlaybookPage(back = { page = "home" }, onNavigate = { page = it })
-      "app_builder" -> AppBuilderScreen(back = { page = "home" }, onNavigate = { page = it })
-      "video_creator" -> VideoCreatorScreen(back = { page = "home" }, onNavigate = { page = it })
-      "seo_studio" -> SeoStudioScreen(back = { page = "home" }, onNavigate = { page = it })
-      "extra_logic" -> ExtraLogicAgentsPage(back = { page = "home" }, onNavigate = { page = it })
-      "loans" -> LoanTrackerPage(back = { page = "home" }, onNavigate = { page = it })
-      "mess" -> MessBazarPage(back = { page = "home" }, onNavigate = { page = it })
-      "reminders" -> RemindersBriefingsPage(back = { page = "home" }, onNavigate = { page = it })
-      "automation" -> AutomationConsolePage(back = { page = "home" }, onNavigate = { page = it })
-      "overlays" -> VisualOverlaysPage(back = { page = "home" }, onNavigate = { page = it })
-      "profile" -> ProfileAndPersonalityPage(back = { page = "home" }, onNavigate = { page = it })
-      "about" -> AboutPage(back = { page = "home" })
+      "perm" -> PermPage(back = popBack, onNavigate = navigateTo)
+      "key" -> KeyPage(back = popBack, onNavigate = navigateTo)
+      "mem" -> MemPage(back = popBack, onNavigate = navigateTo)
+      "settings" -> SettingsPage(back = popBack, onNavigate = navigateTo)
+      "lockvault" -> LockVaultPage(back = popBack, onNavigate = navigateTo)
+      "tasks" -> TasksPage(back = popBack, onNavigate = navigateTo)
+      "autoreply" -> AutoReplyPage(back = popBack, onNavigate = navigateTo)
+      "playbook" -> PlaybookPage(back = popBack, onNavigate = navigateTo)
+      "app_builder" -> AppBuilderScreen(back = popBack, onNavigate = navigateTo)
+      "video_creator" -> VideoCreatorScreen(back = popBack, onNavigate = navigateTo)
+      "seo_studio" -> SeoStudioScreen(back = popBack, onNavigate = navigateTo)
+      "extra_logic" -> ExtraLogicAgentsPage(back = popBack, onNavigate = navigateTo)
+      "loans" -> LoanTrackerPage(back = popBack, onNavigate = navigateTo)
+      "mess" -> MessBazarPage(back = popBack, onNavigate = navigateTo)
+      "reminders" -> RemindersBriefingsPage(back = popBack, onNavigate = navigateTo)
+      "automation" -> AutomationConsolePage(back = popBack, onNavigate = navigateTo)
+      "overlays" -> VisualOverlaysPage(back = popBack, onNavigate = navigateTo)
+      "profile" -> ProfileAndPersonalityPage(back = popBack, onNavigate = navigateTo)
+      "about" -> AboutPage(back = popBack)
       else ->
         RiyaHomeScreen(
           status = status,
@@ -633,11 +685,11 @@ fun RiyaApp(
             }
           },
           onChat = { chat = true },
-          onSettings = { page = "settings" },
-          onProfile = { page = "profile" },
-          onAppBuilder = { page = "app_builder" },
-          onVideoCreator = { page = "video_creator" },
-          onSeoStudio = { page = "seo_studio" },
+          onSettings = { navigateTo("settings") },
+          onProfile = { navigateTo("profile") },
+          onAppBuilder = { navigateTo("app_builder") },
+          onVideoCreator = { navigateTo("video_creator") },
+          onSeoStudio = { navigateTo("seo_studio") },
           onFixAccessibility = {
             if (!Keep.ensureAccessibility(ctx)) {
               Keep.openAccessibility(ctx)
@@ -651,7 +703,7 @@ fun RiyaApp(
   if (menu) {
     RiyaThreeLineMenuDialog(
       health = health,
-      onNavigate = { page = it },
+      onNavigate = navigateTo,
       onDismiss = { menu = false },
     )
   }
@@ -858,29 +910,33 @@ fun RiyaHomeScreen(
     }
 
     if (showPersonalityDialog) {
-      androidx.compose.ui.window.Dialog(onDismissRequest = { showPersonalityDialog = false }) {
+      androidx.compose.ui.window.Dialog(
+        onDismissRequest = { showPersonalityDialog = false },
+        properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false),
+      ) {
         Column(
           modifier =
             Modifier
               .fillMaxWidth()
-              .heightIn(max = 580.dp)
+              .padding(horizontal = 14.dp, vertical = 18.dp)
+              .widthIn(max = 420.dp)
+              .heightIn(max = 610.dp)
               .testTag("home_personality_dialog")
-              .lxrAnimatedGlowBorder(
-                cornerRadiusDp = 22.dp,
-                colors = listOf(CYBER_CYAN, CYBER_PURPLE, CYBER_BLUE),
-                strokeWidthDp = 1.9.dp,
-              )
-              .clip(RoundedCornerShape(22.dp))
-              .background(CYBER_SURFACE)
+              .lxrNeonGlassDialogFrame(cornerRadius = 28.dp)
               .padding(16.dp),
           verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
           Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            Icon(Icons.Filled.AutoAwesome, contentDescription = "Personality mode", tint = CYBER_CYAN)
+            PremiumIconBadge(
+              icon = Icons.Filled.AutoAwesome,
+              contentDescription = "Personality mode",
+              colors = listOf(CYBER_CYAN, LXR_GLOW_BLUE),
+              sizeDp = 38,
+            )
             Text(
-              "Personality mode (১২টি মোড)",
-              color = Color(0xFF60A5FA),
-              fontWeight = FontWeight.Bold,
+              "Personality mode (১৩টি মোড)",
+              color = lxrPrimaryInk(),
+              fontWeight = FontWeight.ExtraBold,
               fontSize = 17.sp,
             )
           }
@@ -890,19 +946,17 @@ fun RiyaHomeScreen(
           ) {
             LxrPersonalityMode.entries.forEach { mode ->
               val selected = activePersonality == mode
-              val spec = com.example.ui.personalityModeVisualSpec(mode)
+              val spec = personalityModeVisualSpec(mode)
               Row(
                 modifier =
                   Modifier
                     .fillMaxWidth()
                     .testTag("home_personality_mode_${mode.id}")
-                    .lxrAnimatedGlowBorder(
-                      cornerRadiusDp = 14.dp,
-                      colors = spec.glowColors,
-                      strokeWidthDp = if (selected) 2.1.dp else 0.9.dp,
+                    .lxrNeonGlassCapsule(
+                      selected = selected,
+                      accentColor = spec.accentColor,
+                      cornerRadius = 20.dp,
                     )
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(if (selected) Color(0xFF102A49) else Color(0xFF081A33))
                     .clickable {
                       Store.activatePersonalityModeAndSyncExecution(ctx, mode)
                       RiyaState.live?.reconnectPreservingMemory("ব্যক্তিত্ব: ${mode.titleEn}")
@@ -911,7 +965,7 @@ fun RiyaHomeScreen(
                         showPersonalityDialog = false
                       }
                     }
-                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                    .padding(horizontal = 12.dp, vertical = 9.dp),
                 verticalAlignment = Alignment.CenterVertically,
               ) {
                 com.example.ui.PersonalityModeGlowIconBadge(
@@ -932,13 +986,17 @@ fun RiyaHomeScreen(
                     }
                   Text(
                     titleDisplay,
-                    color = if (selected) spec.accentColor else Color.White,
-                    fontWeight = FontWeight.Bold,
+                    color = if (selected) Color.White else lxrPrimaryInk(),
+                    fontWeight = FontWeight.ExtraBold,
                     fontSize = 13.5.sp,
                   )
-                  Text(mode.subtitleBn, color = Color(0xFFB7C4E0), fontSize = 11.sp)
+                  Text(
+                    mode.subtitleBn,
+                    color = if (selected) Color(0xFFE0F2FE) else lxrSubInk(),
+                    fontSize = 11.sp,
+                  )
                 }
-                if (selected) Icon(Icons.Filled.Check, contentDescription = "সক্রিয়", tint = spec.accentColor)
+                if (selected) Icon(Icons.Filled.Check, contentDescription = "সক্রিয়", tint = Color.White)
               }
               if (mode == LxrPersonalityMode.EXTRA_CARING && activePersonality == LxrPersonalityMode.EXTRA_CARING) {
                 WifeModeSubChipsRow(
@@ -953,11 +1011,12 @@ fun RiyaHomeScreen(
               }
             }
           }
-          Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            androidx.compose.material3.TextButton(onClick = { showPersonalityDialog = false }) {
-              Text("Close", color = CYBER_CYAN, fontWeight = FontWeight.Bold)
-            }
-          }
+          com.example.ui.LxrGlossyOutlinedButton(
+            text = "Close",
+            onClick = { showPersonalityDialog = false },
+            modifier = Modifier.fillMaxWidth(),
+            accentColor = lxrPrimaryInk(),
+          )
         }
       }
     }
@@ -1687,17 +1746,15 @@ private fun WifeModeSubChipsRow(
       Modifier
         .fillMaxWidth()
         .padding(start = 6.dp, top = 2.dp, bottom = 4.dp)
-        .clip(RoundedCornerShape(12.dp))
-        .background(Color(0xFF130B29))
-        .border(1.dp, Color(0xFFFF4D94).copy(alpha = 0.45f), RoundedCornerShape(12.dp))
-        .padding(8.dp),
+        .lxrFrostedCard(cornerRadius = 16.dp, glowColor = Color(0xFFEC4899))
+        .padding(10.dp),
     verticalArrangement = Arrangement.spacedBy(6.dp),
   ) {
     Text(
       "Wife Mode — ৫টি সাব-পার্সোনালিটি:",
-      color = Color(0xFFFF8AC6),
+      color = Color(0xFF9D174D),
       fontSize = 11.5.sp,
-      fontWeight = FontWeight.Bold,
+      fontWeight = FontWeight.ExtraBold,
     )
     FlowRow(
       horizontalArrangement = Arrangement.spacedBy(6.dp),
@@ -1717,13 +1774,7 @@ private fun WifeModeSubChipsRow(
             )
           },
           modifier = Modifier.testTag("wife_sub_chip_${sub.id}"),
-          colors =
-            FilterChipDefaults.filterChipColors(
-              selectedContainerColor = Color(0xFFFF4D94).copy(alpha = 0.30f),
-              selectedLabelColor = Color.White,
-              containerColor = Color(0xFF0B1C38),
-              labelColor = Color(0xFFCBD5E1),
-            ),
+          colors = com.example.ui.lxrNeonChipColors(selectedColor = Color(0xFFDB2777)),
         )
       }
     }

@@ -24,7 +24,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
@@ -32,10 +31,17 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.ButtonColors
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.FilterChipDefaults
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.SelectableChipColors
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextFieldColors
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
@@ -45,6 +51,7 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ShaderBrush
@@ -58,37 +65,108 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
+val LocalLxrDarkTheme = staticCompositionLocalOf { false }
+
 /**
- * L.X.R PRO Global Premium Frosted Light-Blue Glass & Neumorphic Design Tokens.
+ * L.X.R PRO Global Neon Ice-Blue Glass 3D Design Tokens.
+ * Styled after reference design 1: luminous cyan/blue/violet neon glass rims,
+ * translucent layered ice-blue 3D surfaces, glossy circular 3D badges, and high-contrast ink.
  */
-val LXR_FROST_WHITE = Color(0xFFF6FAFF)
-val LXR_FROST_ICE = Color(0xFFDCEEFF)
-val LXR_FROST_BLUE = Color(0xFFB7DAFF)
-val LXR_FROST_NAVY = Color(0xFF0F2147)
-val LXR_FROST_SUBTEXT = Color(0xFF3E5680)
-val LXR_FROST_ACCENT_TEXT = Color(0xFF0369A1)
-val LXR_FROST_GREEN_TEXT = Color(0xFF047857)
-val LXR_FROST_AMBER_TEXT = Color(0xFFB45309)
+val LXR_FROST_WHITE = Color(0xFFF1F7FF)
+val LXR_FROST_ICE = Color(0xFFD2E8FF)
+val LXR_FROST_BLUE = Color(0xFF7CC4FF)
+val LXR_FROST_NAVY = Color(0xFF071636)
+val LXR_FROST_SUBTEXT = Color(0xFF173262)
+val LXR_FROST_ACCENT_TEXT = Color(0xFF025A9D)
+val LXR_FROST_GREEN_TEXT = Color(0xFF046C4E)
+val LXR_FROST_AMBER_TEXT = Color(0xFF9A3412)
 val LXR_FROST_RED_TEXT = Color(0xFFB91C1C)
-val LXR_FROST_PURPLE_TEXT = Color(0xFF6D28D9)
-val LXR_FROST_CHIP_BG = Color(0xFFEAF3FF)
-val LXR_GLOW_BLUE = Color(0xFF2F80FF)
-val LXR_GLOW_SKY = Color(0xFF38BDF8)
+val LXR_FROST_PURPLE_TEXT = Color(0xFF5B21B6)
+val LXR_FROST_CHIP_BG = Color(0xFFD8ECFF)
+val LXR_GLOW_BLUE = Color(0xFF2563EB)
+val LXR_GLOW_SKY = Color(0xFF00D4FF)
+val LXR_NEON_VIOLET = Color(0xFF9C27B0)
 
 val LXR_FROST_HEADER_BRUSH =
-  Brush.horizontalGradient(listOf(Color(0xFFF6FAFF), Color(0xFFD9ECFF), Color(0xFFEFF6FF)))
+  Brush.horizontalGradient(listOf(Color(0xF5E6F3FF), Color(0xF5C9E3FF), Color(0xF5E2F1FF)))
 
 val LXR_FROST_SURFACE_BRUSH =
-  Brush.verticalGradient(listOf(Color(0xFFF5FAFF), Color(0xFFE2F0FF), Color(0xFFD2E6FF)))
+  Brush.verticalGradient(listOf(Color(0xFFEAF4FF), Color(0xFFD2E8FF), Color(0xFFBFDCFF)))
 
 val LXR_FROST_CARD_BRUSH =
-  Brush.verticalGradient(listOf(Color(0xFCFFFFFF), Color(0xF5ECF5FF)))
+  Brush.verticalGradient(listOf(Color(0xF5F4FAFF), Color(0xEDE1F0FF), Color(0xE8CAE4FF)))
 
 val LXR_FROST_INNER_CARD_BRUSH =
-  Brush.verticalGradient(listOf(Color(0xFFF7FBFF), Color(0xFFE5F1FF)))
+  Brush.verticalGradient(listOf(Color(0xF2EBF5FF), Color(0xE8D4E9FF)))
 
 val LXR_DARK_FROST_SURFACE_BRUSH =
   Brush.verticalGradient(listOf(Color(0xFF0E1B3A), Color(0xFF091229), Color(0xFF050A18)))
+
+val LXR_DARK_HEADER_BRUSH =
+  Brush.horizontalGradient(listOf(Color(0xF5111F40), Color(0xF5162B5A), Color(0xF50E1B38)))
+
+val LXR_DARK_CARD_BRUSH =
+  Brush.verticalGradient(listOf(Color(0xF0152447), Color(0xEC0F1B37), Color(0xE80A1328)))
+
+val LXR_DARK_INNER_CARD_BRUSH =
+  Brush.verticalGradient(listOf(Color(0xEE18294E), Color(0xE8101C38)))
+
+val LXR_DARK_DIALOG_FRAME_BRUSH =
+  Brush.verticalGradient(listOf(Color(0xF5142346), Color(0xF00E1934), Color(0xEC091124)))
+
+val LXR_NEON_ACTIVE_PILL_BRUSH =
+  Brush.horizontalGradient(listOf(Color(0xFF29B6F6), Color(0xFF1D78FF), Color(0xFF2563EB)))
+
+val LXR_NEON_DIALOG_FRAME_BRUSH =
+  Brush.verticalGradient(listOf(Color(0xF2EDF6FF), Color(0xEBD6EBFF), Color(0xE8C4E1FF)))
+
+@Composable
+fun lxrSubPageBackgroundBrush(): Brush =
+  if (LocalLxrDarkTheme.current) LXR_DARK_FROST_SURFACE_BRUSH else LXR_FROST_SURFACE_BRUSH
+
+@Composable
+fun lxrHeaderBrush(): Brush =
+  if (LocalLxrDarkTheme.current) LXR_DARK_HEADER_BRUSH else LXR_FROST_HEADER_BRUSH
+
+@Composable
+fun lxrCardBrush(): Brush =
+  if (LocalLxrDarkTheme.current) LXR_DARK_CARD_BRUSH else LXR_FROST_CARD_BRUSH
+
+@Composable
+fun lxrInnerCardBrush(): Brush =
+  if (LocalLxrDarkTheme.current) LXR_DARK_INNER_CARD_BRUSH else LXR_FROST_INNER_CARD_BRUSH
+
+@Composable
+fun lxrDialogFrameBrush(): Brush =
+  if (LocalLxrDarkTheme.current) LXR_DARK_DIALOG_FRAME_BRUSH else LXR_NEON_DIALOG_FRAME_BRUSH
+
+@Composable
+fun lxrPrimaryInk(): Color =
+  if (LocalLxrDarkTheme.current) Color(0xFFF0F6FF) else LXR_FROST_NAVY
+
+@Composable
+fun lxrSubInk(): Color =
+  if (LocalLxrDarkTheme.current) Color(0xFFBAE6FD) else LXR_FROST_SUBTEXT
+
+@Composable
+fun lxrAccentInk(): Color =
+  if (LocalLxrDarkTheme.current) Color(0xFF38BDF8) else LXR_FROST_ACCENT_TEXT
+
+@Composable
+fun lxrGreenInk(): Color =
+  if (LocalLxrDarkTheme.current) Color(0xFF34D399) else LXR_FROST_GREEN_TEXT
+
+@Composable
+fun lxrRedInk(): Color =
+  if (LocalLxrDarkTheme.current) Color(0xFFF87171) else LXR_FROST_RED_TEXT
+
+@Composable
+fun lxrAmberInk(): Color =
+  if (LocalLxrDarkTheme.current) Color(0xFFFBBF24) else LXR_FROST_AMBER_TEXT
+
+fun Modifier.lxrPageBackground(): Modifier = composed {
+  this.background(lxrSubPageBackgroundBrush())
+}
 
 /**
  * Hardware-friendly animated neon border effect with zero per-frame Brush or Shader allocations.
@@ -97,7 +175,7 @@ val LXR_DARK_FROST_SURFACE_BRUSH =
 fun Modifier.lxrAnimatedGlowBorder(
   cornerRadiusDp: Dp = 16.dp,
   colors: List<Color> = listOf(CYBER_CYAN, CYBER_PURPLE, CYBER_BLUE),
-  strokeWidthDp: Dp = 1.4.dp,
+  strokeWidthDp: Dp = 1.5.dp,
   durationMs: Int = 3600,
 ): Modifier = composed {
   val palette = remember(colors) {
@@ -119,7 +197,7 @@ fun Modifier.lxrAnimatedGlowBorder(
     val strokePx = strokeWidthDp.toPx()
     val cornerPx = cornerRadiusDp.toPx()
     val radius = CornerRadius(cornerPx, cornerPx)
-    val outerGlowWidth = strokePx * 2.3f
+    val outerGlowWidth = strokePx * 2.4f
     val cx = size.width * 0.5f
     val cy = size.height * 0.5f
     val shader = SweepGradient(cx, cy, palette, null)
@@ -132,13 +210,13 @@ fun Modifier.lxrAnimatedGlowBorder(
       drawRoundRect(
         brush = cachedBrush,
         cornerRadius = radius,
-        alpha = 0.24f,
+        alpha = 0.28f,
         style = Stroke(width = outerGlowWidth),
       )
       drawRoundRect(
         brush = cachedBrush,
         cornerRadius = radius,
-        alpha = 0.86f,
+        alpha = 0.90f,
         style = Stroke(width = strokePx),
       )
     }
@@ -161,22 +239,190 @@ fun rememberLxrPulseAlpha(durationMs: Int = 1800): Float {
 }
 
 /**
- * Frosted light-blue glassmorphism card modifier with subtle highlight & soft elevation.
+ * Translucent Ice-Blue 3D Neon Glass card modifier (adapts automatically to Dark/System Mode)
+ * with outer neon glow shadow, luminous cyan/white rim, and upper glass specular sheen.
  */
 fun Modifier.lxrFrostedCard(
   cornerRadius: Dp = 18.dp,
   glowColor: Color = LXR_GLOW_SKY,
-): Modifier =
+): Modifier = composed {
+  val isDark = LocalLxrDarkTheme.current
   this
-    .shadow(10.dp, RoundedCornerShape(cornerRadius), spotColor = glowColor.copy(alpha = 0.35f))
+    .shadow(12.dp, RoundedCornerShape(cornerRadius), spotColor = glowColor.copy(alpha = if (isDark) 0.56f else 0.42f))
     .clip(RoundedCornerShape(cornerRadius))
-    .background(LXR_FROST_CARD_BRUSH)
-    .border(1.2.dp, Color.White.copy(alpha = 0.85f), RoundedCornerShape(cornerRadius))
+    .background(if (isDark) LXR_DARK_CARD_BRUSH else LXR_FROST_CARD_BRUSH)
+    .drawWithCache {
+      val radiusPx = cornerRadius.toPx()
+      val glossBrush =
+        Brush.verticalGradient(
+          colors = listOf(Color.White.copy(alpha = if (isDark) 0.16f else 0.58f), Color.Transparent),
+          startY = 0f,
+          endY = (size.height * 0.28f).coerceAtLeast(18f),
+        )
+      onDrawWithContent {
+        drawContent()
+        drawRoundRect(
+          brush = glossBrush,
+          cornerRadius = CornerRadius(radiusPx, radiusPx),
+          size = Size(size.width, (size.height * 0.28f).coerceAtLeast(18f)),
+        )
+      }
+    }
+    .border(
+      width = 1.3.dp,
+      brush =
+        Brush.linearGradient(
+          if (isDark) {
+            listOf(
+              Color(0xFF38BDF8).copy(alpha = 0.88f),
+              glowColor.copy(alpha = 0.72f),
+              Color(0xFF6366F1).copy(alpha = 0.78f),
+            )
+          } else {
+            listOf(
+              Color.White.copy(alpha = 0.95f),
+              glowColor.copy(alpha = 0.65f),
+              LXR_FROST_BLUE.copy(alpha = 0.85f),
+            )
+          }
+        ),
+      shape = RoundedCornerShape(cornerRadius),
+    )
+}
 
 /**
- * Premium Glossy 3D ON/OFF Toggle Switch matching the supplied Yaaddasht glassmorphism reference:
- * - ON: sky-blue to electric-cyan glossy gradient track with soft glow & elevated white thumb
- * - OFF: muted frosted glass track with left-aligned cool-blue thumb
+ * Full-panel Neon Glass 3D Dialog/Popup frame matching Reference Design 1:
+ * multi-stop Electric Cyan -> Neon Blue -> Electric Violet glowing border with
+ * translucent ice-blue or dark-obsidian glass interior & top specular sheen.
+ */
+fun Modifier.lxrNeonGlassDialogFrame(
+  cornerRadius: Dp = 30.dp,
+): Modifier = composed {
+  val isDark = LocalLxrDarkTheme.current
+  this
+    .shadow(24.dp, RoundedCornerShape(cornerRadius), spotColor = Color(0xFF00D4FF).copy(alpha = if (isDark) 0.62f else 0.48f))
+    .clip(RoundedCornerShape(cornerRadius))
+    .background(if (isDark) LXR_DARK_DIALOG_FRAME_BRUSH else LXR_NEON_DIALOG_FRAME_BRUSH)
+    .drawWithCache {
+      val radiusPx = cornerRadius.toPx()
+      val topSheen =
+        Brush.verticalGradient(
+          listOf(Color.White.copy(alpha = if (isDark) 0.14f else 0.52f), Color.Transparent),
+          startY = 0f,
+          endY = (size.height * 0.20f).coerceAtLeast(24f),
+        )
+      onDrawWithContent {
+        drawContent()
+        drawRoundRect(
+          brush = topSheen,
+          cornerRadius = CornerRadius(radiusPx, radiusPx),
+          size = Size(size.width, (size.height * 0.20f).coerceAtLeast(24f)),
+        )
+      }
+    }
+    .border(
+      width = 1.8.dp,
+      brush =
+        Brush.linearGradient(
+          listOf(
+            Color(0xFF00E5FF),
+            if (isDark) Color(0xFF38BDF8) else Color.White.copy(alpha = 0.95f),
+            Color(0xFF2563EB),
+            Color(0xFF9C27B0).copy(alpha = 0.85f),
+            Color(0xFF00E5FF),
+          )
+        ),
+      shape = RoundedCornerShape(cornerRadius),
+    )
+}
+
+/**
+ * Capsule/pill Neon Glass 3D container for rows, option strips, and selectable cards.
+ */
+fun Modifier.lxrNeonGlassCapsule(
+  selected: Boolean = false,
+  accentColor: Color = LXR_GLOW_BLUE,
+  cornerRadius: Dp = 26.dp,
+): Modifier = composed {
+  val isDark = LocalLxrDarkTheme.current
+  this
+    .shadow(
+      elevation = if (selected) 10.dp else 6.dp,
+      shape = RoundedCornerShape(cornerRadius),
+      spotColor = if (selected) accentColor.copy(alpha = 0.50f) else LXR_GLOW_SKY.copy(alpha = 0.28f),
+    )
+    .clip(RoundedCornerShape(cornerRadius))
+    .background(
+      when {
+        selected -> LXR_NEON_ACTIVE_PILL_BRUSH
+        isDark -> LXR_DARK_CARD_BRUSH
+        else -> LXR_FROST_CARD_BRUSH
+      }
+    )
+    .border(
+      width = if (selected) 1.4.dp else 1.2.dp,
+      brush =
+        if (selected) {
+          Brush.linearGradient(listOf(Color(0xFFBAE6FD), Color.White.copy(alpha = 0.90f), Color(0xFF38BDF8)))
+        } else if (isDark) {
+          Brush.linearGradient(listOf(Color(0xFF38BDF8).copy(alpha = 0.72f), accentColor.copy(alpha = 0.55f), LXR_GLOW_SKY.copy(alpha = 0.58f)))
+        } else {
+          Brush.linearGradient(listOf(Color.White.copy(alpha = 0.96f), accentColor.copy(alpha = 0.42f), LXR_GLOW_SKY.copy(alpha = 0.48f)))
+        },
+      shape = RoundedCornerShape(cornerRadius),
+    )
+}
+
+@Composable
+fun lxrNeonChipColors(
+  selectedColor: Color = LXR_GLOW_BLUE,
+): SelectableChipColors {
+  val isDark = LocalLxrDarkTheme.current
+  return FilterChipDefaults.filterChipColors(
+    containerColor = if (isDark) Color(0xFF172B52) else Color(0xFFD8ECFF),
+    labelColor = if (isDark) Color(0xFFF0F6FF) else LXR_FROST_NAVY,
+    iconColor = if (isDark) Color(0xFF38BDF8) else LXR_FROST_ACCENT_TEXT,
+    selectedContainerColor = selectedColor,
+    selectedLabelColor = Color.White,
+    selectedLeadingIconColor = Color.White,
+  )
+}
+
+@Composable
+fun lxrNeonTextFieldColors(): TextFieldColors {
+  val isDark = LocalLxrDarkTheme.current
+  return OutlinedTextFieldDefaults.colors(
+    focusedTextColor = if (isDark) Color(0xFFF0F6FF) else LXR_FROST_NAVY,
+    unfocusedTextColor = if (isDark) Color(0xFFE2E8F0) else LXR_FROST_NAVY,
+    focusedContainerColor = if (isDark) Color(0xFF112142) else Color(0xFFF3F9FF),
+    unfocusedContainerColor = if (isDark) Color(0xFF0C1833) else Color(0xFFE6F2FF),
+    focusedBorderColor = if (isDark) Color(0xFF38BDF8) else LXR_GLOW_BLUE,
+    unfocusedBorderColor = if (isDark) Color(0xFF3B82F6).copy(alpha = 0.65f) else LXR_FROST_BLUE,
+    focusedLabelColor = if (isDark) Color(0xFF38BDF8) else LXR_FROST_ACCENT_TEXT,
+    unfocusedLabelColor = if (isDark) Color(0xFFBAE6FD) else LXR_FROST_SUBTEXT,
+    cursorColor = if (isDark) Color(0xFF38BDF8) else LXR_GLOW_BLUE,
+  )
+}
+
+@Composable
+fun lxrNeonOutlinedButtonColors(
+  contentColor: Color = LXR_FROST_ACCENT_TEXT,
+): ButtonColors {
+  val isDark = LocalLxrDarkTheme.current
+  val effectiveContent =
+    if (isDark && (contentColor == LXR_FROST_NAVY || contentColor == LXR_FROST_ACCENT_TEXT)) {
+      Color(0xFFE0F2FE)
+    } else {
+      contentColor
+    }
+  return ButtonDefaults.outlinedButtonColors(
+    containerColor = if (isDark) Color(0xFF142549) else Color(0xFFE4F2FF),
+    contentColor = effectiveContent,
+  )
+}
+
+/**
+ * Premium Glossy 3D ON/OFF Toggle Switch with Neon Cyan/Blue halo & specular spherical thumb.
  * Preserves full 48.dp touch target and Switch accessibility Role.
  */
 @Composable
@@ -200,17 +446,17 @@ fun LxrGlossySwitch(
     label = "lxr_switch_thumb",
   )
   val trackStart by animateColorAsState(
-    targetValue = if (checked) Color(0xFF60A5FA) else Color(0xFFCBD5E1),
+    targetValue = if (checked) Color(0xFF38BDF8) else Color(0xFFCAE3FF),
     animationSpec = tween(220),
     label = "lxr_switch_start",
   )
   val trackEnd by animateColorAsState(
-    targetValue = if (checked) Color(0xFF2563EB) else Color(0xFFE2E8F0),
+    targetValue = if (checked) Color(0xFF1D4ED8) else Color(0xFFE6F2FF),
     animationSpec = tween(220),
     label = "lxr_switch_end",
   )
   val borderColor by animateColorAsState(
-    targetValue = if (checked) Color(0xFF93C5FD) else Color(0xFF94A3B8).copy(alpha = 0.55f),
+    targetValue = if (checked) Color(0xFF7DD3FC) else Color(0xFF7CC4FF),
     animationSpec = tween(220),
     label = "lxr_switch_border",
   )
@@ -236,13 +482,13 @@ fun LxrGlossySwitch(
           .width(52.dp)
           .height(30.dp)
           .shadow(
-            elevation = if (checked) 8.dp else 2.dp,
+            elevation = if (checked) 10.dp else 4.dp,
             shape = CircleShape,
-            spotColor = if (checked) LXR_GLOW_BLUE else Color.Black.copy(alpha = 0.15f),
+            spotColor = if (checked) LXR_GLOW_SKY else LXR_GLOW_BLUE.copy(alpha = 0.25f),
           )
           .clip(CircleShape)
           .background(Brush.horizontalGradient(listOf(trackStart, trackEnd)))
-          .border(1.1.dp, borderColor, CircleShape),
+          .border(1.2.dp, borderColor, CircleShape),
       contentAlignment = Alignment.CenterStart,
     ) {
       Box(
@@ -250,23 +496,23 @@ fun LxrGlossySwitch(
           Modifier
             .offset(x = thumbOffset)
             .size(24.dp)
-            .shadow(4.dp, CircleShape, spotColor = if (checked) Color(0xFF1D4ED8) else Color.Black.copy(alpha = 0.25f))
+            .shadow(5.dp, CircleShape, spotColor = if (checked) Color(0xFF1D4ED8) else Color(0xFF0284C7))
             .clip(CircleShape)
             .background(
               if (checked) {
-                Brush.verticalGradient(listOf(Color.White, Color(0xFFE8F3FF)))
+                Brush.verticalGradient(listOf(Color.White, Color(0xFFD8EEFF)))
               } else {
-                Brush.verticalGradient(listOf(Color(0xFF60A5FA), Color(0xFF3B82F6)))
+                Brush.verticalGradient(listOf(Color(0xFF38BDF8), Color(0xFF2563EB)))
               }
             )
-            .border(1.dp, Color.White.copy(alpha = 0.9f), CircleShape),
+            .border(1.1.dp, Color.White.copy(alpha = 0.94f), CircleShape),
       )
     }
   }
 }
 
 /**
- * Official L.X.R Branding Badge matching the metallic-white typography & blue/cyan neon glow spec:
+ * Official L.X.R Branding Badge matching the metallic typography & blue/cyan neon glow spec:
  * "L.X.R"
  * "By The MD UJJAL HOSSAIN"
  */
@@ -276,6 +522,7 @@ fun LxrBrandIdentityBanner(
   compact: Boolean = false,
   lightSurface: Boolean = false,
 ) {
+  val useLightInk = !lightSurface || LocalLxrDarkTheme.current
   Column(
     modifier = modifier,
     verticalArrangement = Arrangement.spacedBy(if (compact) 1.dp else 3.dp),
@@ -284,18 +531,18 @@ fun LxrBrandIdentityBanner(
       text = "L.X.R",
       style =
         TextStyle(
-          fontSize = if (compact) 18.sp else 24.sp,
+          fontSize = if (compact) 19.sp else 24.sp,
           fontWeight = FontWeight.ExtraBold,
-          letterSpacing = 3.sp,
+          letterSpacing = 2.8.sp,
           brush =
-            if (lightSurface) {
-              Brush.verticalGradient(listOf(Color(0xFF0A1D45), Color(0xFF1E3A8A), Color(0xFF2563EB)))
+            if (!useLightInk) {
+              Brush.verticalGradient(listOf(Color(0xFF071636), Color(0xFF173A8A), Color(0xFF2563EB)))
             } else {
               Brush.verticalGradient(listOf(Color.White, Color(0xFFD6EEFF), Color(0xFF93C5FD)))
             },
           shadow =
             Shadow(
-              color = if (lightSurface) Color(0xFF38BDF8).copy(alpha = 0.45f) else Color(0xFF00E5FF).copy(alpha = 0.72f),
+              color = if (!useLightInk) Color(0xFF00D4FF).copy(alpha = 0.45f) else Color(0xFF00E5FF).copy(alpha = 0.72f),
               offset = Offset(0f, 2f),
               blurRadius = 10f,
             ),
@@ -306,12 +553,12 @@ fun LxrBrandIdentityBanner(
       style =
         TextStyle(
           fontSize = if (compact) 10.5.sp else 12.sp,
-          fontWeight = FontWeight.SemiBold,
-          letterSpacing = 0.6.sp,
-          color = if (lightSurface) Color(0xFF1E3A8A) else Color(0xFFE0F2FE),
+          fontWeight = FontWeight.Bold,
+          letterSpacing = 0.5.sp,
+          color = if (!useLightInk) Color(0xFF12306E) else Color(0xFFE0F2FE),
           shadow =
             Shadow(
-              color = if (lightSurface) Color.White.copy(alpha = 0.75f) else Color(0xFF2563EB).copy(alpha = 0.65f),
+              color = if (!useLightInk) Color.White.copy(alpha = 0.85f) else Color(0xFF2563EB).copy(alpha = 0.65f),
               offset = Offset(0f, 1f),
               blurRadius = 6f,
             ),
@@ -321,14 +568,14 @@ fun LxrBrandIdentityBanner(
 }
 
 /**
- * Glossy 3D press-animated pill action button matching L.X.R PRO frosted glass design.
+ * Glossy 3D press-animated pill action button matching L.X.R PRO Neon Glass 3D design.
  */
 @Composable
 fun LxrGlossyPillButton(
   text: String,
   onClick: () -> Unit,
   modifier: Modifier = Modifier,
-  colors: List<Color> = listOf(Color(0xFF38BDF8), Color(0xFF2563EB)),
+  colors: List<Color> = listOf(Color(0xFF29B6F6), Color(0xFF1D6DFF)),
   textColor: Color = Color.White,
   enabled: Boolean = true,
   leadingContent: (@Composable () -> Unit)? = null,
@@ -347,16 +594,20 @@ fun LxrGlossyPillButton(
         .defaultMinSize(minHeight = 48.dp)
         .scale(scale)
         .shadow(
-          elevation = if (enabled) 8.dp else 0.dp,
+          elevation = if (enabled) 10.dp else 0.dp,
           shape = RoundedCornerShape(999.dp),
-          spotColor = colors.last().copy(alpha = 0.45f),
+          spotColor = colors.last().copy(alpha = 0.52f),
         )
         .clip(RoundedCornerShape(999.dp))
         .background(
           if (enabled) Brush.horizontalGradient(colors)
           else Brush.horizontalGradient(listOf(Color(0xFF475569), Color(0xFF334155)))
         )
-        .border(1.dp, Color.White.copy(alpha = 0.45f), RoundedCornerShape(999.dp))
+        .border(
+          1.3.dp,
+          if (enabled) Color(0xFFBAE6FD).copy(alpha = 0.85f) else Color.White.copy(alpha = 0.25f),
+          RoundedCornerShape(999.dp),
+        )
         .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
         .padding(horizontal = 16.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -376,7 +627,7 @@ fun LxrGlossyPillButton(
 }
 
 /**
- * Frosted white/ice-blue glass pill button for secondary actions on light-blue frosted panels.
+ * Translucent ice-blue Neon Glass 3D pill button for secondary actions.
  */
 @Composable
 fun LxrGlossyOutlinedButton(
@@ -387,6 +638,13 @@ fun LxrGlossyOutlinedButton(
   enabled: Boolean = true,
   leadingContent: (@Composable () -> Unit)? = null,
 ) {
+  val isDark = LocalLxrDarkTheme.current
+  val effectiveAccent =
+    if (isDark && (accentColor == LXR_FROST_NAVY || accentColor == LXR_FROST_ACCENT_TEXT)) {
+      Color(0xFFE0F2FE)
+    } else {
+      accentColor
+    }
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
   val scale by animateFloatAsState(
@@ -401,13 +659,24 @@ fun LxrGlossyOutlinedButton(
         .defaultMinSize(minHeight = 48.dp)
         .scale(scale)
         .shadow(
-          elevation = if (enabled) 5.dp else 0.dp,
+          elevation = if (enabled) 7.dp else 0.dp,
           shape = RoundedCornerShape(999.dp),
-          spotColor = accentColor.copy(alpha = 0.25f),
+          spotColor = effectiveAccent.copy(alpha = 0.32f),
         )
         .clip(RoundedCornerShape(999.dp))
-        .background(LXR_FROST_CARD_BRUSH)
-        .border(1.3.dp, accentColor.copy(alpha = if (enabled) 0.55f else 0.22f), RoundedCornerShape(999.dp))
+        .background(if (isDark) LXR_DARK_CARD_BRUSH else LXR_FROST_CARD_BRUSH)
+        .border(
+          width = 1.4.dp,
+          brush =
+            Brush.linearGradient(
+              listOf(
+                if (isDark) Color(0xFF38BDF8).copy(alpha = 0.78f) else Color.White.copy(alpha = 0.95f),
+                effectiveAccent.copy(alpha = if (enabled) 0.65f else 0.25f),
+                LXR_GLOW_SKY.copy(alpha = if (enabled) 0.55f else 0.20f),
+              )
+            ),
+          shape = RoundedCornerShape(999.dp),
+        )
         .clickable(enabled = enabled, interactionSource = interaction, indication = null, onClick = onClick)
         .padding(horizontal = 16.dp, vertical = 10.dp),
     verticalAlignment = Alignment.CenterVertically,
@@ -419,7 +688,7 @@ fun LxrGlossyOutlinedButton(
     }
     Text(
       text = text,
-      color = if (enabled) accentColor else LXR_FROST_SUBTEXT,
+      color = if (enabled) effectiveAccent else lxrSubInk(),
       fontWeight = FontWeight.Bold,
       fontSize = 12.5.sp,
     )
@@ -442,4 +711,3 @@ fun Modifier.lxrPressBounce(
   )
   this.scale(scale)
 }
-

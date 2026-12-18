@@ -162,9 +162,7 @@ fun ReplyDelayLimitPanel(
               .heightIn(min = 48.dp)
               .testTag("reply_limit_reset_btn")
               .lxrPressBounce()
-              .clip(RoundedCornerShape(50))
-              .background(LXR_FROST_CARD_BRUSH)
-              .border(1.2.dp, SECTION_BLUE.copy(alpha = 0.55f), RoundedCornerShape(50))
+              .lxrNeonGlassCapsule(selected = false, accentColor = SECTION_BLUE, cornerRadius = 50.dp)
               .clickable(onClick = onResetCount)
               .padding(horizontal = 16.dp, vertical = 10.dp),
           contentAlignment = Alignment.Center,
@@ -209,7 +207,7 @@ private fun RadioPillChip(
     label = "pill_bg",
   )
   val borderCol by animateColorAsState(
-    targetValue = if (selected) PILL_SELECTED_BORDER else PILL_UNSELECTED_BORDER,
+    targetValue = if (selected) PILL_SELECTED_BORDER else LXR_GLOW_SKY.copy(alpha = 0.72f),
     animationSpec = tween(220),
     label = "pill_border",
   )
@@ -227,10 +225,14 @@ private fun RadioPillChip(
         .scale(pressScale)
         .heightIn(min = 48.dp)
         .testTag(tag)
-        .clip(RoundedCornerShape(50))
+        .lxrNeonGlassCapsule(
+          selected = false,
+          accentColor = if (selected) PILL_SELECTED_BORDER else LXR_GLOW_SKY,
+          cornerRadius = 50.dp,
+        )
         .background(bg)
         .border(
-          width = if (selected) 1.5.dp else 1.1.dp,
+          width = if (selected) 1.6.dp else 1.1.dp,
           color = borderCol,
           shape = RoundedCornerShape(50),
         )

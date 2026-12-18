@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -66,7 +67,6 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.VerifiedUser
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -78,6 +78,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -705,152 +707,162 @@ fun YoutubeChannelManagerTabContent(
     }
   }
 
-  val fieldColors = OutlinedTextFieldDefaults.colors(
-    focusedTextColor = LXR_FROST_NAVY,
-    unfocusedTextColor = LXR_FROST_NAVY,
-    focusedContainerColor = LXR_FROST_WHITE,
-    unfocusedContainerColor = LXR_FROST_WHITE.copy(alpha = 0.85f),
-    focusedBorderColor = LXR_GLOW_BLUE,
-    unfocusedBorderColor = LXR_FROST_BLUE,
-    focusedLabelColor = LXR_FROST_ACCENT_TEXT,
-    unfocusedLabelColor = LXR_FROST_SUBTEXT,
-    cursorColor = LXR_GLOW_BLUE,
-  )
+  val fieldColors = lxrNeonTextFieldColors()
 
   if (pendingConfirmAction != null) {
     val act = pendingConfirmAction!!
-    AlertDialog(
+    Dialog(
       onDismissRequest = { pendingConfirmAction = null },
-      containerColor = LXR_FROST_WHITE,
-      titleContentColor = LXR_FROST_NAVY,
-      textContentColor = LXR_FROST_SUBTEXT,
-      title = {
+      properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 18.dp)
+            .widthIn(max = 420.dp)
+            .lxrNeonGlassDialogFrame(cornerRadius = 28.dp)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+      ) {
         Text(
           if (act == "upload") "YouTube ভিডিও আপলোড নিশ্চিত করুন" else "কমেন্ট রিপ্লাই নিশ্চিত করুন",
-          fontWeight = FontWeight.Bold,
+          color = lxrPrimaryInk(),
+          fontWeight = FontWeight.ExtraBold,
+          fontSize = 16.sp,
         )
-      },
-      text = {
         Text(
           if (act == "upload") {
             "শিরোনাম: '${uploadTitle.ifBlank { "LXR Studio Video" }}'\nPrivacy: $uploadPrivacy\nআপনি কি সত্যিই আপনার সংযুক্ত YouTube চ্যানেলে এটি আপলোড করতে চান?"
           } else {
             "Comment ID: $replyCommentId\nউত্তর: \"$replyText\"\nআপনি কি সত্যিই পাবলিক রিপ্লাই পোস্ট করতে চান?"
-          }
-        )
-      },
-      confirmButton = {
-        Button(
-          onClick = {
-            pendingConfirmAction = null
-            loading = true
-            scope.launch {
-              val res = if (act == "upload") {
-                val mp4 = File(handoff?.mp4Path.orEmpty())
-                LxrYoutubeChannelEngine.uploadVideoResumable(
-                  context = ctx,
-                  mp4File = mp4,
-                  title = uploadTitle.ifBlank { "LXR Video Studio Export" },
-                  description = handoff?.scriptSummary.orEmpty(),
-                  tags = listOf("bangla", "lxr", "ai video"),
-                  privacyStatus = uploadPrivacy,
-                  confirmedByUser = true,
-                )
-              } else {
-                LxrYoutubeChannelEngine.replyToComment(
-                  context = ctx,
-                  parentCommentId = replyCommentId,
-                  replyText = replyText,
-                  confirmedByUser = true,
-                )
-              }
-              loading = false
-              actionStatusMsg = res.messageBn
-            }
           },
-          shape = RoundedCornerShape(999.dp),
-          colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_RED_TEXT),
-        ) {
-          Text("হ্যাঁ, নিশ্চিত", color = Color.White, fontWeight = FontWeight.Bold)
+          color = lxrSubInk(),
+          fontSize = 13.sp,
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+          LxrGlossyOutlinedButton(
+            text = "বাতিল",
+            onClick = { pendingConfirmAction = null },
+            modifier = Modifier.weight(1f),
+            accentColor = lxrSubInk(),
+          )
+          LxrGlossyPillButton(
+            text = "হ্যাঁ, নিশ্চিত",
+            onClick = {
+              pendingConfirmAction = null
+              loading = true
+              scope.launch {
+                val res = if (act == "upload") {
+                  val mp4 = File(handoff?.mp4Path.orEmpty())
+                  LxrYoutubeChannelEngine.uploadVideoResumable(
+                    context = ctx,
+                    mp4File = mp4,
+                    title = uploadTitle.ifBlank { "LXR Video Studio Export" },
+                    description = handoff?.scriptSummary.orEmpty(),
+                    tags = listOf("bangla", "lxr", "ai video"),
+                    privacyStatus = uploadPrivacy,
+                    confirmedByUser = true,
+                  )
+                } else {
+                  LxrYoutubeChannelEngine.replyToComment(
+                    context = ctx,
+                    parentCommentId = replyCommentId,
+                    replyText = replyText,
+                    confirmedByUser = true,
+                  )
+                }
+                loading = false
+                actionStatusMsg = res.messageBn
+              }
+            },
+            modifier = Modifier.weight(1f),
+            colors = listOf(Color(0xFFEF4444), LXR_FROST_RED_TEXT),
+          )
         }
-      },
-      dismissButton = {
-        TextButton(onClick = { pendingConfirmAction = null }) {
-          Text("বাতিল", color = LXR_FROST_SUBTEXT, fontWeight = FontWeight.SemiBold)
-        }
-      },
-    )
+      }
+    }
   }
 
   // Reply / Forward composer modal for selected real Gmail message
   val detailForCompose = selectedEmailDetail
   if (composeMode != null && detailForCompose != null) {
     val isReply = composeMode == "reply"
-    AlertDialog(
+    Dialog(
       onDismissRequest = { composeMode = null },
-      containerColor = LXR_FROST_WHITE,
-      titleContentColor = LXR_FROST_NAVY,
-      textContentColor = LXR_FROST_SUBTEXT,
-      title = { Text(if (isReply) "রিপ্লাই লিখুন" else "ইমেইল ফরওয়ার্ড করুন", fontWeight = FontWeight.Bold) },
-      text = {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          Text(
-            if (isReply) "প্রাপক: ${detailForCompose.from}" else "বিষয়: Fwd: ${detailForCompose.subject}",
-            fontSize = 11.sp,
-            color = LXR_FROST_ACCENT_TEXT,
-            fontWeight = FontWeight.SemiBold,
-          )
-          if (!isReply) {
-            OutlinedTextField(
-              value = composeToEmail,
-              onValueChange = { composeToEmail = it },
-              label = { Text("প্রাপকের ইমেইল") },
-              singleLine = true,
-              colors = fieldColors,
-              modifier = Modifier.fillMaxWidth().testTag("yt_inbox_forward_to_input"),
-            )
-          }
+      properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+      Column(
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 18.dp)
+            .widthIn(max = 440.dp)
+            .lxrNeonGlassDialogFrame(cornerRadius = 28.dp)
+            .padding(18.dp),
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+      ) {
+        Text(
+          if (isReply) "রিপ্লাই লিখুন" else "ইমেইল ফরওয়ার্ড করুন",
+          color = lxrPrimaryInk(),
+          fontWeight = FontWeight.ExtraBold,
+          fontSize = 16.sp,
+        )
+        Text(
+          if (isReply) "প্রাপক: ${detailForCompose.from}" else "বিষয়: Fwd: ${detailForCompose.subject}",
+          fontSize = 11.5.sp,
+          color = lxrAccentInk(),
+          fontWeight = FontWeight.SemiBold,
+        )
+        if (!isReply) {
           OutlinedTextField(
-            value = composeBodyText,
-            onValueChange = { composeBodyText = it },
-            label = { Text(if (isReply) "উত্তর লিখুন" else "সংক্ষিপ্ত নোট (ঐচ্ছিক)") },
-            minLines = 3,
+            value = composeToEmail,
+            onValueChange = { composeToEmail = it },
+            label = { Text("প্রাপকের ইমেইল") },
+            singleLine = true,
             colors = fieldColors,
-            modifier = Modifier.fillMaxWidth().testTag("yt_inbox_compose_body_input"),
+            modifier = Modifier.fillMaxWidth().testTag("yt_inbox_forward_to_input"),
           )
         }
-      },
-      confirmButton = {
-        Button(
-          onClick = {
-            val modeSnapshot = composeMode
-            composeMode = null
-            loading = true
-            scope.launch {
-              val res = if (modeSnapshot == "reply") {
-                LxrGmailInboxEngine.replyToMessage(ctx, detailForCompose, composeBodyText)
-              } else {
-                LxrGmailInboxEngine.forwardMessage(ctx, detailForCompose, composeToEmail, composeBodyText)
+        OutlinedTextField(
+          value = composeBodyText,
+          onValueChange = { composeBodyText = it },
+          label = { Text(if (isReply) "উত্তর লিখুন" else "সংক্ষিপ্ত নোট (ঐচ্ছিক)") },
+          minLines = 3,
+          colors = fieldColors,
+          modifier = Modifier.fillMaxWidth().testTag("yt_inbox_compose_body_input"),
+        )
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+          LxrGlossyOutlinedButton(
+            text = "বাতিল",
+            onClick = { composeMode = null },
+            modifier = Modifier.weight(1f),
+            accentColor = lxrSubInk(),
+          )
+          LxrGlossyPillButton(
+            text = "পাঠান",
+            onClick = {
+              val modeSnapshot = composeMode
+              composeMode = null
+              loading = true
+              scope.launch {
+                val res = if (modeSnapshot == "reply") {
+                  LxrGmailInboxEngine.replyToMessage(ctx, detailForCompose, composeBodyText)
+                } else {
+                  LxrGmailInboxEngine.forwardMessage(ctx, detailForCompose, composeToEmail, composeBodyText)
+                }
+                loading = false
+                inboxStatusMsg = res.messageBn
+                composeBodyText = ""
+                composeToEmail = ""
               }
-              loading = false
-              inboxStatusMsg = res.messageBn
-              composeBodyText = ""
-              composeToEmail = ""
-            }
-          },
-          shape = RoundedCornerShape(999.dp),
-          colors = ButtonDefaults.buttonColors(containerColor = LXR_FROST_GREEN_TEXT, contentColor = Color.White),
-          modifier = Modifier.testTag("yt_inbox_send_btn"),
-        ) {
-          Text("পাঠান", fontWeight = FontWeight.Bold)
+            },
+            modifier = Modifier.weight(1f).testTag("yt_inbox_send_btn"),
+            colors = listOf(Color(0xFF10B981), LXR_FROST_GREEN_TEXT),
+          )
         }
-      },
-      dismissButton = {
-        TextButton(onClick = { composeMode = null }) {
-          Text("বাতিল", color = LXR_FROST_SUBTEXT, fontWeight = FontWeight.SemiBold)
-        }
-      },
-    )
+      }
+    }
   }
 
   Column(

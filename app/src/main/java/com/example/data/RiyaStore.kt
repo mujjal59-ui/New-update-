@@ -311,6 +311,13 @@ enum class LxrPersonalityMode(
     subtitleEn = "Fast creative idea generation & multi-approach practical problem solving.",
     subtitleBn = "দ্রুত আইডিয়া, একাধিক বাস্তব সমাধান ও ধাপে ধাপে অ্যাকশন প্ল্যান তৈরি।",
   ),
+  DEVIL(
+    id = "devil",
+    titleEn = "DEVIL Mode",
+    titleBn = "ডেভিল মোড 😈🔥",
+    subtitleEn = "Sharp, bold, playful adult best friend banter calling you 'দোস্ত' while respecting consent & safety.",
+    subtitleBn = "বেস্ট ফ্রেন্ডের মতো মজার রোস্ট, ঝাল দুষ্টুমি ও খোলামেলা আড্ডা — 'দোস্ত' বলে ডাকে (সম্মতি ও নিরাপত্তা মেনে)।",
+  ),
   ;
 
   companion object {
@@ -323,6 +330,7 @@ enum class LxrPersonalityMode(
           it.titleEn.equals(clean, ignoreCase = true)
       }?.let { return it }
       return when {
+        clean.contains("devil") || clean.contains("ডেভিল") || clean.contains("দোস্ত মোড") -> DEVIL
         clean.contains("dashing") || clean == "care mode" || clean == "caring mode" -> CARE
         clean.contains("wife") || clean.contains("extra caring") || clean.contains("extra_caring") -> EXTRA_CARING
         clean.contains("badass") -> BADASS
@@ -493,6 +501,8 @@ object RiyaState {
   val overlayTestTick = MutableStateFlow(0L)
   val waitingForReply = MutableStateFlow(false)
   val liveReplyCaption = MutableStateFlow("")
+  val darkModeEnabled = MutableStateFlow(false)
+  val systemThemeEnabled = MutableStateFlow(false)
 
   @Volatile var live: GeminiLive? = null
   @Volatile var cameraOn: Boolean = false
@@ -1862,6 +1872,8 @@ object Store {
         "Friend Mode সক্রিয়। আমি তোমার বন্ধু—চলো, বন্ধুর মতো কথা বলি।"
       LxrPersonalityMode.GIRLFRIEND ->
         "AI Girlfriend সক্রিয়। আমি AI Girlfriend—চলো, প্রাণ খুলে কথা বলি জান।"
+      LxrPersonalityMode.DEVIL ->
+        "DEVIL Mode সক্রিয় 😈🔥! ওহে দোস্ত, আমি এখন ডেভিল মুডে আছি — আজকে কিন্তু কোনো ফরমালিটি চলবে না!"
     }
 
   fun markPendingModeIntroduction(
@@ -1894,7 +1906,7 @@ object Store {
   }
 
   /**
-   * Switches to any of the 12 personalities and deactivates JARVIS tactical lock when needed
+   * Switches to any of the 13 personalities and deactivates JARVIS tactical lock when needed
    * so the newly selected personality immediately governs live voice and chat responses.
    * Also syncs the 4th AI Girlfriend visual theme cleanly without clobbering prior themes,
    * and queues a single-shot self-introduction when switching to a different mode.
@@ -1994,7 +2006,11 @@ object Store {
     if (mode == LxrPersonalityMode.FRIEND) return "বন্ধু"
     val perMode = p(c).getString("personality_nickname_${mode.id}", "")?.trim().orEmpty()
     if (perMode.isNotBlank()) return perMode
-    return if (mode == LxrPersonalityMode.GIRLFRIEND) "জান" else ownerDisplayName(c)
+    return when (mode) {
+      LxrPersonalityMode.GIRLFRIEND -> "জান"
+      LxrPersonalityMode.DEVIL -> "দোস্ত"
+      else -> ownerDisplayName(c)
+    }
   }
 
   fun setPersonalityUserNickname(c: Context, mode: LxrPersonalityMode, nickname: String) {
@@ -2019,6 +2035,7 @@ object Store {
       LxrPersonalityMode.NEXUS -> "{nickname}, {assistant} অনলাইন। কাজ, লক্ষ্য বা ডেটা বলো — বিশ্লেষণ করে দিচ্ছি।"
       LxrPersonalityMode.AURA -> "{nickname}, আমি {assistant}। মন শান্ত করে বলো — আজ কী নিয়ে ভাবছো?"
       LxrPersonalityMode.VORTEX -> "{nickname}, আমি {assistant}। সমস্যা বা আইডিয়াটা দাও — দ্রুত কার্যকর সমাধান বের করছি।"
+      LxrPersonalityMode.DEVIL -> "ওরে {nickname}! কী অবস্থা রে? আমি {assistant} 😈 — আজকে কী গপ্পো বা দুষ্টুমি প্ল্যান করলি বল!"
     }
 
   fun personalityGreetingStyle(c: Context, mode: LxrPersonalityMode): String {
@@ -2317,6 +2334,25 @@ object Store {
 
   fun setElevenLabsSpeed(c: Context, v: Float) =
     p(c).edit().putFloat("elevenLabsSpeed", v.coerceIn(0.7f, 1.2f)).commit()
+
+  // --- Global UI Theme Preferences: Dark Mode & System Mode (v2.70.3) ---
+
+  fun darkModeEnabled(c: Context): Boolean = p(c).getBoolean("darkModeEnabled", false)
+
+  fun setDarkModeEnabled(c: Context, enabled: Boolean) {
+    p(c).edit().putBoolean("darkModeEnabled", enabled).commit()
+    RiyaState.darkModeEnabled.value = enabled
+  }
+
+  fun systemThemeEnabled(c: Context): Boolean = p(c).getBoolean("systemThemeEnabled", false)
+
+  fun setSystemThemeEnabled(c: Context, enabled: Boolean) {
+    p(c).edit().putBoolean("systemThemeEnabled", enabled).commit()
+    RiyaState.systemThemeEnabled.value = enabled
+  }
+
+  fun isEffectiveDarkTheme(c: Context, systemInDarkTheme: Boolean): Boolean =
+    if (systemThemeEnabled(c)) systemInDarkTheme else darkModeEnabled(c)
 }
 
 
