@@ -105,14 +105,11 @@ fun LxrTopLeftMenuButton(
         .scale(scale)
         .testTag("menu_button")
         .semantics { contentDescription = "Open LXR AI Menu" }
-        .shadow((12 * glow).dp, CircleShape, spotColor = Color(0xFFEC4899))
-        .clip(CircleShape)
-        .background(
-          Brush.linearGradient(
-            listOf(Color(0xFFEC4899), Color(0xFF8B5CF6), Color(0xFF3B82F6))
-          )
+        .lxrGlassOrbSurface(
+          accentColor = LxrGlassIconPalette.FrostedSkyHalo,
+          pulse = glow,
+          elevation = (10f + glow * 4f).dp,
         )
-        .border(1.4.dp, Color(0xFF00F0FF).copy(alpha = 0.35f + glow * 0.45f), CircleShape)
         .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
@@ -184,22 +181,38 @@ fun LxrMicMutePillButton(
     Row(
       modifier =
         Modifier
-          .shadow((7f + pulse * 5f).dp, shape, spotColor = accentColor)
+          .shadow((8f + pulse * 5f).dp, shape, spotColor = accentColor)
           .clip(shape)
-          .background(Brush.horizontalGradient(bgColors), shape)
+          .background(
+            Brush.verticalGradient(
+              listOf(
+                Color.White.copy(alpha = if (isMuted) 0.20f else 0.32f),
+                bgColors.first(),
+                bgColors.last(),
+              )
+            ),
+            shape,
+          )
           .border(
-            width = if (isMuted) 1.5.dp else 1.2.dp,
-            color = accentColor.copy(alpha = if (isMuted) 0.72f + pulse * 0.28f else 0.55f + pulse * 0.35f),
+            width = 1.6.dp,
+            brush =
+              Brush.verticalGradient(
+                listOf(
+                  Color.White.copy(alpha = 0.88f),
+                  accentColor.copy(alpha = if (isMuted) 0.78f + pulse * 0.22f else 0.65f + pulse * 0.30f),
+                  Color.White.copy(alpha = 0.45f),
+                )
+              ),
             shape = shape,
           )
-          .padding(horizontal = 12.dp, vertical = 5.dp),
+          .padding(horizontal = 13.dp, vertical = 6.dp),
       verticalAlignment = Alignment.CenterVertically,
       horizontalArrangement = Arrangement.Center,
     ) {
       Icon(
         imageVector = if (isMuted) Icons.Filled.MicOff else Icons.Filled.Mic,
         contentDescription = null,
-        tint = if (isMuted) CYBER_RED else accentColor,
+        tint = if (isMuted) CYBER_RED else Color.White,
         modifier = Modifier.size(14.dp),
       )
       Spacer(Modifier.width(5.dp))
@@ -207,7 +220,7 @@ fun LxrMicMutePillButton(
         text = label,
         color = Color.White,
         fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
+        fontWeight = FontWeight.Bold,
         maxLines = 1,
       )
     }
@@ -361,7 +374,7 @@ fun LxrVoiceControlStrip(
         onClick = onCam,
       )
 
-      // 2. Centered Glowing Purple-Blue-Cyan Microphone Orb
+      // 2. Centered Luminous Sky-Blue / White Frosted Halo Microphone Orb (Ref Images 1 & 2)
       val micInteraction = remember { MutableInteractionSource() }
       val micPressed by micInteraction.collectIsPressedAsState()
       val micScale by animateFloatAsState(
@@ -372,37 +385,57 @@ fun LxrVoiceControlStrip(
       Box(
         modifier =
           Modifier
-            .size(72.dp)
+            .size(76.dp)
             .scale(micScale)
             .testTag("mic_button")
             .semantics { contentDescription = "Microphone Toggle" }
-            .shadow(20.dp, CircleShape, spotColor = if (isRunning) CYBER_RED else Color(0xFF00F0FF))
+            .shadow(22.dp, CircleShape, spotColor = if (isRunning) CYBER_RED else LxrGlassIconPalette.FrostedSkyHalo)
             .clip(CircleShape)
             .background(
               Brush.radialGradient(
                 colors =
-                  if (isRunning) listOf(Color(0xFFFF176B), Color(0xFF7E22CE), Color(0xFF0B2A6B))
-                  else listOf(Color(0xFFD946EF), Color(0xFF7C3AED), Color(0xFF1D4ED8), Color(0xFF06B6D4))
+                  if (isRunning) {
+                    listOf(Color(0xFFFF4D8D), Color(0xFFE11D48), Color(0xFF38BDF8))
+                  } else {
+                    listOf(Color(0xFF93C5FD), Color(0xFF38BDF8), Color(0xFF2563EB))
+                  }
               )
             )
             .border(
               width = 3.2.dp,
               brush =
-                Brush.linearGradient(
-                  if (isRunning) listOf(CYBER_RED, Color(0xFF00F0FF))
-                  else listOf(Color(0xFF00F0FF), Color(0xFF38BDF8), Color(0xFF2563EB), Color(0xFF00F0FF))
+                Brush.verticalGradient(
+                  if (isRunning) listOf(Color.White, CYBER_RED, Color.White.copy(alpha = 0.8f))
+                  else listOf(Color.White, Color(0xFF7DD3FC), Color.White.copy(alpha = 0.85f))
                 ),
               shape = CircleShape,
             )
             .clickable(interactionSource = micInteraction, indication = null, onClick = onMic),
         contentAlignment = Alignment.Center,
       ) {
-        Icon(
-          imageVector = Icons.Filled.Mic,
-          contentDescription = "Microphone",
-          tint = Color.White,
-          modifier = Modifier.size(34.dp),
-        )
+        // Inner crisp frosted white core orb matching Reference Image 1
+        Box(
+          modifier =
+            Modifier
+              .size(52.dp)
+              .shadow(8.dp, CircleShape, spotColor = Color.White)
+              .clip(CircleShape)
+              .background(
+                Brush.verticalGradient(
+                  if (isRunning) listOf(Color(0xFFFFF1F5), Color(0xFFFECDD3))
+                  else listOf(Color.White, Color(0xFFE0F2FE))
+                )
+              )
+              .border(1.4.dp, Color.White, CircleShape),
+          contentAlignment = Alignment.Center,
+        ) {
+          Icon(
+            imageVector = Icons.Filled.Mic,
+            contentDescription = "Microphone",
+            tint = if (isRunning) Color(0xFFE11D48) else Color(0xFF0284C7),
+            modifier = Modifier.size(30.dp),
+          )
+        }
       }
 
       // 3. Glowing Cyan Chat Chamfered Pill
@@ -420,8 +453,8 @@ private fun OriginalCameraPillButton(
   pulse: Float,
   onClick: () -> Unit,
 ) {
-  val shape = remember { ChamferedFuturisticShape(chamferDp = 12.dp, cornerRadiusDp = 4.dp) }
-  val glow = if (camOn) CYBER_GREEN else Color(0xFF00F0FF)
+  val shape = remember { RoundedCornerShape(999.dp) }
+  val glow = if (camOn) CYBER_GREEN else LxrGlassIconPalette.FrostedSkyHalo
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
   val scale by animateFloatAsState(
@@ -434,16 +467,26 @@ private fun OriginalCameraPillButton(
     modifier =
       Modifier
         .scale(scale)
-        .size(width = 66.dp, height = 42.dp)
+        .size(width = 68.dp, height = 44.dp)
         .testTag("cam_button")
         .semantics { contentDescription = "Camera" }
-        .shadow((11f + pulse * 7f).dp, shape, spotColor = glow)
+        .shadow((11f + pulse * 6f).dp, shape, spotColor = glow)
         .clip(shape)
         .background(
-          Brush.verticalGradient(listOf(Color(0xDD08224A), Color(0xEA04112B))),
+          Brush.verticalGradient(
+            listOf(
+              Color.White.copy(alpha = 0.72f),
+              glow.copy(alpha = 0.42f),
+              Color(0xDD1E3A8A),
+            )
+          ),
           shape,
         )
-        .border(2.1.dp, glow.copy(alpha = 0.78f + pulse * 0.22f), shape)
+        .border(
+          width = 2.0.dp,
+          brush = Brush.verticalGradient(listOf(Color.White, glow.copy(alpha = 0.85f + pulse * 0.15f), Color.White.copy(alpha = 0.70f))),
+          shape = shape,
+        )
         .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
@@ -486,7 +529,7 @@ private fun OriginalChatPillButton(
   pulse: Float,
   onClick: () -> Unit,
 ) {
-  val shape = remember { ChamferedFuturisticShape(chamferDp = 12.dp, cornerRadiusDp = 4.dp) }
+  val shape = remember { RoundedCornerShape(999.dp) }
   val interaction = remember { MutableInteractionSource() }
   val pressed by interaction.collectIsPressedAsState()
   val scale by animateFloatAsState(
@@ -499,16 +542,26 @@ private fun OriginalChatPillButton(
     modifier =
       Modifier
         .scale(scale)
-        .size(width = 66.dp, height = 42.dp)
+        .size(width = 68.dp, height = 44.dp)
         .testTag("chat_button")
         .semantics { contentDescription = "Chat" }
-        .shadow((11f + pulse * 7f).dp, shape, spotColor = Color(0xFF00F0FF))
+        .shadow((11f + pulse * 6f).dp, shape, spotColor = LxrGlassIconPalette.FrostedSkyHalo)
         .clip(shape)
         .background(
-          Brush.verticalGradient(listOf(Color(0xDD08224A), Color(0xEA04112B))),
+          Brush.verticalGradient(
+            listOf(
+              Color.White.copy(alpha = 0.72f),
+              LxrGlassIconPalette.FrostedSkyHalo.copy(alpha = 0.42f),
+              Color(0xDD1E3A8A),
+            )
+          ),
           shape,
         )
-        .border(2.1.dp, Color(0xFF00F0FF).copy(alpha = 0.78f + pulse * 0.22f), shape)
+        .border(
+          width = 2.0.dp,
+          brush = Brush.verticalGradient(listOf(Color.White, LxrGlassIconPalette.FrostedCyanGlow.copy(alpha = 0.85f + pulse * 0.15f), Color.White.copy(alpha = 0.70f))),
+          shape = shape,
+        )
         .clickable(interactionSource = interaction, indication = null, onClick = onClick),
     contentAlignment = Alignment.Center,
   ) {
@@ -570,7 +623,6 @@ fun LxrDockAppsRow(
       label = "dock_pulse",
     )
 
-  val dockShape = remember { ChamferedFuturisticShape(chamferDp = 16.dp, cornerRadiusDp = 5.dp) }
   Box(
     modifier = modifier.fillMaxWidth().padding(horizontal = 10.dp),
     contentAlignment = Alignment.Center,
@@ -579,97 +631,78 @@ fun LxrDockAppsRow(
       modifier =
         Modifier
           .fillMaxWidth()
-          .shadow((14f + pulse * 6f).dp, dockShape, spotColor = Color(0xFF00F0FF))
-          .clip(dockShape)
-          .background(
-            Brush.verticalGradient(listOf(Color(0xDE061636), Color(0xEC030A1C))),
-            dockShape,
-          )
-          .border(
-            width = 2.1.dp,
-            brush =
-              Brush.horizontalGradient(
-                listOf(
-                  Color(0xFF00F0FF).copy(alpha = 0.85f + pulse * 0.15f),
-                  Color(0xFF38BDF8),
-                  Color.White.copy(alpha = 0.88f),
-                  Color(0xFF38BDF8),
-                  Color(0xFF00F0FF).copy(alpha = 0.85f + pulse * 0.15f),
-                )
-              ),
-            shape = dockShape,
-          )
+          .lxrFrostedGlassDockBar(pulse = pulse, cornerRadius = 24.dp)
           .padding(horizontal = 8.dp, vertical = 7.dp),
       horizontalArrangement = Arrangement.spacedBy(5.dp),
       verticalAlignment = Alignment.CenterVertically,
     ) {
       DockOriginalItem(
         label = "WhatsApp",
-        accent = Color(0xFF00E676),
+        accent = LxrGlassIconPalette.WhatsAppGreen,
         pulse = pulse,
         tag = "dock_whatsapp",
         onClick = onWhatsApp,
         modifier = Modifier.weight(1f),
       ) {
-        drawOriginalWhatsAppIcon(pulse)
+        drawGlass3DWhatsAppIcon(pulse)
       }
       DockOriginalItem(
         label = "IMO",
-        accent = Color(0xFF00E5FF),
+        accent = LxrGlassIconPalette.ImoCyan,
         pulse = 1f - pulse,
         tag = "dock_imo",
         onClick = onImo,
         modifier = Modifier.weight(1f),
       ) {
-        drawOriginalImoIcon(1f - pulse)
+        drawGlass3DImoIcon(1f - pulse)
       }
       DockOriginalItem(
         label = "Messenger",
-        accent = Color(0xFFC026D3),
+        accent = LxrGlassIconPalette.MessengerPurple,
         pulse = pulse,
         tag = "dock_messenger",
         onClick = onMessenger,
         modifier = Modifier.weight(1f),
       ) {
-        drawOriginalMessengerIcon(pulse)
+        drawGlass3DMessengerIcon(pulse)
       }
       DockOriginalItem(
         label = "YouTube",
-        accent = Color(0xFFFF1744),
+        accent = LxrGlassIconPalette.YouTubeRed,
         pulse = 1f - pulse,
         tag = "dock_youtube",
         onClick = onYouTube,
         modifier = Modifier.weight(1f),
       ) {
-        drawOriginalYouTubeMusicIcon(1f - pulse)
+        drawGlass3DYouTubePlayIcon(1f - pulse)
       }
       DockOriginalItem(
         label = "Contacts",
-        accent = Color(0xFFFFD600),
+        accent = LxrGlassIconPalette.ContactsGold,
         pulse = pulse,
         tag = "dock_contacts",
         onClick = onContacts,
         modifier = Modifier.weight(1f),
       ) {
-        drawOriginalContactsIcon(pulse)
+        drawGlass3DContactsIcon(pulse)
       }
       DockOriginalItem(
         label = "Settings",
-        accent = Color(0xFFBAE6FD),
+        accent = LxrGlassIconPalette.FrostedSteelBlue,
         pulse = 1f - pulse,
         tag = "dock_settings",
         onClick = onSettings,
         modifier = Modifier.weight(1f),
         iconRotationDeg = gearAngle,
       ) {
-        drawOriginalSettingsGearIcon()
+        drawGlass3DSettingsGearIcon()
       }
     }
 
-    // Top-center and Bottom-center diamond energy nodes on dock perimeter (exact Theme 1 detail)
+    // Top-center and Bottom-center subtle diamond energy nodes
     Canvas(modifier = Modifier.matchParentSize()) {
-      drawDiamondStarNode(Offset(size.width * 0.5f, 1.dp.toPx()), (4.5f + pulse * 1.2f).dp.toPx(), Color(0xFF00F0FF))
-      drawDiamondStarNode(Offset(size.width * 0.5f, size.height - 1.dp.toPx()), (4.5f + (1f - pulse) * 1.2f).dp.toPx(), Color(0xFF00F0FF))
+      drawDiamondStarNode(Offset(size.width * 0.5f, 1.dp.toPx()), (4.0f + pulse * 1.2f).dp.toPx(), Color(0xFF00E5FF))
+      drawDiamondStarNode(Offset(size.width * 0.5f, size.height - 1.dp.toPx()), (4.0f + (1f - pulse) * 1.2f).dp.toPx(), Color(0xFF00E5FF))
     }
   }
 }
@@ -697,12 +730,20 @@ private fun DockOriginalItem(
     modifier =
       modifier
         .scale(scale)
-        .heightIn(min = 52.dp)
+        .heightIn(min = 54.dp)
         .testTag(tag)
         .semantics { contentDescription = label }
-        .clip(RoundedCornerShape(11.dp))
-        .background(Color(0x6606122A))
-        .border(0.85.dp, accent.copy(alpha = 0.25f + pulse * 0.30f), RoundedCornerShape(11.dp))
+        .clip(RoundedCornerShape(14.dp))
+        .background(
+          Brush.verticalGradient(
+            listOf(Color.White.copy(alpha = 0.84f), Color(0xFFE0EEFF).copy(alpha = 0.72f))
+          )
+        )
+        .border(
+          width = 1.1.dp,
+          brush = Brush.verticalGradient(listOf(Color.White, accent.copy(alpha = 0.35f + pulse * 0.25f))),
+          shape = RoundedCornerShape(14.dp),
+        )
         .clickable(interactionSource = interaction, indication = null, onClick = onClick)
         .padding(vertical = 5.dp, horizontal = 2.dp),
     horizontalAlignment = Alignment.CenterHorizontally,
@@ -711,7 +752,7 @@ private fun DockOriginalItem(
     Box(
       modifier =
         Modifier
-          .size(23.dp)
+          .size(26.dp)
           .let { if (iconRotationDeg != 0f) it.rotate(iconRotationDeg) else it },
       contentAlignment = Alignment.Center,
     ) {
@@ -722,9 +763,9 @@ private fun DockOriginalItem(
     Spacer(Modifier.height(3.dp))
     Text(
       text = label,
-      color = Color.White,
-      fontSize = 9.sp,
-      fontWeight = FontWeight.Medium,
+      color = Color(0xFF0F172A),
+      fontSize = 8.8.sp,
+      fontWeight = FontWeight.Bold,
       maxLines = 1,
       overflow = TextOverflow.Ellipsis,
     )
@@ -768,188 +809,4 @@ private fun DrawScope.drawDiamondStarNode(center: Offset, r: Float, color: Color
     }
   drawPath(path, color = color.copy(alpha = 0.95f))
   drawCircle(color = Color.White, radius = r * 0.38f, center = center)
-}
-
-private fun DrawScope.drawOriginalWhatsAppIcon(pulse: Float) {
-  val w = size.width
-  val h = size.height
-  val green = Color(0xFF00E676)
-  // Soft breathing radial glow
-  drawCircle(
-    brush = Brush.radialGradient(listOf(green.copy(alpha = 0.26f + pulse * 0.20f), Color.Transparent)),
-    radius = w * 0.60f,
-  )
-  // Classic WhatsApp speech bubble outline
-  val cx = w * 0.50f
-  val cy = h * 0.47f
-  val r = w * 0.36f
-  drawCircle(
-    color = green,
-    radius = r,
-    center = Offset(cx, cy),
-    style = Stroke(width = 2.1.dp.toPx()),
-  )
-  val tail =
-    Path().apply {
-      moveTo(cx - r * 0.52f, cy + r * 0.72f)
-      lineTo(w * 0.14f, h * 0.88f)
-      lineTo(cx - r * 0.12f, cy + r * 0.95f)
-      close()
-    }
-  drawPath(tail, color = green)
-  // Classic curved handset silhouette inside
-  val phone =
-    Path().apply {
-      moveTo(w * 0.37f, h * 0.33f)
-      quadraticTo(w * 0.33f, h * 0.46f, w * 0.43f, h * 0.56f)
-      quadraticTo(w * 0.52f, h * 0.64f, w * 0.63f, h * 0.60f)
-    }
-  drawPath(
-    phone,
-    color = green,
-    style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
-  )
-}
-
-private fun DrawScope.drawOriginalImoIcon(pulse: Float) {
-  val w = size.width
-  val h = size.height
-  val cyan = Color(0xFF00E5FF)
-  drawCircle(
-    brush = Brush.radialGradient(listOf(cyan.copy(alpha = 0.24f + pulse * 0.20f), Color.Transparent)),
-    radius = w * 0.58f,
-  )
-  // IMO cyan rounded square speech bubble
-  drawRoundRect(
-    color = cyan,
-    topLeft = Offset(w * 0.15f, h * 0.15f),
-    size = Size(w * 0.70f, h * 0.58f),
-    cornerRadius = CornerRadius(4.5.dp.toPx()),
-    style = Stroke(width = 2.2.dp.toPx()),
-  )
-  val notch =
-    Path().apply {
-      moveTo(w * 0.22f, h * 0.72f)
-      lineTo(w * 0.18f, h * 0.88f)
-      lineTo(w * 0.39f, h * 0.72f)
-      close()
-    }
-  drawPath(notch, color = cyan)
-}
-
-private fun DrawScope.drawOriginalMessengerIcon(pulse: Float) {
-  val w = size.width
-  val h = size.height
-  val purple = Color(0xFFD946EF)
-  drawCircle(
-    brush = Brush.radialGradient(listOf(purple.copy(alpha = 0.28f + pulse * 0.20f), Color.Transparent)),
-    radius = w * 0.60f,
-  )
-  val cx = w * 0.50f
-  val cy = h * 0.46f
-  drawCircle(
-    brush = Brush.linearGradient(listOf(Color(0xFFE879F9), Color(0xFF9333EA))),
-    radius = w * 0.37f,
-    center = Offset(cx, cy),
-  )
-  val tail =
-    Path().apply {
-      moveTo(w * 0.24f, h * 0.71f)
-      lineTo(w * 0.19f, h * 0.88f)
-      lineTo(w * 0.40f, h * 0.77f)
-      close()
-    }
-  drawPath(tail, color = Color(0xFF9333EA))
-  // Crisp white lightning bolt inside
-  val bolt =
-    Path().apply {
-      moveTo(w * 0.30f, h * 0.52f)
-      lineTo(w * 0.47f, h * 0.34f)
-      lineTo(w * 0.53f, h * 0.45f)
-      lineTo(w * 0.70f, h * 0.38f)
-      lineTo(w * 0.52f, h * 0.58f)
-      lineTo(w * 0.46f, h * 0.47f)
-      close()
-    }
-  drawPath(bolt, color = Color(0xFF0A0618))
-}
-
-private fun DrawScope.drawOriginalYouTubeMusicIcon(pulse: Float) {
-  val w = size.width
-  val h = size.height
-  val red = Color(0xFFFF1744)
-  drawCircle(
-    brush = Brush.radialGradient(listOf(red.copy(alpha = 0.28f + pulse * 0.20f), Color.Transparent)),
-    radius = w * 0.60f,
-  )
-  // Clean vibrant red beamed eighth music note matching Image 2's 4th dock icon
-  drawLine(
-    color = red,
-    start = Offset(w * 0.39f, h * 0.22f),
-    end = Offset(w * 0.75f, h * 0.15f),
-    strokeWidth = 3.6.dp.toPx(),
-    cap = StrokeCap.Round,
-  )
-  drawLine(
-    color = red,
-    start = Offset(w * 0.39f, h * 0.22f),
-    end = Offset(w * 0.39f, h * 0.72f),
-    strokeWidth = 2.4.dp.toPx(),
-    cap = StrokeCap.Round,
-  )
-  drawLine(
-    color = red,
-    start = Offset(w * 0.75f, h * 0.15f),
-    end = Offset(w * 0.75f, h * 0.65f),
-    strokeWidth = 2.4.dp.toPx(),
-    cap = StrokeCap.Round,
-  )
-  drawOval(color = red, topLeft = Offset(w * 0.19f, h * 0.63f), size = Size(w * 0.23f, h * 0.18f))
-  drawOval(color = red, topLeft = Offset(w * 0.55f, h * 0.56f), size = Size(w * 0.23f, h * 0.18f))
-}
-
-private fun DrawScope.drawOriginalContactsIcon(pulse: Float) {
-  val w = size.width
-  val h = size.height
-  val yellow = Color(0xFFFFD600)
-  drawCircle(
-    brush = Brush.radialGradient(listOf(yellow.copy(alpha = 0.24f + pulse * 0.20f), Color.Transparent)),
-    radius = w * 0.58f,
-  )
-  // Crisp yellow outline person icon matching Image 2
-  drawCircle(
-    color = yellow,
-    radius = w * 0.16f,
-    center = Offset(w * 0.50f, h * 0.33f),
-    style = Stroke(width = 2.2.dp.toPx()),
-  )
-  val shoulders =
-    Path().apply {
-      moveTo(w * 0.20f, h * 0.80f)
-      quadraticTo(w * 0.22f, h * 0.56f, w * 0.50f, h * 0.56f)
-      quadraticTo(w * 0.78f, h * 0.56f, w * 0.80f, h * 0.80f)
-    }
-  drawPath(shoulders, color = yellow, style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round))
-}
-
-private fun DrawScope.drawOriginalSettingsGearIcon() {
-  val cx = size.width * 0.50f
-  val cy = size.height * 0.50f
-  val outerR = size.width * 0.37f
-  val innerR = size.width * 0.26f
-  val holeR = size.width * 0.13f
-  val gearColor = Color(0xFFE0F2FE)
-
-  for (i in 0..7) {
-    val angle = (i * 45.0) * PI / 180.0
-    drawLine(
-      color = gearColor,
-      start = Offset(cx + (cos(angle) * innerR).toFloat(), cy + (sin(angle) * innerR).toFloat()),
-      end = Offset(cx + (cos(angle) * outerR).toFloat(), cy + (sin(angle) * outerR).toFloat()),
-      strokeWidth = 3.2.dp.toPx(),
-      cap = StrokeCap.Round,
-    )
-  }
-  drawCircle(color = gearColor, radius = innerR, center = Offset(cx, cy), style = Stroke(width = 2.8.dp.toPx()))
-  drawCircle(color = Color(0xFF0A142B), radius = holeR, center = Offset(cx, cy))
 }

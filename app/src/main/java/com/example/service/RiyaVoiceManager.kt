@@ -31,6 +31,12 @@ object RiyaVoiceManager {
   private const val TAG = "LxrVoiceManager"
   const val ALLOW_ANDROID_SYSTEM_TTS_FALLBACK = false
   private const val SECONDARY_CLOUD_TTS_MODEL_ID = "gemini-2.5-flash-preview-tts"
+  const val TTS_LOCALE_CODE = "bn-BD"
+  const val TTS_AUDIO_ENCODING = "LINEAR16"
+  const val TTS_DEFAULT_PITCH = 0
+  const val TTS_DEFAULT_RATE = 1.0f
+  const val DEFAULT_WARM_STYLE_INSTRUCTION_EN =
+    "Read aloud in a warm, welcoming tone. Speak calmly, warmly, and at a slightly slower, unhurried pace with crystal-clear Bengali pronunciation."
 
   @Volatile private var appCtx: Context? = null
   @Volatile private var currentRate = Store.DEFAULT_VOICE_SPEED
@@ -389,8 +395,9 @@ object RiyaVoiceManager {
     val refCalibration =
       appCtx?.let { LxrReferenceVoiceAnalyzer.buildUnifiedVoiceCalibrationInstruction(it, voiceName, Store.TTS_MODEL_ID) }
         .orEmpty()
+    val effectiveStyle = styleInstruction.ifBlank { DEFAULT_WARM_STYLE_INSTRUCTION_EN }
     val promptText =
-      "$styleInstruction $paceHint $refCalibration Match the emotional tone of the content naturally (warm joy and light smile for happy topics, tender caring softness for sad stories, respectful empathy when comforting Boss, expressive rhythm for poems or jokes). Speak in natural Bengali (Bangladesh, bn-BD): $cleanText"
+      "$effectiveStyle $paceHint $refCalibration Match the emotional tone of the content naturally (warm joy and light smile for happy topics, tender caring softness for sad stories, respectful empathy when comforting Boss, expressive rhythm for poems or jokes). Do not read stage directions or bracket tags aloud. Speak in natural Bengali (Bangladesh, $TTS_LOCALE_CODE, encoding=$TTS_AUDIO_ENCODING, pitch=$TTS_DEFAULT_PITCH, rate=$TTS_DEFAULT_RATE): $cleanText"
 
     val payload =
       JSONObject()

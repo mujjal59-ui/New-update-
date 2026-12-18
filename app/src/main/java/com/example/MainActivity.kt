@@ -148,6 +148,7 @@ import com.example.ui.LiveCamera
 import com.example.ui.LoanTrackerPage
 import com.example.ui.LockVaultPage
 import com.example.ui.LxrDockAppsRow
+import com.example.ui.LxrGlassIconPalette
 import com.example.ui.LxrLiveAvatarOverlay
 import com.example.ui.LxrMicMutePillButton
 import com.example.ui.LxrSplashAndLaunchOverlay
@@ -157,6 +158,8 @@ import com.example.ui.LxrVoiceControlStrip
 import com.example.ui.LxrVoiceModelPopupDialog
 import com.example.ui.LxrVoiceModelTreeButton
 import com.example.ui.lxrAnimatedGlowBorder
+import com.example.ui.lxrGlassOrbSurface
+import com.example.ui.lxrGlassTileSurface
 import com.example.ui.MemPage
 import com.example.ui.MessBazarPage
 import com.example.ui.PermPage
@@ -881,14 +884,19 @@ fun RiyaHomeScreen(
           Modifier
             .size(48.dp)
             .testTag("home_character_btn")
-            .clip(CircleShape)
-            .background(Color(0x99061228))
-            .border(1.dp, CYBER_CYAN.copy(alpha = 0.5f), CircleShape),
+            .lxrGlassTileSurface(
+              cornerRadius = 15.dp,
+              topColor = Color(0xFF67E8F9),
+              midColor = Color(0xFF2563EB),
+              bottomColor = Color(0xFF4338CA),
+              rimColor = LxrGlassIconPalette.FrostedCyanGlow,
+              pulse = 0.65f,
+            ),
       ) {
         Icon(
           imageVector = Icons.Filled.AutoAwesome,
           contentDescription = "ব্যক্তিত্ব মোড",
-          tint = CYBER_CYAN,
+          tint = Color.White,
         )
       }
       IconButton(
@@ -897,9 +905,11 @@ fun RiyaHomeScreen(
           Modifier
             .size(48.dp)
             .testTag("home_profile_btn")
-            .clip(CircleShape)
-            .background(Color(0x99061228))
-            .border(1.dp, CYBER_PURPLE.copy(alpha = 0.55f), CircleShape),
+            .lxrGlassOrbSurface(
+              accentColor = LxrGlassIconPalette.FrostedPurpleGlow,
+              pulse = 0.65f,
+              elevation = 12.dp,
+            ),
       ) {
         Icon(
           imageVector = Icons.Filled.Person,

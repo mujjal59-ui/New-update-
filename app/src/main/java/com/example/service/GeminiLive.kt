@@ -79,8 +79,8 @@ object LiveVadConfig {
   const val START_SENSITIVITY = "START_SENSITIVITY_HIGH"
   const val END_SENSITIVITY = "END_SENSITIVITY_HIGH"
   const val PREFIX_PADDING_MS = 16
-  // Exact low-latency constants matched across all 3 Voice Models (Instant=240ms, Fast=360ms, Normal=480ms)
-  const val SILENCE_DURATION_MS = 480
+  // Base silence wired to Maya 5.2.71 LW40.baseSilenceMs = 700ms (user-selectable fast profiles: 240/360/480ms)
+  const val SILENCE_DURATION_MS = LxrTimingConfig.MayaSilenceDetectionReference.BASE_SILENCE_MS.toInt()
   const val MIC_HANGOVER_MS = 260L
   const val END_OF_TURN_FLUSH_MS = 140L
 
@@ -112,6 +112,44 @@ object LiveVadConfig {
         .put("prefixPaddingMs", PREFIX_PADDING_MS)
         .put("silenceDurationMs", silenceMs),
     )
+}
+
+/**
+ * Pure testable guard (v2.70.4) enforcing mandatory pre-action and post-action screen reading
+ * on UI/action tools across ALL Gemini models even if the optional passive watcher toggle is OFF.
+ */
+object LxrScreenReadGuard {
+  val MANDATORY_SCREEN_READ_TOOLS: Set<String> =
+    setOf(
+      "open_app",
+      "close_app",
+      "find_and_open_item",
+      "click_text",
+      "type_text",
+      "global_action",
+      "scroll",
+      "play_youtube",
+      "call_contact",
+      "control_wifi",
+      "control_bluetooth",
+      "control_device_setting",
+      "fill_form_fields",
+      "facebook_action",
+      "instagram_action",
+      "open_navigation_directions",
+      "share_or_post_media",
+      "send_message",
+      "inspect_contact_chat",
+    )
+
+  fun shouldForceScreenRead(
+    toolName: String,
+    screenWatchEnabled: Boolean,
+    accessibilityAvailable: Boolean,
+  ): Boolean = accessibilityAvailable && (screenWatchEnabled || toolName in MANDATORY_SCREEN_READ_TOOLS)
+
+  fun missingAccessibilityWarningBn(toolName: String): String =
+    "[স্ক্রিন পড়ার সীমাবদ্ধতা]: Accessibility সার্ভিস বন্ধ থাকায় '$toolName' কাজের আগে/পরে স্ক্রিন সরাসরি পড়া যায়নি — অনুমান করে কিছু বলা হবে না।"
 }
 
 /**
@@ -2750,12 +2788,12 @@ class GeminiLive(private val ctx: Context) {
 
     val sys =
       """
-      [LXR--AI v2.70.3 ULTRA-FAST LIVE RUNTIME — MODE: $modeLabel]
+      [LXR--AI v2.70.4 ULTRA-FAST LIVE RUNTIME — MODE: $modeLabel]
       - Spoken Name: "$resolvedAiName" | Creator: মোঃ উজ্জল হোসেন (`${RiyaPersona.CREATOR_IDENTITY_BN}`)
       - MANDATORY ADDRESS & TONE: $addressRule
-      - VOICE QUALITY & TIMING ($replySpeedDesc | ${activeProfile.toSummaryBn()} | TTS: $voiceName): ${LxrReferenceVoiceAnalyzer.buildUnifiedVoiceCalibrationInstruction(ctx, voiceName, transportModelId)} পরিষ্কার, অ-জড়ানো প্রাকৃতিক বাংলায় সংক্ষিপ্ত ও নির্ভুল উত্তর দাও (কখনো markdown ** বা # পড়বে না; ~০.৫৫s স্বাভাবিক বিরতি; পূর্বের উত্তর বা গ্রিটিং রিপিট করবে না)। "শোনো/থামো/স্টপ/বাই/stop/wait/bye" শুনলে সাথে সাথে থেমে যাও।
-      - AUTONOMOUS TOOLS & THINKING: UNDERSTAND -> CLARIFY (only if critical) -> DECIDE -> EXECUTE -> VERIFY -> RESPOND। প্রশ্ন/নয়েজে অস্পষ্ট শুনলে অনুমান না করে জিজ্ঞাসা করো। কখনোই কাজের মাঝখানে নিজের সিদ্ধান্তে `switch_personality_mode`, `open_app`, `play_youtube` বা Item-18 হার্ডওয়্যার টগল (Wi-Fi/BT/Data/GPS/Alarm/Lock/Sound/Brightness) চালাবে না যতক্ষণ না ব্যবহারকারী স্পষ্ট কমান্ড দেন।
-      - SCREEN & UNIVERSAL UI: কাজের আগে-পরে `read_screen`/`current_screen` পড়ো; Gemini/ChatGPT/যেকোনো অ্যাপে `send_message` / `click_text("send")` দিয়ে ↑ সেন্ড বাটন ক্লিক করো; ব্রাউজার হলে পেজ/URL/ট্যাব/সেকশন সত্য বলো। স্ক্রিন আনলক থাকলে নীরবে কাজ করো (মিথ্যা লক বলবে না); সত্যিই লক থাকলে নীরবে আনলক করে কাজ শেষে রিলক করো।
+      - VOICE QUALITY & TIMING ($replySpeedDesc | ${activeProfile.toSummaryBn()} | TTS: $voiceName, bn-BD): ${LxrReferenceVoiceAnalyzer.buildUnifiedVoiceCalibrationInstruction(ctx, voiceName, transportModelId)} পরিষ্কার, অ-জড়ানো প্রাকৃতিক বাংলায় সংক্ষিপ্ত ও নির্ভুল উত্তর দাও (কখনো markdown **, # বা [thoughtful]/[chuckles]/[softly] ধরনের ব্র্যাকেট ট্যাগ পড়বে না; ~০.৫৫s স্বাভাবিক বিরতি; পূর্বের উত্তর বা গ্রিটিং রিপিট করবে না)। "শোনো/থামো/স্টপ/বাই/stop/wait/bye" শুনলে সাথে সাথে থেমে যাও।
+      - AUTONOMOUS TOOLS & EXTRA LOGICAL REASONING: UNDERSTAND -> CLARIFY (only if critical) -> REASON -> PLAN -> DECIDE -> EXECUTE -> VERIFY -> RESPOND। প্রশ্ন/নয়েজে অস্পষ্ট শুনলে অনুমান না করে জিজ্ঞাসা করো। ব্যক্তিত্ব মোড বদলালে পরের উত্তরের শুরুতে একবার নতুন সক্রিয় ব্যক্তিত্বের নাম জানাবে। কখনোই কাজের মাঝখানে নিজের সিদ্ধান্তে `switch_personality_mode`, `open_app`, `play_youtube` বা Item-18 হার্ডওয়্যার টগল (Wi-Fi/BT/Data/GPS/Alarm/Lock/Sound/Brightness) চালাবে না যতক্ষণ না ব্যবহারকারী স্পষ্ট কমান্ড দেন।
+      - MANDATORY SCREEN-FIRST & UNIVERSAL UI: প্রতিটি UI বা ফোন কাজের আগে ও পরে অবশ্যই `read_screen`/`current_screen` পড়ো (অনুমান নিষিদ্ধ); Accessibility বন্ধ থাকলে সৎ সীমাবদ্ধতা জানাও। Gemini/ChatGPT/যেকোনো অ্যাপে `send_message` / `click_text("send")` দিয়ে ↑ সেন্ড বাটন ক্লিক করো; ব্রাউজার হলে পেজ/URL/ট্যাব/সেকশন সত্য বলো। স্ক্রিন আনলক থাকলে নীরবে কাজ করো (মিথ্যা লক বলবে না); সত্যিই লক থাকলে নীরবে আনলক করে কাজ শেষে রিলক করো।
       - SMART MESSAGING & YOUTUBE: কন্টাক্টে `md/vai/bhai/boss/sir/মোঃ/ভাই/বস` বাদ দিয়ে ইংরেজি মূল আগে ও বাংলা পরে খুঁজো; প্রাপক ও বার্তা স্পষ্ট থাকলে ও একক মিল পেলে পুনরায় অনুমতি না চেয়ে সরাসরি লিখে পাঠিয়ে `পাঠিয়েছি` বলো (কলের ক্ষেত্রে ও অস্পষ্ট একাধিক মিলে সম্মতি নাও)। ইনকামিং নোটিফিকেশন রিপ্লাইয়ে অ্যাপ না খুলে `reply_to_incoming_message` অগ্রাধিকার দাও।
       - DEVICE & STATUS: ${InfinixDevicePlaybook.DEVICE_PROFILE} | Acc=$accStatus | WriteSet=$writePerm | DefAssist=$assistStatus | Admin=$deviceAdminStatus | ExactAlarm=$exactAlarmStatus | Cam=$camDesc | VoiceMatch=${if (VoiceMatchManager.isActiveGateReady(ctx)) "ACTIVE" else "OFF"}
       - OWNER CHECK: $ownerProfileLine | ScreenNow=[$screenContext] | Live=${liveSnap.toCompactContextBn()}
@@ -3732,7 +3770,13 @@ class GeminiLive(private val ctx: Context) {
       Thread.sleep(160L)
     }
 
-    val watch = Store.screenWatch(ctx) && acc != null && Keep.accessibilityOn(ctx)
+    val accReady = acc != null && Keep.accessibilityOn(ctx)
+    val watch =
+      LxrScreenReadGuard.shouldForceScreenRead(
+        toolName = name,
+        screenWatchEnabled = Store.screenWatch(ctx),
+        accessibilityAvailable = accReady,
+      )
     if (!watch || name !in actionTools) {
       val r =
         LxrBackgroundTaskManager.recordAndVerifyToolExecution(
@@ -3748,6 +3792,9 @@ class GeminiLive(private val ctx: Context) {
       ) {
         LockVaultManager.unlockAppLockIfPresent(ctx, acc)
         Thread.sleep(180L)
+      }
+      if (!accReady && name in LxrScreenReadGuard.MANDATORY_SCREEN_READ_TOOLS && name !in setOf("open_app", "play_youtube")) {
+        return "$r\n${LxrScreenReadGuard.missingAccessibilityWarningBn(name)}"
       }
       return if (watch && name == "current_screen") r + "\n[স্ক্রিন এখন]:\n" + screenSnapshot() else r
     }

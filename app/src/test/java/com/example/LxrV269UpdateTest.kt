@@ -81,9 +81,10 @@ class LxrV269UpdateTest {
 
   @Test
   fun v269_metadataAboutPageAndLayerFreeTheme04VideoRenderCleanly() {
-    assertEquals(91, BuildConfig.VERSION_CODE)
-    assertEquals("2.70.3", BuildConfig.VERSION_NAME)
-    assertTrue(RiyaPersona.TEXT.contains("v2.70.3"))
+    assertEquals(92, BuildConfig.VERSION_CODE)
+    assertEquals("2.70.4", BuildConfig.VERSION_NAME)
+    assertTrue(RiyaPersona.TEXT.contains("v2.70.4"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.4"))
     assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.3"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.51.0"))
@@ -133,7 +134,7 @@ class LxrV269UpdateTest {
     }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithText("Version 2.70.3 (build 91)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version 2.70.4 (build 92)").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("Moods & 4 Live Themes").performScrollTo().assertIsDisplayed()
   }
 

@@ -372,22 +372,14 @@ private fun FuturisticNeonSectionCard(
               ),
           )
 
-          // Subtle top inner sheen
-          drawPath(
-            path = path,
-            brush =
-              Brush.verticalGradient(
-                colors = listOf(Color.White.copy(alpha = 0.14f), Color.Transparent),
-                startY = 0f,
-                endY = h * 0.45f,
-              ),
-          )
+          // 3D glossy top specular glass bevel (v2.70.4 Ref Image 2)
+          drawGlossyCardBevel(path = path, heightPx = h, accentAlpha = 0.28f)
 
-          // Crisp primary neon border
+          // Crisp primary neon border with luminous outer hairline
           drawPath(
             path = path,
-            brush = Brush.linearGradient(borderColors),
-            style = Stroke(width = 1.9.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
+            brush = Brush.linearGradient(listOf(Color.White.copy(alpha = 0.90f)) + borderColors + listOf(Color.White.copy(alpha = 0.72f))),
+            style = Stroke(width = 2.2.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round),
           )
         }
         .clip(cardShape)

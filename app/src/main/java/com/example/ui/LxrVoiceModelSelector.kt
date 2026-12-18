@@ -96,8 +96,6 @@ fun LxrVoiceModelTreeButton(
     label = "vm_sparkle_sway",
   )
 
-  val shape = RoundedCornerShape(15.dp)
-
   Box(
     modifier =
       modifier
@@ -105,27 +103,13 @@ fun LxrVoiceModelTreeButton(
         .scale(pressScale * (1f + pulse * 0.045f))
         .testTag("voice_model_button")
         .semantics { contentDescription = "Voice model: ${activeOption.title}" }
-        .shadow((10f + pulse * 8f).dp, shape, spotColor = Color(0xFF8B5CF6))
-        .clip(shape)
-        .background(
-          Brush.linearGradient(
-            colors = listOf(Color(0xFF7E3FF2), Color(0xFF6328D9), Color(0xFF4718B3)),
-            start = Offset(0f, 0f),
-            end = Offset(140f, 140f),
-          ),
-          shape,
-        )
-        .border(
-          width = 1.6.dp,
-          brush =
-            Brush.linearGradient(
-              listOf(
-                Color(0xFF00F0FF).copy(alpha = 0.72f + pulse * 0.25f),
-                Color(0xFFA78BFA).copy(alpha = 0.85f),
-                Color(0xFF00F0FF).copy(alpha = 0.55f + (1f - pulse) * 0.35f),
-              )
-            ),
-          shape = shape,
+        .lxrGlassTileSurface(
+          cornerRadius = 15.dp,
+          topColor = Color(0xFF93C5FD),
+          midColor = Color(0xFF6366F1),
+          bottomColor = Color(0xFF4338CA),
+          rimColor = LxrGlassIconPalette.FrostedCyanGlow,
+          pulse = pulse,
         )
         .clickable(interactionSource = interactionSource, indication = null, onClick = onClick),
     contentAlignment = Alignment.Center,

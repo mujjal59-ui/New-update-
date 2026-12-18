@@ -450,5 +450,242 @@ object LxrTimingConfig {
         source = TimingEvidenceSource.LXR_USER_SPECIFIED,
       ),
     )
-}
 
+  /**
+   * v2.70.4 Derived Timing Profiles calibrated from Maya APK 5.2.71 reference categories
+   * (`LXR_DERIVED_FROM_MAYA_REFERENCE`). All exact Maya DEX values remain untouched above.
+   */
+  object LxrDerivedTimingProfiles {
+    val source: TimingEvidenceSource = TimingEvidenceSource.LXR_DERIVED_FROM_MAYA_REFERENCE
+
+    const val MIN_SPEECH_INSTANT_MS = 200L
+    const val MIN_SPEECH_FAST_MS = 250L
+    const val MIN_SPEECH_NORMAL_MS = 300L
+
+    const val SPEECH_ONSET_INSTANT_MS = 320L
+    const val SPEECH_ONSET_FAST_MS = 400L
+    const val SPEECH_ONSET_NORMAL_MS = 480L
+
+    const val INCOMPLETE_GRACE_INSTANT_MS = 1_200L
+    const val INCOMPLETE_GRACE_FAST_MS = 1_500L
+    const val INCOMPLETE_GRACE_NORMAL_MS = 1_800L
+
+    const val MAX_UTTERANCE_INSTANT_MS = 2_500L
+    const val MAX_UTTERANCE_FAST_MS = 3_000L
+    const val MAX_UTTERANCE_NORMAL_MS = 3_500L
+
+    const val SILENCE_BASE_FALLBACK_INSTANT_MS = 560L
+    const val SILENCE_BASE_FALLBACK_FAST_MS = 700L
+    const val SILENCE_BASE_FALLBACK_NORMAL_MS = 800L
+
+    const val SILENCE_ENDPOINT_GRACE_INSTANT_MS = 640L
+    const val SILENCE_ENDPOINT_GRACE_FAST_MS = 800L
+    const val SILENCE_ENDPOINT_GRACE_NORMAL_MS = 900L
+
+    const val DATA_TRANSPORT_CANDIDATE_MS = 30_000L
+    const val RETRY_ONCE_MSG_CANDIDATE_MS = 2_500L
+  }
+
+  enum class ExactOrAdjusted {
+    EXACT,
+    DERIVED,
+    ADJUSTED,
+    SENTINEL_ONLY,
+    REFERENCE_ONLY,
+    RETAINED_LXR,
+  }
+
+  data class LxrTimingPolicyEntry(
+    val category: String,
+    val parameter: String,
+    val selectedValue: String,
+    val unit: String,
+    val source: TimingEvidenceSource,
+    val exactOrAdjusted: ExactOrAdjusted,
+    val adjustmentReason: String,
+    val runtimeOwner: String,
+  )
+
+  /**
+   * Central v2.70.4 Master TimingPolicy table owning all 15 runtime timing categories,
+   * exact Maya 5.2.71 provenance, units, adjustment rationale, and runtime owners.
+   */
+  val MASTER_TIMING_POLICY_TABLE: List<LxrTimingPolicyEntry> =
+    listOf(
+      LxrTimingPolicyEntry(
+        category = "1. Speech Detection",
+        parameter = "SpeechTurn thresholds & delays (LZs2/LNs2)",
+        selectedValue = "thr=${MayaSpeechTurnReference.THRESHOLD}, low=${MayaSpeechTurnReference.LOW_THRESHOLD}, min=${MayaSpeechTurnReference.MIN_DELAY_MS}, inc=${MayaSpeechTurnReference.INCOMPLETE_DELAY_MS}, max=${MayaSpeechTurnReference.MAX_DELAY_MS}",
+        unit = "score / ms",
+        source = TimingEvidenceSource.MAYA_DEX_DEFAULT,
+        exactOrAdjusted = ExactOrAdjusted.EXACT,
+        adjustmentReason = "Preserved exact Maya 5.2.71 SpeechTurn defaults; derived profiles in LxrDerivedTimingProfiles.",
+        runtimeOwner = "LxrTimingConfig.MayaSpeechTurnReference / GeminiLive",
+      ),
+      LxrTimingPolicyEntry(
+        category = "2. Silence Detection",
+        parameter = "LW40 baseSilenceMs / minSpeechMs / factors",
+        selectedValue = "base=${MayaSilenceDetectionReference.BASE_SILENCE_MS}, minSpeech=${MayaSilenceDetectionReference.MIN_SPEECH_MS}, thr=${MayaSilenceDetectionReference.SPEECH_THRESHOLD}, factors=(${MayaSilenceDetectionReference.COMPLETE_FACTOR}/${MayaSilenceDetectionReference.INCOMPLETE_FACTOR}/${MayaSilenceDetectionReference.NEUTRAL_FACTOR})",
+        unit = "ms / ratio",
+        source = TimingEvidenceSource.MAYA_DEX_DEFAULT,
+        exactOrAdjusted = ExactOrAdjusted.EXACT,
+        adjustmentReason = "LiveVadConfig.SILENCE_DURATION_MS wired to 700ms default matching Maya LW40.baseSilenceMs; fast profile overrides remain user-selectable.",
+        runtimeOwner = "LiveVadConfig / GeminiLive / RiyaStore",
+      ),
+      LxrTimingPolicyEntry(
+        category = "3. Turn-End Candidate",
+        parameter = "TurnEnd sensitivity & silenceMs",
+        selectedValue = "${MayaTurnEndReference.SENSITIVITY}, ${MayaTurnEndReference.CANDIDATE_SILENCE_MS}",
+        unit = "enum / ms",
+        source = TimingEvidenceSource.MAYA_RUNTIME_CANDIDATE,
+        exactOrAdjusted = ExactOrAdjusted.REFERENCE_ONLY,
+        adjustmentReason = "Kept as explicit candidate reference; live profile defaults use 240/360/480ms fast UX and 700ms base fallback.",
+        runtimeOwner = "LxrTimingConfig.MayaTurnEndReference / GeminiLive",
+      ),
+      LxrTimingPolicyEntry(
+        category = "4. Fast Reply Profiles",
+        parameter = "Instant / Fast / Normal delay & VAD windows",
+        selectedValue = "reply=${REPLY_DELAY_INSTANT_MS}/${REPLY_DELAY_FAST_MS}/${REPLY_DELAY_NORMAL_MS}, vad=${SILENCE_INSTANT_MS}/${SILENCE_FAST_MS}/${SILENCE_NORMAL_MS}, flush=${FLUSH_INSTANT_MS}/${FLUSH_FAST_MS}/${FLUSH_NORMAL_MS}, hang=${HANGOVER_INSTANT_MS}/${HANGOVER_FAST_MS}/${HANGOVER_NORMAL_MS}",
+        unit = "ms",
+        source = TimingEvidenceSource.LXR_USER_SPECIFIED,
+        exactOrAdjusted = ExactOrAdjusted.RETAINED_LXR,
+        adjustmentReason = "User-specified ultra-fast profiles retained without forced sleeps.",
+        runtimeOwner = "RiyaStore.timingProfileForModel / GeminiLive",
+      ),
+      LxrTimingPolicyEntry(
+        category = "5. Derived Maya Adaptive Profiles",
+        parameter = "Onset / Incomplete / MaxUtterance / EndpointGrace",
+        selectedValue = "onset=${LxrDerivedTimingProfiles.SPEECH_ONSET_INSTANT_MS}/${LxrDerivedTimingProfiles.SPEECH_ONSET_FAST_MS}/${LxrDerivedTimingProfiles.SPEECH_ONSET_NORMAL_MS}, inc=${LxrDerivedTimingProfiles.INCOMPLETE_GRACE_INSTANT_MS}/${LxrDerivedTimingProfiles.INCOMPLETE_GRACE_FAST_MS}/${LxrDerivedTimingProfiles.INCOMPLETE_GRACE_NORMAL_MS}, max=${LxrDerivedTimingProfiles.MAX_UTTERANCE_INSTANT_MS}/${LxrDerivedTimingProfiles.MAX_UTTERANCE_FAST_MS}/${LxrDerivedTimingProfiles.MAX_UTTERANCE_NORMAL_MS}, grace=${LxrDerivedTimingProfiles.SILENCE_ENDPOINT_GRACE_INSTANT_MS}/${LxrDerivedTimingProfiles.SILENCE_ENDPOINT_GRACE_FAST_MS}/${LxrDerivedTimingProfiles.SILENCE_ENDPOINT_GRACE_NORMAL_MS}",
+        unit = "ms",
+        source = TimingEvidenceSource.LXR_DERIVED_FROM_MAYA_REFERENCE,
+        exactOrAdjusted = ExactOrAdjusted.DERIVED,
+        adjustmentReason = "Scaled ±20% around Maya 400/1500/3000/800ms baselines for Instant/Fast/Normal profiles.",
+        runtimeOwner = "LxrTimingConfig.LxrDerivedTimingProfiles",
+      ),
+      LxrTimingPolicyEntry(
+        category = "6. Audio Capture & Playback",
+        parameter = "Mic chunk / Record buf / Track rate / Pre-roll / Tail",
+        selectedValue = "${MIC_CHUNK_BYTES}B / ${MIN_AUDIO_RECORD_BUFFER_BYTES}B / ${AUDIO_PLAYBACK_SAMPLE_RATE_HZ}Hz / ${AUDIO_TRACK_BUFFER_MULTIPLIER}x / ${AUDIO_PRE_ROLL_MS}ms / ${PHONE_TAIL_HOLD_MS}ms",
+        unit = "bytes / Hz / x / ms",
+        source = TimingEvidenceSource.LXR_USER_SPECIFIED,
+        exactOrAdjusted = ExactOrAdjusted.RETAINED_LXR,
+        adjustmentReason = "Stable 16kHz capture & 24kHz PCM playback verified on LxR pipeline.",
+        runtimeOwner = "GeminiLive / RiyaVoiceManager",
+      ),
+      LxrTimingPolicyEntry(
+        category = "7. AEC3 Front Config (Lb5)",
+        parameter = "29-field schema (streamDelayMs=-2, echoDelayMs=79, maxBlockUs=4000)",
+        selectedValue = "fields=${MayaAec3FrontConfig.FIELD_COUNT}, streamDelayMs=${MayaAec3FrontConfig.DEFAULT.streamDelayMs}, echoDelayMs=${MayaAec3FrontConfig.DEFAULT.echoDelayMs}, maxBlockUs=${MayaAec3FrontConfig.DEFAULT.maxBlockUs}",
+        unit = "sentinel / ms(default) / µs",
+        source = TimingEvidenceSource.MAYA_DEX_DEFAULT,
+        exactOrAdjusted = ExactOrAdjusted.SENTINEL_ONLY,
+        adjustmentReason = "streamDelayMs=-2 is sentinel (not literal negative ms); echoDelayMs=79 is DEX default (not measured device delay); maxBlockUs=4000 is microsecond budget cap.",
+        runtimeOwner = "LxrTimingConfig.MayaAec3FrontConfig",
+      ),
+      LxrTimingPolicyEntry(
+        category = "8. Native AEC3 Interface",
+        parameter = "${MayaAec3FrontConfig.MAYA_AEC3_NATIVE_LIB} (6 JNI symbols)",
+        selectedValue = "symbols=${MayaAec3FrontConfig.MAYA_AEC3_JNI_METHODS.size}, jvmActive=${MayaAec3FrontConfig.isNativeAec3RuntimeActiveInJvm}",
+        unit = "JNI interface",
+        source = TimingEvidenceSource.MAYA_NATIVE_INTERFACE_PRESENT,
+        exactOrAdjusted = ExactOrAdjusted.REFERENCE_ONLY,
+        adjustmentReason = "Native libmaya_aec3.so is NOT loaded/executed in JVM tests; Android hardware AcousticEchoCanceler handles live capture.",
+        runtimeOwner = "Android AcousticEchoCanceler / AudioRecord",
+      ),
+      LxrTimingPolicyEntry(
+        category = "9. WebSocket & Reconnect",
+        parameter = "Connect / Write / Ping / Setup / Reconnect",
+        selectedValue = "${WS_CONNECT_TIMEOUT_SEC}s / ${WS_WRITE_TIMEOUT_SEC}s / ${WS_PING_INTERVAL_SEC}s / ${LIVE_SETUP_TIMEOUT_MS}ms / ${RECONNECT_BASE_DELAY_MS}..${RECONNECT_MAX_DELAY_MS}ms",
+        unit = "s / ms",
+        source = TimingEvidenceSource.LXR_USER_SPECIFIED,
+        exactOrAdjusted = ExactOrAdjusted.RETAINED_LXR,
+        adjustmentReason = "Verified fast live session handshake and bounded exponential reconnect.",
+        runtimeOwner = "GeminiLive",
+      ),
+      LxrTimingPolicyEntry(
+        category = "10. DataTransport & Retry Reference",
+        parameter = "DataTransport candidate / retry-once log string",
+        selectedValue = "transport=${MayaDataTransportReference.PROVISIONAL_DATATRANSPORT_TIMEOUT_MS}, retryLog=${MayaDataTransportReference.RETRY_ONCE_MESSAGE_DELAY_MS}",
+        unit = "ms",
+        source = TimingEvidenceSource.MAYA_RUNTIME_CANDIDATE,
+        exactOrAdjusted = ExactOrAdjusted.REFERENCE_ONLY,
+        adjustmentReason = "30_000ms is call-site provisional candidate; 2_500ms is string/log evidence only — neither overrides global WS timeouts.",
+        runtimeOwner = "LxrTimingConfig.MayaDataTransportReference",
+      ),
+      LxrTimingPolicyEntry(
+        category = "11. Screen Watching & Reading",
+        parameter = "Watch interval / Scan min gap / Speaking gaps",
+        selectedValue = "${SCREEN_WATCH_INTERVAL_MS} / ${SCREEN_SCAN_MIN_GAP_MS} / ${BOSS_SPEAKING_GAP_MS} / ${AI_SPEAKING_GAP_MS}",
+        unit = "ms",
+        source = TimingEvidenceSource.LXR_USER_SPECIFIED,
+        exactOrAdjusted = ExactOrAdjusted.RETAINED_LXR,
+        adjustmentReason = "Combined with v2.70.4 mandatory LxrScreenReadGuard for pre/post action screen verification.",
+        runtimeOwner = "RiyaAccessibilityService / GeminiLive / LxrScreenReadGuard",
+      ),
+      LxrTimingPolicyEntry(
+        category = "12. Tool & Messaging Execution",
+        parameter = "OpenApp / YouTube / Search / Messaging upper bounds",
+        selectedValue = "open=${TOOL_POST_OPEN_APP_WAIT_MS}, yt=${TOOL_POST_PLAY_YOUTUBE_WAIT_MS}, web=${TOOL_WEB_SEARCH_MAX_MS}, msgOpen=${MSG_OPEN_APP_MAX_MS}, msgVerify=${MSG_SEND_VERIFY_WAIT_MS}",
+        unit = "ms",
+        source = TimingEvidenceSource.LXR_USER_SPECIFIED,
+        exactOrAdjusted = ExactOrAdjusted.RETAINED_LXR,
+        adjustmentReason = "Event-driven polling upper bounds; advances immediately when UI state settles.",
+        runtimeOwner = "GeminiLive / MessageAgent",
+      ),
+      LxrTimingPolicyEntry(
+        category = "13. TTS & Cloud API Timeouts",
+        parameter = "TTS connect/read/call & AI model timeouts",
+        selectedValue = "tts=${TTS_CONNECT_MS}/${TTS_READ_MS}/${TTS_CALL_MS}, aiFast=${AI_FAST_MODEL_TIMEOUT_MS}, aiStd=${AI_STANDARD_MODEL_TIMEOUT_MS}",
+        unit = "ms",
+        source = TimingEvidenceSource.LXR_USER_SPECIFIED,
+        exactOrAdjusted = ExactOrAdjusted.RETAINED_LXR,
+        adjustmentReason = "Prevents hangs on Bengali bn-BD Gemini 3.1 Flash TTS and reasoning calls.",
+        runtimeOwner = "RiyaVoiceManager / RiyaAiRepository",
+      ),
+      LxrTimingPolicyEntry(
+        category = "14. Background App Builder & Termux",
+        parameter = "Poll / Max steps / Progress gap / Auto-fix retry",
+        selectedValue = "poll=${BUILDER_STATUS_POLL_MS}, steps=${BUILDER_MAX_POLL_STEPS}, gap=${BUILDER_PROGRESS_NOTIFY_GAP_MS}, retry=${BUILDER_AUTO_FIX_RETRY_MS}",
+        unit = "ms / count",
+        source = TimingEvidenceSource.LXR_USER_SPECIFIED,
+        exactOrAdjusted = ExactOrAdjusted.RETAINED_LXR,
+        adjustmentReason = "Non-blocking Termux/Gradle live monitoring with anti-loop auto-fix retry gap.",
+        runtimeOwner = "LxrBackgroundTaskManager / LxrRootCauseRepairEngine",
+      ),
+      LxrTimingPolicyEntry(
+        category = "15. Floating Orb & Animations",
+        parameter = "Cycle / Step / Hide delay / Idle hold",
+        selectedValue = "${ORB_MAIN_ANIM_CYCLE_MS} / ${ORB_MAIN_ANIM_STEP_MS} / ${FLOATING_ORB_HIDE_DELAY_MIN_MS}-${FLOATING_ORB_HIDE_DELAY_MAX_MS} / ${FLOATING_ORB_IDLE_MAX_MS}",
+        unit = "ms",
+        source = TimingEvidenceSource.LXR_USER_SPECIFIED,
+        exactOrAdjusted = ExactOrAdjusted.RETAINED_LXR,
+        adjustmentReason = "Keeps transparent floating avatar orb smooth without jank.",
+        runtimeOwner = "LxrFloatingOrbService",
+      ),
+    )
+
+  /**
+   * Computes adaptive silence duration using Maya LW40 completeness factors ONLY when explicitly
+   * marked verified; otherwise safely returns the base silence duration without silent drift.
+   */
+  fun resolveAdaptiveSilenceMs(
+    baseSilenceMs: Long = MayaSilenceDetectionReference.BASE_SILENCE_MS,
+    isCompleteUtterance: Boolean?,
+    factorFormulaVerified: Boolean = false,
+  ): Long {
+    if (!factorFormulaVerified) return baseSilenceMs
+    val factor =
+      when (isCompleteUtterance) {
+        true -> MayaSilenceDetectionReference.COMPLETE_FACTOR
+        false -> MayaSilenceDetectionReference.INCOMPLETE_FACTOR
+        null -> MayaSilenceDetectionReference.NEUTRAL_FACTOR
+      }
+    return (baseSilenceMs * factor).toLong().coerceAtLeast(MayaSilenceDetectionReference.MIN_SPEECH_MS)
+  }
+
+  /** Compact diagnostic summary of the central TimingPolicy table for reports and self-diagnosis. */
+  fun buildEffectiveTimingReport(): String =
+    MASTER_TIMING_POLICY_TABLE.joinToString(separator = "\n") { e ->
+      "${e.category} | ${e.parameter} | ${e.selectedValue} (${e.unit}) | ${e.source} | ${e.exactOrAdjusted} | owner=${e.runtimeOwner}"
+    }
+}
