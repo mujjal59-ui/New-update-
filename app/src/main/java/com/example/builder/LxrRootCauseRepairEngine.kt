@@ -246,6 +246,8 @@ object LxrRootCauseRepairEngine {
       low.contains("could not resolve all dependencies") ||
       low.contains("could not resolve all files for configuration") ||
       low.contains("package androidx.appcompat") ||
+      low.contains("unresolved reference: appcompat") ||
+      low.contains("unresolved reference: navhost") ||
       low.contains("unresolved reference: coil") ||
       low.contains("unresolved reference: asyncimage") ||
       low.contains("unresolved reference: retrofit2") ||

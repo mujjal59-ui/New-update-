@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.LxrV243FullRequirementsTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:12:10.683Z" hostname="localhost" time="3.543">
+  <properties/>
+  <testcase name="item13_playStoreAabPipeline_andDynamicYoutubeSeo" classname="com.example.LxrV243FullRequirementsTest" time="1.613"/>
+  <testcase name="voiceManager_muteGateBlocksSpeechImmediately" classname="com.example.LxrV243FullRequirementsTest" time="0.094"/>
+  <testcase name="recencyFilter_enforcesTodayOnlyAsiaDhaka_andSeparatesContactsFromDialer" classname="com.example.LxrV243FullRequirementsTest" time="0.086"/>
+  <testcase name="osintSystem_enforcesGuardrailHonestCliStatusVerificationAnd5UniqueDeliverables" classname="com.example.LxrV243FullRequirementsTest" time="0.167"/>
+  <testcase name="item12_rssTrendingParser_andTodayNewsReadOnlyPolicy" classname="com.example.LxrV243FullRequirementsTest" time="0.08"/>
+  <testcase name="item18_strictPermissionGuard_blocksAutoGpsEnableAndCoversAll17Controls" classname="com.example.LxrV243FullRequirementsTest" time="0.078"/>
+  <testcase name="item15_floatingOrbWakeGreetingMatchesExactBossPhrase" classname="com.example.LxrV243FullRequirementsTest" time="0.074"/>
+  <testcase name="item14_bottomEdgeSwipeGuard_blocksSlideAgainToUnlockTriggers" classname="com.example.LxrV243FullRequirementsTest" time="0.074"/>
+  <testcase name="voiceModelPopup_listsThreeGeminiLiveModels_andOmitsElevenLabsOption" classname="com.example.LxrV243FullRequirementsTest" time="0.317"/>
+  <testcase name="micMuteButton_rendersAndTogglesAcrossAllThreeThemes" classname="com.example.LxrV243FullRequirementsTest" time="0.253"/>
+  <testcase name="osintViewerDialog_andTasksPageLauncher_renderCleanly" classname="com.example.LxrV243FullRequirementsTest" time="0.254"/>
+  <testcase name="item21_speechSanitizer_flagsNoiseAndNeverGuessesOnFragments" classname="com.example.LxrV243FullRequirementsTest" time="0.117"/>
+  <testcase name="persona_enforcesMandatoryScreenWatchToolMemoryAndPermissionFreeExecution" classname="com.example.LxrV243FullRequirementsTest" time="0.141"/>
+  <testcase name="appDiscovery_matchesFull90AppCatalog_bilingualQueries_andSafeSwipesNeverTouchBottomEdge" classname="com.example.LxrV243FullRequirementsTest" time="0.184"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

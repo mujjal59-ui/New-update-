@@ -1,0 +1,6 @@
+LxR Production Release APK (LxR-Release.apk) was NOT produced in this environment.
+Exact blocker: task :app:packageRelease failed because my-upload-key.jks is missing
+and KEYSTORE_PATH / STORE_PASSWORD / KEY_PASSWORD environment variables are unset.
+Debug signing was intentionally NOT substituted, and no fake keystore was generated.
+Planned next release version once authorized keystore is provided: versionCode=95, versionName="2.70.7".
+See DOCUMENTATION/RELEASE_GUIDE.md for exact commands.

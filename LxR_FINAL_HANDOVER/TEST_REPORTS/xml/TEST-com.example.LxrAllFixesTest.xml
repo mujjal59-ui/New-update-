@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.LxrAllFixesTest" tests="25" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:11:51.237Z" hostname="localhost" time="17.895">
+  <properties/>
+  <testcase name="bangladeshClock_formatsDhakaTimeAndDateAccurately" classname="com.example.LxrAllFixesTest" time="11.977"/>
+  <testcase name="promptInference_mapsCalculatorMiniGameAndAiAssistantAccurately" classname="com.example.LxrAllFixesTest" time="0.171"/>
+  <testcase name="networkStabilityGuard_preventsFalseReconnectDropsDuringHealthyIdleOrValidatedSwitch" classname="com.example.LxrAllFixesTest" time="0.13"/>
+  <testcase name="appDisambiguationAndDuplicateSendGuards_preventCrossAppMistakesAndDoubleSending" classname="com.example.LxrAllFixesTest" time="0.299"/>
+  <testcase name="livePreviewPanel_rendersAndEvaluatesCalculatorInsideWorkspace" classname="com.example.LxrAllFixesTest" time="2.683"/>
+  <testcase name="providerOrchestratorAndReplica11StagePipeline_redactSecretsAndRemainHonest" classname="com.example.LxrAllFixesTest" time="0.12"/>
+  <testcase name="store30DayMemory_prunesOver30DaysAndRecallsOldEventFromSmallClue" classname="com.example.LxrAllFixesTest" time="0.134"/>
+  <testcase name="voiceMatchShortOnsetExtraction_succeedsWithoutFailingQuickSpeechOnsets" classname="com.example.LxrAllFixesTest" time="0.124"/>
+  <testcase name="termuxUiAutomation_matches3sHold2sWaitPastePopupAndGboardBlueEnter" classname="com.example.LxrAllFixesTest" time="0.087"/>
+  <testcase name="editableFieldMatcher_picksNoteBodyOverTopTitleUnlessTitleRequested" classname="com.example.LxrAllFixesTest" time="0.095"/>
+  <testcase name="lockTruthTableAndSentVsReceivedSeparation_neverConfuseOwnReplyWithIncoming" classname="com.example.LxrAllFixesTest" time="0.081"/>
+  <testcase name="noiseSuppressor_attenuatesAmbientNoiseWhilePreservingSpeechOnBluetoothAndPhoneMic" classname="com.example.LxrAllFixesTest" time="0.123"/>
+  <testcase name="autoReplyTemplate_matchesExactRequestedBengaliTextAndMigratesLegacyTemplates" classname="com.example.LxrAllFixesTest" time="0.17"/>
+  <testcase name="audioEchoGuard_unmutesCleanlyAndDoesNotLockWhenSpeakerStalls" classname="com.example.LxrAllFixesTest" time="0.085"/>
+  <testcase name="liveVadAndLxrVoiceOnly_guaranteeFastTurnTakingWithoutSystemTts" classname="com.example.LxrAllFixesTest" time="0.092"/>
+  <testcase name="generatedTemplatesAndTermuxScript_emitResilientConfigAndRichCode" classname="com.example.LxrAllFixesTest" time="0.129"/>
+  <testcase name="contactFirstWordMatcher_prioritizesFirstWordAndBuildsConfirmationPrompt" classname="com.example.LxrAllFixesTest" time="0.106"/>
+  <testcase name="chatScreenGeometry_classifiesLeftIncomingRightOutgoingAndDetectsMissedCalls" classname="com.example.LxrAllFixesTest" time="0.084"/>
+  <testcase name="notificationExtract_handlesWhatsAppImoMessengerAndSkipsSummaryNoise" classname="com.example.LxrAllFixesTest" time="0.087"/>
+  <testcase name="unlockPolicy_blocksCasualAndPassiveToolsAndAllowsExplicitOrActionOnlyWhenLocked" classname="com.example.LxrAllFixesTest" time="0.076"/>
+  <testcase name="lxrDownloadStorage_createsStandardDirectoriesAndUniqueDeliverableFiles" classname="com.example.LxrAllFixesTest" time="0.09"/>
+  <testcase name="editableFieldMatcher_fallsBackToTallLowerFieldWhenNoHintsExist" classname="com.example.LxrAllFixesTest" time="0.076"/>
+  <testcase name="selfEchoMessagingStyleYouAndVoiceCallNotifications_areFilteredAndDetectedCleanly" classname="com.example.LxrAllFixesTest" time="0.118"/>
+  <testcase name="emptyTurnFlushGuardAndLockSilence_preventPhantomReconnectsAndUnlockedChatter" classname="com.example.LxrAllFixesTest" time="0.108"/>
+  <testcase name="lxrPersonaAndZeroDelayVad_enforceNameLaxZeroExcuseAndStudioCapabilities" classname="com.example.LxrAllFixesTest" time="0.148"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

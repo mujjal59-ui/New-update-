@@ -1,0 +1,910 @@
+LxR — REAL APPLICATION ENGINEERING & INTERNAL TERMINAL REPAIR
+
+MASTER AUDIT, ROOT-CAUSE ANALYSIS, COMPLETE FUNCTIONALITY & RELEASE-READY APK ENGINEERING
+
+মূল লক্ষ্য
+
+LxR-কে এমন একটি প্রকৃত Android Application Development System-এ উন্নীত করতে হবে, যা শুধু সুন্দর UI বা Demo APK তৈরি করবে না; বরং বাস্তবে ব্যবহারযোগ্য, কার্যকর, ইনস্টলযোগ্য, নিরাপদ, পরীক্ষিত এবং Release-ready Android APK তৈরি করতে পারবে।
+
+একই সঙ্গে LxR-এর আগে থেকেই তৈরি Full Linux Terminal এবং Internal Runtime-কে সঠিকভাবে সংযুক্ত করতে হবে, যাতে LxR নিজের Terminal ব্যবহার করে। ফোনের বাইরের Termux-কে বাধ্যতামূলক Execution Backend হিসেবে ব্যবহার করা যাবে না।
+
+গুরুত্বপূর্ণ: LxR-এর বিদ্যমান App Builder, Full Linux Terminal, Internal Linux Runtime এবং অন্যান্য প্রয়োজনীয় Component আগে থেকেই রয়েছে। নতুন করে এগুলো তৈরি করা যাবে না। বিদ্যমান সিস্টেমের প্রকৃত সমস্যা শনাক্ত করে সেগুলো মেরামত করতে হবে।
+
+---
+
+PART 1 — APP BUILDER: REAL AND FUNCTIONAL APK GENERATION
+
+বর্তমানে LxR App Builder-এর প্রধান সমস্যা হলো, এটি UI এবং বিভিন্ন Screen তৈরি করতে পারলেও তৈরি করা Application সবসময় বাস্তবে ব্যবহারযোগ্য হয় না।
+
+একটি Application দেখতে সম্পূর্ণ মনে হলেও তার Button, Navigation, Database, API, Authentication, Input, Backend এবং অন্যান্য Function বাস্তবে কাজ নাও করতে পারে।
+
+এই সমস্যার Root Cause খুঁজে সমাধান করতে হবে।
+
+1.1 Real Source Code Generation
+
+App Builder-কে প্রকৃত Android Application Source Code তৈরি করতে হবে।
+
+প্রয়োজন অনুযায়ী:
+
+- Kotlin / Java Android Code
+- Android XML / Jetpack Compose UI
+- Gradle Build Configuration
+- AndroidManifest এবং প্রয়োজনীয় Permissions
+- Application Navigation
+- State Management
+- Database এবং Local Storage
+- API Integration
+- Authentication System
+- Background Services
+- Error Handling
+- Application Lifecycle Management
+
+শুধু UI Preview বা Design Structure তৈরি করাকে Application Development হিসেবে গণ্য করা যাবে না।
+
+1.2 Every UI Element Must Actually Work
+
+তৈরি করা Application-এর প্রতিটি প্রয়োজনীয় UI Element পরীক্ষা করতে হবে।
+
+- Button Click করলে প্রকৃত Action সম্পন্ন হবে।
+- Navigation বাস্তবে Screen পরিবর্তন করবে।
+- Input Field সঠিকভাবে Data গ্রহণ করবে।
+- Form Validation কাজ করবে।
+- Save, Edit, Delete এবং Update কার্যকর হবে।
+- Switch এবং Settings প্রকৃত Configuration পরিবর্তন করবে।
+- Search বাস্তব Data থেকে ফলাফল দেবে।
+- Login এবং Registration প্রকৃত Authentication Flow অনুসরণ করবে।
+- Database-এ Data সংরক্ষিত থাকবে এবং পুনরায় ব্যবহার করা যাবে।
+- API Button বাস্তব API Request করবে।
+- Error হলে যথাযথ Error Message দেখাবে।
+
+কোনো Button বা Feature শুধু দেখতে কাজ করছে এমন দেখানো যাবে না।
+
+1.3 Real Backend and Database
+
+প্রকল্পের প্রয়োজন অনুযায়ী উপযুক্ত Backend এবং Database Integration থাকতে হবে।
+
+- SQLite / Room Database
+- Firebase অথবা প্রয়োজনীয় Backend
+- REST API Integration
+- Secure Authentication
+- Data Persistence
+- Network Error Handling
+- Offline Support যেখানে প্রযোজ্য
+- Background Processing
+- Data Synchronization
+
+যে Feature-এর জন্য Backend প্রয়োজন, সেটিকে শুধু Frontend UI দিয়ে সম্পূর্ণ বলে ঘোষণা করা যাবে না।
+
+1.4 Real APK Build and Verification
+
+App Builder-এর সম্পূর্ণ Workflow হতে হবে:
+
+REQUIREMENT ANALYSIS → PROJECT ARCHITECTURE → SOURCE CODE GENERATION → FUNCTION IMPLEMENTATION → BACKEND INTEGRATION → BUILD → INSTALLATION → RUNTIME TESTING → FUNCTIONAL VERIFICATION → APK DELIVERY
+
+APK তৈরি হওয়া মানেই Application সফল নয়।
+
+প্রকৃত Android Device বা উপযুক্ত Android Emulator-এ Install করে পরীক্ষা করতে হবে।
+
+যাচাই করতে হবে:
+
+- Application Install হচ্ছে কি না।
+- Application Launch হচ্ছে কি না।
+- Crash হচ্ছে কি না।
+- সব Screen কাজ করছে কি না।
+- Button ও Navigation কাজ করছে কি না।
+- Database Data সংরক্ষণ করছে কি না।
+- API Integration কাজ করছে কি না।
+- Application বন্ধ করে আবার চালু করলে Data ঠিক থাকছে কি না।
+- প্রয়োজনীয় Permissions সঠিকভাবে কাজ করছে কি না।
+- বাস্তব ব্যবহারকারীর Workflow সম্পন্ন করা যাচ্ছে কি না।
+
+1.5 Build Status এবং Verification Status আলাদা রাখতে হবে
+
+নিচের Status-গুলো পৃথকভাবে সংরক্ষণ করতে হবে:
+
+- SOURCE_GENERATED
+- UI_GENERATED
+- FUNCTIONS_IMPLEMENTED
+- BACKEND_CONNECTED
+- DATABASE_VERIFIED
+- BUILD_SUCCESS
+- APK_INSTALLATION_TESTED
+- RUNTIME_TESTED
+- FUNCTIONALITY_VERIFIED
+
+কোনো একটি ধাপ সফল হলেই পরবর্তী ধাপ সফল হয়েছে বলে দেখানো যাবে না।
+
+যে Feature পরীক্ষা করা হয়নি, সেটিকে VERIFIED দেখানো যাবে না।
+
+---
+
+PART 2 — LxR INTERNAL FULL LINUX TERMINAL REPAIR
+
+2.1 Existing Internal Terminal Must Be Used
+
+LxR-এর Full Linux Terminal এবং Internal Runtime আগে থেকেই তৈরি আছে।
+
+কিন্তু পরীক্ষার সময় Terminal-এর Command Execution Flow-তে বাইরের Termux-এর সঙ্গে সংযোগের প্রমাণ পাওয়া গেছে।
+
+প্রকৃত সমস্যা হলো, বিদ্যমান LxR Terminal নিজের Internal Runtime ব্যবহার না করে External Termux Execution Bridge ব্যবহার করছে।
+
+এটি সংশোধন করতে হবে।
+
+নতুন Terminal তৈরি করা যাবে না। নতুন Linux Runtime তৈরি করা যাবে না। বিদ্যমান Terminal UI বা Feature পরিবর্তন করা যাবে না। শুধু Execution Routing এবং Runtime Connection সঠিক করতে হবে।
+
+2.2 External Termux Dependency Remove from Default Execution
+
+বিদ্যমান Command Execution Architecture পরীক্ষা করে:
+
+1. Terminal-এর Command Input Handler শনাক্ত করো।
+2. Command Execution Router শনাক্ত করো।
+3. External Termux Intent / RUN_COMMAND Bridge কোথায় ব্যবহার হচ্ছে খুঁজে বের করো।
+4. আগে থেকেই থাকা Internal Linux Runtime-এর প্রকৃত Entry Point শনাক্ত করো।
+5. বর্তমান Terminal UI-কে বিদ্যমান Internal Runtime-এর সঙ্গে সংযুক্ত করো।
+6. Default Command Execution Internal Runtime দিয়ে পরিচালনা করো।
+7. External Termux Integration থাকলে সেটিকে ঐচ্ছিক রাখো; বাধ্যতামূলক নয়।
+8. বিদ্যমান Working Directory, File System, Permissions, Environment এবং Process Management ঠিক রাখো।
+
+2.3 Internal Terminal Execution Test
+
+নিচের Command-গুলো LxR-এর নিজস্ব Internal Runtime দিয়ে চালিয়ে পরীক্ষা করতে হবে:
+
+echo "LXR_INTERNAL_TERMINAL_TEST"
+pwd
+uname -a
+id
+whoami
+ls -la
+mkdir -p ~/lxr_internal_test
+echo "INTERNAL_RUNTIME_OK" > ~/lxr_internal_test/test.txt
+cat ~/lxr_internal_test/test.txt
+
+প্রতিটি পরীক্ষায় সংগ্রহ করতে হবে:
+
+- Execution Backend Name
+- Runtime / Executable Path
+- Process ID
+- Working Directory
+- Exit Code
+- Standard Output
+- Standard Error
+- Execution Duration
+
+শুধু Command-এর Output পাওয়া গেলেই Internal Runtime ব্যবহৃত হয়েছে বলে ঘোষণা করা যাবে না।
+
+প্রমাণ করতে হবে যে Command সত্যিই LxR-এর বিদ্যমান Internal Runtime-এ Execute হয়েছে, External Termux-এ নয়।
+
+---
+
+PART 3 — PREVIOUS TEST RESULTS AND IDENTIFIED PROBLEMS
+
+আগের পরীক্ষাগুলোর পর্যবেক্ষণ:
+
+Test 01 — Echo Command
+
+Command:
+
+echo "LXR_INTERNAL_TERMINAL_TEST"
+
+Observed Result:
+
+- Output: LXR_INTERNAL_TERMINAL_TEST
+- Exit Code: 0
+
+ব্যাখ্যা: Shell Command Execute হয়েছে। কিন্তু শুধু এই ফলাফল দিয়ে কোন Runtime Command চালিয়েছে তা নিশ্চিত করা যায় না।
+
+Test 02 — Working Directory
+
+Command:
+
+pwd
+
+Observed Output:
+
+/storage/emulated/0/Download/LXR-AppBuilder/lxr_pro_engineering
+
+ব্যাখ্যা: একটি Android Shared Storage Directory পাওয়া গেছে। কিন্তু এটি Internal Linux Runtime-এর প্রমাণ নয়।
+
+Test 03 — Runtime Identification
+
+Command:
+
+uname -a
+
+আগের পরীক্ষায় Termux Execution Message দেখা গিয়েছিল। নির্ভরযোগ্য Runtime Identification পাওয়া যায়নি।
+
+Test 04 — Termux Execution Bridge
+
+পরীক্ষার সময় নিচের ধরনের Execution Message দেখা গেছে:
+
+- Termux shell command is being run
+- Termux RUN_COMMAND started
+
+এগুলো External Termux Execution Bridge ব্যবহারের শক্তিশালী ইঙ্গিত।
+
+তবে Source Code Handler সরাসরি পরীক্ষা না করা পর্যন্ত সম্পূর্ণ Implementation Path নিশ্চিত বলা যাবে না।
+
+Test 05 — System Audit
+
+System Audit চালানোর চেষ্টা করা হয়েছিল।
+
+Observed Result:
+
+- system_audit failed
+- Internal Error
+- Source Code Handler শনাক্ত করা যায়নি
+- RUN_COMMAND / Termux Intent-এর সম্পূর্ণ Source-Level Trace পাওয়া যায়নি
+- Internal Runtime-এর প্রকৃত Executable Path এবং Process ID যাচাই করা যায়নি
+
+Final Status: INVESTIGATION BLOCKED
+
+Test 06 — Application and API Diagnostics
+
+একটি পূর্ববর্তী LxR Diagnostic Report-এ দেখানো হয়েছিল:
+
+- Installed Apps: 95
+- Active Public API Categories: 51
+
+এগুলো LxR-এর নিজস্ব Report-এর তথ্য। এগুলো App Builder-এর Functional Success বা Internal Terminal-এর সঠিক Runtime Routing প্রমাণ করে না।
+
+---
+
+PART 4 — COMPLETE SYSTEM AUDIT
+
+LxR-এর বিদ্যমান App Builder এবং Terminal-এর Source Code ও Runtime Architecture পরীক্ষা করতে হবে।
+
+বিশেষভাবে পরীক্ষা করো:
+
+1. UI Layer
+2. Business Logic Layer
+3. Application Architecture
+4. Source Code Generation Engine
+5. Gradle Build System
+6. APK Packaging
+7. Backend Integration
+8. Database Integration
+9. API Connection
+10. Authentication
+11. Navigation
+12. State Management
+13. Internal Linux Runtime
+14. Terminal Command Router
+15. Process Execution
+16. File System Access
+17. Permission Management
+18. Error Handling
+19. Runtime Logs
+20. Build and Test Pipeline
+
+যেখানে সমস্যা পাওয়া যাবে, সেখানে Root Cause শনাক্ত করে প্রকৃত Code-Level Fix করতে হবে।
+
+শুধু Error Message লুকিয়ে রাখা, UI পরিবর্তন করা, Demo Output দেখানো অথবা Command পুনরায় Execute করা সমাধান নয়।
+
+---
+
+PART 5 — PRESERVATION RULES
+
+LxR-এর বিদ্যমান সিস্টেমের কোনো অপ্রয়োজনীয় পরিবর্তন করা যাবে না।
+
+- Existing UI এবং Design অক্ষত রাখতে হবে।
+- Existing Navigation অক্ষত রাখতে হবে।
+- Existing App Builder Features অক্ষত রাখতে হবে।
+- Existing Full Linux Terminal অক্ষত রাখতে হবে।
+- Existing Internal Linux Runtime অক্ষত রাখতে হবে।
+- Existing Agents এবং Personalities অক্ষত রাখতে হবে।
+- Existing Voice System অক্ষত রাখতে হবে।
+- Existing APIs এবং Integrations অক্ষত রাখতে হবে।
+- Existing Settings এবং Configuration অক্ষত রাখতে হবে।
+- কোনো Duplicate Terminal তৈরি করা যাবে না।
+- কোনো Duplicate Runtime তৈরি করা যাবে না।
+- কোনো Existing Feature সরানো যাবে না।
+- Android Application-এর Architecture অপ্রয়োজনীয়ভাবে পরিবর্তন করা যাবে না।
+
+প্রথমে Backup তৈরি করতে হবে। তারপর ছোট, নিয়ন্ত্রিত এবং যাচাইযোগ্য পরিবর্তন করতে হবে।
+
+---
+
+PART 6 — COMPLETE REAL-WORLD APPLICATION REQUIREMENTS
+
+LxR App Builder দিয়ে যে কোনো ধরনের বাস্তব Android Application তৈরি করার জন্য প্রয়োজনীয় Engineering Capability নিশ্চিত করতে হবে।
+
+শুধু একটি নির্দিষ্ট Demo App নয়; বিভিন্ন ধরনের বাস্তব Application তৈরির উপযোগী Architecture থাকতে হবে।
+
+6.1 Application Architecture
+
+প্রতিটি প্রকল্পের প্রয়োজন অনুযায়ী:
+
+- Modular Architecture
+- Separation of UI, Business Logic এবং Data Layer
+- Reusable Components
+- Dependency Management
+- Proper Navigation Architecture
+- State Management
+- Configuration Management
+- Environment-specific Build Settings
+- Maintainable Source Code
+- Error and Exception Handling
+
+প্রকল্প ছোট বা বড়—যে ধরনেরই হোক, তার প্রয়োজন অনুযায়ী Architecture নির্বাচন করতে হবে।
+
+6.2 Functional Feature Implementation
+
+প্রকল্পের Requirements অনুযায়ী প্রকৃত কার্যকর Feature তৈরি করতে হবে:
+
+- User Registration এবং Login
+- User Profile
+- Search এবং Filtering
+- Forms এবং Validation
+- CRUD Operations
+- Database Integration
+- API Integration
+- Notifications
+- File Upload এবং Download
+- Image / Camera Integration
+- Location Integration
+- Background Tasks
+- Data Synchronization
+- Offline Data Handling
+- Settings এবং Preferences
+- Role-based Access Control যেখানে প্রয়োজন
+
+প্রকল্পে প্রয়োজন নেই এমন Feature জোর করে যোগ করা যাবে না।
+
+6.3 Security and Privacy
+
+প্রতিটি Application-এর Security পরীক্ষা করতে হবে।
+
+- API Key বা Secret সরাসরি Source Code-এ প্রকাশ করা যাবে না।
+- Password নিরাপদভাবে পরিচালনা করতে হবে।
+- Authentication Token সুরক্ষিত রাখতে হবে।
+- Sensitive Data Encryption প্রয়োজন অনুযায়ী বাস্তবায়ন করতে হবে।
+- Network Communication নিরাপদ হতে হবে।
+- Permission শুধুমাত্র প্রয়োজন অনুযায়ী চাইতে হবে।
+- User Data অপ্রয়োজনীয়ভাবে সংগ্রহ বা প্রকাশ করা যাবে না।
+- Input Validation এবং Injection Protection নিশ্চিত করতে হবে।
+- Debug Log-এ Secret বা Sensitive Data প্রকাশ করা যাবে না।
+- Authentication এবং Authorization সঠিকভাবে পরীক্ষা করতে হবে।
+
+6.4 Performance and Stability
+
+পরীক্ষা করতে হবে:
+
+- Application Startup Performance
+- UI Responsiveness
+- Memory Usage
+- CPU Usage
+- Battery Consumption
+- Network Usage
+- Database Performance
+- Large Data Handling
+- Background Task Stability
+- App Lifecycle
+- Screen Rotation / Configuration Changes যেখানে প্রযোজ্য
+- Low Memory পরিস্থিতি
+- Network Disconnect এবং Reconnect
+
+অপ্রয়োজনীয় Resource Consumption এবং Memory Leak থাকলে সংশোধন করতে হবে।
+
+6.5 Device Compatibility
+
+প্রকল্পের নির্ধারিত Minimum এবং Target Android Version অনুযায়ী পরীক্ষা করতে হবে।
+
+- বিভিন্ন Screen Size
+- বিভিন্ন Screen Density
+- Supported Android Versions
+- Permission Differences
+- Storage Access
+- Background Execution Restrictions
+- Notification Permissions
+- Camera / Location Permissions যেখানে প্রয়োজন
+- Different Device Configurations
+
+যে Device বা Android Version পরীক্ষা করা হয়নি, সেটির Compatibility VERIFIED হিসেবে দেখানো যাবে না।
+
+6.6 Dependency and Build Validation
+
+প্রতিটি Library এবং Dependency পরীক্ষা করতে হবে:
+
+- Compatible Version
+- Deprecated Dependency
+- Known Security Vulnerability
+- Duplicate Dependency
+- Gradle Plugin Compatibility
+- Kotlin / Java Compatibility
+- Build Configuration
+- Manifest Merger Issues
+- Native Library Compatibility
+- Minimum SDK Compatibility
+
+অপ্রয়োজনীয় Dependency বাদ দিতে হবে এবং প্রয়োজনীয় Dependency সঠিকভাবে সংযুক্ত করতে হবে।
+
+6.7 Automated and Manual Testing
+
+প্রকল্পের প্রয়োজন অনুযায়ী:
+
+- Unit Tests
+- Integration Tests
+- UI Tests
+- End-to-End Tests
+- Database Tests
+- API Tests
+- Authentication Tests
+- Permission Tests
+- Negative Tests
+- Error Recovery Tests
+- Installation Tests
+- Upgrade Tests
+- Manual Real-device Tests
+
+সব গুরুত্বপূর্ণ User Workflow বাস্তবে সম্পন্ন করে যাচাই করতে হবে।
+
+---
+
+PART 7 — RELEASE-READY APK: FINAL QUALITY GATE
+
+সবচেয়ে গুরুত্বপূর্ণ শর্ত: LxR কখনো অসম্পূর্ণ, Demo-only, UI-only বা অপরীক্ষিত Application-কে Final Release APK হিসেবে তৈরি বা ঘোষণা করবে না।
+
+একটি বাস্তব ব্যবহারযোগ্য APK Release করার আগে নিচের প্রতিটি ধাপ সম্পন্ন করতে হবে।
+
+7.1 Complete Requirement Verification
+
+প্রথমে ব্যবহারকারীর চাহিদা এবং Application-এর সব Feature-এর তালিকা তৈরি করতে হবে।
+
+প্রতিটি Feature-এর জন্য নির্ধারণ করতে হবে:
+
+- Expected Behaviour
+- Required UI
+- Required Business Logic
+- Required Backend
+- Required Database
+- Required API
+- Required Permission
+- Expected Output
+- Test Case
+- Acceptance Criteria
+
+কোনো Requirement বাদ পড়ে থাকলে Release-এর আগে তা শনাক্ত করতে হবে।
+
+7.2 Complete Source Code Verification
+
+Release-এর আগে পরীক্ষা করতে হবে:
+
+- প্রয়োজনীয় Source File তৈরি হয়েছে কি না।
+- কোনো গুরুত্বপূর্ণ Function অসম্পূর্ণ কি না।
+- কোনো Button Placeholder হিসেবে পড়ে আছে কি না।
+- কোনো API Call Mock Data ফেরত দিচ্ছে কি না।
+- কোনো Database Operation শুধু UI-তে দেখানো হচ্ছে কি না।
+- কোনো Navigation Destination অনুপস্থিত কি না।
+- কোনো TODO / FIXME গুরুত্বপূর্ণ Feature-এ রয়ে গেছে কি না।
+- কোনো Unimplemented Method আছে কি না।
+- কোনো Runtime Exception বা Build Error আছে কি না।
+
+সব Placeholder বা Mock Implementation প্রকৃত Implementation দিয়ে প্রতিস্থাপন করতে হবে, যদি সেগুলো বাস্তব Application-এর Requirements-এর অংশ হয়।
+
+7.3 Complete Functional Testing
+
+প্রতিটি গুরুত্বপূর্ণ Feature-এর Test Case তৈরি করে চালাতে হবে।
+
+- Positive Test
+- Negative Test
+- Boundary Test
+- Invalid Input Test
+- Network Failure Test
+- Database Failure Test
+- Authentication Failure Test
+- Permission Denied Test
+- App Restart Test
+- Data Persistence Test
+- User Workflow Test
+
+প্রতিটি Test-এর Expected Result এবং Actual Result সংরক্ষণ করতে হবে।
+
+7.4 Real Device Installation and Runtime Testing
+
+Release APK প্রকৃত Android Device অথবা উপযুক্ত Emulator-এ Install করতে হবে।
+
+পরীক্ষা করতে হবে:
+
+1. APK Install Success
+2. First Launch
+3. Initial Setup
+4. Main Navigation
+5. Every Required Screen
+6. Every Critical Button
+7. Form Submission
+8. Database Read / Write
+9. API Connectivity
+10. Login / Logout
+11. Notifications
+12. Background Tasks
+13. App Restart
+14. Data Persistence
+15. Crash and ANR Monitoring
+16. Uninstall / Reinstall Behaviour
+17. Update / Upgrade Behaviour
+
+যে Test বাস্তবে চালানো সম্ভব হয়নি, সেটি স্পষ্টভাবে NOT VERIFIED দেখাতে হবে।
+
+7.5 Security and Privacy Release Check
+
+Release-এর আগে Security Review করতে হবে।
+
+- Exposed API Keys
+- Hardcoded Credentials
+- Insecure Data Storage
+- Weak Authentication
+- Missing Authorization Checks
+- Insecure Network Configuration
+- Sensitive Information in Logs
+- Unnecessary Permissions
+- Vulnerable Dependencies
+- Data Leakage
+
+Critical Security Vulnerability থাকলে Release বন্ধ রাখতে হবে।
+
+7.6 Release Build and APK Signing
+
+সব পরীক্ষা পাস করার পরে:
+
+- Release Build Configuration তৈরি করতে হবে।
+- Debug এবং Release Configuration আলাদা রাখতে হবে।
+- Production Signing Key নিরাপদে ব্যবহার করতে হবে।
+- Signing Key বা Password Source Code-এ প্রকাশ করা যাবে না।
+- APK Signature যাচাই করতে হবে।
+- Application ID এবং Version Code যাচাই করতে হবে।
+- Version Name যাচাই করতে হবে।
+- Minimum SDK এবং Target SDK যাচাই করতে হবে।
+- APK Integrity পরীক্ষা করতে হবে।
+- প্রয়োজন অনুযায়ী APK এবং AAB Build Support রাখতে হবে।
+
+Release APK অবশ্যই প্রকৃত Release Configuration দিয়ে তৈরি করতে হবে; Debug APK-কে Release APK হিসেবে দেখানো যাবে না।
+
+7.7 Final APK Smoke Test
+
+Release APK Build এবং Sign হওয়ার পর সেই নির্দিষ্ট APK-টিই Install করে পুনরায় Smoke Test করতে হবে।
+
+আগের Debug Build পরীক্ষা করে Release Build সফল হয়েছে বলে ঘোষণা করা যাবে না।
+
+Release APK-তে যাচাই করতে হবে:
+
+- Install
+- Launch
+- Main Features
+- Navigation
+- Database
+- API
+- Authentication
+- Permissions
+- Background Tasks
+- Crash Behaviour
+- Signature
+- Version Information
+
+Release Build-এর কোনো পরিবর্তনের কারণে Feature নষ্ট হলে পুনরায় Build এবং Test করতে হবে।
+
+7.8 Release Blocking Rules
+
+নিচের যেকোনো সমস্যা থাকলে Final Release বন্ধ রাখতে হবে:
+
+- Critical বা High-severity Bug
+- Application Crash
+- গুরুত্বপূর্ণ Feature কাজ না করা
+- Broken Navigation
+- Database Data Loss
+- Authentication Failure
+- প্রয়োজনীয় API Integration Failure
+- Security Vulnerability
+- Invalid APK Signature
+- Release Build Failure
+- Required Permission Failure
+- গুরুত্বপূর্ণ Test অসম্পূর্ণ থাকা
+- ব্যবহারকারীর নির্ধারিত কোনো Requirement বাস্তবায়িত না হওয়া
+
+Medium বা Low-severity সমস্যা থাকলে তার প্রভাব, Workaround এবং Release Risk রিপোর্ট করতে হবে। কোনো পরিচিত সমস্যা গোপন করা যাবে না।
+
+7.9 Release Approval
+
+Release-এর আগে একটি Final Quality Gate চালাতে হবে।
+
+নিচের সব শর্ত পূরণ হলে তবেই Release অনুমোদন করা যাবে:
+
+- Required Source Code সম্পূর্ণ।
+- Required Functionality Implemented।
+- Required Backend এবং Database Connected।
+- Critical Functional Tests Passed।
+- Release APK Successfully Built।
+- Release APK Successfully Signed।
+- Target Device-এ Install এবং Launch Tested।
+- Critical User Workflows Verified।
+- Critical এবং High-severity Bug নেই।
+- Security Review সম্পন্ন।
+- Known Limitations রিপোর্টে উল্লেখ করা হয়েছে।
+
+সব বাধ্যতামূলক Test পাস না করলে Release APK তৈরি বা Final Release ঘোষণা করা যাবে না।
+
+যদি কোনো পরীক্ষা চালানোর জন্য প্রয়োজনীয় Device, Source Code, API Credential বা Backend Access না থাকে, তাহলে কাজ BLOCKED হিসেবে দেখাতে হবে। অনুমান করে VERIFIED দেখানো যাবে না।
+
+---
+
+PART 8 — PRESERVE, BACKUP AND RECOVERY
+
+প্রতিটি Code-Level Modification-এর আগে Backup তৈরি করতে হবে।
+
+- Existing Project Backup
+- Source Code Backup
+- Gradle Configuration Backup
+- Manifest Backup
+- Database Schema Backup
+- Relevant Configuration Backup
+
+পরিবর্তনের পরে Regression Test চালাতে হবে।
+
+নতুন Fix-এর কারণে পুরোনো Feature নষ্ট হলে Root Cause খুঁজে ঠিক করতে হবে।
+
+প্রয়োজনে আগের Stable Version-এ Rollback করার ব্যবস্থা রাখতে হবে।
+
+---
+
+PART 9 — FINAL ACCEPTANCE CRITERIA
+
+কাজ সম্পন্ন হয়েছে বলা যাবে কেবল তখনই, যখন:
+
+App Builder
+
+- প্রকৃত Android Source Code তৈরি করতে পারে।
+- কার্যকর UI এবং Business Logic তৈরি করতে পারে।
+- Database এবং API Integration কাজ করে।
+- Gradle Build সফল হয়।
+- APK Install করা যায়।
+- বাস্তব Device-এ Application Launch হয়।
+- প্রয়োজনীয় Features বাস্তবে কাজ করে।
+- Functional Tests সফল হয়।
+- Release APK-এর নিজস্ব Smoke Test সফল হয়।
+
+Internal Terminal
+
+- LxR নিজের বিদ্যমান Internal Runtime ব্যবহার করে।
+- Command Execution-এর জন্য External Termux বাধ্যতামূলক নয়।
+- Runtime Path এবং Process ID দিয়ে Backend যাচাই করা যায়।
+- Echo, PWD, UNAME, ID, LS, File Read/Write Test সফল হয়।
+- Terminal Output এবং Exit Code সঠিকভাবে ফেরত আসে।
+- Existing Terminal UI এবং Feature ঠিক থাকে।
+
+Final Report
+
+কাজ শেষে বিস্তারিত রিপোর্ট দিতে হবে:
+
+1. কোন কোন সমস্যা শনাক্ত হয়েছে।
+2. প্রতিটি সমস্যার Root Cause কী ছিল।
+3. কোন Source File পরিবর্তন করা হয়েছে।
+4. কী Code-Level Fix করা হয়েছে।
+5. কোন Feature বাস্তবে পরীক্ষা করা হয়েছে।
+6. কোন Test সফল হয়েছে।
+7. কোন Test ব্যর্থ হয়েছে।
+8. কোন বিষয় এখনো অসম্পূর্ণ।
+9. APK Build এবং Installation Status কী।
+10. Internal Terminal সত্যিই কোন Runtime ব্যবহার করছে তার প্রমাণ কী।
+11. Security Review-এর ফলাফল কী।
+12. Release APK Signing Status কী।
+13. Release APK-এর Final Smoke Test-এর ফলাফল কী।
+14. কোনো Known Issue বা Limitation অবশিষ্ট আছে কি না।
+
+প্রতিটি ফলাফলকে তিন ভাগে দেখাতে হবে:
+
+- VERIFIED — বাস্তবে পরীক্ষা করে প্রমাণিত।
+- NOT VERIFIED — পর্যাপ্ত প্রমাণ নেই।
+- FAILED / BLOCKED — পরীক্ষা ব্যর্থ বা প্রয়োজনীয় Source/Access পাওয়া যায়নি।
+
+---
+
+FINAL INSTRUCTION
+
+আমার লক্ষ্য নতুন কোনো Demo System তৈরি করা নয়।
+
+আমার লক্ষ্য হলো আগে থেকেই তৈরি LxR-এর App Builder-কে সত্যিকারের Functional Android Application তৈরি করার উপযোগী করা এবং LxR Terminal-কে তার নিজের আগে থেকে থাকা Internal Full Linux Runtime-এর সঙ্গে সঠিকভাবে সংযুক্ত করা।
+
+এর পাশাপাশি LxR-কে এমনভাবে উন্নত করতে হবে, যেন এটি প্রকৃত Android Application-এর প্রয়োজনীয় Source Code, UI, Business Logic, Database, Backend, API, Security, Build, Testing, Installation এবং Release Engineering সম্পন্ন করতে পারে।
+
+প্রথমে সম্পূর্ণ Source Code এবং Architecture Audit করো। তারপর প্রতিটি সমস্যার Root Cause বের করো। এরপর বিদ্যমান Implementation-এর মধ্যেই প্রয়োজনীয় Code-Level Repair করো।
+
+সবশেষে প্রতিটি প্রয়োজনীয় Feature এবং Release APK বাস্তবে পরীক্ষা করো। সব বাধ্যতামূলক পরীক্ষা সফল না হওয়া পর্যন্ত Final Release অনুমোদন করবে না।
+
+কোনো Feature শুধু দেখতে সুন্দর হলেই সেটিকে সম্পূর্ণ বলবে না। কোনো APK Build হলেই সেটিকে Functional বলবে না। কোনো Command Execute হলেই সেটিকে Internal Runtime-এর প্রমাণ বলবে না।
+
+শুধু সফল Build নয়—বাস্তব ব্যবহার, সম্পূর্ণ Functionality, Security, Stability এবং পরীক্ষিত Release APK-ই হবে LxR App Builder-এর চূড়ান্ত লক্ষ্য।
+
+প্রতিটি দাবি বাস্তব পরীক্ষা, Runtime Evidence এবং Functional Verification দিয়ে প্রমাণ করতে হবে।
+
+PART 10 — 15 EXISTING AGENTS + 7 NEW AGENTS: INTELLIGENCE, COORDINATION & REAL APK DELIVERY FAILURE AUDIT
+
+10.1 Existing 15 Agents থাকা সত্ত্বেও কেন App Builder সঠিকভাবে কাজ করছে না?
+
+LxR-এ আগে থেকেই ১৫ জন Agent রয়েছে। এতগুলো Agent থাকা সত্ত্বেও App Builder কেন শুধু UI তৈরি করে, কিন্তু সম্পূর্ণ কার্যকর এবং বাস্তব ব্যবহারযোগ্য Android Application তৈরি করতে ব্যর্থ হচ্ছে—এটি গভীরভাবে তদন্ত করতে হবে।
+
+প্রথমে ১৫ জন Existing Agent-এর প্রত্যেকের দায়িত্ব, Capability, Tool Access, Execution Permission, Workflow এবং বাস্তব কাজের ফলাফল পরীক্ষা করতে হবে।
+
+বিশেষভাবে খুঁজে বের করতে হবে:
+
+1. Agent-গুলো কি সত্যিই App Development-এর কাজ সম্পন্ন করতে পারে, নাকি শুধু পরিকল্পনা ও পরামর্শ দেয়?
+2. Agent-গুলো কি প্রকৃত Source Code লিখতে এবং বিদ্যমান Project-এ পরিবর্তন করতে পারে?
+3. Agent-গুলোর কি File System এবং Internal Terminal-এর প্রয়োজনীয় Access রয়েছে?
+4. Agent-গুলো কি Gradle Build চালাতে পারে?
+5. Agent-গুলো কি Build Error শনাক্ত করে Root Cause অনুযায়ী Code Fix করতে পারে?
+6. Agent-গুলো কি Database, Backend এবং API Integration বাস্তবায়ন করতে পারে?
+7. Agent-গুলো কি অন্য Agent-এর কাজ যাচাই করতে পারে?
+8. Agent-গুলোর মধ্যে Task Assignment এবং Result Handoff সঠিকভাবে কাজ করে কি না?
+9. Agent-গুলো কি একই কাজ বারবার করছে?
+10. কোনো Agent কি অন্য Agent-এর অসম্পূর্ণ কাজকে সফল বলে গ্রহণ করছে?
+11. Agent-গুলো কি বাস্তব Execution-এর পরিবর্তে Mock Output বা Simulated Result তৈরি করছে?
+12. Agent-গুলোর কি Testing এবং Verification-এর বাস্তব ক্ষমতা রয়েছে?
+13. Agent-গুলো কি Final APK Install করে Feature Testing করতে পারে?
+14. কোনো Agent-এর প্রয়োজনীয় Tool বা Permission অনুপস্থিত কি না?
+15. Agent-গুলোর সিদ্ধান্ত এবং App Builder-এর প্রকৃত Implementation-এর মধ্যে কোনো বিচ্ছিন্নতা রয়েছে কি না?
+
+শুধু Agent-এর নাম, সংখ্যা বা Description দেখে তাদের কার্যকারিতা নিশ্চিত করা যাবে না।
+
+প্রত্যেক Agent-এর বাস্তব Capability Test করতে হবে।
+
+10.2 নতুন তৈরি করা 7 Agents-এর সম্পূর্ণ কার্যকারিতা যাচাই
+
+LxR-এ নতুন করে ৭ জন Agent তৈরি করা হয়েছে। এই ৭ জন Agent-এর উদ্দেশ্য হলো App Development, Code Implementation, Debugging, Integration, Testing এবং Release Quality উন্নত করা।
+
+তাই তাদের উপস্থিতি শুধু UI বা Agent List-এ দেখালেই যথেষ্ট নয়।
+
+প্রতিটি নতুন Agent-এর ক্ষেত্রে পরীক্ষা করতে হবে:
+
+- Agent সত্যিই সক্রিয় কি না।
+- তার নির্ধারিত দায়িত্ব বাস্তবে পালন করতে পারে কি না।
+- প্রয়োজনীয় Tools ব্যবহার করতে পারে কি না।
+- Source Code Access আছে কি না।
+- Internal Terminal ব্যবহার করতে পারে কি না।
+- বাস্তব Code Execution করতে পারে কি না।
+- Build এবং Test Workflow-তে অংশগ্রহণ করতে পারে কি না।
+- অন্য Agent-এর সঙ্গে সঠিকভাবে যোগাযোগ করতে পারে কি না।
+- নিজের কাজের ফলাফল প্রমাণসহ জমা দিতে পারে কি না।
+- ব্যর্থ হলে Root Cause শনাক্ত করতে পারে কি না।
+
+প্রতিটি Agent-এর জন্য আলাদা Capability Test এবং Evidence Report তৈরি করতে হবে।
+
+10.3 22-Agent Collaborative Development System
+
+আগের ১৫ জন এবং নতুন ৭ জন—মোট ২২ জন Agent-এর মধ্যে দায়িত্ব ও কাজের সমন্বয় পরীক্ষা করতে হবে।
+
+তবে কোনো Agent-এর প্রকৃত নাম বা দায়িত্ব অনুমান করে পরিবর্তন করা যাবে না। আগে বিদ্যমান Agent Registry এবং Configuration পরীক্ষা করতে হবে।
+
+প্রয়োজন অনুযায়ী একটি সমন্বিত Development Workflow নিশ্চিত করতে হবে:
+
+1. Requirement Analysis
+2. Application Architecture
+3. UI and UX Implementation
+4. Source Code Generation
+5. Business Logic Implementation
+6. Database Integration
+7. Backend and API Integration
+8. Internal Terminal Execution
+9. Build and Dependency Management
+10. Debugging and Root-Cause Repair
+11. Security Review
+12. Automated Testing
+13. Real-device Testing
+14. Independent Quality Assurance
+15. Release Verification
+
+প্রত্যেক Task-এর জন্য একজন Responsible Agent অথবা নির্ধারিত Agent Team থাকতে হবে।
+
+প্রত্যেক Task-এর ক্ষেত্রে সংরক্ষণ করতে হবে:
+
+- Task ID
+- Assigned Agent
+- Required Input
+- Expected Output
+- Actual Output
+- Source Files Changed
+- Tool Execution Evidence
+- Test Results
+- Verification Status
+- Failure Reason
+
+একজন Agent-এর কাজ অন্য Agent যাচাই না করে Final Result হিসেবে গ্রহণ করা যাবে না।
+
+10.4 Agent Coordination এবং False Success Detection
+
+নিচের সমস্যাগুলো বিশেষভাবে শনাক্ত করতে হবে:
+
+- Agent শুধু পরিকল্পনা তৈরি করছে, বাস্তবায়ন করছে না।
+- Agent Tool Call ছাড়াই সফলতার দাবি করছে।
+- Agent Build না করেই APK Ready বলছে।
+- Agent Mock Data-কে Real Data হিসেবে দেখাচ্ছে।
+- Agent অন্য Agent-এর অসম্পূর্ণ Output গ্রহণ করছে।
+- Agent Terminal ব্যবহার করতে গিয়ে External Termux-এ চলে যাচ্ছে।
+- Agent-এর Tool Permission বা Execution Context নেই।
+- Agent-গুলোর মধ্যে Task Handoff ব্যর্থ হচ্ছে।
+- Agent-এর Result-এর সঙ্গে প্রকৃত Source Code-এর মিল নেই।
+- Verification Agent প্রকৃত Test না করেই PASS দেখাচ্ছে।
+
+প্রতিটি সমস্যা থাকলে তার Root Cause এবং Code-Level Fix করতে হবে।
+
+10.5 Agent Performance Benchmark — Real Application Challenge
+
+১৫ জন Existing Agent এবং ৭ জন New Agent-কে বাস্তব Application Development Task দিয়ে পরীক্ষা করতে হবে।
+
+একটি পরীক্ষামূলক Android Application তৈরি করতে হবে, যেখানে থাকবে:
+
+- বাস্তব Login / Registration Flow
+- Functional Navigation
+- Input এবং Form Validation
+- Database CRUD Operations
+- Data Persistence
+- API Integration
+- Error Handling
+- Application Settings
+- বাস্তব User Workflow
+
+পরীক্ষায় দেখতে হবে:
+
+1. Agent-গুলো Requirement বুঝতে পারে কি না।
+2. সঠিক Architecture তৈরি করতে পারে কি না।
+3. প্রকৃত Source Code তৈরি করতে পারে কি না।
+4. প্রয়োজনীয় Backend এবং Database সংযুক্ত করতে পারে কি না।
+5. Build Error নিজে শনাক্ত ও সংশোধন করতে পারে কি না।
+6. Application Install এবং Launch করাতে পারে কি না।
+7. সব গুরুত্বপূর্ণ Feature পরীক্ষা করতে পারে কি না।
+8. Independent QA Agent-এর Verification পাস করতে পারে কি না।
+
+এই পরীক্ষা শুধু Agent-এর কথার ওপর ভিত্তি করে নয়; প্রকৃত Source Code, Build Logs, Runtime Logs এবং Test Evidence দিয়ে মূল্যায়ন করতে হবে।
+
+10.6 Agent Failure হলে Automatic Correction Workflow
+
+কোনো Agent নির্ধারিত Task সম্পন্ন করতে ব্যর্থ হলে:
+
+1. Failure শনাক্ত করতে হবে।
+2. Failure-এর প্রকৃত কারণ বের করতে হবে।
+3. প্রয়োজনীয় Source Code এবং Tool Access পরীক্ষা করতে হবে।
+4. সংশ্লিষ্ট Agent-এর দায়িত্ব ও Capability যাচাই করতে হবে।
+5. প্রয়োজন হলে উপযুক্ত অন্য Agent-কে Task দিতে হবে।
+6. Code-Level Correction করতে হবে।
+7. সংশ্লিষ্ট Test পুনরায় চালাতে হবে।
+8. Independent Verification করতে হবে।
+
+একই ভুল বারবার করে সফলতার দাবি করা যাবে না।
+
+10.7 Final Agent Acceptance Criteria
+
+প্রত্যেক Agent-কে আলাদাভাবে VERIFIED, NOT VERIFIED অথবা FAILED হিসেবে চিহ্নিত করতে হবে।
+
+২২ জন Agent-এর প্রত্যেকের জন্য রিপোর্ট দিতে হবে:
+
+- Agent Name
+- Assigned Role
+- Actual Capability
+- Available Tools
+- Source Code Access
+- Terminal Access
+- Build Capability
+- Testing Capability
+- Integration Capability
+- Actual Task Result
+- Identified Limitations
+- Verification Evidence
+
+Critical Acceptance Rule
+
+১৫ জন Existing Agent এবং নতুন ৭ জন Agent থাকা সত্ত্বেও যদি LxR একটি বাস্তব, কার্যকর, Installable এবং Functional Android APK তৈরি করতে না পারে, তাহলে App Builder-এর বর্তমান Development and Agent Orchestration System-কে সফল হিসেবে গণ্য করা যাবে না।
+
+এটি একটি গুরুতর System Failure হিসেবে চিহ্নিত করতে হবে এবং Root Cause সমাধান না হওয়া পর্যন্ত App Builder-এর Final Success Status দেওয়া যাবে না।
+
+শুধু ২২ জন Agent উপস্থিত থাকা, সক্রিয় দেখানো অথবা Agent Task Complete Message দেখানো কোনোভাবেই সফল Application Development-এর প্রমাণ নয়।
+
+FINAL AGENT OBJECTIVE
+
+১৫ জন Existing Agent এবং ৭ জন New Agent-এর সম্মিলিত সক্ষমতা বাস্তব Application Engineering-এ ব্যবহার করতে হবে।
+
+তাদের কাজ হবে শুধু আলোচনা, পরিকল্পনা, পরামর্শ বা UI Design তৈরি করা নয়।
+
+তাদের প্রকৃত লক্ষ্য:
+
+ANALYZE → PLAN → GENERATE SOURCE CODE → IMPLEMENT → INTEGRATE → BUILD → DEBUG → TEST → VERIFY → RELEASE
+
+প্রত্যেক Agent-এর কাজ বাস্তব Output এবং Test Evidence দিয়ে প্রমাণিত হতে হবে।
+
+২২ জন Agent থাকা সত্ত্বেও যদি বাস্তব APK তৈরি না হয়, তাহলে সমস্যাটি Agent সংখ্যা বাড়িয়ে নয়; Agent Capability, Tool Access, Orchestration, Implementation এবং Verification Architecture ঠিক করে সমাধান করতে হবে।

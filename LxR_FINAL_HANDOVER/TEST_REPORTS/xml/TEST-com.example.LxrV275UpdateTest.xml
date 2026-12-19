@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.LxrV275UpdateTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:12:24.941Z" hostname="localhost" time="1.479">
+  <properties/>
+  <testcase name="test08_memoryCoordinationSingleOwnershipNoDuplication" classname="com.example.LxrV275UpdateTest" time="0.141"/>
+  <testcase name="test04_diagramDesignHtmlSvgGenerationXssEscapeAndExport" classname="com.example.LxrV275UpdateTest" time="0.099"/>
+  <testcase name="test05_cybersecurityDefensiveAuditAuthGateAndSecretScan" classname="com.example.LxrV275UpdateTest" time="0.079"/>
+  <testcase name="test03_scientificSkillsLazyLoadEvidenceSeparationAndMedicalCaution" classname="com.example.LxrV275UpdateTest" time="0.071"/>
+  <testcase name="test10_personalityAndVoiceRegressionPreserved" classname="com.example.LxrV275UpdateTest" time="0.067"/>
+  <testcase name="test06_harnessLifecycleBoundedRetryDuplicateGuardAndUnverifiedRule" classname="com.example.LxrV275UpdateTest" time="0.115"/>
+  <testcase name="test01_browserUsePrePostVerificationAndHonestUnconfiguredState" classname="com.example.LxrV275UpdateTest" time="0.068"/>
+  <testcase name="test09_offlineAndUnreachableBackendHonestStatusNeverFakeVerified" classname="com.example.LxrV275UpdateTest" time="0.07"/>
+  <testcase name="test11_screenReaderTimingAndCoreRegressionPreserved" classname="com.example.LxrV275UpdateTest" time="0.068"/>
+  <testcase name="test02_agentMemoryCategoriesSecretRefusalDedupAndLifecycle" classname="com.example.LxrV275UpdateTest" time="0.096"/>
+  <testcase name="aboutPage_displaysVersion2705Build93" classname="com.example.LxrV275UpdateTest" time="0.267"/>
+  <testcase name="test12_securityApprovalLevelsPromptInjectionAndUiIntegration" classname="com.example.LxrV275UpdateTest" time="0.247"/>
+  <testcase name="test07_openVikingTieredL0L1L2RetrievalAndUriRouting" classname="com.example.LxrV275UpdateTest" time="0.078"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

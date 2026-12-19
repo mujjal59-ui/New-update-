@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.LxrV276UpdateTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:12:26.431Z" hostname="localhost" time="0.984">
+  <properties/>
+  <testcase name="internalRuntime_blocksDestructiveCommandsAndRedactsSecrets" classname="com.example.LxrV276UpdateTest" time="0.091"/>
+  <testcase name="appBuilderQualityGate_detectsUnsafeSigningFallback_todo_mock_emptyClick_secret_http" classname="com.example.LxrV276UpdateTest" time="0.078"/>
+  <testcase name="appBuilder_generatesReal3ScreenPersistentApp_withoutUnsafeDebugSigningFallback" classname="com.example.LxrV276UpdateTest" time="0.087"/>
+  <testcase name="regressions_version94_personalities_voices_timing_andAboutPage" classname="com.example.LxrV276UpdateTest" time="0.199"/>
+  <testcase name="terminalRouter_defaultsShellToInternalRuntime_andKeepsTermuxOptional" classname="com.example.LxrV276UpdateTest" time="0.061"/>
+  <testcase name="systemAnd22AgentAudit_inventoriesAll22Entries_andBlocksFalseSuccessClaims" classname="com.example.LxrV276UpdateTest" time="0.254"/>
+  <testcase name="internalRuntime_honestlyReportsFallbackOrProot_andRuns9Commands" classname="com.example.LxrV276UpdateTest" time="0.206"/>
+  <system-out><![CDATA[L.X.R Runtime Self-Test: 9/9 passed (allPassed=true)
+Mode: ANDROID_SH_FALLBACK | FullLinuxUserspace: false | Distro: Android Shell Fallback (no Linux rootfs provisioned)
+Executable: /bin/sh | ABIs: armeabi-v7a | FreeStorage: -1MB
+Gap Note: No embedded PRoot binary (libproot.so) or Linux rootfs found in APK/filesDir. Falling back honestly to ANDROID_SH_FALLBACK (/bin/sh). Full apt/pkg/python3/git/node/gradle support requires provisioning a compatible PRoot + rootfs (armeabi-v7a ABI) or optional external Termux.
+Tool Availability: sh=YES, ls=YES, cat=YES, mkdir=YES, python3=YES, git=YES, apk=NO, apt=YES, pkg=NO, node=YES, gradle=YES
+1. [OK] `echo "LXR_INTERNAL_TERMINAL_TEST"` (exit=0, pid=n/a, 5ms) -> LXR_INTERNAL_TERMINAL_TEST
+2. [OK] `pwd` (exit=0, pid=n/a, 4ms) -> /tmp/robolectric-LxrV276UpdateTest_internalRuntime_honestlyReportsFallbackOrProot_andRuns9
+3. [OK] `uname -a` (exit=0, pid=n/a, 7ms) -> Linux localhost 4.19.0-gvisor #1 SMP Sun Jan 10 15:06:54 PST 2016 x86_64 GNU/Linux
+4. [OK] `id` (exit=0, pid=n/a, 8ms) -> uid=0(root) gid=0(root) groups=0(root)
+5. [OK] `whoami` (exit=0, pid=n/a, 7ms) -> root
+6. [OK] `ls -la` (exit=0, pid=n/a, 9ms) -> total 0 | drwxr-xr-x 1 root root 40 Dec 19 14:12 . | drwxr-xr-x 1 root root 80 Dec 19 14:1
+7. [OK] `mkdir -p ~/lxr_internal_test` (exit=0, pid=n/a, 9ms) -> 
+8. [OK] `echo "INTERNAL_RUNTIME_OK" > ~/lxr_internal_test/test.txt` (exit=0, pid=n/a, 5ms) -> 
+9. [OK] `cat ~/lxr_internal_test/test.txt` (exit=0, pid=n/a, 7ms) -> INTERNAL_RUNTIME_OK
+]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

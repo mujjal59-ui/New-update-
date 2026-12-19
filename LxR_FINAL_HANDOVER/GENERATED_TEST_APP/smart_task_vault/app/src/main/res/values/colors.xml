@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="brand_primary">#00E5FF</color>
+    <color name="brand_accent">#A855F7</color>
+    <color name="surface_bg">#0A0F1F</color>
+    <color name="text_primary">#F8FAFC</color>
+</resources>

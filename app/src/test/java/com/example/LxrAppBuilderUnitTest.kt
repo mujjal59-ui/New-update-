@@ -8,6 +8,8 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeDown
 import androidx.test.core.app.ApplicationProvider
 import com.example.builder.AndroidApiLevel
 import com.example.builder.ApkBuildMode
@@ -164,8 +166,13 @@ class LxrAppBuilderUnitTest {
     composeTestRule.onNodeWithTag("builder_generate_btn").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("builder_history_card").performScrollTo().assertIsDisplayed()
 
-    // Switch to Build & Termux tab
-    composeTestRule.onNodeWithTag("builder_tab_build").performScrollTo().performClick()
+    // Scroll outer vertical container back to top so the tab strip is fully visible and unclipped
+    composeTestRule.onNodeWithTag("app_builder_screen").performTouchInput {
+      repeat(4) { swipeDown() }
+    }
+    composeTestRule.waitForIdle()
+    composeTestRule.onNodeWithTag("builder_tab_build").performScrollTo().assertIsDisplayed().performClick()
+    composeTestRule.waitForIdle()
     composeTestRule.onNodeWithTag("builder_termux_card").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("builder_apk_result_card").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithTag("builder_console_card").performScrollTo().assertIsDisplayed()

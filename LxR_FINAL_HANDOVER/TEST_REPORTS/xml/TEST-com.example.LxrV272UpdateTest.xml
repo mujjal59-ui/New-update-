@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.LxrV272UpdateTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:12:23.343Z" hostname="localhost" time="1.574">
+  <properties/>
+  <testcase name="builderWorkspace_rendersCleanlyAfterFrostedUpgrade" classname="com.example.LxrV272UpdateTest" time="0.235"/>
+  <testcase name="v2702_versionMetadataAndAboutPage_reflectBuild90" classname="com.example.LxrV272UpdateTest" time="0.248"/>
+  <testcase name="frostedUiComponents_renderVoiceSelectorChatSettingsDelayPanelAndBuilderCleanly" classname="com.example.LxrV272UpdateTest" time="0.156"/>
+  <testcase name="frostedDelayPanelSettingsAndBuilder_renderKeyInteractiveTags" classname="com.example.LxrV272UpdateTest" time="0.124"/>
+  <testcase name="frostedChatDialog_rendersInputAndSendControls" classname="com.example.LxrV272UpdateTest" time="0.27"/>
+  <testcase name="splashOverlay_removesTopBrandBanner_whilePreservingLoadingRingAndSkipButton" classname="com.example.LxrV272UpdateTest" time="0.228"/>
+  <testcase name="settingsPage_rendersCleanlyAfterFrostedUpgrade" classname="com.example.LxrV272UpdateTest" time="0.307"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

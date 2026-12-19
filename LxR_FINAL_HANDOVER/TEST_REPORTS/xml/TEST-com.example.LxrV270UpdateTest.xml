@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuite name="com.example.LxrV270UpdateTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:12:14.236Z" hostname="localhost" time="8.087">
+  <properties/>
+  <testcase name="v269Preservation_theme04VideoAndFriendModeIsolationUnchanged" classname="com.example.LxrV270UpdateTest" time="5.545"/>
+  <testcase name="lxrTermuxTab_matchesScreenshotLayout_runsCommands_andTogglesLiveMonitor" classname="com.example.LxrV270UpdateTest" time="1.48"/>
+  <testcase name="v270_versionPersonaCapabilitiesAndAboutPageReflectLxrTermuxTerminal" classname="com.example.LxrV270UpdateTest" time="0.812"/>
+  <testcase name="lxrTermuxEngine_parsesAllCommands_andGeneratesSelfFixCommandsForErrors" classname="com.example.LxrV270UpdateTest" time="0.145"/>
+  <system-out><![CDATA[]]></system-out>
+  <system-err><![CDATA[]]></system-err>
+</testsuite>

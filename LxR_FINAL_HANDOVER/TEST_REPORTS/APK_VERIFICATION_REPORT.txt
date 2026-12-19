@@ -1,0 +1,53 @@
+=== LxR Debug APK (Latest) ===
+package: name='com.aistudio.riyaai.krmxvp' versionCode='94' versionName='2.70.6' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'24'
+targetSdkVersion:'36'
+uses-permission: name='android.permission.INTERNET'
+uses-permission: name='android.permission.ACCESS_NETWORK_STATE'
+uses-permission: name='android.permission.RECORD_AUDIO'
+uses-permission: name='android.permission.MODIFY_AUDIO_SETTINGS'
+uses-permission: name='android.permission.CAMERA'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: CN=Android Debug, O=Android, C=US
+Signer #1 certificate SHA-256 digest: cb2a0444a378570a4642b72b573e1f1ff803ea2b970e4dec4e5f057ef5d0bf78
+Signer #1 certificate SHA-1 digest: 2f19f6808fe0491ac6a4bf7fd4c61bae63a3ac3e
+Signer #1 certificate MD5 digest: c828794b66bb74d5ce139aca1329e388
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: e0f0b354dbf4401dd2ebdc2ef91152679902599127935bec0824400d8f7e142c
+Signer #1 public key SHA-1 digest: 32806b49e7ae5a0c34c08540adf18074966f4c3e
+Signer #1 public key MD5 digest: 6d466abdd935d4f05377025036df5f12
+
+=== Smart Task Vault Debug APK (Generated Test App - NOT LxR) ===
+package: name='com.lxr.testapp.taskvault' versionCode='1' versionName='1.0.0' platformBuildVersionName='16' platformBuildVersionCode='36' compileSdkVersion='36' compileSdkVersionCodename='16'
+minSdkVersion:'26'
+targetSdkVersion:'36'
+uses-permission: name='com.lxr.testapp.taskvault.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION'
+application-label:'Smart Task Vault'
+application-label-af:'Smart Task Vault'
+application-label-am:'Smart Task Vault'
+application-label-ar:'Smart Task Vault'
+Verifies
+Verified using v1 scheme (JAR signing): false
+Verified using v2 scheme (APK Signature Scheme v2): true
+Verified using v3 scheme (APK Signature Scheme v3): false
+Verified using v3.1 scheme (APK Signature Scheme v3.1): false
+Verified using v4 scheme (APK Signature Scheme v4): false
+Verified for SourceStamp: false
+Number of signers: 1
+Signer #1 certificate DN: C=US, O=Android, CN=Android Debug
+Signer #1 certificate SHA-256 digest: 3c91649bd1b88760b480cbac0d64852fbb3f7bce4b3375954a8860798ae98267
+Signer #1 certificate SHA-1 digest: ec5c32f3dcb79afe49ce6b5996039343f33d2b34
+Signer #1 certificate MD5 digest: 1336a3d74081ab34559f378f409d1fc4
+Signer #1 key algorithm: RSA
+Signer #1 key size (bits): 2048
+Signer #1 public key SHA-256 digest: ab648d8908731a29c527ce6c5d1334c2803e6d073b639de8efefd523f518dd78
+Signer #1 public key SHA-1 digest: 1a4355f5432bececf4b8d3ba7b42237eb73a78f1
+Signer #1 public key MD5 digest: c8647fd1832bf12b2f1f9053aac7be2d

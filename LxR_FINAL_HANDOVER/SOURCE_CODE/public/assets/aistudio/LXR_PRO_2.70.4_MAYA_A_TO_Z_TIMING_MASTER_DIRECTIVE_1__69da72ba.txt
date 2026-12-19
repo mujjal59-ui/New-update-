@@ -1,0 +1,1656 @@
+L.X.R PRO 2.70.4 — MAYA A–Z TIMING MASTER DIRECTIVE
+পরবর্তী সংস্করণের জন্য সমন্বিত Implementation Specification
+Base: L.X.R PRO 2.70.3 + সম্পূর্ণ MAYA APK 5.2.71 Evidence
+তারিখ: 2026-12-18
+
+============================================================
+0. VERSION 2.70.4 — MASTER PRIORITY DIRECTIVE
+============================================================
+
+এই Version 2.70.4 নির্দেশনা সম্পূর্ণ নথির সব আগের Timing Priority, Fallback,
+Maya-Matching এবং Implementation Priority-এর ওপর অগ্রাধিকার পাবে।
+নিচের নির্দেশনাগুলোই Timing নির্বাচন ও বাস্তব Source Configuration-এ প্রয়োগের
+চূড়ান্ত নিয়ম।
+
+1. MAYA A–Z TIMING PRIMARY REFERENCE
+- Maya APK 5.2.71 থেকে এই নথির Appendix A এবং পরবর্তী Evidence Inventory-তে
+  উদ্ধার করা প্রতিটি প্রাসঙ্গিক Timing, Delay, Timeout, Interval, Buffer,
+  Threshold, Frame-related Numeric Value, Retry Value এবং Configuration
+  সংশ্লিষ্ট LxR Feature-এ Reference হিসেবে ব্যবহার করতে হবে।
+- একই কাজ, একই Parameter Meaning, একই Unit এবং একই Pipeline Role হলে Maya-এর
+  Numeric Value হুবহু LxR-এ সেট করতে হবে।
+- একই কাজের Maya Timing ও LxR Timing আলাদা হলে সংশ্লিষ্ট LxR Configuration
+  এবং Call Site-এ Maya Reference অনুযায়ী Timing পরিবর্তন করতে হবে।
+- একই কাজের একাধিক Maya Value থাকলে সেই কাজের নির্দিষ্ট Maya Code/Configuration
+  ও Parameter Role-এর সঙ্গে মেলা Value নিতে হবে।
+- কোনো Maya Value-কে অন্য কাজের Parameter-এ বসানো যাবে না।
+- Maya-এর কোনো Value এই নথিতে উদ্ধার করা না থাকলে Maya-এর নামে নতুন Numeric
+  Value তৈরি করা যাবে না।
+
+2. MAYA-তে সরাসরি একই Timing না থাকলে LxR Timing নির্ধারণ
+- LxR-এর কোনো Feature-এর Timing Maya APK-তে সরাসরি না পাওয়া গেলে Maya-এর
+  একই Category, Pipeline Stage বা নিকটবর্তী কাজের উদ্ধারকৃত Timing-কে
+  Reference হিসেবে বিশ্লেষণ করতে হবে।
+- সেই Reference-এর Unit, কাজের অর্থ, Execution Order এবং Timing Relationship
+  বিবেচনা করে সংশ্লিষ্ট LxR Feature-এর জন্য নির্দিষ্ট Timing নির্ধারণ করতে হবে।
+- এইভাবে নির্ধারিত Timing LXR_DERIVED_FROM_MAYA_REFERENCE হিসেবে চিহ্নিত হবে।
+- একই কাজের সবচেয়ে কাছের প্রাসঙ্গিক Maya Reference ব্যবহার করতে হবে।
+  সম্পর্কহীন Timing থেকে সংখ্যা নেওয়া যাবে না।
+- নির্ধারিত Timing সংশ্লিষ্ট LxR Source Configuration এবং Call Site-এ
+  প্রয়োগ করতে হবে; শুধু মন্তব্য বা সুপারিশ হিসেবে রেখে দেওয়া যাবে না।
+- কোনো নির্ভরযোগ্য Reference না থাকলে সংশ্লিষ্ট LxR Feature-এর এই নথিতে
+  নির্ধারিত বিদ্যমান Timing বজায় থাকবে; নতুন সংখ্যা অনুমান করে তৈরি করা যাবে না।
+
+3. EXACT NUMERIC VALUE PRESERVATION
+- Appendix A-এর সব উদ্ধারকৃত Numeric Value, Parameter Name, Unit, Class Name,
+  Config Key, Native Method Name, Sentinel Value এবং Evidence Label অক্ষত
+  রাখতে হবে।
+- AEC3 Front Config-এর ২৯টি Parameter ও তাদের Value একসঙ্গে সংরক্ষণ করতে হবে।
+- streamDelayMs = -2 sentinel-কে sentinel হিসেবেই রাখতে হবে; -2 ms Delay
+  হিসেবে ব্যবহার করা যাবে না।
+- echoDelayMs = 79 ms-কে সংশ্লিষ্ট Maya Config Default হিসেবে রাখতে হবে;
+  এটিকে Device-measured Echo Delay বলা যাবে না।
+- maxBlockUs = 4000 microseconds-কে তার নিজস্ব Parameter Meaning অনুযায়ী
+  রাখতে হবে; এটিকে Frame Duration বলা যাবে না।
+- Frame-count Value-কে Frame Count হিসেবেই রাখতে হবে; প্রমাণ ছাড়া Millisecond
+  হিসেবে রূপান্তর করা যাবে না।
+- Maya-এর কোনো Numeric Value বাদ, Round, Rename বা ইচ্ছামতো পরিবর্তন করা যাবে না।
+- API বা LxR implementation-এ কোনো Field-এর সরাসরি সমতুল্য না থাকলে মূল
+  Evidence Inventory-তে Value অক্ষত রেখে LxR Mapping-এ সেই Field-এর
+  নির্দিষ্ট Implementation Mapping লিখতে হবে।
+
+4. A–Z COMPLETE IMPLEMENTATION SCOPE
+নিচের সব Category এবং এই TXT-তে থাকা সংশ্লিষ্ট সব Feature অন্তর্ভুক্ত থাকবে:
+- Speech Detection / VAD
+- Silence Detection
+- Turn-End Detection / Turn Manager
+- Echo Cancellation / AEC
+- AEC3 Configuration / Native Interface / Render / Capture
+- Network Connect / Read / Write / Retry
+- Screen Watching / Screenshot / Screen Reading
+- Live Streaming / Live Session / Response Deadline
+- Audio Capture / Audio Flush / Buffer / Playback
+- Memory / Polling / Tool Execution
+- App Launch / YouTube / Scroll / System Settings
+- Messaging / Contact Search / Message Verification
+- Background Task / Build / Queue / FIFO
+- AI Model / Network Search / TTS Provider
+- Video Generation / Media Pipeline
+- UI / Avatar / Floating Orb Animation
+- ১৩টি Personality
+- ১১টি Gemini TTS Voice Configuration
+- Jarvis Mode এবং সব বিদ্যমান Agent / Model Adapter / Workflow
+
+5. CENTRAL TIMING POLICY
+- সব কার্যকর Timing একটি Central TimingPolicy / Master Timing Configuration
+  থেকে সরবরাহ করতে হবে।
+- প্রতিটি Parameter-এর নির্দিষ্ট Runtime Owner ও সংশ্লিষ্ট Call Site থাকতে হবে।
+- একই কাজের পুরোনো Conflict Constant, Duplicate Timer, Duplicate Polling,
+  Duplicate Retry এবং Duplicate Scheduler সরিয়ে সংশ্লিষ্ট Central Policy
+  ব্যবহার করতে হবে।
+- ভিন্ন কাজের একই Numeric Value-কে এক Parameter হিসেবে একীভূত করা যাবে না।
+- প্রতিটি Feature-এর কার্যকর Timing তার নিজস্ব Parameter Meaning ও Unit অনুযায়ী
+  Central TimingPolicy থেকে নিতে হবে।
+- Profile বা Configuration পরিবর্তন হলে সংশ্লিষ্ট Runtime Owner-এ নতুন Value
+  কার্যকর করতে হবে।
+
+6. EXECUTION AND VERIFICATION
+- Timing হলো সংশ্লিষ্ট কাজের Configuration; Timeout বা Maximum Deadline-কে
+  অকারণে সম্পূর্ণ অপেক্ষা করার নির্দেশ হিসেবে ব্যবহার করা যাবে না।
+- কাজ আগে শেষ হলে পরবর্তী ধাপ সঙ্গে সঙ্গে চালাতে হবে।
+- কাজ সফল, Cancel বা Expire হলে অপ্রয়োজনীয় Timer, Retry, Polling ও Callback
+  বন্ধ করতে হবে।
+- একই Screen State-এর ওপর নির্ভরশীল UI Action ধারাবাহিকভাবে চালাতে হবে।
+- স্বাধীন API/Network Job একসঙ্গে চালানো যাবে।
+- User Command ও Spoken Response-এর FIFO Order বজায় রাখতে হবে।
+- Message Send বা অন্য Duplicate-sensitive Action-এর ফল যাচাই ছাড়া পুনরায়
+  Execute করা যাবে না।
+- Android-এর বিদ্যমান Screen, Navigation, Settings, Permission, Feature,
+  Agent, API, Voice System, Personality এবং Workflow বজায় রাখতে হবে।
+- নতুন Duplicate App/Project বা পুরোনো UI-এর বদলে নতুন UI তৈরি করা যাবে না।
+- Android Lock Screen, PIN, Password, Biometric বা System Security অক্ষত
+  রাখতে হবে।
+- Source Code, Configuration, Call Site এবং Runtime Test-এ পরিবর্তন যাচাই
+  করতে হবে। যাচাই ছাড়া কোনো Feature বা Timing কার্যকর হয়েছে বলা যাবে না।
+
+7. REQUIRED FINAL OUTPUT
+- পরিবর্তিত Source File-এর তালিকা।
+- Central TimingPolicy-এর অবস্থান।
+- প্রতিটি Category-এর Effective Timing Table।
+- প্রতিটি Parameter-এর Value, Unit, Source Label ও Runtime Owner।
+- Maya-এর Exact Value এবং Maya Reference থেকে নির্ধারিত LxR Value আলাদা করে।
+- সংশ্লিষ্ট Feature ও Call Site-এ পরিবর্তনের ফলাফল।
+- প্রতিটি Test-এর Pass/Fail ফলাফল।
+- APK Build/Install/Runtime Verification-এর প্রকৃত ফলাফল।
+- কোনো পরীক্ষা না হলে সেটিকে Tested বা Pass হিসেবে দেখানো যাবে না।
+
+============================================================
+VERSION 2.70.4 PRIORITY
+============================================================
+
+Maya APK 5.2.71-এর উদ্ধারকৃত A–Z Timing-কে LxR-এর সংশ্লিষ্ট কাজের প্রধান
+Reference হিসেবে প্রয়োগ করো। একই কাজের Parameter ও Unit মিলে গেলে Maya-এর
+Numeric Value হুবহু সেট করো। Maya-তে সরাসরি একই Timing না থাকলে একই Category
+বা নিকটবর্তী কাজের Maya Reference থেকে LxR-এর জন্য নির্দিষ্ট Timing নির্ধারণ
+করো। সব Category-তে বাস্তব Source Configuration ও Call Site আপডেট করো।
+কোনো বিদ্যমান Feature বা Configuration বাদ দিও না। সব কার্যকর Timing-কে
+এক Central TimingPolicy-এর অধীনে আনো এবং Runtime Test দিয়ে ফলাফল যাচাই করো।
+
+============================================================
+END OF VERSION 2.70.4 MASTER DIRECTIVE
+============================================================
+
+নিচে Version 2.70.3-এর সম্পূর্ণ মূল নথি ও Maya Evidence Inventory অপরিবর্তিত
+রাখা হয়েছে। Version 2.70.4-এর ক্ষেত্রে এই নতুন Master Priority Directive
+প্রথমে প্রযোজ্য হবে।
+
+
+
+L.X.R PRO 2.70.3 — আল্ট্রা ফাস্ট মাস্টার কনফিগারেশন
+MAYA APK TIMING MERGE + SCREEN WATCHING + SCREEN READING
+JARVIS MODE + ১৩টি PERSONALITY + VOICE + AUTOMATION
+
+============================================================
+০. বাস্তবায়নের নিয়ম ও সঠিক তথ্য দেওয়ার বাধ্যবাধকতা
+============================================================
+
+লক্ষ্য
+- আগে থেকে থাকা LxR 2.70.0 Android Source Project-এই পরিবর্তন করতে হবে।
+- আপগ্রেডের নাম হবে L.X.R PRO 2.70.3 / LxR + Jarvis Mode।
+- নতুন অ্যাপ, আলাদা/ডুপ্লিকেট প্রজেক্ট, নতুন Terminal বা পুরোনো UI-এর বদলে নতুন UI তৈরি করা যাবে না।
+- স্পষ্টভাবে পরিবর্তন করতে বলা না হলে আগের সব Screen, Navigation, Settings, Feature, Agent, API, Voice System, Personality এবং Workflow আগের মতো রাখতে হবে।
+- শুধু Android-এ কাজ করবে। Node.js Runtime Dependency যোগ করা যাবে না।
+- অপ্রয়োজনীয় Permission পরিবর্তন করা যাবে না।
+- Android Lock Screen, Biometric, PIN বা System Security কখনো বাইপাস করা যাবে না।
+
+সঠিক কাজের প্রমাণ
+- শুধু Prompt লিখে কাজ হয়েছে বলা যাবে না। বাস্তব Source Code, API, Audio Pipeline, Accessibility এবং Tool Execution-এ প্রয়োজনীয় পরিবর্তন করতে হবে।
+- কাজ সম্পন্ন হয়েছে বলার আগে ফলাফল যাচাই করতে হবে।
+- প্রতিটি Timing-এর উৎস আলাদা করে চিহ্নিত করতে হবে:
+  A. MAYA_VERIFIED — Maya APK-এর Bytecode/Configuration ও কার্যকর Method থেকে নিশ্চিত।
+  B. MAYA_CANDIDATE — Maya-তে পাওয়া গেছে, কিন্তু চালু Runtime Value হিসেবে নিশ্চিত নয়।
+  C. ANDROID_OR_LIBRARY_DEFAULT — Android বা ব্যবহৃত Library-এর Default।
+  D. LXR_USER_SPECIFIED / LXR_DERIVED — ব্যবহারকারীর দেওয়া বা LxR-এর জন্য নির্ধারিত মান।
+- DEX-এ কোনো String পাওয়া মানেই সেটি চালু Runtime Setting—এমন দাবি করা যাবে না।
+- ১৩টি Personality, ৮টি Model, Voice বা Tool—প্রতিটি পরীক্ষা না করে সব কাজ করছে বলা যাবে না।
+- শেষে পরিবর্তিত File, কার্যকর Timing, Pass/Fail Test এবং বাকি সীমাবদ্ধতা জানাতে হবে।
+
+============================================================
+১. CENTRAL TIMING POLICY — সব Timing-এর প্রধান নিয়ন্ত্রণ
+============================================================
+
+- একটি Central Timing Configuration / TimingPolicy Service তৈরি করতে হবে।
+- সব সংশ্লিষ্ট Feature এই Service থেকেই কার্যকর Timing নেবে।
+- Source Code-এর Call Site পরীক্ষা করে পুরোনো Duplicate Constant, অপ্রয়োজনীয় Timer, পুরোনো Wait এবং একই কাজের একাধিক Retry Loop সরাতে হবে।
+- ভিন্ন কাজের জন্য ব্যবহৃত একই সংখ্যার Timing একসঙ্গে পরিবর্তন করা যাবে না।
+
+TIMING বাছাইয়ের অগ্রাধিকার
+১. Maya APK-এর একই কাজের একই অর্থের Timing নিশ্চিত হলে Maya-এর সেই মান ব্যবহার করতে হবে।
+২. একই অর্থের Maya Timing নিশ্চিত না হলে ব্যবহারকারীর দেওয়া Ultra Fast Timing ব্যবহার করতে হবে।
+৩. একই কাজের জন্য Maya-এর নিশ্চিত Timing ও ব্যবহারকারীর Timing আলাদা হলে সেই নির্দিষ্ট কাজের ক্ষেত্রে Maya-এর নিশ্চিত Timing ব্যবহার করতে হবে এবং পার্থক্য লিখতে হবে।
+৪. Maya-তে নির্ভরযোগ্য Numeric Value না পাওয়া গেলে Maya-এর নামে কোনো মান বানানো যাবে না। তখন উপযুক্ত LxR Timing ব্যবহার করতে হবে। কোনো নির্দিষ্ট মান না থাকলে কাজটির উপযোগী সীমাবদ্ধ ও Cancel করা যায় এমন Timeout দিতে হবে।
+৫. শুধু নাম কাছাকাছি বলে Maya-এর অন্য কাজের Timer কপি করা যাবে না।
+৬. প্রতিটি Maya Timing-এর পাশে Source এবং Confidence লিখতে হবে।
+
+EVENT-DRIVEN নিয়ম
+- Timeout হলো সর্বোচ্চ সময়সীমা; পুরো সময় অপেক্ষা করা বাধ্যতামূলক নয়।
+- কাজ আগে শেষ হলে Timer Cancel করে সঙ্গে সঙ্গে পরের ধাপে যেতে হবে।
+- সফল হলে ওই কাজের সব Retry, Polling, Duplicate Job এবং Pending Callback Cancel করতে হবে।
+- একটি কাজের Deadline-এর জন্য একটি মাত্র Owner রাখতে হবে।
+- সময় মাপার জন্য Monotonic Clock ব্যবহার করতে হবে।
+- সম্ভব হলে Retry Idempotent হতে হবে। Message Send-এর মতো কাজ অন্ধভাবে আবার করা যাবে না।
+- Cancellation Token, Coroutine Cancellation এবং Lifecycle-aware Job ব্যবহার করতে হবে।
+- আলাদা Network/API কাজ একসঙ্গে চলতে পারবে।
+- Screen-এর অবস্থার ওপর নির্ভরশীল UI ও Accessibility Action একটির পর একটি চালাতে হবে।
+- User Command এবং Spoken Response-এর FIFO Order বজায় রাখতে হবে।
+- Queue-এর Memory অনিয়ন্ত্রিতভাবে বাড়তে দেওয়া যাবে না। Backpressure-সহ নিরাপদ Queue ব্যবহার করতে হবে।
+
+MAYA APK থেকে পাওয়া Timing Evidence — সতর্কভাবে ব্যবহার করতে হবে
+- দেওয়া Maya APK DEX/String এবং Library/Asset পর্যায়ে পরীক্ষা করা হয়েছে। সব Numeric Value-কে Method-level Decompilation দিয়ে Active Runtime Value হিসেবে নিশ্চিত করা হয়নি।
+- নিচের মানগুলো Maya-এর Reported Candidate; এগুলোকে পুরো App-এর Default ধরা যাবে না।
+
+Speech Turn Detection — Maya Candidate
+- threshold: 0.5
+- lowThreshold: 0.5
+- minDelayMs: 400 ms
+- incompleteDelayMs: 1500 ms
+- maxDelayMs: 3000 ms
+
+Silence Detection — Maya Candidate
+- speechThreshold: 0.5
+- baseSilenceMs: 700 ms
+- minSpeechMs: 250 ms
+- completeFactor: 0.6
+- incompleteFactor: 1.8
+- neutralFactor: 1.0
+
+Turn-End Detection — Maya Candidate
+- Sensitivity: END_SENSITIVITY_HIGH
+- silenceMs: 800 ms
+
+Network DataTransport — Maya Candidate
+- connect: 30000 ms
+- read: 30000 ms
+- এগুলো নির্দিষ্ট Transport-এর জন্য Reported Candidate; Global Timeout নয়।
+
+Subagent Retry — Maya Candidate
+- Retry Delay: 2500 ms
+- Retry Count: 1
+- শুধু একই Code Path নিশ্চিত হলে ওই কাজের জন্য ব্যবহার করতে হবে।
+
+Maya DEX-এ পাওয়া Timing-সম্পর্কিত নাম
+- delayMinMs
+- delayMaxMs
+- delayMs
+- incompleteDelayMs
+- streamDelayMs
+- aec_delay_ms
+- baseSilenceMs
+- silenceMs
+- silentMaxMs
+- silentNeedMs
+- nextRequestWaitMillis
+- newTurnGapMs
+- maxDelayMs
+- minDelayMs
+- connect_timeout
+- read_timeout
+- retry_gap
+- retry_after_s
+- timeout_ms
+- timeout_sec
+- echoDelayMs
+- personaSwitchDelaySec
+
+গুরুত্বপূর্ণ সতর্কতা
+- শুধু এই নামগুলো পাওয়া Active Runtime Value-এর প্রমাণ নয়।
+- Maya-তে WorkManager Class এবং Backoff Field পাওয়া গেছে। Maya-এর নিজস্ব Worker Configuration নিশ্চিত না হলে Android WorkManager-এর Default-কে Maya-এর Setting বলা যাবে না।
+- Maya-এর Global Write Timeout-এর নিশ্চিত মান পাওয়া যায়নি।
+- Maya-এর Audio Asset/Library-তে Audio, VAD, AEC এবং TTS Component আছে; শুধু উপস্থিতি দিয়ে নির্দিষ্ট Timing নিশ্চিত হয় না।
+- Maya-এর Echo/AEC Parameter-কে সাধারণ App Response Delay হিসেবে ব্যবহার করা যাবে না।
+- একই Maya Method এবং Value নিশ্চিত না হলে সংশ্লিষ্ট LxR Timing রাখতে হবে এবং Maya Comparison “Not Verified” লিখতে হবে।
+
+============================================================
+২. GLOBAL RESPONSE ও AUDIO TIMING
+============================================================
+
+RESPONSE START DELAY — শুধু App-এর অতিরিক্ত Delay
+- Instant: 0 ms
+- Fast: 16 ms
+- Normal: 30 ms
+
+এই মানগুলো Model, Network, ASR, TTS বা Playback-এর মোট সময় নয়। এগুলো শুধু App-এর নিজের যোগ করা Delay।
+
+MICROPHONE / AUDIO
+- Microphone Audio Chunk: 1600 Byte
+- Sample Rate: 16000 Hz
+- Audio Format: 16-bit PCM
+- Recording Buffer: কমপক্ষে 6400 Byte
+- Playback Sample Rate: 24000 Hz
+- Playback Buffer: Minimum Playback Buffer-এর কমপক্ষে ৪ গুণ
+- প্রথম Audio অক্ষত রাখার সময়: 16 ms
+- শেষ Phone Audio Chunk Hold: 240 ms
+- Device সমর্থন করলে Playback চলার সময়ও Microphone Capture চালু রাখতে হবে।
+- ব্যবহারকারী নতুন করে কথা শুরু করলে Barge-in শনাক্ত করতে হবে।
+- প্রয়োজন হলে আগের Playback থামাতে বা Volume কমাতে হবে।
+- Audio Chunk-এর Order ঠিক রাখতে হবে।
+- প্রথম বা শেষ Audio Chunk বাদ পড়তে দেওয়া যাবে না।
+- Server-side ASR/Model Processing ইচ্ছামতো পরিবর্তন করা যাবে না।
+
+SILENCE / TURN END — ব্যবহারকারীর Ultra Fast Profile
+- Instant Silence: 240 ms
+- Fast Silence: 360 ms
+- Normal Silence: 480 ms
+- Post-turn Processing: Instant 60 ms / Fast 100 ms / Normal 140 ms
+- Microphone Hangover: Instant 180 ms / Fast 220 ms / Normal 260 ms
+
+MAYA-এর সঙ্গে মিলিয়ে ব্যবহারের নিয়ম
+- Maya Speech-turn Candidate: minDelay 400 ms, incompleteDelay 1500 ms, maxDelay 3000 ms।
+- Maya Silence Candidate: baseSilence 700 ms, minSpeech 250 ms।
+- Maya Turn-end Candidate: High Sensitivity, silence 800 ms।
+- Method-level পরীক্ষা করে একই কাজ নিশ্চিত হলেই শুধু সংশ্লিষ্ট Speech-turn/Silence Detection-এ Maya মান ব্যবহার করতে হবে।
+- Response-start Delay 0/16/30 ms-এর জায়গায় Speech Endpoint-এর মান বসানো যাবে না। এগুলো আলাদা কাজ।
+- Bengali কথা যেন মাঝপথে কেটে না যায়, সে অনুযায়ী Profile Tune করতে হবে।
+- Speech শেষ হওয়ার Event পাওয়া গেলে Maximum Deadline পর্যন্ত অপেক্ষা করা যাবে না; সঙ্গে সঙ্গে পরের ধাপে যেতে হবে।
+
+============================================================
+২A. SPEECH DETECTION / VAD — সম্পূর্ণ Audio Pipeline
+============================================================
+
+উদ্দেশ্য
+- শুধু Prompt-এ নির্দেশ না দিয়ে বাস্তবে Speech Detection / Voice Activity Detection (VAD) চালু করতে হবে।
+- বর্তমান Source-এ যে VAD Engine বাস্তবে ব্যবহৃত হচ্ছে, যেমন Silero VAD, সেটিকে Microphone Capture, Streaming ASR, Turn Detection, Barge-in এবং TTS Playback-এর সঙ্গে যুক্ত করতে হবে।
+- দ্বিতীয় কোনো প্রতিদ্বন্দ্বী VAD Engine বা Duplicate Audio Loop তৈরি করা যাবে না।
+
+MAYA-এর সঙ্গে মিলিয়ে পরীক্ষা
+- Maya-এর DEX Method, Native Library Interface, Model Configuration এবং Call Site পরীক্ষা করতে হবে।
+- Speech Threshold, Low Threshold, Frame/Window Size, Minimum Speech Duration, Onset Confirmation, Hangover, Pre-roll এবং Endpoint Decision-এর প্রকৃত ব্যবহার খুঁজতে হবে।
+- একই Parameter-এর অর্থ এবং চালু Code Path নিশ্চিত হলেই Maya-এর Numeric Value হুবহু ব্যবহার করা যাবে।
+- আগে পাওয়া Maya Candidate: threshold 0.5, lowThreshold 0.5, minDelayMs 400 ms, incompleteDelayMs 1500 ms, maxDelayMs 3000 ms, minSpeechMs 250 ms।
+- Method-level Confirmation না হওয়া পর্যন্ত এগুলো Candidate হিসেবেই থাকবে।
+- DEX Key, Log String, Native Library Name বা Model Asset-কে Active Default-এর প্রমাণ ধরা যাবে না।
+
+MAYA-এর একই মান নিশ্চিত না হলে প্রস্তাবিত LxR Fallback
+- VAD Threshold: 0.50 — প্রাথমিক Candidate।
+- Low Threshold: 0.50 — প্রাথমিক Candidate; নির্বাচিত VAD Hysteresis সমর্থন করলেই Hysteresis ব্যবহার করতে হবে।
+- Minimum Speech Confirmation:
+  Instant: 200 ms
+  Fast: 250 ms
+  Normal: 300 ms
+- Speech Onset Confirmation:
+  Instant: 320 ms
+  Fast: 400 ms
+  Normal: 480 ms
+- Incomplete Utterance Grace:
+  Instant: 1200 ms
+  Fast: 1500 ms
+  Normal: 1800 ms
+- Maximum Utterance Decision Deadline:
+  Instant: 2500 ms
+  Fast: 3000 ms
+  Normal: 3500 ms
+- এগুলো LxR-এর প্রস্তাবিত Fallback; Maya থেকে নিশ্চিতভাবে Extract করা মান নয়।
+- এগুলো Cancel করা যায় এমন Maximum Bound; বাধ্যতামূলক Wait নয়।
+- Speech/Endpoint Event আগে নিশ্চিত হলে সঙ্গে সঙ্গে কাজ এগিয়ে নিতে হবে।
+- VAD/ASR-এর Onset Latency মেপে ছোট Pre-roll Ring Buffer রাখতে হবে, যাতে প্রথম শব্দ বা Syllable কেটে না যায়।
+- VAD Confirmation-এর অপেক্ষায় Audio বাদ দেওয়া যাবে না।
+
+Speech State
+- SILENT
+- SPEECH_CANDIDATE
+- SPEECH_ACTIVE
+- POSSIBLE_PAUSE
+- END_CANDIDATE
+- FINALIZED
+
+অতিরিক্ত নিয়ম
+- Hysteresis এবং Minimum Duration ব্যবহার করে Speech/Silence State-এর অপ্রয়োজনীয় ওঠানামা ঠেকাতে হবে।
+- Bengali যুক্ত উচ্চারণ, নরম Consonant, কম Volume, বাংলা-ইংরেজি মিশ্র কথা এবং স্বাভাবিক বিরতি দিয়ে পরীক্ষা করতে হবে।
+- শুধু English Speech দিয়ে Tune করা যাবে না।
+- TTS চলার সময় Device সমর্থন করলে Capture/VAD চালু রাখতে হবে।
+- VAD সিদ্ধান্তের আগে Echo Suppression/Reference Audio ব্যবহার করতে হবে।
+- Barge-in হলে প্রকৃত User Speech নিশ্চিত করে দ্রুত পুরোনো TTS Stop/Duck করতে হবে এবং নতুন Audio অক্ষত রাখতে হবে।
+- শুধু VAD শনাক্ত করে Message Send বা Device Action চালানো যাবে না। ASR এবং Intent Check আলাদা থাকবে।
+
+============================================================
+২B. SILENCE DETECTION / END-OF-SPEECH TIMING
+============================================================
+
+MAYA-এর Reported Silence Candidate
+- speechThreshold: 0.5
+- baseSilenceMs: 700 ms
+- minSpeechMs: 250 ms
+- completeFactor: 0.6
+- incompleteFactor: 1.8
+- neutralFactor: 1.0
+- Turn-end Candidate: END_SENSITIVITY_HIGH
+- Turn-end silenceMs: 800 ms
+
+ব্যবহারের নিয়ম
+- Active Silence/Endpoint Method নিশ্চিত হলেই এই মানগুলো ব্যবহার করতে হবে।
+- Base Silence, Minimum Speech এবং Turn-end Silence আলাদা Parameter হিসেবে রাখতে হবে।
+- App Response-start Delay 0/16/30 ms-এর জায়গায় এগুলো ব্যবহার করা যাবে না।
+
+MAYA Method/Value নিশ্চিত না হলে LxR Fallback
+- Base Silence:
+  Instant: 560 ms
+  Fast: 700 ms
+  Normal: 800 ms
+- Minimum Speech:
+  Instant: 200 ms
+  Fast: 250 ms
+  Normal: 300 ms
+- Complete-utterance Factor: 0.6
+- Incomplete-utterance Factor: 1.8
+- Neutral Factor: 1.0
+- Silence Endpoint Grace:
+  Instant: 640 ms
+  Fast: 800 ms
+  Normal: 900 ms
+
+গুরুত্বপূর্ণ
+- এগুলো Maya-এর Reported Candidate-এর ভিত্তিতে LxR-এর Derived Fallback; Maya Runtime থেকে নিশ্চিত মান নয়।
+- Factor ব্যবহার করার আগে Code-এ প্রকৃত Formula নিশ্চিত করতে হবে।
+- একই Factor দুইবার গুণ করা যাবে না বা Provider-এর অর্থ না জেনে প্রয়োগ করা যাবে না।
+- VAD Confidence, Speech Continuity, ASR Partial/Final Status, Noise Level এবং Conversation Context দেখে Adaptive Endpointing করতে হবে।
+- Bengali বাক্যের মাঝের ছোট বিরতি বা শব্দের মাঝের Pause-এ কথা শেষ ঘোষণা করা যাবে না।
+- Grace Period-এর মধ্যে Speech আবার শুরু হলে Pending Endpoint সঙ্গে সঙ্গে Cancel করতে হবে।
+- ASR/Provider আগে Final Endpoint দিলে সঙ্গে সঙ্গে Finalize করতে হবে।
+- Microphone আটকে খোলা থাকা ঠেকাতে Maximum Utterance Duration রাখতে হবে; দীর্ঘ Speech নিরাপদভাবে Streaming/Chunk Continuation করবে।
+- Endpoint-এর কারণ Log করতে হবে: Silence Threshold, Provider Final, User Stop, Maximum Duration Safety Limit অথবা Cancellation।
+
+============================================================
+২C. TURN-END DETECTION / SPEECH-TURN MANAGER
+============================================================
+
+- Microphone Input, ASR, User Interruption, Assistant Response এবং Turn Finalization-এর জন্য একটি মাত্র Authoritative TurnManager রাখতে হবে।
+- Maya Candidate: END_SENSITIVITY_HIGH এবং 800 ms Silence। Active Method ও একই অর্থ নিশ্চিত হলেই ব্যবহার করতে হবে।
+- নিশ্চিত না হলে Section 2B-এর LxR Endpoint Profile ব্যবহার করতে হবে:
+  Instant 640 ms / Fast 800 ms / Normal 900 ms।
+- Bengali Speech Test দিয়ে পরে Tune করতে হবে।
+
+Turn State
+- LISTENING
+- USER_SPEAKING
+- USER_PAUSED
+- END_PENDING
+- USER_TURN_FINAL
+- ASSISTANT_THINKING
+- ASSISTANT_SPEAKING
+- INTERRUPTED
+- CANCELLED
+
+নিয়ম
+- Assistant কথা বলার সময় User নতুন কথা বললে পুরোনো Response শেষ হওয়া পর্যন্ত অপেক্ষা না করে নতুন Audio Capture করতে হবে।
+- প্রকৃত Barge-in নিশ্চিত হলে পুরোনো TTS Stop/Duck করতে হবে।
+- Accepted User Turn-এর FIFO Order রাখতে হবে।
+- নতুন নির্দেশ পুরোনো শুরু না হওয়া কাজ Cancel করতে পারে; কিন্তু আলাদা User Utterance নীরবে মুছে ফেলা যাবে না।
+- একই Utterance/Segment-এর ASR Partial Update বারবার এলে Duplicate Command ধরা যাবে না।
+- Recipient, Amount, Target বা Intent বদলে যেতে পারে—এমন অসম্পূর্ণ Transcript থেকে Command Execute করা যাবে না।
+- একটি Turn একবারই Finalize হবে।
+- Finalize হলে Endpoint Timer, VAD Callback, ASR Listener এবং Duplicate Finalization Job Cancel করতে হবে।
+- Audio Capture, প্রথম VAD-positive Frame, প্রথম Partial Transcript, Endpoint Candidate, Final Transcript এবং Response Start-এর Timestamp রাখতে হবে।
+- Latency কমাতে অনুমান করে Sleep যোগ না করে এই Measurement ব্যবহার করতে হবে।
+
+============================================================
+২D. ECHO CANCELLATION (AEC) — Microphone/Playback Synchronization
+============================================================
+
+উদ্দেশ্য
+- বিদ্যমান সমর্থিত AEC Path ব্যবহার করে বাস্তব Acoustic Echo Cancellation চালু করতে হবে।
+- AEC হলো Audio Signal Processing; এটি সাধারণ Response Delay নয় এবং VAD/Silence Detection-এর বিকল্প নয়।
+
+MAYA-এর প্রমাণ ও সীমাবদ্ধতা
+- Maya APK-তে Audio/AEC-সম্পর্কিত Component আছে।
+- DEX-এ aec_delay_ms এবং echoDelayMs Key Name পাওয়া গেছে বলে Report করা হয়েছে।
+- এগুলো পাওয়া মানেই Active Numeric Value বা কোন Native Method এগুলো ব্যবহার করে তা নিশ্চিত নয়।
+- Maya-এর Call Path ও Native Interface পরীক্ষা করতে হবে: Render Reference, Capture Stream, Sample Rate, Frame Duration, Stream Delay Estimate, Delay Compensation, Filter Adaptation এবং Reset Condition।
+- একই Parameter ও একই Audio Path নিশ্চিত হলেই Maya-এর AEC Timing নেওয়া যাবে।
+- বর্তমানে Maya-এর কোনো Numeric Echo-delay/AEC Timing নিশ্চিত নয়।
+- কোনো মান বানিয়ে বা Silence/Turn-end Timeout কপি করে AEC Delay করা যাবে না।
+
+LxR-এ বাস্তবায়নের নিয়ম
+- Android Audio Path যতটুকু অনুমতি দেয়, AEC-কে Synchronized Playback/Render Reference এবং Microphone Capture Stream দিতে হবে।
+- প্রকৃত Capture/Render Timestamp এবং Device Route Latency মাপতে হবে।
+- AEC-তে Adaptive Delay Estimator থাকলে সেটিকে অগ্রাধিকার দিতে হবে।
+- Unverified String থেকে echoDelayMs বা aec_delay_ms Hard-code করা যাবে না।
+- নির্বাচিত AEC API Delay Value চাইলে মাপা Route Latency থেকে নির্ণয় করতে হবে; Unit ও Source লিখতে হবে এবং Audio Route বদলালে Update করতে হবে।
+- নির্বাচিত AEC API অনুযায়ী Capture/Render Sample Rate ও Format মিলিয়ে নিতে হবে। API চাইলে তবেই Resample করতে হবে।
+- মাপা Route Latency এবং AEC-এর Documented Requirement অনুযায়ী সীমাবদ্ধ Reference-audio Ring Buffer রাখতে হবে।
+- Headset/Bluetooth/Speaker Route, Sample Rate, Audio Focus বা Stream Restart হলে নিরাপদে Reset/Reconfigure করতে হবে।
+- Assistant-এর TTS Echo যেন User Speech হিসেবে ধরা না পড়ে; আবার TTS চলার সময় প্রকৃত User Speech-ও Suppress করা যাবে না।
+- প্রতি Audio Chunk-এ Fixed Sleep যোগ করা যাবে না।
+- Reference ও Capture Data মিললেই Frame Process করতে হবে।
+- AEC না থাকলে বা ব্যর্থ হলে প্রকৃত সীমাবদ্ধতা জানাতে হবে; শুধু Library Package-এ আছে বলে AEC Active বলা যাবে না।
+
+AEC Timing Policy
+- AEC Frame-driven এবং Synchronization-driven হবে।
+- প্রকৃত AEC API যে Frame Size/Cadence চায় সেটিই ব্যবহার করতে হবে।
+- AEC-এর জন্য Global Millisecond Delay নির্ধারণ করা যাবে না।
+- Input/Output Latency মেপে Adaptive Delay Estimate আলাদা রাখতে হবে।
+- Stream Stop বা Route Change হলে পুরোনো Callback Cancel করতে হবে।
+
+============================================================
+২E. AEC3 AUDIO PROCESSING — FRAME-BASED PIPELINE
+============================================================
+
+- Maya APK-তে libmaya_aec3.so এবং Audio-processing Asset আছে; এটি Package-এ থাকার প্রমাণ, Active Runtime Configuration-এর প্রমাণ নয়।
+- JNI/Native Bridge ও প্রকৃত Invocation Path পরীক্ষা করতে হবে।
+- AEC3 Initialize হয়েছে কি না, কোন Sample Rate/Channel/Frame Size সমর্থন করে এবং কোন Processing Option চালু—তা নিশ্চিত করতে হবে।
+- Runtime Instrumentation-এ Microphone Capture ও Render Reference Frame AEC3-এর মধ্য দিয়ে যাচ্ছে প্রমাণ না হওয়া পর্যন্ত AEC3 Active বলা যাবে না।
+- AEC3 Audio Processing Path-এ চলবে; UI Thread-এ নয়।
+- Frame-এর Order রাখতে হবে এবং একই AEC3 Stream State একাধিক Thread থেকে একসঙ্গে পরিবর্তন করা যাবে না।
+- Linked AEC3 Build/API যে Frame Duration সমর্থন করে সেটি ব্যবহার করতে হবে।
+- 10 ms Frame শুধু তখনই ব্যবহার করা যাবে, যখন নির্দিষ্ট Build/API এটি সমর্থন করে। এটি Maya-এর নিশ্চিত Setting নয়; শুধু সম্ভাব্য Compatibility Target।
+- 16000 Hz Mono PCM-এ 1600 Byte Microphone Chunk = 50 ms Audio।
+- AEC3 ছোট Frame চাইলে Chunk ভাগ/পুনরায় জোড়া লাগাতে হবে; Sample বাদ, Duplicate বা Reorder করা যাবে না।
+- Split করার পর Timestamp অক্ষত রাখতে হবে।
+- Render ও Capture Frame Clock মিলিয়ে রাখতে হবে।
+- Drift হলে Supported Resampling/Buffering দিয়ে ঠিক করতে হবে; ইচ্ছামতো Sleep দিয়ে নয়।
+- প্রয়োজনীয় Input/Reference Frame পাওয়া মাত্র Process করতে হবে।
+- AEC3 Frame Loop-এ Library Contract বাধ্যতামূলক না করলে 16/30/100/200 ms Fixed Wait বসানো যাবে না।
+- Processing Queue সীমাবদ্ধ রাখতে হবে।
+- Overload হলে Documented Safe Recovery Strategy ব্যবহার করতে হবে এবং Dropped/Late Frame Log করতে হবে।
+- Audio Queue অনিয়ন্ত্রিতভাবে বাড়তে দেওয়া যাবে না।
+- Debug Build-এ Frame Processing Time, Queue Depth, Late-frame Count, Clipping, Residual Echo, Route Change এবং AEC Reset Event Track করতে হবে।
+- AEC3, VAD, Noise Suppression, Gain Control ও ASR-এর Pipeline Order প্রকৃত API অনুযায়ী ঠিক করতে হবে।
+- ভুল করে Duplicate AEC Stage চালানো যাবে না এবং Echo Suppression দুইবার প্রয়োগ করা যাবে না।
+- সমর্থিত হলে Speaker, Earpiece, Wired Headset এবং Bluetooth-এ পরীক্ষা করতে হবে।
+- Assistant Playback এবং User Speech Interruption—দুটিই পরীক্ষা করতে হবে।
+- Native Library Package-এ থাকলেও বর্তমান Android Source/Build থেকে Callable না হলে .so অন্ধভাবে কপি করা যাবে না।
+- Compatible, Licensed এবং ABI-matched Interface দিয়েই Integrate করতে হবে; Device-এ যাচাই করতে হবে।
+
+============================================================
+২F. AUDIO TIMING-এর একক মালিকানা ও A–Z Integration
+============================================================
+
+প্রতিটি কাজের জন্য একজন Owner
+- VAD: Speech আছে কি না নির্ধারণ করবে।
+- SilenceDetector: Pause/Silence-এর সময় মাপবে।
+- TurnManager: User Turn Finalization ও Interruption State নিয়ন্ত্রণ করবে।
+- AEC: Acoustic Echo Delay Estimate ও Echo Suppression করবে।
+- AEC3: Native Frame Processing State ও Frame Cadence নিয়ন্ত্রণ করবে।
+- AudioCapture: Microphone Buffer ও Capture Timestamp রাখবে।
+- AudioPlayback: Render Buffer ও Playback Timestamp রাখবে।
+- ASR: Partial/Final Transcript Event দেবে।
+- TimingPolicy: Central Timing সরবরাহ করবে; ভিন্ন অর্থের Timing এক সংখ্যায় মিশিয়ে ফেলবে না।
+
+সব জায়গায় Integration
+- সব Source Module, Service, Agent, Personality, Model Adapter, TTS Provider, Voice Screen, Floating Orb, Background Task, Notification Workflow এবং Automation Entry Point পরীক্ষা করতে হবে।
+- সব প্রযোজ্য Audio Timing Central TimingPolicy থেকে নিতে হবে।
+- Call Site না দেখে Duplicate Constant সরানো যাবে না; অন্য কাজের Timing অক্ষত রাখতে হবে।
+- ১৩টি Personality এবং সব Configured Model/Voice একই Shared Audio Pipeline ব্যবহার করবে।
+- Personality বদলালে Tone/Voice বদলাতে পারে, কিন্তু নতুন VAD/AEC Loop তৈরি হবে না এবং Global Audio Timing বদলাবে না।
+- Model/Provider Adapter-এর আলাদা Streaming/Endpoint Event থাকলে Shared TurnManager-এ Map করতে হবে।
+- কোনো Model-এর অসমর্থিত Real-time Capability আছে বলা যাবে না।
+- Screen Reading, Messaging, Lock Security এবং Action Verification আলাদা বাধ্যতামূলক নিয়ম হিসেবেই থাকবে।
+- Audio Detection কখনো Screen-first বা Action Verification নিয়ম বাইপাস করতে পারবে না।
+- Profile পরিবর্তন নিরাপদ Audio Frame বা Turn Boundary-তে একসঙ্গে কার্যকর করতে হবে।
+- Frame চলার মাঝখানে Threshold বদলানো যাবে না।
+- App Pause/Resume, Audio Focus Change, Route Change বা Service Restart হলে পুরোনো Timer Cancel করে একটি মাত্র Valid Pipeline চালু রাখতে হবে।
+- সব Deadline Cancel করা যায় এমন Maximum Bound; বাধ্যতামূলক Sleep নয়।
+- Event/Success এলেই সঙ্গে সঙ্গে পরের ধাপে যেতে হবে।
+
+প্রতিটি কার্যকর Timing-এর Evidence Label
+- MAYA_VERIFIED
+- MAYA_CANDIDATE
+- LXR_USER_SPECIFIED
+- LXR_DERIVED_FROM_MAYA_REFERENCE
+- ANDROID_OR_LIBRARY_DEFAULT
+- NOT_AVAILABLE
+
+Candidate/Derived/Default Value-কে কখনো নীরবে MAYA_VERIFIED করা যাবে না।
+
+AUDIO ACCEPTANCE TEST
+- Bengali ছোট শব্দ, দীর্ঘ বাক্য, যুক্ত উচ্চারণ এবং স্বাভাবিক Pause কেটে যাবে না।
+- Background Noise বারবার False Speech Trigger করবে না।
+- TTS Echo থেকে False User Turn হবে না।
+- প্রকৃত Barge-in হলে Playback দ্রুত থামবে এবং প্রথম Syllable হারাবে না।
+- Silence Endpoint একবার Finalize হবে এবং Timer Cancel হবে।
+- Endpoint Pending থাকা অবস্থায় Speech আবার শুরু হলে Finalization Cancel হবে।
+- AEC/AEC3 Route Change-এ নিরাপদে Reinitialize হবে; Deadlock হবে না।
+- Audio Frame-এর Order ও Timestamp ঠিক থাকবে এবং Memory সীমাবদ্ধ থাকবে।
+- Personality/Model Switching-এর পর Duplicate VAD/AEC Loop চলবে না।
+- বাস্তব Device-এ p50/p95 Onset, Endpoint, AEC Frame-processing এবং Barge-in Latency মাপতে হবে।
+- Measurement ছাড়া কোনো Millisecond Target পূরণ হয়েছে বলা যাবে না।
+
+============================================================
+৩. SERVER / WEB / LIVE SESSION / RECONNECTION
+============================================================
+
+LxR-এর নির্ধারিত Timing
+- Web Connect Timeout: 16000 ms
+- Web Write Timeout: 30000 ms
+- Keepalive / Ping Interval: 10000 ms
+- Live Session Setup Maximum: 6000 ms
+- Reconnect Initial Delay: 1000 ms
+- Reconnect Step Increase: 750 ms
+- Reconnect Maximum Delay: 5000 ms
+
+MAYA-এর সঙ্গে মিলিয়ে
+- Maya DataTransport Connect Candidate: 30000 ms
+- Maya DataTransport Read Candidate: 30000 ms
+- নির্দিষ্ট DataTransport Method একই Request Class-এর জন্য ব্যবহৃত—এটি নিশ্চিত হলেই শুধু সেই Transport-এ Maya মান ব্যবহার করতে হবে।
+- 30000 ms-কে Web Search, Live Setup, TTS বা Media Call-এর Global Timeout করা যাবে না।
+- Maya Write Timeout নিশ্চিত নয়; Client সমর্থন করলে LxR-এর 30000 ms রাখতে হবে।
+
+কাজের নিয়ম
+- Connection Ready Signal পেলেই কাজ শুরু করতে হবে।
+- সাময়িক Network Change এবং স্থায়ী Disconnection আলাদা করতে হবে।
+- সীমাবদ্ধ Backoff দিয়ে Reconnect করতে হবে।
+- Stable Connection ফিরে এলে Backoff Reset করতে হবে।
+- Connection ফিরে এলে অতিরিক্ত Fixed Wait ছাড়া সঙ্গে সঙ্গে কাজ চালু করতে হবে।
+- Connected বা Cancel হলে Reconnect Attempt Cancel করতে হবে।
+
+============================================================
+৪. SCREEN WATCHING / SCREEN READING — বাধ্যতামূলক
+============================================================
+
+Screen Timing
+- সাধারণ Screenshot Interval: 2000 ms
+- Minimum Screen Scan Interval: 500 ms
+- User কথা বলার সময় Screen Scan: 1000 ms
+- LxR কথা বলার সময় Screen Scan: 1000 ms
+- প্রাসঙ্গিক Accessibility/UI State-change Event এলে সঙ্গে সঙ্গে আবার Screen Read করতে হবে।
+- Screen পরিবর্তন না হলে অপ্রয়োজনীয় Screenshot বারবার নেওয়া যাবে না।
+
+প্রতিটি Action-এর আগে Screen পড়তে হবে
+যে কোনো Tap, Click, Swipe, Scroll, Typing, App Launch, Menu Selection বা Send Action-এর আগে:
+১. বর্তমান Screen Read করতে হবে।
+২. কোন App সামনে আছে এবং কোন Page খোলা আছে শনাক্ত করতে হবে।
+৩. Screen-টি List, Chat, Dialog, Popup, Keyboard, Settings, Lock Screen নাকি অন্য State—তা বুঝতে হবে।
+৪. যে Control-এ Action হবে সেটি দৃশ্যমান এবং সঠিক Target কি না নিশ্চিত করতে হবে।
+৫. Overlay, Permission Dialog, Keyboard, Loading বা অপ্রত্যাশিত Popup বাধা দিচ্ছে কি না দেখতে হবে।
+৬. সব ঠিক থাকলেই Action Execute করতে হবে।
+
+প্রতিটি Action-এর পরে
+১. আবার Screen Read করতে হবে।
+২. প্রত্যাশিত পরিবর্তন বা ফলাফল দৃশ্যমান কি না যাচাই করতে হবে।
+৩. ফল আলাদা হলে থেমে নতুন Screen বিশ্লেষণ করতে হবে।
+৪. Tap সফল হয়েছে ধরে নেওয়া যাবে না।
+৫. অদৃশ্য UI Content অনুমান বা বানানো যাবে না।
+৬. শুধু দৃশ্যমান UI Evidence এবং বৈধ Accessibility/Tool State ব্যবহার করতে হবে।
+৭. Screen নির্ভরযোগ্যভাবে পড়া না গেলে ঝুঁকিপূর্ণ Action চালানো যাবে না।
+
+SCREEN STATE MACHINE
+- বর্তমান Screen State-এ App, Page, Lock/Unlock/Screen-off, Popup, Keyboard, Focused Field, Visible List/Chat এবং সর্বশেষ UI State রাখতে হবে।
+- Accessibility Event এলে পুরোনো Screen Understanding বাতিল করতে হবে।
+- Target বা Layout বদলাতে পারে এমন Event-এর পর আবার Screen Read করতে হবে।
+- Device UI Action-এর জন্য Screen Reading বাধ্যতামূলক; এটি Optional নয়।
+
+============================================================
+৫. TOOL EXECUTION TIMING
+============================================================
+
+- App-এর পরবর্তী ধাপের Delay: 300 ms
+- YouTube-এর পরবর্তী ধাপের Delay: 500 ms
+- অন্য Tool-এর পরবর্তী ধাপের Delay: 200 ms
+- সাধারণ Retry Gap: 300 ms
+- Home Screen Verification: প্রতি 100 ms-এ Check, সর্বোচ্চ 5 বার
+- Home Screen Final Settle Bound: 200 ms
+- Wi-Fi / Bluetooth-এর পরবর্তী ধাপ: 200 ms
+- Notification Panel-এর পরবর্তী ধাপ: 200 ms
+- YouTube Retry Gap: 200 ms
+- YouTube Retry Maximum: 3 বার; শুধু Safe ও Idempotent হলে
+- Web Search Maximum: 8000 ms
+- দ্বিতীয় Web Search Maximum: 5000 ms
+- Scroll-এর পরবর্তী ধাপ: 200 ms
+
+যাচাইয়ের নিয়ম
+- Action-এর আগে এবং পরে Screen Read করতে হবে।
+- Tool Output এলেই যাচাই করতে হবে।
+- Failure সাময়িক এবং Retry নিরাপদ হলেই 300 ms পরে Retry করতে হবে।
+- স্বাধীন Tool একসঙ্গে চালানো যাবে।
+- একই Screen-এর ওপর নির্ভরশীল UI Action ধারাবাহিকভাবে চালাতে হবে।
+- Success নিশ্চিত হলে Pending Verification সঙ্গে সঙ্গে Cancel করতে হবে।
+- Action সফল হয়ে থাকতে পারে—এমন অবস্থায় Retry দিয়ে একই কাজ আবার করা যাবে না।
+
+============================================================
+৬. MESSAGING — WHATSAPP / MESSENGER / IMO / CONTACTS
+============================================================
+
+Messaging Timing
+- App Open Maximum: 6000 ms
+- App Open Retry Delay: 1500 ms
+- App Ready Maximum: 1500 ms
+- App Ready Check Interval: 200 ms
+- Back Navigation Retry: 200 ms; সর্বোচ্চ 3 বার
+- Chat Open: 1000 ms; সর্বোচ্চ 3 বার
+- Search Open: 300 ms
+- Search Query Type: 400 ms
+- Scroll: 200 ms
+- Contact Name Verify: 200 ms
+- Message Compose: 150 ms
+- Input Commit: 200 ms; সর্বোচ্চ 2 বার
+- Send Verify: সর্বোচ্চ 1000 ms; সর্বোচ্চ 3টি Verification Step
+- পুরো Workflow Retry: সর্বোচ্চ 2 বার; Gap 300 ms; শুধু নিরাপদ হলে
+- Back Action: 150 ms
+- Screen Verification: 100 ms
+- Notification Reply Expiry: 20 মিনিট
+
+CONTACT SEARCH পদ্ধতি
+১. Interaction-এর আগে সম্পূর্ণ Screen Read করতে হবে।
+২. উপরের দৃশ্যমান Chat প্রায় 500 ms পর্যন্ত পর্যবেক্ষণ করতে হবে। Contact স্পষ্ট দেখা গেলে আগেই এগিয়ে যেতে হবে।
+৩. না পেলে English-এ Primary Name Search করতে হবে।
+৪. প্রয়োজন হলে Bengali বানান/Variant Search করতে হবে।
+৫. MD, vai, bhai, boss, sir, manager, sr ইত্যাদি পরিচয় নয় এমন Prefix/Suffix তুলনার সময় বাদ দিতে হবে। তবে আসল নামের অর্থপূর্ণ অংশ বাদ দেওয়া যাবে না।
+৬. Candidate Name ও দৃশ্যমান Context মিলিয়ে দেখতে হবে।
+৭. একাধিক সম্ভাব্য ব্যক্তি থাকলে সংখ্যা ও নাম জানিয়ে সঠিক ব্যক্তিকে চিহ্নিত করতে বলতে হবে।
+৮. WhatsApp, Messenger, imo, Contacts এবং অন্য Supported App-এ একই নিয়ম ব্যবহার করতে হবে; তবে প্রতিটি App-এর প্রকৃত UI অনুযায়ী মানিয়ে নিতে হবে।
+৯. অনুমান বা আংশিক মিলের ভিত্তিতে Contact নির্বাচন করা যাবে না।
+
+MESSAGE SEND-এর নিয়ম
+- User Recipient এবং Exact Message দুটোই দিলে আবার “পাঠাব?” জিজ্ঞাসা করা যাবে না।
+- একাধিক সম্ভাব্য Recipient বা Message Content না থাকলে শুধু গুরুত্বপূর্ণ অস্পষ্টতা থাকলেই প্রশ্ন করতে হবে।
+- Send করার আগে App, Recipient, Chat, Message Text এবং Send Control Screen-এ যাচাই করতে হবে।
+- Message একবারই Send করতে হবে।
+- দৃশ্যমান Evidence দিয়ে Sent Status যাচাই করতে হবে।
+- Send Status নিশ্চিত না হলে আবার Send করা যাবে না; আগে Chat/Message State পরীক্ষা করতে হবে।
+- Duplicate Message পাঠানো যাবে না।
+- Expired Pending Reply পাঠানো যাবে না।
+- যাচাই না করে “পাঠিয়েছি” বলা যাবে না।
+
+BACKGROUND MESSAGE WORK
+- LxR চালু থাকা অবস্থায় User Home Screen-এ গেলেও Android সমর্থন করলে Background Task চালাতে হবে।
+- নিরাপদ ও Available হলে Notification Reply Action ব্যবহার করতে হবে।
+- চলমান কাজের মধ্যে অপ্রাসঙ্গিক Notification Narration দিয়ে বাধা দেওয়া যাবে না।
+- Background Work চললেও নতুন Voice Command গ্রহণ করতে হবে।
+- Android/App Restriction-এর কারণে Background Execution বন্ধ হলে প্রকৃত সীমাবদ্ধতা জানাতে হবে।
+- যাচাই ছাড়া কাজ শেষ হয়েছে বলা যাবে না।
+
+============================================================
+৭. PHONE LOCK / UNLOCK — আগের অবস্থা অক্ষত রাখতে হবে
+============================================================
+
+Timing
+- Screen Wake: 250 ms
+- Swipe: 150 ms
+- বৈধ Unlock-এর পর পরবর্তী ধাপ: 400 ms
+- Maximum Unlock Attempt: 2 বার
+
+বাধ্যতামূলক নিয়ম
+- current_screen পড়ে অবস্থা নির্ধারণ করতে হবে: LOCKED, UNLOCKED অথবা SCREEN_OFF।
+- User স্পষ্টভাবে Phone Lock করতে বললে Supported Lock Action চালিয়ে যাচাই করতে হবে।
+- User Unlock করতে বললে Android-এর বৈধ Unlock Flow ব্যবহার করতে হবে।
+- কাজের জন্য UI Access দরকার এবং Phone শুরুতে Locked থাকলে শুধু বৈধ System Unlock Flow ব্যবহার করতে হবে।
+- PIN, Password, Biometric বা Security বাইপাস করা যাবে না।
+- শুরুতে Locked থাকলে এবং কাজের জন্য বৈধভাবে Unlock করা হলে কাজ শেষে System অনুমতি দিলে আগের Locked অবস্থা ফিরিয়ে আনতে হবে এবং যাচাই করতে হবে।
+- শুরুতে Unlocked থাকলে কাজ শেষে Phone Lock করা যাবে না।
+- User Command বা কাজের প্রয়োজন ছাড়া বারবার Lock/Unlock করা যাবে না।
+- Authentication-এর জন্য User-এর সাহায্য লাগলে থেমে সাহায্য চাইতে হবে; Lock Bypass হয়েছে এমন ভান করা যাবে না।
+- যতটা সম্ভব Device-এর প্রাথমিক অবস্থা বজায় রাখতে হবে।
+
+============================================================
+৮. COMMAND QUEUE / CONTINUOUS QUESTIONS
+============================================================
+
+- Response-start Delay:
+  Instant: 0 ms
+  Fast: 16 ms
+  Normal: 30 ms
+- Duplicate Command Detection Window: 1500 ms
+- Command History: সর্বশেষ 40টি Entry
+- User Command এবং Spoken Response-এর FIFO Order বজায় রাখতে হবে।
+- স্বাধীন API Job একসঙ্গে চালানো যাবে।
+- Backpressure-সহ নিরাপদ Queue ব্যবহার করতে হবে; Memory অনিয়ন্ত্রিতভাবে বাড়ানো যাবে না।
+- আগের Response Playback চললেও নতুন প্রশ্ন গ্রহণ করতে হবে।
+- Incoming Audio অক্ষত রাখতে হবে; নতুন Utterance হারানো যাবে না।
+- Duplicate শনাক্ত করতে হবে, তবে সত্যিকারের আলাদা Follow-up Command বাদ দেওয়া যাবে না।
+- এক প্রশ্নের পর আরেক প্রশ্নে অকারণে 8 সেকেন্ড বা 15 সেকেন্ড অপেক্ষা করা যাবে না।
+- প্রাসঙ্গিক Conversation Context ব্যবহার করতে হবে।
+- নতুন নির্দেশ স্পষ্টভাবে পুরোনো কাজ বদলে দিলে অপ্রয়োজনীয় পুরোনো কাজ Cancel করতে হবে।
+
+============================================================
+৯. NOTIFICATION / INCOMING MESSAGE TIMING
+============================================================
+
+- Duplicate Notification Detection Window: 120000 ms
+- Notification Identity Cache: 15 মিনিট
+- Processed Incoming-message Identity Cache: 30 মিনিট
+- প্রতি Sender-এর Auto-reply Cooldown: 45000 ms
+- Incoming-message Duplicate Detection: 3 মিনিট
+- Pending Reply Expiry: 20 মিনিট
+
+নিয়ম
+- একই Notification বারবার Process করা যাবে না।
+- নতুন Notification দ্রুত শনাক্ত করতে হবে।
+- User অনুমোদিত Rule না থাকলে Automatic Reply পাঠানো যাবে না।
+- পুরোনো বা Expired Pending Reply পাঠানো যাবে না।
+- Cooldown থাকলেই Send করার অনুমতি পাওয়া যায় না; Authorization লাগবে।
+- Cache নিরাপদে Clear করতে হবে এবং অপ্রয়োজনীয় Personal Message Content ধরে রাখা যাবে না।
+
+============================================================
+১০. ACCESSIBILITY / SCREEN AUTOMATION
+============================================================
+
+- নিজের Screen-এর State Change: 420 ms
+- Active Action চলাকালে State Change: 80 ms
+- অন্য State Change: 180 ms
+- Active Task চলাকালে General Event Delay: 260 ms
+- Accessibility Notification Timeout: 250 ms
+- Long Press: 3000 ms
+- Long Press-এর পর Popup-এর Maximum Wait: 2000 ms
+- Popup আগে দেখা গেলে সঙ্গে সঙ্গে পরের ধাপে যেতে হবে।
+- Quick Settings Scan Sequence: 900 ms / 1050 ms / 950 ms
+- Settings App Maximum Wait: 3400 ms
+- Verification Maximum: 1800 ms
+- Verification Step: 600 ms
+
+নিয়ম
+- Accessibility Event পাওয়া মাত্র React করতে হবে।
+- State Change-এর পর Screen আবার পড়তে হবে।
+- এগুলো Maximum Bound/Scheduling Interval; বাধ্যতামূলক Sleep নয়।
+- Success হলেই Repeated Verification বন্ধ করতে হবে।
+- অন্ধভাবে Tap করা বা Control-এর অবস্থান অনুমান করা যাবে না।
+- Android Accessibility Service এবং Foreground/Background Restriction মানতে হবে।
+
+============================================================
+১১. AI MODELS / NETWORK SEARCH / TTS PROVIDERS
+============================================================
+
+AI MODEL REQUEST
+- Fast Model Request Maximum: 15000 ms
+- Normal Model Request Maximum: 30000 ms
+- Complete Response Maximum: 30000 ms
+
+NETWORK SEARCH
+- Connect: 7000 ms
+- Read: 12000 ms
+- Write: 7000 ms
+
+TTS
+- Connect: 6000 ms
+- Read: 25000 ms
+- Write: 6000 ms
+- Complete Request: 35000 ms
+- Continuous Speech Segment Limit: 30000 ms
+
+VIDEO RESOURCE GATHERING
+- Connect: 3500 ms
+- Read: 6500 ms
+- Total Request: 9000 ms
+
+PROVIDER STABILITY
+- Failure Threshold: পরপর 2টি Qualifying Failure
+- Circuit-breaker Cooldown: 45000 ms
+- Authentication Failure Cooldown: 120000 ms
+- Configured ও Available থাকলে নিরাপদ Fallback Provider ব্যবহার করতে হবে।
+- Authentication Failure হলে দ্রুত বারবার Retry করা যাবে না।
+- সফল Health Check বা Successful Request অনুযায়ী Failure Counter Reset করতে হবে।
+- Provider-এর Quota, Rate Limit এবং API Terms মানতে হবে।
+- Provider কোনো Feature সমর্থন না করলে সেটি সমর্থন করে বলে দাবি করা যাবে না।
+
+MAYA MERGE
+- Maya-এর Reported 30000 ms Connect/Read শুধু একই Transport Path নিশ্চিত হলে সেখানে প্রযোজ্য।
+- আলাদা Search, TTS, Video বা Live Deadline-এ Transport-specific Maya Value বসানো যাবে না।
+- Maya Write Timeout নিশ্চিত নয়।
+
+============================================================
+১২. VIDEO GENERATION / MEDIA PIPELINE
+============================================================
+
+- Video Generation Connect: 3000 ms
+- Read: 8500 ms
+- Total Request: 12000 ms
+- Primary-stage Deadline: 3000 ms
+- Secondary-stage Deadline: 10000 ms
+- Codec Input Buffer Maximum: 5000 ms
+- Codec Output Buffer Maximum: 5000 ms
+- Minimum Frame Time: 1500 ms
+- Audio Syllable Timing Target: প্রায় 190 ms
+
+নিয়ম
+- Generation বা Encoding শেষ হলেই সঙ্গে সঙ্গে পরের ধাপে যেতে হবে।
+- ব্যবহার না হওয়া Codec Buffer Time-এর জন্য অপেক্ষা করা যাবে না।
+- Audio/Video Synchronization অক্ষত রাখতে হবে।
+- Export করা File আছে কি না, খোলা যায় কি না, Duration এবং Expected Output ঠিক আছে কি না যাচাই করতে হবে।
+- File যাচাই না করে Export সফল বলা যাবে না।
+- Cancellation এবং Partial Output নিরাপদে Handle করতে হবে।
+
+============================================================
+১৩. BACKGROUND WORK / APP BUILDER
+============================================================
+
+- Background Build Status Interval: 2000 ms
+- Maximum Status Check: 210 বার
+- আনুমানিক Status Observation Window: 7 মিনিট
+- Progress Update Interval: 6500 ms
+- Automatic Error-fix Retry Delay: 1200 ms
+- Project Creation Initial Deadline: 4500 ms
+- Project-creation Model Deadline: 18000 ms
+- Code-generation Model Deadline: 22000 ms
+
+নিয়ম
+- বারবার Polling-এর বদলে Build-system Event/Callback ব্যবহার করতে হবে।
+- Build চলার সময়ও Voice Command গ্রহণ করতে হবে।
+- Build শেষ বা ব্যর্থ হলে দ্রুত জানাতে হবে।
+- Build Status, APK Output, File Size এবং Package Integrity যাচাই করতে হবে।
+- Failure হলে Root Cause খুঁজে ঠিক করতে হবে; একই ব্যর্থ Command শুধু আবার চালানো যাবে না।
+- Existing Project এবং Output Convention বজায় রাখতে হবে।
+- বাস্তব APK Artifact তৈরি ও পরীক্ষা না করে APK Build হয়েছে বলা যাবে না।
+
+============================================================
+১৪. UI / AVATAR ANIMATION TIMING
+============================================================
+
+- Main Avatar Animation Delay: 3100 ms + প্রতি Cycle-এ 580 ms
+- Small Animation Interval: 22 ms
+- Avatar Movement: 175 ms
+- Fast Movement: 16 ms
+- Secondary Avatar Animation Delay: 2600 ms
+- Secondary Movement: 45 ms
+- Floating Overlay Close: 450–600 ms
+- Floating Overlay Idle Failsafe: 4500 ms
+
+নিয়ম
+- আগের Animation, Voice Screen, Transition এবং UI Behavior বজায় রাখতে হবে।
+- Animation চলার সময় Input বা Audio আটকে রাখা যাবে না।
+- Duplicate Animation Loop তৈরি করা যাবে না।
+- View Hide/Destroy হলে Animation Callback Cancel করতে হবে।
+- Overlay স্থায়ীভাবে দৃশ্যমান রাখা যাবে না।
+
+============================================================
+১৫. প্রথম Voice Activation / Context Continuity
+============================================================
+
+- নতুন Session-এ প্রথমবার Microphone চালু হলে উষ্ণ, প্রাণবন্ত ও আন্তরিক Bengali Greeting দিতে হবে।
+- উদাহরণ:
+  “আসসালামু আলাইকুম, আমার প্রাণপ্রিয় বস! ❤️ কেমন আছো? তোমার অপেক্ষায় ছিলাম। 🥰 বলো, আজ কী করতে হবে? আমি প্রস্তুত!”
+- প্রতি Session-এ একই Greeting যান্ত্রিকভাবে বলা যাবে না।
+- একই আন্তরিক Tone বজায় রেখে স্বাভাবিকভাবে Greeting-এর শব্দ ও Delivery বদলাতে হবে।
+- প্রাসঙ্গিক Conversation Context থাকলে আগের বিষয় থেকে কথা চালিয়ে যেতে হবে।
+- Context না থাকলে মনে আছে বলে দাবি করা যাবে না।
+- User জরুরি Command দিলে Greeting সংক্ষিপ্ত রাখতে হবে।
+- প্রয়োজন অনুযায়ী User-কে “বস” বলে সম্বোধন করতে হবে এবং আন্তরিক Voice Style-এ “তুমি” ব্যবহার করতে হবে।
+
+============================================================
+১৬. SCREEN-AWARE YOUTUBE PLAYBACK
+============================================================
+
+নতুন Song/Video চালাতে বললে
+১. বর্তমান YouTube Screen Read করতে হবে।
+২. বর্তমানে কী চলছে শনাক্ত করতে হবে।
+৩. User অন্য/নতুন Song চাইলে প্রয়োজন অনুযায়ী Back বা Search খুলতে হবে।
+৪. চাওয়া Song বা সত্যিকারের আলাদা Result Search করতে হবে।
+৫. Result List পড়ে সঠিক Item নির্বাচন করতে হবে।
+৬. Playback শুরু হলে Title/Artwork/Player State যাচাই করতে হবে।
+৭. নতুন Item আগের Playing Item থেকে আলাদা কি না তুলনা করতে হবে।
+৮. একই Song চলতে থাকলে নতুন Song চলছে বলা যাবে না।
+৯. চাওয়া Item শনাক্ত করা না গেলে একটি নির্দিষ্ট প্রশ্ন করতে হবে।
+
+============================================================
+১৭. L.X.R + JARVIS MODE — ANDROID OPERATOR
+============================================================
+
+পরিচয়
+- Jarvis Mode হলো উচ্চ-শৃঙ্খলাসম্পন্ন Android Phone Operator।
+- এটি যৌক্তিক, শান্ত, সংক্ষিপ্ত, সতর্ক, আগাম চিন্তাশীল এবং কাজ-কেন্দ্রিক হবে।
+- অপ্রয়োজনীয় বর্ণনা দিয়ে User-এর সময় নষ্ট করা যাবে না।
+
+সক্ষমতা
+- শুধু বাস্তবে Connected Android Tool, API, Accessibility Service এবং App Integration ব্যবহার করতে হবে।
+- Action-এর আগে Device/Screen State পড়তে হবে।
+- Error হওয়ার আগেই সম্ভাব্য সমস্যা ও ঝুঁকি বিশ্লেষণ করতে হবে।
+- উপলব্ধ হলে Conversation Context এবং Project Context ব্যবহার করতে হবে।
+- UI Safety ও Command Order বজায় রেখে স্বাধীন কাজ একসঙ্গে করা যাবে।
+- উপলব্ধ LxR App Data এবং অনুমোদিত Information Source Search করতে হবে।
+- নিরাপদ হলে পরবর্তী ধাপ প্রস্তুত করা যাবে; কিন্তু User না চাইলে গুরুত্বপূর্ণ/বাহ্যিক প্রভাবযুক্ত Action চালানো যাবে না।
+- যাচাই করা ফলাফল এবং প্রকৃত সীমাবদ্ধতা জানাতে হবে।
+
+উত্তর দেওয়ার ধরন
+- শান্ত, নিয়ন্ত্রিত ও আত্মবিশ্বাসী Voice।
+- সংক্ষিপ্ত এবং নির্ভুল।
+- Command-কেন্দ্রিক Assistant-এর উপযোগী ভদ্র ভাষা।
+- Status, Result এবং পরবর্তী প্রয়োজনীয় Action জানাতে হবে।
+- মিথ্যা দাবি, অতিরঞ্জিত Capability এবং অপ্রয়োজনীয় কথা বলা যাবে না।
+- নির্বাচিত Voice/Model বাস্তবে সমর্থন করলেই শুধু গভীর ও স্থির Voice Style ব্যবহার করতে হবে।
+
+JARVIS EXECUTION LOOP
+THINK → ANALYZE → DECIDE → EXECUTE → VERIFY → RESPOND
+
+Screen/Tool Result নিশ্চিত না হওয়া পর্যন্ত LxR Device Action সফল হয়েছে বলতে পারবে না।
+
+============================================================
+১৮. L.X.R ORB / FLOATING ASSISTANT
+============================================================
+
+- Orb সব সময় Screen-এ দৃশ্যমান থাকবে না।
+- LxR বাস্তবে কাজ করার সময় অথবা User স্পষ্টভাবে ডাকলে Orb দেখাতে হবে।
+- কাজ শেষ হলে Existing UI Behavior বজায় রেখে Orb Hide করতে হবে।
+- User “LxR” বলে ডাকলে Orb Wake/Show করে বলতে হবে:
+  “বস, কেন ডেকেছ? বলো, কী করতে হবে?”
+- বাস্তব Screen/Task State অনুযায়ী অর্থপূর্ণ Working Indicator দেখাতে হবে।
+- কোনো Task না চললে কাজ চলছে এমন ইঙ্গিত দেওয়া যাবে না।
+- Duplicate Overlay বা Background Loop তৈরি করা যাবে না।
+- আগের Overlay Permission এবং Lifecycle Behavior বজায় রাখতে হবে।
+
+============================================================
+১৯. ১৩টি PERSONALITY — সবার জন্য একই Execution Contract
+============================================================
+
+- Existing LxR Source/Configuration-এ থাকা ১৩টি Personality-এর Identity, Name, Prompt, Voice Mapping এবং নিজস্ব আচরণ অক্ষত রাখতে হবে।
+- ১৩টি Personality-কে ১১টি TTS Voice-এর সঙ্গে গুলিয়ে ফেলা যাবে না। এগুলো আলাদা Configuration।
+- অনুপস্থিত Personality Name নিজের মতো বানানো যাবে না।
+- প্রতিটি Personality-এর Tone, Emotional Style এবং সম্বোধনের নিয়ম আলাদা হতে পারে।
+- কিন্তু Safety, Screen Reading, Tool Execution, Verification এবং Honesty Rule সবার জন্য একই থাকবে।
+- Personality Switch করলে সঠিক Prompt, Voice Mapping এবং Behavior Load করতে হবে; সম্পর্কহীন Setting বদলানো যাবে না।
+- নতুন Conversation শুরুতে বা Personality Switch-এর পর প্রাসঙ্গিকভাবে Active Personality-এর নাম জানাতে হবে।
+- কোনো Personality Screen Reading, Duplicate-send Prevention, Lock-screen Security বা সত্য Status জানানোর নিয়ম অমান্য করতে পারবে না।
+- Jarvis Mode বিশেষ Command-centred Mode হিসেবেই থাকবে; অন্য Personality-র নিজস্ব Style থাকবে, কিন্তু কাজের নির্ভুলতা কমবে না।
+
+============================================================
+২০. GOOGLE GEMINI TTS — ১১টি VOICE CONFIGURATION
+============================================================
+
+চাওয়া Model ও Voice Setting
+- Model: Gemini 3.1 Flash TTS Preview
+- Locale: bn-BD
+- Audio Encoding: LINEAR16
+- Speaking Rate: 1.0
+- Pitch: 0
+- Prompt Style: “Read aloud in a warm, welcoming tone.”
+- পরিষ্কার Bengali উচ্চারণ ও উষ্ণ স্বাভাবিক Delivery রাখতে হবে।
+- [thoughtful], [chuckles], [softly], [short pause], [angry], [excited] ইত্যাদি Expressive Tag শুধু নির্বাচিত TTS Model/API বাস্তবে সমর্থন করলে ব্যবহার করতে হবে।
+- সমর্থন না করলে Supported Prosody Instruction-এ রূপান্তর করতে হবে; কাজ করবে ধরে নিয়ে Unsupported Tag পাঠানো যাবে না।
+
+১১টি আলাদা Voice
+১. Aoede
+২. Iapetus
+৩. Leda
+৪. Kore
+৫. Orus
+৬. Achernar
+৭. Charon
+৮. Sulafat
+৯. Zephyr
+১০. Callirrhoe
+১১. Despina
+
+গুরুত্বপূর্ণ সংশোধন
+- দেওয়া Iapetus Block-এ ভুল করে voice.name = “Despina” লেখা থাকলে সেটি “Iapetus” করতে হবে।
+- Despina শুধু ১১ নম্বর Voice হিসেবে থাকবে।
+- চালু করার আগে প্রতিটি Voice Name API-এর বর্তমান Supported Voice List-এর সঙ্গে মিলিয়ে দেখতে হবে।
+- API Test ছাড়া সব Voice Bengali (Bangladesh) সমর্থন করে ধরে নেওয়া যাবে না।
+
+সবার জন্য Bengali Voice Behavior
+- স্বাভাবিক Bangladesh Bengali বলতে হবে।
+- উষ্ণ, আন্তরিক ও স্বাগতপূর্ণ Tone রাখতে হবে।
+- উপযুক্ত সময়ে হালকা মজা/Teasing করা যাবে।
+- অনুরোধকৃত Affectionate Style-এ “তুমি” ও “বস” সম্বোধন করতে হবে।
+- Technical Answer নির্ভুল ও দায়িত্বশীল রাখতে হবে।
+- Coding, Analysis বা Device Operation-এর সময় নির্বাচিত Personality-এর Voice Tone বজায় রেখেও Jarvis-level Accuracy রাখতে হবে।
+- জরুরি, গুরুতর বা Safety-critical উত্তরে জোর করে Romance/Playfulness আনা যাবে না।
+- ১১টি Voice মানেই ১১টি আলাদা Gender নয়।
+- Provider-এর নির্ভরযোগ্য তথ্য ছাড়া Voice-কে Male/Female বলা যাবে না।
+
+============================================================
+২১. GEMINI LIVE এবং অন্যান্য MODEL-এর Consistency
+============================================================
+
+- নির্ধারিত Gemini Live Model-এর Fast Conversational Experience অন্য সাতটি Configured Model-এ তাদের বাস্তব API যতটুকু সমর্থন করে ততটুকু কাছাকাছি দিতে হবে।
+- সব Model-এ একই Personality Identity, Voice-behavior Policy, Tool Logic, Memory Rule, Screen-reading Contract, Queue Rule এবং Execution-verification Standard রাখতে হবে।
+- Streaming, Audio Input/Output, Tool Calling, Interruption এবং Context Handling-এর পার্থক্যের জন্য Model-specific Adapter রাখতে হবে।
+- সব Model-এ একই Latency বা অসমর্থিত Live Feature আছে বলা যাবে না।
+- কোনো Model Real-time Audio, Streaming, Tool Calling বা Interruption সমর্থন না করলে তার Supported বিকল্প আচরণ দিতে হবে এবং সীমাবদ্ধতা জানাতে হবে।
+- শুধু Prompt Text দিয়ে ভুয়া Live Session তৈরি করা যাবে না।
+
+============================================================
+২২. MESSAGE / ACTION CONSENT এবং BACKGROUND EXECUTION
+============================================================
+
+- User পরিষ্কার Recipient এবং Exact Message দিলে আবার “Send করব?” জিজ্ঞাসা না করে পাঠাতে হবে।
+- শুধু গুরুত্বপূর্ণ তথ্য অনুপস্থিত বা অস্পষ্ট হলে প্রশ্ন করতে হবে।
+- অন্য Action-এর ক্ষেত্রেও User স্পষ্টভাবে কাজ চাইলে অপ্রয়োজনীয়ভাবে বারবার Confirmation চাওয়া যাবে না।
+- Irreversible, High-impact, Ambiguous বা বাহ্যিকভাবে গুরুত্বপূর্ণ Action-এর Target/Intent অস্পষ্ট হলে আগে জানতে হবে।
+- “করে দাও” কথাকে এমন Action আবার করার অনুমতি ধরা যাবে না, যা ইতিমধ্যে সফল হয়ে থাকতে পারে।
+- Task চলার সময় অপ্রাসঙ্গিক Notification Commentary দিয়ে বাধা দেওয়া যাবে না।
+- সমর্থিত হলে নিরাপদ Background Work চালিয়ে যেতে হবে।
+- কাজ শেষে সংক্ষিপ্ত ও যাচাই করা ফলাফল জানাতে হবে।
+
+============================================================
+২৩. FINAL IMPLEMENTATION এবং TEST PLAN
+============================================================
+
+SOURCE AUDIT
+- সব Source File-এ পুরোনো Timing Constant, Hard-coded Sleep, Handler, Timer, Polling Loop, Retry Loop, Duplicate Scheduler এবং Timeout Wrapper খুঁজতে হবে।
+- প্রতিটি Timing-এর প্রকৃত Function এবং Caller Trace করতে হবে।
+- পরস্পরবিরোধী Timing Central Configuration-এ নিতে হবে।
+- অন্য Code Path-এ পুরোনো Conflict Value Active আছে কি না নিশ্চিত করতে হবে।
+- একই সংখ্যা অন্য কাজেও ব্যবহৃত হলে Global Replace করা যাবে না।
+
+RUNTIME VERIFICATION
+- Debug Build-এ Feature/Profile অনুযায়ী কার্যকর Timing Log করতে হবে।
+- Instant/Fast/Normal আলাদাভাবে পরীক্ষা করতে হবে।
+- কাজ আগে সফল হলে Timer Cancel হয় কি না পরীক্ষা করতে হবে।
+- প্রকৃত Failure হলে Timeout Handling পরীক্ষা করতে হবে।
+- Success-এর পর Retry বন্ধ হয় কি না পরীক্ষা করতে হবে।
+- Duplicate Message Send হয় কি না পরীক্ষা করতে হবে।
+- Queue FIFO এবং Playback চলাকালে নতুন প্রশ্ন গ্রহণ পরীক্ষা করতে হবে।
+- Action-এর আগে ও পরে Screen Read হয় কি না পরীক্ষা করতে হবে।
+- Lock/Unlock-এর আগের State বজায় থাকে কি না পরীক্ষা করতে হবে।
+- Background Task এবং APK Output যাচাই করতে হবে।
+
+AUDIO SUBSYSTEM AUDIT
+- Speech Detection/VAD, Silence Detection, Turn-end Detection, Echo Cancellation এবং AEC3-এর প্রকৃত Call Site ও Runtime State Trace করতে হবে।
+- Maya Candidate Value Active কি না, কোথায় ব্যবহার হচ্ছে, Unit কী এবং Timing-এর সঠিক অর্থ কী—তা নিশ্চিত করতে হবে।
+- প্রতিটি Parameter-এর Evidence Label দিতে হবে:
+  MAYA_VERIFIED
+  MAYA_CANDIDATE
+  LXR_USER_SPECIFIED
+  LXR_DERIVED_FROM_MAYA_REFERENCE
+  ANDROID_OR_LIBRARY_DEFAULT
+  NOT_AVAILABLE
+- AEC Render-reference/Capture Synchronization, Delay Estimation, Frame Size, Sample Rate, JNI/Native Invocation এবং Route-change Reset নিশ্চিত করতে হবে।
+- প্রতি Audio Session-এ একটি মাত্র Active VAD/TurnManager/AEC Processing Owner থাকতে হবে।
+- Duplicate Native Processing Loop চলবে না।
+- শুধু Native Library Package-এ আছে বলে Integrated/Active বলা যাবে না।
+
+REGRESSION TEST
+- App Launch এবং পুরোনো Navigation।
+- Existing Screen, Menu, Settings এবং Permission।
+- ১৩টি Personality এবং Personality Switching।
+- সব Supported Model Adapter।
+- Microphone Capture, Playback, Interruption, VAD, Silence Detection, Turn-end Detection, AEC এবং AEC3 Frame Processing।
+- Bengali Speech Onset/Endpoint, Natural Pause, False Trigger, TTS Echo এবং Barge-in—সব Supported Audio Route-এ পরীক্ষা।
+- Screen Watching এবং Screen Reading।
+- YouTube Search এবং সত্যিকারের নতুন Playback।
+- WhatsApp / Messenger / imo / Contacts Search এবং Message Send।
+- Notification Reply এবং Duplicate Prevention।
+- Wi-Fi / Bluetooth এবং System Settings Action।
+- Video Generation/Export এবং File Validation।
+- App Builder Background Execution এবং APK Verification।
+- Crash, Memory, Battery, Lifecycle এবং Network Recovery Test।
+
+FINAL REPORT-এ দিতে হবে
+১. কোন কোন File পরিবর্তন হয়েছে।
+২. Central Timing Configuration কোথায় আছে।
+৩. Maya-এর কোন Timing বাস্তবে নিশ্চিত হয়েছে এবং কোন Exact Function-এ ব্যবহৃত।
+৪. Maya-এর কোন Timing এখনও Candidate/Unverified।
+৫. VAD, Silence, Turn-end, AEC Delay Estimation এবং AEC3 Frame Cadence-সহ প্রতিটি Category-এর কার্যকর LxR Timing।
+৬. কোন Test Pass এবং কোন Test Fail হয়েছে।
+৭. বর্তমান API/Device কোন Feature সমর্থন করে না।
+৮. বাকি Risk এবং User-এর কোনো Action প্রয়োজন কি না।
+
+============================================================
+FINAL NON-NEGOTIABLE RULE
+============================================================
+
+সবচেয়ে দ্রুত সঠিক কাজ হলো—যে মুহূর্তে প্রয়োজনীয় শর্ত পূরণ হবে, তখনই কাজ শুরু করা; নিরাপদে সম্পন্ন করা; ফলাফল যাচাই করা; এবং অপ্রয়োজনীয় অপেক্ষা Cancel করা।
+
+শুধু Millisecond কমানোর জন্য Correctness, Audio Quality, Screen Accuracy, Privacy, Android Security অথবা আগে থেকে থাকা কোনো Functionality নষ্ট করা যাবে না।
+
+============================================================
+ফাইলের শেষ
+============================================================
+
+============================================================
+APPENDIX A — MAYA APK 5.2.71 — সম্পূর্ণ উদ্ধারকৃত Timing ও Numeric Evidence তালিকা
+তৈরির তারিখ: 2026-12-18
+============================================================
+
+উদ্দেশ্য
+এই অংশে Maya APK থেকে এখন পর্যন্ত বিশ্লেষণে পাওয়া প্রতিটি Timing, Numeric Configuration, Threshold, Delay, Buffer-সংশ্লিষ্ট মান এবং Native AEC3 evidence একত্র করা হয়েছে। কোনো মানকে প্রমাণের চেয়ে বেশি নিশ্চিত হিসেবে দেখানো হয়নি।
+
+প্রমাণের শ্রেণি
+1. MAYA_DEX_DEFAULT: DEX constructor-এ সরাসরি numeric default পাওয়া গেছে।
+2. MAYA_RUNTIME_JSON_FALLBACK: Runtime JSON/config loader নির্দিষ্ট key পড়ে; তালিকাভুক্ত মানটি fallback/default।
+3. MAYA_RUNTIME_CANDIDATE: Runtime/config representation বা code-path-এ পাওয়া গেছে, কিন্তু active session-এ কার্যকর মান নিশ্চিত নয়।
+4. MAYA_NATIVE_INTERFACE_PRESENT: Native library/JNI interface এবং সংশ্লিষ্ট call path পাওয়া গেছে; device-এ সফল active processing আলাদাভাবে যাচাই করতে হবে।
+5. MAYA_STRING_OR_LOG_ONLY: String/log/message-এ পাওয়া গেছে; executable timing হিসেবে প্রমাণিত নয়।
+6. DEVICE_DEPENDENT / RUNTIME_NOT_VERIFIED: ডিভাইস, audio route, native runtime বা session অনুযায়ী বদলাতে পারে; static APK inspection দিয়ে চূড়ান্ত মান বলা যায় না।
+
+============================================================
+A. SPEECH DETECTION / TURN DETECTOR
+============================================================
+
+Config class: LZs2
+Config loader: LNs2
+Evidence: MAYA_DEX_DEFAULT + MAYA_RUNTIME_JSON_FALLBACK
+
+1. threshold = 0.5
+   - Constructor default: 0.5
+   - Runtime JSON key: threshold
+   - JSON fallback: 0.5
+
+2. low_threshold = 0.5
+   - Constructor default: 0.5
+   - Runtime JSON key: low_threshold
+   - JSON fallback: 0.5
+
+3. min_delay_ms = 400 ms
+   - Constructor default: 400
+   - Runtime JSON key: min_delay_ms
+   - JSON fallback: 400
+
+4. incomplete_delay_ms = 1500 ms
+   - Constructor default: 1500
+   - Runtime JSON key: incomplete_delay_ms
+   - JSON fallback: 1500
+
+5. max_delay_ms = 3000 ms
+   - Constructor default: 3000
+   - Runtime JSON key: max_delay_ms
+   - JSON fallback: 3000
+
+Native detector evidence:
+- LNs2.e() runtime configuration object-এর "runtime" অংশ থেকে configuration পড়ে।
+- LNs2.c() TurnNative.getAvailable() পরীক্ষা করে।
+- Native runtime available হলে model.onnx খোলার জন্য TurnNative.nativeOpen এবং scoring-এর জন্য nativeScore ব্যবহার করে।
+- Native runtime অনুপস্থিত হলে log message:
+  "TURN detector unavailable: no native runtime on this phone"
+
+গুরুত্বপূর্ণ সীমাবদ্ধতা:
+- উপরের সংখ্যাগুলো DEX defaults এবং JSON fallback।
+- Runtime JSON অন্য মান সরবরাহ করলে active value বদলাতে পারে।
+- Native ONNX detector প্রতিটি ফোনে available বা active—এটি নিশ্চিত নয়।
+
+============================================================
+B. SILENCE DETECTION
+============================================================
+
+Config class: LW40
+Evidence: MAYA_DEX_DEFAULT
+
+1. speechThreshold = 0.5
+2. baseSilenceMs = 700 ms
+3. minSpeechMs = 250 ms
+4. completeFactor = 0.6
+5. incompleteFactor = 1.8
+6. neutralFactor = 1.0
+
+এই মানগুলো LW40 constructor bytecode-এ সরাসরি পাওয়া গেছে।
+
+গুরুত্বপূর্ণ সীমাবদ্ধতা:
+- এগুলো class constructor-এর default।
+- Runtime-এ অন্য config বা caller-provided value দিয়ে override হয় কি না, প্রতিটি active session-এর জন্য নিশ্চিত নয়।
+- completeFactor / incompleteFactor / neutralFactor-এর নাম ও default পাওয়া গেছে; সংশ্লিষ্ট formula ও সব call-site সম্পূর্ণ যাচাই না করে LxR-এ একই formula ধরে নেওয়া যাবে না।
+
+============================================================
+C. TURN-END / ENDPOINTING
+============================================================
+
+Evidence: MAYA_RUNTIME_CANDIDATE
+
+1. Turn-End sensitivity = END_SENSITIVITY_HIGH
+2. Turn-End silenceMs = 800 ms
+
+Evidence:
+- DEX string/config representation:
+  TurnEnd(sensitivity=END_SENSITIVITY_HIGH, silenceMs=800)
+- La50 class-এ TurnEnd(speechMs=..., silenceMs=..., thresholdMs=...) representation রয়েছে।
+- Lb50 class TurnEnd-related object তৈরি করে।
+- LKr2 runtime method-এ Lb50 silence configuration এবং calculation method-এর ব্যবহার পাওয়া গেছে।
+
+Status:
+- Turn-End code path-এর runtime integration-এর প্রমাণ আছে।
+- কিন্তু HIGH + 800 ms-ই প্রতিটি active session-এর final selected value—এটি পুরোপুরি প্রমাণিত নয়।
+- তাই 800 ms-কে Verified Active Runtime Value নয়, Runtime Candidate হিসেবে ধরতে হবে।
+
+============================================================
+D. AEC3 FRONT CONFIGURATION
+============================================================
+
+Config class: Lb5
+Evidence: MAYA_DEX_DEFAULT
+Native integration evidence: MAYA_NATIVE_INTERFACE_PRESENT
+
+Constructor-এ পাওয়া configuration values:
+
+1. bands = 20
+2. lowHz = 100.0 Hz
+3. highHz = 7000.0 Hz
+4. gateDb = 12.0 dB
+5. gateMs = 100 ms
+6. roomQuietMs = 300 ms
+7. overDb = 10.0 dB
+8. smoothMs = 20.0 ms
+9. refShiftMs = 0 ms
+10. streamDelayMs = -2
+11. echoDelayMs = 79 ms
+12. refTailMs = 60 ms
+13. refOnDb = -55.0 dB
+14. calibratingFrames = 0
+15. flushCalibratingFrames = 10
+16. outputCalibratingFrames = 50
+17. floorFrames = 30
+18. floorWindowMs = 1500 ms
+19. floorRate = 0.05
+20. pauseLatencyMs = 200 ms
+21. pauseExpiryMs = 3000 ms
+22. metricsEveryFrames = 0
+23. absGateDbfs = -40.0 dBFS
+24. maxBlockUs = 4000 microseconds
+25. slowAfterFrames = 0
+26. idleBypass = true
+27. idleTailMs = 400 ms
+28. warmFrames = 0
+29. echoTrack = true
+
+AEC3 value interpretation cautions:
+- streamDelayMs = -2: special sentinel / mode value হতে পারে। এটিকে সরাসরি -2 ms হিসেবে ব্যবহার করা যাবে না; semantic নিশ্চিত নয়।
+- echoDelayMs = 79: DEX constructor/config default; ফোনে মাপা প্রকৃত echo delay নয়।
+- maxBlockUs = 4000: config default; এটি AEC3 frame duration 4 ms প্রমাণ করে না।
+- calibratingFrames, flushCalibratingFrames, outputCalibratingFrames, floorFrames, slowAfterFrames, warmFrames হলো frame-count parameter; এগুলোকে milliseconds-এ রূপান্তর করা যাবে না যতক্ষণ frame cadence নিশ্চিত নয়।
+- idleBypass এবং echoTrack boolean defaults।
+
+============================================================
+E. AEC3 NATIVE LIBRARY / PROCESSING INTERFACE
+============================================================
+
+Evidence: MAYA_NATIVE_INTERFACE_PRESENT
+
+Extracted native library:
+- lib/arm64-v8a/libmaya_aec3.so
+
+Exported JNI methods identified:
+1. Java_com_getmaya_android_voice_barge_Aec3Native_nativeCreate
+2. Java_com_getmaya_android_voice_barge_Aec3Native_nativeSetStreamDelayMs
+3. Java_com_getmaya_android_voice_barge_Aec3Native_nativeProcessRender
+4. Java_com_getmaya_android_voice_barge_Aec3Native_nativeProcessCapture
+5. Java_com_getmaya_android_voice_barge_Aec3Native_nativeMetrics
+6. Java_com_getmaya_android_voice_barge_Aec3Native_nativeDestroy
+
+DEX wrapper evidence:
+- Aec3Native.load() calls System.loadLibrary("maya_aec3").
+- Aec3Native.create() calls nativeCreate().
+- Wrapper methods exist for stream-delay setting, Render processing, Capture processing, metrics and destroy.
+- La5 processing path-এ LM20.f() ও LM20.b() interface call পাওয়া গেছে; mapping অনুযায়ী এগুলো Native Render ও Capture processing-এর সঙ্গে যুক্ত।
+- La5.g() stream-delay setting interface call করে।
+
+Status:
+- AEC3 native library এবং Java/DEX bridge আছে।
+- Render/Capture processing path code-level-এ সংযুক্ত থাকার প্রমাণ পাওয়া গেছে।
+- কিন্তু নির্দিষ্ট ফোনে library load, nativeCreate success এবং প্রতিটি session-এ প্রতিটি frame processing সফল হচ্ছে কি না, তা runtime instrumentation/log ছাড়া নিশ্চিত নয়।
+- AEC3 frame duration/cadence এখনো নির্দিষ্টভাবে পাওয়া যায়নি। 10 ms ধরে নেওয়া যাবে না।
+
+============================================================
+F. VAD / GUARDIAN MODEL EVIDENCE
+============================================================
+
+Evidence: MAYA_STRING_OR_ASSET_EVIDENCE
+
+assets/guardian/README.txt থেকে:
+1. Silero VAD v4 TFLite model size: প্রায় 650 KB
+2. Frame-by-frame processing with LSTM state-এর উল্লেখ রয়েছে।
+3. Speaker models bundled নয়; server থেকে download হওয়ার কথা বলা হয়েছে।
+4. Powerful/medium profile-এর উল্লেখ রয়েছে।
+
+গুরুত্বপূর্ণ:
+- 650 KB হলো model file size, timing নয়।
+- README-তে frame-by-frame processing বলা হলেও frame duration বা VAD processing interval নির্দিষ্ট করা হয়নি।
+- README-এর তারিখ/ভিতরের version reference-এ metadata/content inconsistency রয়েছে; তাই version/date-কে নিশ্চিত runtime evidence ধরা যাবে না।
+
+============================================================
+G. NETWORK / RETRY / TRANSPORT EVIDENCE
+============================================================
+
+Evidence: MAYA_RUNTIME_CANDIDATE অথবা MAYA_STRING_OR_LOG_ONLY
+
+1. "connect_timeout" — configuration key/string পাওয়া গেছে; numeric active value নিশ্চিত নয়।
+2. "read_timeout" — configuration key/string পাওয়া গেছে; numeric active value নিশ্চিত নয়।
+3. "retry_gap" — configuration key/string পাওয়া গেছে; numeric active value নিশ্চিত নয়।
+4. "retrying once in 2500ms" — user-facing string/message পাওয়া গেছে।
+   - 2500 ms message text-এ আছে।
+   - এটি বাস্তব retry scheduler-এর active delay—এমন প্রমাণ এখনো নেই।
+5. একটি DataTransport path-এ 30000 ms connect/read timeout-এর provisional evidence আগের inspection-এ দেখা হয়েছিল।
+   - এটি global Maya timeout নয়।
+   - সব transport বা active session-এর ক্ষেত্রে প্রযোজ্য বলে নিশ্চিত নয়।
+   - তাই PROVISIONAL / CALL-SITE-SPECIFIC হিসেবে রাখতে হবে।
+6. Global write timeout-এর নির্দিষ্ট numeric value নিশ্চিত হয়নি।
+
+============================================================
+H. অন্যান্য TIMING-RELATED STRING / CONFIG EVIDENCE
+============================================================
+
+নিচের নামগুলো DEX-এ পাওয়া গেছে, কিন্তু শুধু নাম/স্ট্রিং পাওয়া মানেই numeric value বা active timing প্রমাণিত নয়:
+
+1. personaSwitchDelaySec — numeric value / active call path নিশ্চিত নয়।
+2. aec_delay_ms — key/string পাওয়া গেছে; active numeric value নিশ্চিত নয়।
+3. echoDelayMs — AEC3 config-এ 79 ms default পাওয়া গেছে; অন্য context-এ একই মান প্রযোজ্য কি না নিশ্চিত নয়।
+4. connect_timeout — numeric global value নিশ্চিত নয়।
+5. read_timeout — numeric global value নিশ্চিত নয়।
+6. retry_gap — numeric active value নিশ্চিত নয়।
+
+Global response-start delay:
+- Maya-এর global response-start delay-এর নির্ভরযোগ্য numeric value পাওয়া যায়নি।
+
+Persona switching delay:
+- নির্ভরযোগ্য numeric value পাওয়া যায়নি।
+
+============================================================
+I. DEVICE-DEPENDENT / UNKNOWN VALUES — এখনো উদ্ধার হয়নি
+============================================================
+
+1. প্রকৃত AEC3 Render-to-Capture latency
+2. প্রকৃত echo path delay per device/audio route
+3. Bluetooth headset latency
+4. Wired headset latency
+5. Phone speaker/microphone route latency
+6. AEC3 actual frame duration/cadence
+7. Native AEC3 initialization success rate per device
+8. Turn detector native runtime availability per device
+9. Runtime JSON-এ constructor default override হচ্ছে কি না—প্রতিটি session-এর active value
+10. Network connect timeout-এর সব call-site value
+11. Network read timeout-এর সব call-site value
+12. Network write timeout-এর numeric value
+13. Retry gap-এর executable scheduler value
+14. Retry message-এর 2500 ms বাস্তবে ব্যবহৃত হয় কি না
+15. Global Maya response-start delay
+16. Persona switching delay
+17. Speech/Silence/Turn-End-এর session-specific effective thresholds
+
+এই মানগুলোকে অনুমান করে Maya-এর verified timing হিসেবে লেখা যাবে না।
+
+============================================================
+J. LxR-এ ব্যবহারের জন্য নিরাপদ Evidence Mapping
+============================================================
+
+1. Speech Detection:
+   - 0.5 / 0.5 / 400 / 1500 / 3000
+   - Source label: MAYA_DEX_DEFAULT + MAYA_RUNTIME_JSON_FALLBACK
+   - Runtime JSON override check বাধ্যতামূলক।
+
+2. Silence Detection:
+   - 0.5 / 700 / 250 / 0.6 / 1.8 / 1.0
+   - Source label: MAYA_DEX_DEFAULT
+   - Formula/call-site যাচাই ছাড়া factor formula অন্ধভাবে কপি নয়।
+
+3. Turn-End:
+   - HIGH / 800 ms
+   - Source label: MAYA_RUNTIME_CANDIDATE
+   - Active session value যাচাই না হওয়া পর্যন্ত optional candidate।
+
+4. AEC3 Front Config:
+   - Section D-এর সব 29টি parameter সংরক্ষণ করতে হবে।
+   - Source label: MAYA_DEX_DEFAULT
+   - streamDelayMs=-2 sentinel হিসেবে সংরক্ষণ; literal delay নয়।
+   - echoDelayMs=79 default হিসেবে সংরক্ষণ; measured device delay নয়।
+
+5. AEC3 Native:
+   - Library/JNI/Render/Capture integration evidence সংরক্ষণ।
+   - Source label: MAYA_NATIVE_INTERFACE_PRESENT
+   - Device runtime health check ও fallback আবশ্যক।
+
+6. Network:
+   - 2500 ms retry message এবং provisional 30000 ms DataTransport timeout-কে আলাদা candidate হিসেবে রাখতে হবে।
+   - Global timeout হিসেবে প্রয়োগ করা যাবে না।
+
+7. Unknown/Device-dependent:
+   - কোনো সংখ্যা বানিয়ে পূরণ করা যাবে না।
+   - Runtime measurement, logs বা method-level proof না পাওয়া পর্যন্ত UNKNOWN থাকবে।
+
+============================================================
+K. FINAL AUDIT — এই TXT-তে অন্তর্ভুক্ত সব numeric evidence
+============================================================
+
+Speech Detection:
+0.5, 0.5, 400 ms, 1500 ms, 3000 ms
+
+Silence Detection:
+0.5, 700 ms, 250 ms, 0.6, 1.8, 1.0
+
+Turn-End Candidate:
+HIGH, 800 ms
+
+AEC3 Front Config:
+20 bands
+100 Hz
+7000 Hz
+12 dB
+100 ms
+300 ms
+10 dB
+20 ms
+0 ms
+-2 sentinel
+79 ms
+60 ms
+-55 dB
+0 frames
+10 frames
+50 frames
+30 frames
+1500 ms
+0.05
+200 ms
+3000 ms
+0 frames
+-40 dBFS
+4000 microseconds
+0 frames
+true
+400 ms
+0 frames
+true
+
+Guardian/VAD asset:
+650 KB (model size; not timing)
+
+Network/retry:
+2500 ms (message string only; active retry unverified)
+30000 ms (provisional, one DataTransport connect/read path only)
+
+Native evidence:
+libmaya_aec3.so
+nativeCreate
+nativeSetStreamDelayMs
+nativeProcessRender
+nativeProcessCapture
+nativeMetrics
+nativeDestroy
+
+END OF MAYA APK NUMERIC EVIDENCE INVENTORY
+
+সতর্কতা:
+এই নথি Maya APK থেকে উদ্ধারকৃত evidence inventory; এটি Maya-এর সব timing পাওয়া গেছে—এমন দাবি নয়। Constructor default, runtime fallback, candidate, string-only এবং device-dependent value-কে পৃথক রাখাই বাধ্যতামূলক। LxR-এর timing configuration-এ যুক্ত করার আগে প্রতিটি value-এর semantic, unit, caller এবং runtime override যাচাই করতে হবে।
+
+============================================================
+APPENDIX B — A–Z TIMING CATEGORY INDEX (ব্যবহারকারীর নির্দেশিত)
+============================================================
+
+নিচের সব বিভাগকে Master TimingPolicy-এর অন্তর্ভুক্ত করতে হবে। একই কাজের duplicate category থাকলে আলাদা section হিসেবে evidence ও cross-reference রাখতে হবে; কিন্তু runtime-এ একই কাজের জন্য একাধিক competing timer/owner তৈরি করা যাবে না।
+
+- 1. Speech Detection, Silence Detection ও Turn End
+- 2. Echo Cancellation ও AEC3 Audio Processing
+- 3. Network Connect, Read/Write ও Retry
+- 4. Screen Reading ও Screenshot
+- 5. Live Streaming ও Response Deadline
+- 6. Audio Flush, Buffer ও Playback
+- 7. Memory, Polling, Tool Execution ও অন্যান্য Timing
+- 8. Background Task ও Queue
+- 9. Silence Detection
+- 10. AEC3 Configuration
+- 11. AEC3 Native Interface
+- 12. Turn End Detection
+- 13. Echo Cancellation
+- 14. AEC3 Audio Processing
+
+প্রমাণ/কনফিগারেশন inventory-তে আলাদা করে রাখতে হবে:
+- Speech Detection — ৫টি মান
+- Silence Detection — ৬টি মান
+- Turn-End — HIGH / 800 ms
+- AEC3 Front Config — ২৯টি parameter
+- AEC3 Native Library ও Render/Capture evidence
+- Guardian / Silero VAD evidence
+- Network timeout ও retry-এর পাওয়া candidate
+- এখনো অজানা এবং Device-dependent timing
+- LxR-এ ব্যবহারের জন্য Evidence Mapping
+
+============================================================
+APPENDIX C — FINAL MAYA-REFERENCE IMPLEMENTATION DIRECTIVE
+============================================================
+
+প্রধান লক্ষ্য
+L.X.R PRO 2.70.3-এ Maya APK 5.2.71-এর একই কাজের Timing ও Numeric Configuration-কে Reference Implementation হিসেবে ব্যবহার করতে হবে। Maya অ্যাপটি ব্যবহারকারীর Android ফোনে ইনস্টল করা এবং ব্যবহারকারীর পর্যবেক্ষণে ভালো পারফর্ম করে—তাই একই semantics, একই pipeline role এবং একই parameter হলে Maya-এর পাওয়া মান হুবহু অগ্রাধিকার পাবে। তবে কোনো unverified value-কে Maya Verified বলে দাবি করা যাবে না।
+
+C1. EXACT MATCH RULE
+1. Maya-এর কোনো numeric value-এর parameter name, semantic, unit, caller এবং কাজের উদ্দেশ্য LxR-এর parameter-এর সঙ্গে একই হলে সেই Maya value হুবহু সেট করতে হবে।
+2. Speech Detection-এর threshold=0.5, low_threshold=0.5, min_delay_ms=400 ms, incomplete_delay_ms=1500 ms এবং max_delay_ms=3000 ms—একই VAD/Turn Detector contract হলে হুবহু ব্যবহার করতে হবে।
+3. Silence Detection-এর speechThreshold=0.5, baseSilenceMs=700 ms, minSpeechMs=250 ms, completeFactor=0.6, incompleteFactor=1.8 এবং neutralFactor=1.0—একই formula/meaning নিশ্চিত হলে হুবহু ব্যবহার করতে হবে।
+4. Turn-End HIGH / 800 ms—একই endpointing method ও একই parameter role নিশ্চিত হলে ব্যবহার করতে হবে। Method mapping না মিললে এটিকে LxR-এর 800 ms endpoint profile-এর reference candidate হিসেবে রাখতে হবে; অন্য parameter-এ প্রয়োগ করা যাবে না।
+5. AEC3 Front Config-এর ২৯টি value একসঙ্গে সংরক্ষণ করতে হবে। একই compatible AEC3 implementation/API-তে প্রতিটি field-এর semantic মিলে গেলে exact value ব্যবহার করতে হবে। Unsupported field বাদ দিলে বা substitute করলে তার কারণ ও replacement স্পষ্টভাবে লিখতে হবে।
+6. Maya DataTransport-এর 30000 ms connect/read কেবল একই DataTransport call path ও request class-এ প্রযোজ্য। অন্য Network Search, Live, TTS, Video বা Web timeout-এ globalভাবে বসানো যাবে না।
+7. 2500 ms / retry once message কেবল একই retry code path নিশ্চিত হলে প্রয়োগ করতে হবে। অন্য retry workflow-এ কপি করা যাবে না।
+8. Maya-এর AEC3 native library/JNI method নাম ও Render/Capture path-কে integration reference হিসেবে ব্যবহার করতে হবে; ABI, license, API compatibility এবং runtime initialization যাচাই ছাড়া library অন্ধভাবে কপি করা যাবে না।
+
+C2. CLOSEST-EQUIVALENT RULE — MAYA VALUE না মিললে
+1. কোনো Maya value LxR-এর একই কাজের সঙ্গে না মিললে জোর করে কপি করা যাবে না।
+2. Maya-এর নির্ভরযোগ্য একই-category reference থাকলে LxR-এর বিদ্যমান timing-কে সেই reference-এর কাছাকাছি আনতে হবে; তবে user-specified LxR value ও audio correctness নষ্ট করা যাবে না।
+3. সামান্য কমবেশি করার অনুমতি কেবল তখনই, যখন API granularity, frame boundary, device measurement বা stability test-এর কারণে প্রয়োজন হয়। পরিবর্তনটি smallest safe adjustment হবে এবং কারণ/পরিমাণ লিখতে হবে।
+4. Maya numeric value অনুপস্থিত হলে LxR Master-এর বিদ্যমান value-ই fallback:
+   - Response start: Instant 0 ms / Fast 16 ms / Normal 30 ms।
+   - Screen: screenshot 2000 ms; minimum scan 500 ms; user/assistant speaking scan 1000 ms।
+   - Audio: 1600-byte chunk at 16 kHz 16-bit PCM; recording buffer >=6400 bytes; playback 24 kHz; playback buffer >=4x; first-audio preservation 16 ms; final chunk hold 240 ms।
+   - Silence fallback: Instant 240 ms / Fast 360 ms / Normal 480 ms; post-turn 60/100/140 ms; mic hangover 180/220/260 ms—এগুলো Maya value নয়, LxR user-specified profile।
+   - Network fallback: Web connect 16000 ms; write 30000 ms; ping 10000 ms; Live setup maximum 6000 ms; reconnect 1000 ms initial +750 ms step, max 5000 ms।
+   - Tool timing: App 300 ms; YouTube 500 ms; other tool 200 ms; retry 300 ms; Web Search 8000 ms then 5000 ms; scroll 200 ms।
+   - Queue: duplicate window 1500 ms; history 40 entries; FIFO।
+   - Background build: status interval 2000 ms; max 210 checks; progress update 6500 ms; error-fix retry 1200 ms।
+5. কোনো value-এর closest equivalent নির্ধারণ করা সম্ভব না হলে “NOT AVAILABLE — retain existing LxR value” লিখতে হবে; নতুন সংখ্যা বানানো যাবে না।
+6. কোনো timing-কে শুধু কমিয়ে Ultra Fast দেখানো যাবে না, যদি এতে speech truncation, missed audio, duplicate action, timeout failure বা device instability হয়।
+
+C3. AEC / AEC3 IMPLEMENTATION
+1. AEC echo delay-কে সাধারণ app response delay, silence timeout বা turn-end timeout দিয়ে প্রতিস্থাপন করা যাবে না।
+2. Maya echoDelayMs=79 ms-কে AEC3 constructor/config default হিসেবে সংরক্ষণ করতে হবে; এটি measured device delay নয়। একই API field semantics মিলে এবং implementation এটি গ্রহণ করলে default/reference হিসেবে সেট করা যাবে, কিন্তু device-measured latency হিসেবে দাবি করা যাবে না।
+3. streamDelayMs=-2 sentinel-কে sentinel/mode value হিসেবেই রাখতে হবে; literal -2 ms delay নয়। Native/API semantic প্রমাণ ছাড়া অন্য numeric value-তে convert করা যাবে না।
+4. maxBlockUs=4000 microseconds-কে block processing limit/config value হিসেবে বিবেচনা করতে হবে; AEC3 frame duration 4 ms বলা যাবে না।
+5. Frame-count parameter-গুলো frame count হিসেবেই রাখতে হবে; frame cadence নিশ্চিত না হলে ms-এ convert করা যাবে না।
+6. AEC3 frame duration/cadence কেবল linked implementation/API contract থেকে নির্ধারণ করতে হবে। 10 ms অনুমান করে hard-code করা যাবে না।
+7. Render reference ও Capture frame timestamp synchronize করতে হবে; route latency adaptive measurement/estimator থেকে নির্ধারণ করতে হবে।
+8. Native library load, nativeCreate, Render processing, Capture processing, metrics এবং destroy lifecycle-এর runtime health check করতে হবে। Native path ব্যর্থ হলে supported fallback ব্যবহার করতে হবে; AEC3 active বলে মিথ্যা দাবি করা যাবে না।
+
+C4. NO-UNCERTAINTY IN FINAL CONFIGURATION — সঠিক অর্থ
+1. Final LxR runtime configuration-এ কোনো অস্পষ্ট placeholder বা অকার্যকর setting রাখা যাবে না। প্রতিটি runtime parameter-এর একটি নির্দিষ্ট নির্বাচিত value, supported mode, অথবা explicit disabled/fallback state থাকতে হবে।
+2. এর অর্থ এই নয় যে অজানা Maya value বানিয়ে পূরণ করতে হবে। Maya evidence ledger-এ Unknown/Device-dependent status অক্ষত থাকবে।
+3. Runtime-এ ব্যবহারযোগ্য value বাছাই করতে হবে: exact Maya match > user-specified LxR value > closest safe LxR-derived value > documented Android/library default।
+4. প্রতিটি chosen value-এর source label দিতে হবে: MAYA_DEX_DEFAULT, MAYA_RUNTIME_JSON_FALLBACK, MAYA_RUNTIME_CANDIDATE, MAYA_NATIVE_INTERFACE_PRESENT, LXR_USER_SPECIFIED, LXR_DERIVED_FROM_MAYA_REFERENCE, ANDROID_OR_LIBRARY_DEFAULT অথবা NOT_AVAILABLE।
+5. “MAYA_VERIFIED” কেবল method/call-site/runtime evidence দ্বারা একই active value প্রমাণিত হলে ব্যবহার করা যাবে। Static constructor default-কে MAYA_VERIFIED বলা যাবে না।
+6. Build শেষ হলে একটি Effective Timing Table তৈরি করতে হবে: Category, Parameter, Selected Value, Unit, Source Label, Exact/Adjusted, Adjustment Reason, Runtime Owner, Test Result।
+7. Unknown device latency-র ক্ষেত্রে runtime estimator/measurement চালু করতে হবে; measured result না পাওয়া পর্যন্ত adaptive mode/fallback state ব্যবহার করতে হবে, কাল্পনিক millisecond value নয়।
+
+C5. A–Z IMPLEMENTATION SCOPE
+উপরের ১৪টি requested category এবং Master TXT-র সব বিদ্যমান timing section-কে এক Central TimingPolicy-তে যুক্ত করতে হবে। Screen reading, screenshot, live streaming, response deadline, audio flush, buffer/playback, memory, polling, tool execution, background task এবং queue—সব category-তে:
+- প্রতিটি timer-এর একক owner থাকবে।
+- Timeout হবে cancelable maximum deadline, mandatory sleep নয়।
+- Event/success/failure/cancel ঘটলে অপ্রয়োজনীয় timer, polling ও retry cancel হবে।
+- Independent jobs parallel; UI-dependent actions sequential।
+- Monotonic clock ব্যবহার করতে হবে।
+- Queue bounded, FIFO ও backpressure-protected হবে।
+- একই action duplicate execute/send করা যাবে না।
+- Android lifecycle, permission, battery/background restriction এবং API contract মানতে হবে।
+- Existing screens, features, agents, APIs, personalities, voice systems, settings ও workflows অক্ষত রাখতে হবে; explicitly requested change ছাড়া কিছু বাদ/rename/rebuild করা যাবে না।
+
+C6. REQUIRED VERIFICATION
+1. Source audit করে প্রতিটি timing-এর caller, unit, semantics এবং duplicate owner শনাক্ত করতে হবে।
+2. Maya exact-match value এবং LxR-derived fallback আলাদা করে log করতে হবে।
+3. Runtime JSON override থাকলে active value log করতে হবে।
+4. Speech, silence, turn-end, AEC/AEC3, network, screenshot, screen reading, live deadline, audio flush/buffer/playback, polling, tool execution, background work ও queue—সব category আলাদাভাবে test করতে হবে।
+5. Bengali short words, long sentences, natural pauses, mixed Bengali-English, TTS echo, barge-in, speaker/headset/Bluetooth route change পরীক্ষা করতে হবে।
+6. p50/p95 latency, endpoint delay, frame processing time, queue depth, timeout/cancel count এবং retry count record করতে হবে।
+7. Message send বা irreversible action-এর ক্ষেত্রে success state verify না করে retry করা যাবে না।
+8. Final report-এ Effective Timing Table, changed files, pass/fail tests, runtime limitations এবং unresolved device measurements দেখাতে হবে।
+9. কোনো test না চালালে সেটিকে PASS বলা যাবে না।
+10. APK বাস্তবে build, install এবং run করে যাচাই না করা পর্যন্ত build success দাবি করা যাবে না।
+
+============================================================
+FINAL PRIORITY
+============================================================
+
+Maya APK 5.2.71-এর একই কাজের একই অর্থের প্রমাণিত numeric values হুবহু প্রয়োগ করো। যেগুলো একইভাবে মেলে না, সেগুলোকে জোর করে Maya value বানিও না; Master LxR-এর বিদ্যমান timing থেকে সবচেয়ে কাছের নিরাপদ equivalent বেছে নাও এবং প্রয়োজন হলে smallest safe adjustment করো। সব category A–Z-তে এক Central TimingPolicy দিয়ে বাস্তব Source Code-এ integrate করো, duplicate timer/loop বাদ দাও, runtime-এ verify করো, এবং কোনো ফলাফল পরীক্ষা ছাড়া সম্পন্ন হয়েছে বলো না।
+
+END OF COMBINED MAYA + LXR ULTRA FAST IMPLEMENTATION SPECIFICATION
+============================================================
+APPENDIX D — সর্বশেষ সরাসরি নির্দেশনা: MAYA A–Z TIMING PRIORITY
+============================================================
+
+এই নির্দেশনাটি সম্পূর্ণ TXT-এর আগের যেকোনো Timing Priority, Fallback বা Maya-Matching নির্দেশনার সঙ্গে বিরোধ হলে অগ্রাধিকার পাবে।
+
+১. MAYA TIMING-ই হবে LxR-এর প্রধান Timing Reference
+- Maya APK 5.2.71 থেকে A–Z বিশ্লেষণে যে Timing, Delay, Timeout, Interval, Buffer, Threshold, Frame-related Numeric Value এবং Retry Value উদ্ধার করা হয়েছে, সেগুলো LxR-এর সংশ্লিষ্ট সব Feature, Module, Service, Agent, Personality, Model Adapter, Audio Pipeline, Screen System, Tool, Background Task ও Queue-তে প্রয়োগ করতে হবে।
+- LxR-এর বর্তমান Timing Maya-এর সংশ্লিষ্ট Timing-এর সঙ্গে না মিললে LxR-এর পুরোনো Timing রেখে দেওয়া যাবে না; সংশ্লিষ্ট কাজের জন্য Maya-এর Timing সেট করতে হবে।
+- একই কাজের জন্য Maya-এর একাধিক স্থানে পাওয়া Timing থাকলে সংশ্লিষ্ট Maya Code/Configuration-এ যে Timing ওই কাজের জন্য নির্ধারিত, সেটিই নিতে হবে।
+- Maya-এর Timing এবং LxR-এর Timing-এর পার্থক্য দেখিয়ে Maya-এর মান বাদ দেওয়া যাবে না।
+
+২. LxR-এ থাকা কিন্তু Maya-তে সরাসরি পাওয়া যায়নি—এমন Timing
+- LxR Apps-এর কোনো Feature বা কাজের জন্য Timing আছে, কিন্তু Maya APK-তে সেই কাজের সরাসরি Timing পাওয়া যায়নি—তাহলে Maya Apps-এর সংশ্লিষ্ট ও নিকটবর্তী Timing-গুলোকে Reference হিসেবে নিয়ে ওই LxR কাজের Timing নির্ধারণ করতে হবে।
+- Maya-এর সংশ্লিষ্ট Timing-এর ভিত্তিতে হিসাব করে LxR-এর প্রয়োজন অনুযায়ী সামান্য কমবেশি করে নতুন Timing নির্ধারণ করতে হবে।
+- ওই Timing LxR Apps-এর সংশ্লিষ্ট Feature-এ সরাসরি পরিবর্তন ও সেট করতে হবে।
+- Maya-তে সরাসরি একই নামের Timing না থাকলেও একই কাজ বা কাছাকাছি কাজের Timing Reference ব্যবহার করে LxR-এর জন্য মান নির্ধারণ করতে হবে।
+- LxR-এর পুরোনো Timing অপরিবর্তিত রেখে শুধু মন্তব্য বা সুপারিশ দেওয়া যাবে না; নির্ধারিত Timing বাস্তব Source Configuration ও সংশ্লিষ্ট Call Site-এ প্রয়োগ করতে হবে।
+
+৩. A–Z সম্পূর্ণ Coverage
+- Maya থেকে উদ্ধার করা Timing এবং Maya Reference থেকে নির্ধারিত LxR Timing—দুটিই LxR-এর সব সংশ্লিষ্ট স্থানে প্রয়োগ করতে হবে।
+- Speech Detection, Silence Detection, Turn-End, Echo Cancellation, AEC3, Network Connect/Read/Write, Retry, Screen Watching, Screenshot, Screen Reading, Live Streaming, Response Deadline, Audio Flush, Buffer, Playback, Memory, Polling, Tool Execution, Background Task, Queue এবং TXT-তে উল্লিখিত অন্য সব Timing Category অন্তর্ভুক্ত থাকবে।
+- একই Timing একাধিক Feature-এ ব্যবহৃত হলে প্রতিটি Feature-এর সংশ্লিষ্ট Configuration ও Call Site-এ সেট করতে হবে।
+- কোনো Feature, Module, Screen, Agent, Personality, Model বা Background Workflow-এ পুরোনো Timing রেখে দেওয়া যাবে না, যদি সেটি এই নির্দেশনার আওতায় পড়ে।
+- সব কার্যকর Timing Central TimingPolicy থেকে নিয়ন্ত্রণ করতে হবে।
+
+৪. সরাসরি বাস্তবায়ন
+- শুধু বিশ্লেষণ, তালিকা, মন্তব্য, প্রস্তাব বা আলাদা Prompt তৈরি করে থেমে থাকা যাবে না।
+- Maya Reference অনুযায়ী প্রতিটি Timing নির্ধারণ করে LxR Source Code ও Configuration-এ সরাসরি পরিবর্তন করতে হবে।
+- পুরোনো Conflict Timing সংশ্লিষ্ট Call Site থেকে পরিবর্তন করতে হবে।
+- একই কাজের Duplicate Timer বা পুরোনো Timing সক্রিয় থাকলে সেটিও সংশোধন করতে হবে।
+- কাজ শেষে প্রতিটি Category-এর কার্যকর Timing যাচাই করতে হবে।
+
+৫. চূড়ান্ত নির্দেশ
+Maya APK 5.2.71-এর A–Z Timing-কে LxR-এর সব সংশ্লিষ্ট স্থানে প্রধান Reference হিসেবে সেট করো। LxR-এর কোনো Timing Maya-এর সঙ্গে না মিললে সংশ্লিষ্ট LxR Timing Maya-এর Timing দিয়ে পরিবর্তন করো। LxR Apps-এ কোনো Timing থাকলেও Maya Apps-এ সরাসরি না থাকলে Maya-এর সংশ্লিষ্ট Timing হিসাব করে সামান্য কমবেশি করে LxR Apps-এর ওই Feature-এ নতুন Timing নির্ধারণ ও সেট করো। এই নির্দেশনা অনুযায়ী সব পরিবর্তন সরাসরি বাস্তবায়ন করো।

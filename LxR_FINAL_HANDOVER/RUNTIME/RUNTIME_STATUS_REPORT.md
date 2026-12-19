@@ -1,0 +1,11 @@
+# LxR Internal Linux Runtime Status Report
+- RuntimeBackendMode enum: PROOT_LINUX_USERSPACE, ANDROID_SH_FALLBACK, EXTERNAL_TERMUX_BRIDGE
+- FULL_LINUX_USERSPACE: NOT VERIFIED / BLOCKED
+- PRoot binary (libproot.so / bin/proot): NOT PRESENT in project
+- Linux rootfs (Alpine/Debian/Ubuntu): NOT PRESENT in project
+- Active fallback mode: ANDROID_SH_FALLBACK (/system/bin/sh)
+- Host Robolectric 9-command self-test: 9/9 passed (exit=0) inside cloud Linux host container (NOT Android device)
+- Destructive command safety guard (rm -rf /): exit=126, blockedBySafety=true
+- Secret redaction: verified ([REDACTED])
+- Process lifecycle tracking/termination/streaming: implemented in LxrInternalRuntimeExecutor.kt
+- Required to enable genuine Full Linux userspace: ABI-matched PRoot binary (GPL-2.0) + compatible Linux rootfs under filesDir/lxr_linux_runtime/rootfs/ (~150 MB Alpine or ~450 MB Debian) + on-device verification.

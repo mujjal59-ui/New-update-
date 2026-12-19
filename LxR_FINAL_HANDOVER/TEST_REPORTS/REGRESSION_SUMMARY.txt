@@ -1,0 +1,8 @@
+<testsuite name="com.example.LxrAllFixesTest" tests="25" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:11:51.237Z" hostname="localhost" time="17.895">
+<testsuite name="com.example.LxrAppBuilderUnitTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:12:09.143Z" hostname="localhost" time="1.512">
+<testsuite name="com.example.LxrV243FullRequirementsTest" tests="14" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:12:10.683Z" hostname="localhost" time="3.543">
+<testsuite name="com.example.LxrV270UpdateTest" tests="4" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:12:14.236Z" hostname="localhost" time="8.087">
+<testsuite name="com.example.LxrV271UpdateTest" tests="6" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:12:22.338Z" hostname="localhost" time="0.989">
+<testsuite name="com.example.LxrV272UpdateTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:12:23.343Z" hostname="localhost" time="1.574">
+<testsuite name="com.example.LxrV275UpdateTest" tests="13" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:12:24.941Z" hostname="localhost" time="1.479">
+<testsuite name="com.example.LxrV276UpdateTest" tests="7" skipped="0" failures="0" errors="0" timestamp="2026-12-19T14:12:26.431Z" hostname="localhost" time="0.984">
