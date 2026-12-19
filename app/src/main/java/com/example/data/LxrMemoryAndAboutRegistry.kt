@@ -906,6 +906,18 @@ object LxrCapabilityRegistry {
         limitationsBn = "৬টি মডিউল ডিভাইসেই সক্রিয়; Browser Use ও এক্সটার্নাল AgentMemory/OpenViking সার্ভারের জন্য অনুমোদিত HTTPS ব্যাকএন্ড URL ও কী প্রয়োজন (APK-তে কোনো Node.js বা Chromium নেই)।",
       ),
       LxrDynamicCapabilityEntry(
+        id = "real_app_eng_internal_runtime_v276",
+        section = AboutSectionGroup.F_BUILDER_ENGINEERING,
+        titleEn = "Internal Shell Runtime, 9-Stage Quality Gate & 22-Agent Audit (v2.70.6)",
+        titleBn = "নিজস্ব Internal Shell Runtime (/system/bin/sh), App Builder ৯-ধাপ কোয়ালিটি গেট, ২২-এজেন্ট অডিট ও মিথ্যা সফলতা প্রতিরোধ",
+        appLocation = "Apps Builder > Terminal / Menu > Extra Logic",
+        requiredPermission = "None for Internal Runtime (Termux optional for external Gradle APK builds)",
+        confirmationRequired = false,
+        lifecycle = FeatureLifecycleStatus.IMPLEMENTED,
+        availability = CapabilityAvailabilityStatus.AVAILABLE_VERIFIED,
+        limitationsBn = "সাধারণ শেল কমান্ড LxR-এর নিজস্ব স্যান্ডবক্সে চলে; APK ইনস্টল/রানটাইম স্মোক টেস্ট প্রকৃত Android ডিভাইস ছাড়া NOT VERIFIED হিসেবে দেখানো হয়।",
+      ),
+      LxrDynamicCapabilityEntry(
         id = "hardware_gps_camera_alarm",
         section = AboutSectionGroup.C_DEVICE_AUTOMATION,
         titleEn = "Hardware Toggles, Live GPS Location, Camera Vision & Phone Alarms",

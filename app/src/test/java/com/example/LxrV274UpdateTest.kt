@@ -68,11 +68,11 @@ class LxrV274UpdateTest {
 
   @Test
   fun versionMetadataAndAboutPage_reflectV2704Build92() {
-    assertEquals(93, BuildConfig.VERSION_CODE)
-    assertEquals("2.70.5", BuildConfig.VERSION_NAME)
-    assertTrue(RiyaPersona.TEXT.contains("v2.70.5"))
-    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.5"))
-    assertTrue(RiyaPersona.SPEAKABLE_CAPABILITIES_SUMMARY_BN.contains("২.৭০.৫"))
+    assertEquals(94, BuildConfig.VERSION_CODE)
+    assertEquals("2.70.6", BuildConfig.VERSION_NAME)
+    assertTrue(RiyaPersona.TEXT.contains("v2.70.6"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.6"))
+    assertTrue(RiyaPersona.SPEAKABLE_CAPABILITIES_SUMMARY_BN.contains("২.৭০.৬"))
 
     composeTestRule.setContent {
       CompositionLocalProvider(LocalLxrDarkTheme provides true) {
@@ -82,7 +82,7 @@ class LxrV274UpdateTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version 2.70.5 (build 93)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version 2.70.6 (build 94)").performScrollTo().assertIsDisplayed()
   }
 
   @Test

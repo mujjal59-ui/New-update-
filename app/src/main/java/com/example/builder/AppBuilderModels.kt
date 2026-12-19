@@ -316,6 +316,28 @@ data class TermuxEnvironmentStatus(
   val setupSummaryBn: String = "",
 )
 
+enum class GateStatus(val label: String) {
+  VERIFIED("VERIFIED"),
+  NOT_VERIFIED("NOT VERIFIED"),
+  FAILED_BLOCKED("FAILED / BLOCKED"),
+}
+
+/**
+ * Mandatory separated Build vs Verification stages for App Builder (v2.70.6).
+ * An earlier stage NEVER implies a later stage passed.
+ */
+enum class AppVerificationStage(val labelBn: String) {
+  SOURCE_GENERATED("সোর্স কোড তৈরি"),
+  UI_GENERATED("UI / লেআউট তৈরি"),
+  FUNCTIONS_IMPLEMENTED("ফাংশন / লজিক ইমপ্লিমেন্টেড"),
+  BACKEND_CONNECTED("ব্যাকএন্ড সংযুক্ত"),
+  DATABASE_VERIFIED("ডাটাবেস যাচাইকৃত"),
+  BUILD_SUCCESS("APK বিল্ড সফল"),
+  APK_INSTALLATION_TESTED("ডিভাইসে APK ইনস্টল টেস্ট"),
+  RUNTIME_TESTED("রানটাইম / লঞ্চ টেস্ট"),
+  FUNCTIONALITY_VERIFIED("এন্ড-টু-এন্ড কার্যকারিতা যাচাই"),
+}
+
 data class AppBuilderProject(
   val id: String = UUID.randomUUID().toString().take(8),
   val name: String = "My LXR App",
@@ -336,6 +358,7 @@ data class AppBuilderProject(
   val buildLogs: List<String> = emptyList(),
   val lastDiagnosis: BuildErrorDiagnosis? = null,
   val apkResult: ApkVerificationResult = ApkVerificationResult(),
+  val verificationStages: Map<AppVerificationStage, GateStatus> = emptyMap(),
 ) {
   val slug: String
     get() =

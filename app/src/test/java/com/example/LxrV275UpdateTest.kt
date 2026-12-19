@@ -301,7 +301,7 @@ class LxrV275UpdateTest {
     assertEquals(13, LxrPersonalityMode.entries.size)
     assertEquals(5, WifeSubPersonality.entries.size)
     assertEquals("bn-BD", RiyaVoiceManager.TTS_LOCALE_CODE)
-    assertTrue(RiyaPersona.SPEAKABLE_CAPABILITIES_SUMMARY_BN.contains("২.৭০.৫"))
+    assertTrue(RiyaPersona.SPEAKABLE_CAPABILITIES_SUMMARY_BN.contains("২.৭০.৬"))
     assertTrue(RiyaPersona.CAPABILITIES_A_TO_Z_BN.contains("GitHub Agent Skills"))
     val voices = com.example.data.Store.VOICE_OPTIONS
     assertEquals(11, voices.size)
@@ -316,8 +316,8 @@ class LxrV275UpdateTest {
     assertEquals(700, LiveVadConfig.SILENCE_DURATION_MS)
     val guardClass = LxrScreenReadGuard::class.java
     assertNotNull(guardClass)
-    assertEquals(93, BuildConfig.VERSION_CODE)
-    assertEquals("2.70.5", BuildConfig.VERSION_NAME)
+    assertEquals(94, BuildConfig.VERSION_CODE)
+    assertEquals("2.70.6", BuildConfig.VERSION_NAME)
   }
 
   @Test
@@ -345,6 +345,6 @@ class LxrV275UpdateTest {
     composeTestRule.setContent {
       AboutPage(back = {})
     }
-    composeTestRule.onNodeWithText("Version 2.70.5 (build 93)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version 2.70.6 (build 94)").performScrollTo().assertIsDisplayed()
   }
 }

@@ -64,6 +64,10 @@ sealed class LxrTerminalCommandAction {
   data object TriggerCommandAutoFix : LxrTerminalCommandAction()
   data object TriggerAiDeepFix : LxrTerminalCommandAction()
   data class ToggleLiveMonitoring(val enabled: Boolean) : LxrTerminalCommandAction()
+  data class DispatchInternalShell(
+    val shellCommand: String,
+    val descriptionBn: String,
+  ) : LxrTerminalCommandAction()
   data class DispatchTermuxShell(
     val shellCommand: String,
     val descriptionBn: String,
@@ -117,7 +121,9 @@ object LxrTermuxTerminalEngine {
       LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "Build & Execution:"),
       LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  build / build release -> Live Monitoring সহ APK বিল্ড"),
       LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  test / verify         -> ইউনিট টেস্ট ও APK যাচাই"),
-      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  pkg install / check   -> Termux টুলস ইনস্টল ও পরীক্ষা"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  <shell cmd>           -> LxR Internal Runtime (/system/bin/sh) সরাসরি"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  termux: <cmd>         -> ঐচ্ছিক বাহ্যিক Termux শেল কমান্ড"),
+      LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  pkg install / check   -> ঐচ্ছিক Termux টুলস ইনস্টল ও পরীক্ষা"),
       LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  clean / stop / clear  -> লক পরিষ্কার, চলমান কাজ থামানো বা ক্লিয়ার"),
       LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "  history / status      -> কমান্ড হিস্ট্রি ও পরিবেশ রিপোর্ট"),
     )
@@ -162,16 +168,11 @@ object LxrTermuxTerminalEngine {
       low == "monitor off" || low == "live off" ->
         LxrTerminalCommandAction.ToggleLiveMonitoring(false)
 
-      low == "pwd" -> {
-        val slug = project?.slug ?: "MyApp"
-        val disk = sharedDir?.absolutePath ?: termuxStatus.sharedDownloadDirPath.ifBlank { "/sdcard/Download/LXR-AppBuilder/$slug" }
-        LxrTerminalCommandAction.LocalOutput(
-          listOf(
-            LxrTerminalLine(LxrTerminalLineKind.OUTPUT, "~/LXR-AppBuilder/$slug"),
-            LxrTerminalLine(LxrTerminalLineKind.MONITOR, "Disk Path: $disk"),
-          )
+      low == "pwd" ->
+        LxrTerminalCommandAction.DispatchInternalShell(
+          shellCommand = "pwd",
+          descriptionBn = "LxR Internal Runtime-এ বর্তমান ডিরেক্টরি (pwd) যাচাই চলছে...",
         )
-      }
 
       low == "ls" || low == "ls -la" || low == "ls -l" || low == "dir" || low == "tree" -> {
         val lines = mutableListOf<LxrTerminalLine>()
@@ -222,12 +223,20 @@ object LxrTermuxTerminalEngine {
 
       low.startsWith("cat ") -> {
         val query = cmd.substring(4).trim()
-        if (project == null) {
-          LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "কোনো প্রজেক্ট খোলা নেই।")))
+        val isShellPath =
+          query.startsWith("~") || query.startsWith("/") || query.contains("&&") || query.contains("|") || query.contains(">")
+        if (isShellPath || project == null) {
+          LxrTerminalCommandAction.DispatchInternalShell(
+            shellCommand = cmd,
+            descriptionBn = "LxR Internal Runtime-এ ফাইল পড়া হচ্ছে: $cmd",
+          )
         } else {
           val matchKey = resolveProjectFileKey(project, query)
           if (matchKey == null) {
-            LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "cat: $query: No such file in workspace")))
+            LxrTerminalCommandAction.DispatchInternalShell(
+              shellCommand = cmd,
+              descriptionBn = "ওয়ার্কস্পেসে নেই — LxR Internal Runtime-এ চেষ্টা চলছে: $cmd",
+            )
           } else {
             val diskFile = sharedDir?.let { File(it, matchKey) }
             val rawText =
@@ -285,27 +294,37 @@ object LxrTermuxTerminalEngine {
       }
 
       low.startsWith("mkdir ") -> {
-        val dirArg = sanitizeRelPath(cmd.substring(6))
-        if (dirArg.isBlank()) {
-          LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ব্যবহার: mkdir <directory>")))
+        val rawArg = cmd.substring(6).trim()
+        val isShellMkdir = rawArg.startsWith("-") || rawArg.startsWith("~") || rawArg.startsWith("/") || rawArg.contains("&&") || rawArg.contains(";")
+        if (isShellMkdir) {
+          LxrTerminalCommandAction.DispatchInternalShell(
+            shellCommand = cmd,
+            descriptionBn = "LxR Internal Runtime-এ ডিরেক্টরি তৈরি হচ্ছে: $cmd",
+          )
         } else {
-          val target = sharedDir?.let { File(it, dirArg) }
-          if (target != null) {
-            runCatching { target.mkdirs() }
-          }
-          if (project != null) {
-            val keepPath = "$dirArg/.gitkeep"
-            val nextFiles = project.files.toMutableMap()
-            if (!nextFiles.containsKey(keepPath)) nextFiles[keepPath] = ""
-            LxrTerminalCommandAction.ApplyWorkspaceFileMutation(
-              updatedFiles = nextFiles,
-              changedPath = keepPath,
-              outputLines = listOf(LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "[OK] Directory ready: $dirArg")),
-            )
+          val dirArg = sanitizeRelPath(rawArg)
+          if (dirArg.isBlank()) {
+            LxrTerminalCommandAction.LocalOutput(listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ব্যবহার: mkdir <directory>")))
           } else {
-            LxrTerminalCommandAction.LocalOutput(
-              listOf(LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "[OK] Directory created: $dirArg"))
-            )
+            val target = sharedDir?.let { File(it, dirArg) }
+            if (target != null) {
+              runCatching { target.mkdirs() }
+            }
+            if (project != null) {
+              val keepPath = "$dirArg/.gitkeep"
+              val nextFiles = project.files.toMutableMap()
+              if (!nextFiles.containsKey(keepPath)) nextFiles[keepPath] = ""
+              LxrTerminalCommandAction.ApplyWorkspaceFileMutation(
+                updatedFiles = nextFiles,
+                changedPath = keepPath,
+                outputLines = listOf(LxrTerminalLine(LxrTerminalLineKind.SUCCESS, "[OK] Directory ready: $dirArg")),
+              )
+            } else {
+              LxrTerminalCommandAction.DispatchInternalShell(
+                shellCommand = "mkdir -p \"$dirArg\"",
+                descriptionBn = "LxR Internal Runtime-এ ডিরেক্টরি তৈরি হচ্ছে: $dirArg",
+              )
+            }
           }
         }
       }
@@ -430,6 +449,37 @@ object LxrTermuxTerminalEngine {
       low == "ai-fix" || low == "aifix" ->
         LxrTerminalCommandAction.TriggerAiDeepFix
 
+      low.startsWith("termux:") || low.startsWith("external:") -> {
+        val externalCmd = cmd.substringAfter(':').trim()
+        if (externalCmd.isBlank()) {
+          LxrTerminalCommandAction.LocalOutput(
+            listOf(LxrTerminalLine(LxrTerminalLineKind.ERROR, "ব্যবহার: termux: <command>"))
+          )
+        } else {
+          val dangerReason =
+            LxrRootCauseRepairEngine.requiresSensitiveApproval(
+              targetPath = null,
+              before = null,
+              after = null,
+              repairCommand = externalCmd,
+            )
+          val extAction =
+            LxrTerminalCommandAction.DispatchTermuxShell(
+              shellCommand = externalCmd,
+              descriptionBn = "[OPTIONAL EXTERNAL TERMUX] কমান্ড পাঠানো হচ্ছে: $externalCmd",
+            )
+          if (dangerReason != null) {
+            LxrTerminalCommandAction.RequireUserApproval(
+              title = "ঝুঁকিপূর্ণ বাহ্যিক Termux কমান্ডের অনুমতি প্রয়োজন",
+              message = dangerReason,
+              approvedAction = extAction,
+            )
+          } else {
+            extAction
+          }
+        }
+      }
+
       else -> {
         val dangerReason =
           LxrRootCauseRepairEngine.requiresSensitiveApproval(
@@ -438,19 +488,19 @@ object LxrTermuxTerminalEngine {
             after = null,
             repairCommand = cmd,
           )
-        val dispatchAction =
-          LxrTerminalCommandAction.DispatchTermuxShell(
+        val internalAction =
+          LxrTerminalCommandAction.DispatchInternalShell(
             shellCommand = cmd,
-            descriptionBn = "Termux শেল কমান্ড চালানো হচ্ছে: $cmd",
+            descriptionBn = "LxR Internal Runtime (${LxrInternalRuntimeExecutor.resolveShellExecutable()}) কমান্ড চলছে: $cmd",
           )
         if (dangerReason != null) {
           LxrTerminalCommandAction.RequireUserApproval(
             title = "ঝুঁকিপূর্ণ কমান্ডের অনুমতি প্রয়োজন",
             message = dangerReason,
-            approvedAction = dispatchAction,
+            approvedAction = internalAction,
           )
         } else {
-          dispatchAction
+          internalAction
         }
       }
     }

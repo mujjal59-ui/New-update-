@@ -188,15 +188,25 @@ object AppProjectGenerator {
       "প্রজেক্ট সোর্স কোড ও বিল্ড স্ক্রিপ্ট প্রস্তুত — Termux বিল্ডের জন্য তৈরি",
     )
 
-    return baseProject.copy(
-      updatedAtMs = System.currentTimeMillis(),
-      analysisReport = analysisText,
-      architecturePlan = archText,
-      dependenciesSummary = baseProject.category.defaultDependencies,
-      files = generatedFiles,
-      buildStatus = BuildStatus.GENERATED,
+    val preliminaryProject =
+      baseProject.copy(
+        updatedAtMs = System.currentTimeMillis(),
+        analysisReport = analysisText,
+        architecturePlan = archText,
+        dependenciesSummary = baseProject.category.defaultDependencies,
+        files = generatedFiles,
+        buildStatus = BuildStatus.GENERATED,
+        buildLogs = collectedLogs,
+        lastDiagnosis = null,
+      )
+    val gateReport = LxrAppEngineeringQualityGate.evaluateProject(preliminaryProject)
+    val verifiedSummary =
+      gateReport.stages.entries.joinToString(", ") { "${it.key.name}=${it.value.label}" }
+    collectedLogs.add("[Quality Gate v2.70.6] Issues=${gateReport.issues.size} | ReleaseApproved=${gateReport.releaseApproved} | $verifiedSummary")
+
+    return preliminaryProject.copy(
       buildLogs = collectedLogs,
-      lastDiagnosis = null,
+      verificationStages = gateReport.stages,
     )
   }
 

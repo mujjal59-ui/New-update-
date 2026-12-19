@@ -1434,8 +1434,90 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
           syncAndBuildViaTermux()
         }
       }
+      is LxrTerminalCommandAction.DispatchInternalShell -> {
+        executeInternalRuntimeCommand(action.shellCommand, action.descriptionBn)
+      }
       is LxrTerminalCommandAction.DispatchTermuxShell -> {
         dispatchShellCommandWithLiveFeedback(action.shellCommand, action.descriptionBn)
+      }
+    }
+  }
+
+  private fun executeInternalRuntimeCommand(
+    shellCommand: String,
+    descriptionBn: String,
+  ) {
+    val safePreview = LxrSecretRedactor.redactSecrets(shellCommand.take(110))
+    val nowMs = System.currentTimeMillis()
+    _uiState.update { cur ->
+      cur.copy(
+        lastTerminalDispatchedAtMs = nowMs,
+        lastTerminalCommandRun = safePreview,
+        termuxTelemetry =
+          cur.termuxTelemetry.copy(
+            commandPreview = safePreview,
+            state = TermuxExecutionState.RUNNING,
+            startedAtLabel = dhakaTimeLabel(),
+          ),
+      )
+    }
+    appendTerminalLines(
+      listOf(LxrTerminalLine(LxrTerminalLineKind.MONITOR, descriptionBn, dhakaTimeLabel()))
+    )
+    viewModelScope.launch(Dispatchers.IO) {
+      val exec = LxrInternalRuntimeExecutor.execute(ctx, shellCommand)
+      val outLines = mutableListOf<LxrTerminalLine>()
+      outLines +=
+        LxrTerminalLine(
+          kind = LxrTerminalLineKind.MONITOR,
+          text = exec.toTelemetryHeader(),
+          timestampLabel = dhakaTimeLabel(),
+        )
+      if (exec.stdout.isNotBlank()) {
+        exec.stdout.lines().take(120).forEach { ln ->
+          outLines += LxrTerminalLine(LxrTerminalLineKind.OUTPUT, ln, dhakaTimeLabel())
+        }
+      }
+      if (exec.stderr.isNotBlank()) {
+        exec.stderr.lines().take(60).forEach { ln ->
+          outLines += LxrTerminalLine(LxrTerminalLineKind.ERROR, ln, dhakaTimeLabel())
+        }
+      }
+      outLines +=
+        LxrTerminalLine(
+          kind = if (exec.succeeded) LxrTerminalLineKind.SUCCESS else LxrTerminalLineKind.ERROR,
+          text =
+            when {
+              exec.blockedBySafety -> "[BLOCKED BY SAFETY GUARD] ${exec.stderr}"
+              exec.timedOut -> "[TIMEOUT] exit=${exec.exitCode} (${exec.durationMs}ms)"
+              exec.succeeded -> "[OK] Internal Runtime completed (exit=0, ${exec.durationMs}ms)"
+              else -> "[FAILED] Internal Runtime exited with code ${exec.exitCode} (${exec.durationMs}ms)"
+            },
+          timestampLabel = dhakaTimeLabel(),
+        )
+      appendTerminalLines(outLines)
+      _uiState.update { cur ->
+        cur.copy(
+          termuxTelemetry =
+            cur.termuxTelemetry.copy(
+              state = if (exec.succeeded) TermuxExecutionState.SUCCEEDED else TermuxExecutionState.FAILED,
+              finishedAtLabel = dhakaTimeLabel(),
+            ),
+          executionRecords =
+            (listOf(
+              TerminalExecutionRecord(
+                command = safePreview,
+                stdout = exec.stdout.take(1500),
+                stderr = exec.stderr.take(1500),
+                exitCode = exec.exitCode,
+                durationMs = exec.durationMs,
+                buildResult = if (exec.succeeded) "INTERNAL_RUNTIME_OK" else "INTERNAL_RUNTIME_EXIT_${exec.exitCode}",
+                newErrors = if (exec.succeeded) "" else exec.stderr.take(240),
+                verificationStatus = if (exec.succeeded) "VERIFIED" else "FAILED",
+                timestampLabel = dhakaTimeLabel(),
+              )
+            ) + cur.executionRecords).take(30),
+        )
       }
     }
   }
@@ -1575,7 +1657,7 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
         if (!termux.termuxInstalled) {
           LxrTerminalLine(
             kind = LxrTerminalLineKind.ERROR,
-            text = "BLOCKED: ডিভাইসে Termux (com.termux) ইনস্টল নেই — কমান্ডটি চালানোর জন্য Termux প্রয়োজন।",
+            text = "BLOCKED [OPTIONAL EXTERNAL TERMUX]: ডিভাইসে Termux (com.termux) ইনস্টল নেই। সাধারণ শেল কমান্ড চালাতে 'termux:' প্রিফিক্স ছাড়াই চালান (LxR Internal Runtime ব্যবহৃত হবে)।",
             timestampLabel = dhakaTimeLabel(),
           )
         } else if (termux.runCommandPermissionGranted) {

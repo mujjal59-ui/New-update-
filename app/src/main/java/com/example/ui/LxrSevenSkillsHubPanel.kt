@@ -98,7 +98,7 @@ fun LxrSevenSkillsHubPanel() {
       Icon(Icons.Filled.Extension, contentDescription = "Seven GitHub Skills Hub", tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(20.dp))
       Spacer(Modifier.width(8.dp))
       Column(Modifier.weight(1f)) {
-        Text("৭টি GitHub Agent Skills ও Harness Hub (v2.70.5)", color = lxrPrimaryInk(), fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
+        Text("৭টি GitHub Agent Skills ও Harness Hub (v2.70.6)", color = lxrPrimaryInk(), fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
         Text(diagnosticSummary, color = lxrAccentInk(), fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
       }
     }
@@ -169,6 +169,33 @@ fun LxrSevenSkillsHubPanel() {
         },
       )
     }
+
+    // Real Internal Runtime + 22-Agent + App Quality Gate Audit (v2.70.6)
+    LxrGlossyOutlinedButton(
+      text = if (isRunningDiag) "সিস্টেম অডিট চলছে..." else "Run Internal Runtime & 22-Agent Audit",
+      onClick = {
+        if (!isRunningDiag) {
+          isRunningDiag = true
+          scope.launch {
+            val report =
+              withContext(Dispatchers.IO) {
+                com.example.skills.LxrSystemAndAgentAuditEngine.runFullSystemAudit(
+                  ctx = ctx,
+                  activeProject = com.example.builder.AppBuilderRuntimeBridge.snapshot.value.activeProject,
+                  securityAuditApproved = false,
+                )
+              }
+            actionOutput = report.summaryText
+            isRunningDiag = false
+          }
+        }
+      },
+      modifier = Modifier.fillMaxWidth().testTag("seven_skills_system_audit_btn"),
+      accentColor = LXR_FROST_ACCENT_TEXT,
+      leadingContent = {
+        Icon(Icons.Filled.HealthAndSafety, contentDescription = null, tint = LXR_FROST_ACCENT_TEXT, modifier = Modifier.size(16.dp))
+      },
+    )
 
     if (showBackendConfig) {
       Column(

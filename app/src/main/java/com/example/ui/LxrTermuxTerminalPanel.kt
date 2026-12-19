@@ -361,8 +361,8 @@ fun LxrTermuxTerminalTab(
           Spacer(Modifier.width(6.dp))
           Text(
             text =
-              if (!termux.termuxInstalled) "Termux ইনস্টল পাওয়া যায়নি (Shell Execution Blocked)"
-              else "Termux RUN_COMMAND অনুমতি অনুমোদিত নয়",
+              if (!termux.termuxInstalled) "ঐচ্ছিক বাহ্যিক Termux ইনস্টল নেই (Internal Runtime সক্রিয়)"
+              else "ঐচ্ছিক বাহ্যিক Termux RUN_COMMAND অনুমতি অনুমোদিত নয়",
             color = TERM_AMBER,
             fontWeight = FontWeight.Bold,
             fontSize = 12.sp,
@@ -378,9 +378,9 @@ fun LxrTermuxTerminalTab(
         Text(
           text =
             if (!termux.termuxInstalled) {
-              "বাস্তব Gradle/শেল কমান্ড চালানোর জন্য ফোনে Termux (com.termux) অ্যাপ ইনস্টল থাকতে হবে। প্রজেক্ট ফাইল দেখা/সার্চ/এডিট (ls, cat, grep, replace) এখনই কাজ করবে।"
+              "সাধারণ শেল কমান্ড (echo, pwd, uname, id, whoami, ls, mkdir, cat) সরাসরি LxR Internal Runtime (/system/bin/sh)-এ চলবে। কেবল বাহ্যিক Gradle APK বিল্ড বা 'termux:' কমান্ডের জন্য Termux প্রয়োজন।"
             } else {
-              "Termux-এ সরাসরি কমান্ড পাঠাতে Android 'com.termux.permission.RUN_COMMAND' অনুমতি প্রয়োজন। অনুমতি ছাড়া L.X.R কখনোই নকল শেল আউটপুট দেখাবে না।"
+              "কেবল বাহ্যিক Termux-এ ('termux:' বা Gradle বিল্ড) কমান্ড পাঠাতে Android 'com.termux.permission.RUN_COMMAND' অনুমতি প্রয়োজন। সাধারণ শেল কমান্ড LxR Internal Runtime-এ সরাসরি চলবে।"
             },
           color = Color(0xFFFDE68A),
           fontSize = 11.sp,

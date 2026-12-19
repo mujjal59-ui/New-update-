@@ -3934,6 +3934,15 @@ class GeminiLive(private val ctx: Context) {
                     "অ্যাপ: ${plan.resolvedAppLabel} | ইনস্টল: ${if (plan.isInstalled) "হ্যাঁ (${plan.resolvedPackage})" else "না"} | পথ: ${plan.recommendedMethod}" +
                       (plan.restrictionWarningBn?.let { " | নোট: $it" } ?: "")
                   }
+                  "system_audit" -> {
+                    val audit =
+                      com.example.skills.LxrSystemAndAgentAuditEngine.runFullSystemAudit(
+                        ctx = ctx,
+                        activeProject = AppBuilderRuntimeBridge.snapshot.value.activeProject,
+                        securityAuditApproved = false,
+                      )
+                    audit.summaryText
+                  }
                   else -> LxrCapabilityInspector.buildLiveCapabilityReportBn(ctx)
                 }
               output to emptyList()
@@ -3960,13 +3969,35 @@ class GeminiLive(private val ctx: Context) {
             shouldAutoBuildTermux = a.optBoolean("auto_build_termux", true),
           )
         "check_termux_build_status" -> AppBuilderRuntimeBridge.readLiveStatusSummaryForAi(ctx)
-        "run_termux_command" ->
-          acc?.executeTermuxCommandViaUi(ctx, a.optString("command"))
-            ?: com.example.builder.TermuxBuildBridge.dispatchCommandToTermux(
-              context = ctx,
-              commandLine = a.optString("command"),
-              requestId = "lxr_termux_terminal",
-            ).getOrElse { noAcc }
+        "run_termux_command" -> {
+          val rawCmd = a.optString("command").trim()
+          val lowCmd = rawCmd.lowercase()
+          val forceExternalTermux =
+            lowCmd.startsWith("termux:") ||
+              lowCmd.startsWith("external:") ||
+              lowCmd.startsWith("pkg install") ||
+              lowCmd.startsWith("pkg update") ||
+              rawCmd.contains("lxr_termux_build.sh")
+          if (forceExternalTermux) {
+            val extCmd =
+              if (lowCmd.startsWith("termux:") || lowCmd.startsWith("external:")) rawCmd.substringAfter(':').trim()
+              else rawCmd
+            "[OPTIONAL EXTERNAL TERMUX] " +
+              (acc?.executeTermuxCommandViaUi(ctx, extCmd)
+                ?: com.example.builder.TermuxBuildBridge.dispatchCommandToTermux(
+                  context = ctx,
+                  commandLine = extCmd,
+                  requestId = "lxr_termux_terminal",
+                ).getOrElse { noAcc })
+          } else {
+            val exec = com.example.builder.LxrInternalRuntimeExecutor.execute(ctx, rawCmd)
+            buildString {
+              appendLine(exec.toTelemetryHeader())
+              if (exec.stdout.isNotBlank()) appendLine(exec.stdout.take(1500))
+              if (exec.stderr.isNotBlank()) appendLine("STDERR: ${exec.stderr.take(800)}")
+            }.trim()
+          }
+        }
         "find_and_open_item" -> {
           val rawItemName = a.optString("name")
           if (lastTurnWasSyntheticPrompt) {

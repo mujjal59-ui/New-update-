@@ -312,8 +312,8 @@ class LxrV273UpdateTest {
 
   @Test
   fun aboutAndSplashComposables_renderV2704Build92Cleanly() {
-    assertEquals(93, BuildConfig.VERSION_CODE)
-    assertEquals("2.70.5", BuildConfig.VERSION_NAME)
+    assertEquals(94, BuildConfig.VERSION_CODE)
+    assertEquals("2.70.6", BuildConfig.VERSION_NAME)
     composeTestRule.setContent {
       CompositionLocalProvider(LocalLxrDarkTheme provides true) {
         MaterialTheme(colorScheme = darkColorScheme(primary = CYBER_RED, secondary = CYBER_BLUE)) {
@@ -323,6 +323,6 @@ class LxrV273UpdateTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version 2.70.5 (build 93)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version 2.70.6 (build 94)").performScrollTo().assertIsDisplayed()
   }
 }
