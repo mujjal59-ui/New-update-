@@ -91,8 +91,8 @@ class LxrV261UpdateTest {
 
   @Test
   fun version261_metadataPreservesAppIdAndAgentSeparation_andAboutPageRendersCleanly() {
-    assertEquals(92, BuildConfig.VERSION_CODE)
-    assertEquals("2.70.4", BuildConfig.VERSION_NAME)
+    assertEquals(93, BuildConfig.VERSION_CODE)
+    assertEquals("2.70.5", BuildConfig.VERSION_NAME)
     assertEquals("com.aistudio.riyaai.krmxvp", BuildConfig.APPLICATION_ID)
     assertEquals(64L * 1024L * 1024L, Store.CAP)
     assertEquals(180, Store.RETENTION_DAYS)
@@ -110,7 +110,7 @@ class LxrV261UpdateTest {
       }
     }
     composeTestRule.waitForIdle()
-    composeTestRule.onNodeWithText("Version\n2.70.4").assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version\n2.70.5").assertIsDisplayed()
     composeTestRule.onNodeWithTag("about_a_to_z_card").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("What this app can do, A to Z").assertIsDisplayed()
   }

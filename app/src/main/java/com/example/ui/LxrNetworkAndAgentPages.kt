@@ -159,6 +159,9 @@ fun ExtraLogicAgentsPage(back: () -> Unit, onNavigate: (String) -> Unit) {
       }
     }
 
+    // Integrated Seven Advanced GitHub Agent Skills & Harness Hub (v2.70.5 — no duplicate screen)
+    LxrSevenSkillsHubPanel()
+
     // All 15 Specialist Agents List with Status & Real Run Action
     Text("১৫টি স্পেশালিস্ট এজেন্ট (লাইভ স্ট্যাটাস ও ডিরেক্ট হ্যান্ডলার)", color = LXR_FROST_ACCENT_TEXT, fontWeight = FontWeight.Bold, fontSize = 14.5.sp)
     LxrAgentCode.entries.forEachIndexed { idx, code ->

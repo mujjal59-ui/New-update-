@@ -894,6 +894,18 @@ object LxrCapabilityRegistry {
         limitationsBn = "রিয়েল ডিভাইস Accessibility অন না থাকলে অন-স্ক্রিন ট্যাপ বা পড়া সম্ভব হয় না; সেক্ষেত্রে অনুমান না করে স্পষ্ট সীমাবদ্ধতা জানানো হয়।",
       ),
       LxrDynamicCapabilityEntry(
+        id = "seven_github_skills_hub",
+        section = AboutSectionGroup.F_BUILDER_ENGINEERING,
+        titleEn = "7 GitHub Agent Skills & Harness Hub (v2.70.5)",
+        titleBn = "৭টি GitHub Agent Skills Hub: Harness, OpenViking (L0/L1/L2), AgentMemory (A-F), Scientific, HTML+SVG Diagram, Defensive Security Audit ও Remote Browser Use",
+        appLocation = "Menu > Extra Logic (15 Agents)",
+        requiredPermission = "Optional HTTPS remote backend for Browser Use / external memory",
+        confirmationRequired = true,
+        lifecycle = FeatureLifecycleStatus.IMPLEMENTED,
+        availability = CapabilityAvailabilityStatus.PARTIALLY_AVAILABLE,
+        limitationsBn = "৬টি মডিউল ডিভাইসেই সক্রিয়; Browser Use ও এক্সটার্নাল AgentMemory/OpenViking সার্ভারের জন্য অনুমোদিত HTTPS ব্যাকএন্ড URL ও কী প্রয়োজন (APK-তে কোনো Node.js বা Chromium নেই)।",
+      ),
+      LxrDynamicCapabilityEntry(
         id = "hardware_gps_camera_alarm",
         section = AboutSectionGroup.C_DEVICE_AUTOMATION,
         titleEn = "Hardware Toggles, Live GPS Location, Camera Vision & Phone Alarms",

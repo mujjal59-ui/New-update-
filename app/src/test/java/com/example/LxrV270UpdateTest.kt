@@ -78,14 +78,14 @@ class LxrV270UpdateTest {
 
   @Test
   fun v270_versionPersonaCapabilitiesAndAboutPageReflectLxrTermuxTerminal() {
-    assertEquals(92, BuildConfig.VERSION_CODE)
-    assertEquals("2.70.4", BuildConfig.VERSION_NAME)
-    assertTrue(RiyaPersona.TEXT.contains("v2.70.4"))
+    assertEquals(93, BuildConfig.VERSION_CODE)
+    assertEquals("2.70.5", BuildConfig.VERSION_NAME)
+    assertTrue(RiyaPersona.TEXT.contains("v2.70.5"))
     assertTrue(RiyaPersona.TEXT.contains("v2.70.1"))
     assertTrue(RiyaPersona.TEXT.contains("v2.70.0"))
     assertTrue(RiyaPersona.TEXT.contains("v2.69.0"))
     assertTrue(RiyaPersona.TEXT.contains("v2.51.0"))
-    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.4"))
+    assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.5"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.70.1"))
     assertTrue(RiyaPersona.DIRECTIVES_V2.contains("v2.51.0"))
     assertTrue(RiyaPersona.SPEAKABLE_CAPABILITIES_SUMMARY_BN.contains("LxR-Termux"))
@@ -106,7 +106,7 @@ class LxrV270UpdateTest {
     }
     composeTestRule.waitForIdle()
 
-    composeTestRule.onNodeWithText("Version 2.70.4 (build 92)").performScrollTo().assertIsDisplayed()
+    composeTestRule.onNodeWithText("Version 2.70.5 (build 93)").performScrollTo().assertIsDisplayed()
     composeTestRule.onNodeWithText("App builder & LxR-Termux Terminal").performScrollTo().assertIsDisplayed()
   }
 

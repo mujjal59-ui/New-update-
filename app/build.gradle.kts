@@ -16,8 +16,8 @@ android {
     applicationId = "com.aistudio.riyaai.krmxvp"
     minSdk = 24
     targetSdk = 36
-    versionCode = 92
-    versionName = "2.70.4"
+    versionCode = 93
+    versionName = "2.70.5"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
