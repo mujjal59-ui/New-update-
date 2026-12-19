@@ -25,7 +25,7 @@ object LxrSecurityApprovalGuard {
       Regex("""AIza[0-9A-Za-z\-_]{20,}"""),
       Regex("""sk-[A-Za-z0-9\-_]{20,}"""),
       Regex("""(?i)bearer\s+[A-Za-z0-9\-_\.=]{18,}"""),
-      Regex("""(?i)(api[_-]?key|password|secret|access[_-]?token|auth[_-]?token)\s*[:=]\s*["']?[^\s"']{6,}"""),
+      Regex("""(?i)(api[_-]?key|password|secret|access[_-]?token|auth[_-]?token)\s*[:=]\s*["']?(?!releaseProps\.getProperty|System\.getenv|BuildConfig\.|providers\.environmentVariable)[^\s"']{6,}"""),
       Regex("""-----BEGIN [A-Z ]*PRIVATE KEY-----"""),
     )
 

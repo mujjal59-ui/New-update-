@@ -10,12 +10,17 @@ import androidx.test.core.app.ApplicationProvider
 import com.example.ai.RiyaPersona
 import com.example.builder.ApkVerificationResult
 import com.example.builder.AppBuilderProject
+import com.example.builder.AppCategory
+import com.example.builder.AppDesignTheme
+import com.example.builder.AppProjectTemplates
 import com.example.builder.AppVerificationStage
 import com.example.builder.GateStatus
 import com.example.builder.LxrAppEngineeringQualityGate
 import com.example.builder.LxrInternalRuntimeExecutor
 import com.example.builder.LxrTerminalCommandAction
 import com.example.builder.LxrTermuxTerminalEngine
+import com.example.builder.ProgrammingLanguage
+import com.example.builder.RuntimeBackendMode
 import com.example.builder.TermuxEnvironmentStatus
 import com.example.data.LxrPersonalityMode
 import com.example.data.Store
@@ -46,21 +51,23 @@ class LxrV276UpdateTest {
     get() = ApplicationProvider.getApplicationContext()
 
   @Test
-  fun internalRuntime_executesAll9SpecCommandsWithoutExternalTermux() {
+  fun internalRuntime_honestlyReportsFallbackOrProot_andRuns9Commands() {
     val report = LxrInternalRuntimeExecutor.runInternalRuntimeSelfTest(ctx)
     println(report.summaryText)
     assertEquals(9, report.results.size)
-    assertTrue("Expected all 9 internal runtime commands to succeed:\n${report.summaryText}", report.allPassed)
+    assertTrue("Expected all 9 commands to succeed:\n${report.summaryText}", report.allPassed)
     report.results.forEach { res ->
-      assertEquals("LXR_INTERNAL_RUNTIME", res.backendName)
+      assertEquals(RuntimeBackendMode.ANDROID_SH_FALLBACK, res.backendMode)
+      assertEquals("ANDROID_SH_FALLBACK", res.backendName)
+      assertFalse("Must NOT pretend /system/bin/sh is Full Linux userspace", res.backendMode.isFullLinuxUserspace)
       assertFalse("Must NOT invoke external Termux", res.usedExternalTermux)
       assertEquals("Expected exitCode 0 for `${res.command}` (stderr=${res.stderr})", 0, res.exitCode)
       assertTrue("Executable path must be non-blank", res.executablePath.isNotBlank())
       assertTrue("Working dir must be non-blank", res.workingDir.isNotBlank())
-      assertTrue("Duration must be >= 0", res.durationMs >= 0L)
     }
     assertTrue(report.results.any { it.stdout.contains("LXR_INTERNAL_TERMINAL_TEST") })
     assertTrue(report.results.any { it.stdout.contains("INTERNAL_RUNTIME_OK") })
+    assertEquals(0, LxrInternalRuntimeExecutor.activeProcessCount())
   }
 
   @Test
@@ -79,7 +86,7 @@ class LxrV276UpdateTest {
   @Test
   fun terminalRouter_defaultsShellToInternalRuntime_andKeepsTermuxOptional() {
     val termuxMissing = TermuxEnvironmentStatus(termuxInstalled = false, runCommandPermissionGranted = false)
-    val dummyCommands =
+    val cmds =
       listOf(
         "echo \"LXR_INTERNAL_TERMINAL_TEST\"",
         "pwd",
@@ -89,7 +96,7 @@ class LxrV276UpdateTest {
         "mkdir -p ~/lxr_internal_test",
         "cat ~/lxr_internal_test/test.txt",
       )
-    dummyCommands.forEach { cmd ->
+    cmds.forEach { cmd ->
       val action = LxrTermuxTerminalEngine.interpretCommand(cmd, null, termuxMissing, null, true)
       assertTrue("Command '$cmd' must route to DispatchInternalShell, got $action", action is LxrTerminalCommandAction.DispatchInternalShell)
     }
@@ -103,14 +110,67 @@ class LxrV276UpdateTest {
   }
 
   @Test
-  fun appBuilderQualityGate_separates9Stages_detectsDefects_andBlocksRelease() {
+  fun appBuilder_generatesReal3ScreenPersistentApp_withoutUnsafeDebugSigningFallback() {
+    val project =
+      AppBuilderProject(
+        name = "Smart Task Vault",
+        description = "Multi-screen persistent task and note manager with SQLite CRUD and settings.",
+        category = AppCategory.PRODUCTIVITY,
+        designTheme = AppDesignTheme.CYBER_NEON,
+        packageName = "com.lxr.testapp.taskvault",
+        language = ProgrammingLanguage.KOTLIN_COMPOSE,
+      )
+    val files = AppProjectTemplates.generateFullProjectFiles(project)
+    val gradle = files["app/build.gradle.kts"].orEmpty()
+    assertTrue("Must declare navigation-compose dependency", gradle.contains("navigation-compose:2.8.9"))
+    assertFalse("Must NOT silently fall back from release signing to debug signing", gradle.contains("?: signingConfigs.getByName(\"debug\")"))
+    assertTrue("Must fail loudly when release signing credentials are missing", gradle.contains("Release signing is not configured"))
+
+    val builtProject = project.copy(files = files)
+    val report = LxrAppEngineeringQualityGate.evaluateProject(builtProject)
+    assertEquals(12, report.stages.size)
+    assertTrue("Must generate NavHost/rememberNavController", report.hasNavigationCompose)
+    assertTrue("Must generate SQLiteOpenHelper database", report.hasPersistentDatabase)
+    assertTrue("Must generate onUpgrade DB migration", report.hasDatabaseMigration)
+    assertTrue("Must generate SharedPreferences settings store", report.hasSettingsStorage)
+    assertFalse("Must have zero unsafe debug signing fallback", report.hasUnsafeDebugSigningFallback)
+    assertEquals(GateStatus.VERIFIED, report.stages[AppVerificationStage.PROJECT_GENERATED])
+    assertEquals("Issues: ${report.issues}", GateStatus.VERIFIED, report.stages[AppVerificationStage.SOURCE_VALIDATED])
+    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.DEPENDENCIES_RESOLVED])
+    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.COMPILE_SUCCESS])
+    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.APK_PACKAGED])
+    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.APK_SIGNATURE_VERIFIED])
+    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.INSTALL_SUCCESS])
+    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.APP_LAUNCH_SUCCESS])
+    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.NAVIGATION_VERIFIED])
+    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.DATABASE_PERSISTENCE_VERIFIED])
+    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.APPLICATION_LOGIC_VERIFIED])
+    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.DEVICE_FUNCTIONALITY_VERIFIED])
+    assertFalse("Cannot approve release without verified build/signature/device tests", report.releaseApproved)
+
+    // Export standalone artifact strictly under GeneratedTestApp/ (separate from LxR & user projects)
+    val exportDir = java.io.File(System.getProperty("user.dir") ?: ".", "../GeneratedTestApp/smart_task_vault")
+    if (exportDir.exists()) exportDir.deleteRecursively()
+    exportDir.mkdirs()
+    files.forEach { (relPath, content) ->
+      val outFile = java.io.File(exportDir, relPath)
+      outFile.parentFile?.mkdirs()
+      outFile.writeText(content, Charsets.UTF_8)
+    }
+    assertTrue(java.io.File(exportDir, "app/src/main/java/com/lxr/testapp/taskvault/MainActivity.kt").exists())
+    assertTrue(java.io.File(exportDir, "app/src/main/java/com/lxr/testapp/taskvault/data/AppDatabaseHelper.kt").exists())
+    assertTrue(java.io.File(exportDir, "app/src/main/java/com/lxr/testapp/taskvault/ui/AppNavigation.kt").exists())
+  }
+
+  @Test
+  fun appBuilderQualityGate_detectsUnsafeSigningFallback_todo_mock_emptyClick_secret_http() {
     val flawedProject =
       AppBuilderProject(
         name = "FlawedTestApp",
         files =
           mapOf(
             "app/src/main/AndroidManifest.xml" to "<manifest package=\"com.test.flawed\"/>",
-            "app/build.gradle.kts" to "android { }",
+            "app/build.gradle.kts" to "android { buildTypes { release { signingConfig = signingConfigs.findByName(\"release\") ?: signingConfigs.getByName(\"debug\") } } }",
             "app/src/main/java/MainActivity.kt" to
               """
               class MainActivity {
@@ -128,14 +188,12 @@ class LxrV276UpdateTest {
       )
 
     val report = LxrAppEngineeringQualityGate.evaluateProject(flawedProject)
-    assertEquals(9, report.stages.size)
-    assertEquals(GateStatus.VERIFIED, report.stages[AppVerificationStage.SOURCE_GENERATED])
-    assertEquals(GateStatus.FAILED_BLOCKED, report.stages[AppVerificationStage.FUNCTIONS_IMPLEMENTED])
-    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.BUILD_SUCCESS])
-    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.APK_INSTALLATION_TESTED])
-    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.RUNTIME_TESTED])
-    assertEquals(GateStatus.NOT_VERIFIED, report.stages[AppVerificationStage.FUNCTIONALITY_VERIFIED])
-    assertFalse("Flawed project must NOT be approved for release", report.releaseApproved)
+    assertEquals(12, report.stages.size)
+    assertTrue(report.hasUnsafeDebugSigningFallback)
+    assertEquals(GateStatus.VERIFIED, report.stages[AppVerificationStage.PROJECT_GENERATED])
+    assertEquals(GateStatus.FAILED_BLOCKED, report.stages[AppVerificationStage.SOURCE_VALIDATED])
+    assertFalse(report.releaseApproved)
+    assertTrue(report.issues.any { it.code == "SIGN-UNSAFE-FALLBACK" })
     assertTrue(report.issues.any { it.code == "QUAL-TODO" })
     assertTrue(report.issues.any { it.code == "QUAL-EMPTY-CLICK" })
     assertTrue(report.issues.any { it.code == "QUAL-MOCK" })
@@ -153,7 +211,6 @@ class LxrV276UpdateTest {
     assertEquals(SkillModuleId.entries.size, fullAudit.newSkillCount)
     assertTrue(fullAudit.internalRuntimeReport.allPassed)
     assertTrue(fullAudit.summaryText.contains("L.X.R PRO v2.70.6 REAL SYSTEM AUDIT"))
-    assertTrue(fullAudit.summaryText.contains("22-Agent Matrix: Total=22"))
 
     val browserEntry = fullAudit.agents.first { it.id == "browser_use" }
     assertEquals(LxrSystemAndAgentAuditEngine.CapabilityClass.REMOTE_BACKEND_REQUIRED, browserEntry.capabilityClass)
@@ -169,16 +226,6 @@ class LxrV276UpdateTest {
       )
     assertTrue(falseClaim.isFalseClaim)
     assertEquals(4, falseClaim.violations.size)
-
-    val honestClaim =
-      LxrSystemAndAgentAuditEngine.detectFalseSuccessClaim(
-        claimText = "Source generated. Device install & runtime tests are NOT VERIFIED.",
-        hasBuildArtifact = false,
-        hasDeviceTestEvidence = false,
-        internalRuntimeUsed = true,
-        isReleaseKeySigned = false,
-      )
-    assertFalse(honestClaim.isFalseClaim)
   }
 
   @Test

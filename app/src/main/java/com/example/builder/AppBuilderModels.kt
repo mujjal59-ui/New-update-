@@ -323,19 +323,22 @@ enum class GateStatus(val label: String) {
 }
 
 /**
- * Mandatory separated Build vs Verification stages for App Builder (v2.70.6).
+ * Mandatory 12 independent Build vs Verification stages for App Builder (Phase 1 Repair).
  * An earlier stage NEVER implies a later stage passed.
  */
 enum class AppVerificationStage(val labelBn: String) {
-  SOURCE_GENERATED("সোর্স কোড তৈরি"),
-  UI_GENERATED("UI / লেআউট তৈরি"),
-  FUNCTIONS_IMPLEMENTED("ফাংশন / লজিক ইমপ্লিমেন্টেড"),
-  BACKEND_CONNECTED("ব্যাকএন্ড সংযুক্ত"),
-  DATABASE_VERIFIED("ডাটাবেস যাচাইকৃত"),
-  BUILD_SUCCESS("APK বিল্ড সফল"),
-  APK_INSTALLATION_TESTED("ডিভাইসে APK ইনস্টল টেস্ট"),
-  RUNTIME_TESTED("রানটাইম / লঞ্চ টেস্ট"),
-  FUNCTIONALITY_VERIFIED("এন্ড-টু-এন্ড কার্যকারিতা যাচাই"),
+  PROJECT_GENERATED("প্রজেক্ট ফাইল তৈরি"),
+  SOURCE_VALIDATED("সোর্স কোড ও নিরাপত্তা যাচাই"),
+  DEPENDENCIES_RESOLVED("Gradle ডিপেন্ডেন্সি রিজলভ"),
+  COMPILE_SUCCESS("কম্পাইলেশন সফল"),
+  APK_PACKAGED("APK প্যাকেজিং সম্পন্ন"),
+  APK_SIGNATURE_VERIFIED("APK সিগনেচার যাচাইকৃত"),
+  INSTALL_SUCCESS("ডিভাইসে ইনস্টল সফল"),
+  APP_LAUNCH_SUCCESS("অ্যাপ লঞ্চ সফল"),
+  NAVIGATION_VERIFIED("মাল্টি-স্ক্রিন নেভিগেশন যাচাই"),
+  DATABASE_PERSISTENCE_VERIFIED("ডাটাবেস পারসিস্টেন্স যাচাই"),
+  APPLICATION_LOGIC_VERIFIED("অ্যাপ্লিকেশন লজিক যাচাই"),
+  DEVICE_FUNCTIONALITY_VERIFIED("ডিভাইসে সম্পূর্ণ কার্যকারিতা যাচাই"),
 }
 
 data class AppBuilderProject(

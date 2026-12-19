@@ -3,15 +3,21 @@ package com.example.builder
 import com.example.skills.LxrSecurityApprovalGuard
 
 /**
- * L.X.R PRO v2.70.6 — Real App Engineering Quality Gate & 9-Stage Verification Evaluator.
+ * L.X.R PRO v2.70.6 (Phase 1 Repair) — 12-Stage Independent App Engineering Quality Gate.
  *
- * Strictly enforces:
- * 1) Earlier stages (SOURCE_GENERATED) NEVER auto-promote later stages (BUILD_SUCCESS,
- *    APK_INSTALLATION_TESTED, RUNTIME_TESTED, FUNCTIONALITY_VERIFIED).
- * 2) Scans generated source files for TODO/FIXME placeholders, empty onClick handlers,
- *    mock/dummy API stubs, hardcoded API keys/secrets, and insecure http:// URLs.
- * 3) Blocks release approval on any Critical/High security issue, placeholder in core code,
- *    unverified build artifact, or missing device runtime evidence.
+ * Enforces:
+ * 1) All 12 mandatory stages are strictly independent; an earlier stage NEVER implies a later stage passed.
+ * 2) Scans generated source & Gradle files for:
+ *    - TODO / FIXME / PLACEHOLDER / STUB markers
+ *    - Empty onClick handlers
+ *    - Mock/dummy API stubs
+ *    - Hardcoded secrets / API keys (via LxrSecurityApprovalGuard)
+ *    - Insecure cleartext http:// URLs
+ *    - Unsafe release-to-debug signing fallback (`signingConfigs.getByName("debug")` inside release)
+ *    - Real multi-screen Navigation Compose (`NavHost` / `rememberNavController`)
+ *    - Real persistent storage (`SQLiteOpenHelper` / `RoomDatabase` + `onUpgrade` migration + `SharedPreferences`/`DataStore`)
+ * 3) Blocks release approval on any critical/high issue, missing signature, unsafe signing fallback,
+ *    or unverified device/database/navigation/logic stages.
  */
 object LxrAppEngineeringQualityGate {
 
@@ -28,6 +34,11 @@ object LxrAppEngineeringQualityGate {
     val projectName: String,
     val stages: Map<AppVerificationStage, GateStatus>,
     val issues: List<QualityIssue>,
+    val hasNavigationCompose: Boolean,
+    val hasPersistentDatabase: Boolean,
+    val hasDatabaseMigration: Boolean,
+    val hasSettingsStorage: Boolean,
+    val hasUnsafeDebugSigningFallback: Boolean,
     val releaseApproved: Boolean,
     val releaseBlockReasons: List<String>,
     val summaryText: String,
@@ -37,12 +48,20 @@ object LxrAppEngineeringQualityGate {
   private val EMPTY_ONCLICK_RX = Regex("""onClick\s*=\s*\{\s*(/\*.*?\*/|//[^\n]*\n|\s)*\}""", RegexOption.DOT_MATCHES_ALL)
   private val MOCK_API_RX = Regex("""\b(mockApi|fakeResponse|dummyData|sampleResponse|stubBackend)\b""", RegexOption.IGNORE_CASE)
   private val INSECURE_HTTP_RX = Regex("""http://(?!(?:localhost|127\.0\.0\.1|schemas\.android\.com|www\.w3\.org)\b)[a-zA-Z0-9.-]+""", RegexOption.IGNORE_CASE)
+  private val UNSAFE_DEBUG_FALLBACK_RX =
+    Regex("""signingConfigs\.findByName\(\s*"release"\s*\)\s*\?:\s*signingConfigs\.getByName\(\s*"debug"\s*\)""")
 
   fun evaluateProject(
     project: AppBuilderProject,
-    apkInstallTested: Boolean = false,
-    runtimeTested: Boolean = false,
-    functionalityVerified: Boolean = false,
+    dependenciesResolved: Boolean = false,
+    compileSuccess: Boolean = false,
+    apkSignatureVerified: Boolean = false,
+    installSuccess: Boolean = false,
+    appLaunchSuccess: Boolean = false,
+    navigationVerified: Boolean = false,
+    databasePersistenceVerified: Boolean = false,
+    applicationLogicVerified: Boolean = false,
+    deviceFunctionalityVerified: Boolean = false,
     isSignedReleaseBuild: Boolean = false,
   ): QualityGateReport {
     val files = project.files
@@ -51,24 +70,16 @@ object LxrAppEngineeringQualityGate {
     val hasManifest = files.keys.any { it.endsWith("AndroidManifest.xml", ignoreCase = true) }
     val hasGradle = files.keys.any { it.endsWith("build.gradle.kts") || it.endsWith("build.gradle") }
     val hasMainActivity = files.keys.any { it.contains("MainActivity.", ignoreCase = true) }
-    val hasUiFiles =
-      files.entries.any { (p, content) ->
-        (p.endsWith(".xml") && p.contains("layout")) ||
-          ((p.endsWith(".kt") || p.endsWith(".java")) &&
-            (content.contains("@Composable") || content.contains("setContent") || content.contains("setContentView")))
-      }
-    val hasPersistence =
-      files.values.any { c ->
-        c.contains("SharedPreferences") || c.contains("RoomDatabase") || c.contains("SQLiteOpenHelper") || c.contains("DataStore")
-      }
-    val hasBackendOrNet =
-      files.values.any { c ->
-        c.contains("HttpURLConnection") || c.contains("Retrofit") || c.contains("OkHttpClient") || c.contains("Firebase") || c.contains("https://")
-      }
+    val hasNavigationCompose =
+      files.values.any { c -> c.contains("NavHost(") && c.contains("rememberNavController(") }
+    val hasPersistentDatabase =
+      files.values.any { c -> c.contains("SQLiteOpenHelper") || c.contains("RoomDatabase") }
+    val hasDatabaseMigration =
+      files.values.any { c -> c.contains("override fun onUpgrade(") || c.contains("Migration(") }
+    val hasSettingsStorage =
+      files.values.any { c -> c.contains("getSharedPreferences(") || c.contains("preferencesDataStore") || c.contains("DataStore") }
     val hasErrorHandling =
-      files.values.any { c ->
-        c.contains("try {") || c.contains("runCatching") || c.contains("catch (")
-      }
+      files.values.any { c -> c.contains("try {") || c.contains("runCatching") || c.contains("catch (") }
 
     if (!hasManifest) {
       issues += QualityIssue("STRUCT-MANIFEST", IssueSeverity.CRITICAL, "AndroidManifest.xml", "Missing AndroidManifest.xml.")
@@ -86,9 +97,23 @@ object LxrAppEngineeringQualityGate {
     var hasPlaceholderOrEmptyClick = false
     var hasSecurityCritical = false
     var hasMockStub = false
+    var hasUnsafeDebugSigningFallback = false
 
     files.forEach { (path, content) ->
       if (content.isBlank() || path.endsWith(".gitkeep")) return@forEach
+
+      if (path.endsWith("build.gradle.kts") || path.endsWith("build.gradle")) {
+        if (UNSAFE_DEBUG_FALLBACK_RX.containsMatchIn(content)) {
+          hasUnsafeDebugSigningFallback = true
+          issues +=
+            QualityIssue(
+              "SIGN-UNSAFE-FALLBACK",
+              IssueSeverity.CRITICAL,
+              path,
+              "Unsafe fallback from release signing to debug signing detected.",
+            )
+        }
+      }
 
       val todoMatch = TODO_FIXME_RX.find(content)
       if (todoMatch != null) {
@@ -118,54 +143,77 @@ object LxrAppEngineeringQualityGate {
       }
     }
 
-    val sourceGenerated = if (hasManifest && hasGradle && hasMainActivity) GateStatus.VERIFIED else GateStatus.FAILED_BLOCKED
-    val uiGenerated = if (hasUiFiles) GateStatus.VERIFIED else if (files.isEmpty()) GateStatus.NOT_VERIFIED else GateStatus.FAILED_BLOCKED
-    val functionsImplemented =
+    val projectGenerated =
+      if (hasManifest && hasGradle && hasMainActivity) GateStatus.VERIFIED else GateStatus.FAILED_BLOCKED
+
+    val sourceValidated =
       when {
-        !hasMainActivity || files.isEmpty() -> GateStatus.NOT_VERIFIED
-        hasPlaceholderOrEmptyClick || hasMockStub -> GateStatus.FAILED_BLOCKED
+        projectGenerated != GateStatus.VERIFIED -> GateStatus.FAILED_BLOCKED
+        hasPlaceholderOrEmptyClick || hasMockStub || hasSecurityCritical || hasUnsafeDebugSigningFallback ->
+          GateStatus.FAILED_BLOCKED
+        issues.any { it.severity == IssueSeverity.HIGH || it.severity == IssueSeverity.CRITICAL } ->
+          GateStatus.FAILED_BLOCKED
         else -> GateStatus.VERIFIED
       }
-    val backendConnected = if (hasBackendOrNet && !hasMockStub) GateStatus.NOT_VERIFIED else GateStatus.NOT_VERIFIED
-    val databaseVerified = if (hasPersistence) GateStatus.NOT_VERIFIED else GateStatus.NOT_VERIFIED
-    val buildSuccess =
+
+    // Strictly independent later stages: earlier stage NEVER implies a later stage passed.
+    val depsStage = if (dependenciesResolved) GateStatus.VERIFIED else GateStatus.NOT_VERIFIED
+    val compileStage = if (compileSuccess && dependenciesResolved) GateStatus.VERIFIED else GateStatus.NOT_VERIFIED
+    val apkPackagedStage =
       if (project.apkResult.exists && project.apkResult.hasValidApkArchive && project.apkResult.sizeBytes > 0L) {
         GateStatus.VERIFIED
       } else {
         GateStatus.NOT_VERIFIED
       }
-    // NEVER infer install/runtime/functionality verification from source generation or build success!
-    val installStatus = if (apkInstallTested && buildSuccess == GateStatus.VERIFIED) GateStatus.VERIFIED else GateStatus.NOT_VERIFIED
-    val runtimeStatus = if (runtimeTested && installStatus == GateStatus.VERIFIED) GateStatus.VERIFIED else GateStatus.NOT_VERIFIED
-    val functionalStatus = if (functionalityVerified && runtimeStatus == GateStatus.VERIFIED) GateStatus.VERIFIED else GateStatus.NOT_VERIFIED
+    val signatureStage =
+      if (apkSignatureVerified && apkPackagedStage == GateStatus.VERIFIED) GateStatus.VERIFIED else GateStatus.NOT_VERIFIED
+    val installStage =
+      if (installSuccess && signatureStage == GateStatus.VERIFIED) GateStatus.VERIFIED else GateStatus.NOT_VERIFIED
+    val launchStage =
+      if (appLaunchSuccess && installStage == GateStatus.VERIFIED) GateStatus.VERIFIED else GateStatus.NOT_VERIFIED
+    val navStage =
+      if (navigationVerified && hasNavigationCompose) GateStatus.VERIFIED else GateStatus.NOT_VERIFIED
+    val dbStage =
+      if (databasePersistenceVerified && hasPersistentDatabase) GateStatus.VERIFIED else GateStatus.NOT_VERIFIED
+    val logicStage =
+      if (applicationLogicVerified && sourceValidated == GateStatus.VERIFIED) GateStatus.VERIFIED else GateStatus.NOT_VERIFIED
+    val deviceFuncStage =
+      if (deviceFunctionalityVerified && launchStage == GateStatus.VERIFIED && navStage == GateStatus.VERIFIED && dbStage == GateStatus.VERIFIED && logicStage == GateStatus.VERIFIED) {
+        GateStatus.VERIFIED
+      } else {
+        GateStatus.NOT_VERIFIED
+      }
 
     val stages =
       linkedMapOf(
-        AppVerificationStage.SOURCE_GENERATED to sourceGenerated,
-        AppVerificationStage.UI_GENERATED to uiGenerated,
-        AppVerificationStage.FUNCTIONS_IMPLEMENTED to functionsImplemented,
-        AppVerificationStage.BACKEND_CONNECTED to backendConnected,
-        AppVerificationStage.DATABASE_VERIFIED to databaseVerified,
-        AppVerificationStage.BUILD_SUCCESS to buildSuccess,
-        AppVerificationStage.APK_INSTALLATION_TESTED to installStatus,
-        AppVerificationStage.RUNTIME_TESTED to runtimeStatus,
-        AppVerificationStage.FUNCTIONALITY_VERIFIED to functionalStatus,
+        AppVerificationStage.PROJECT_GENERATED to projectGenerated,
+        AppVerificationStage.SOURCE_VALIDATED to sourceValidated,
+        AppVerificationStage.DEPENDENCIES_RESOLVED to depsStage,
+        AppVerificationStage.COMPILE_SUCCESS to compileStage,
+        AppVerificationStage.APK_PACKAGED to apkPackagedStage,
+        AppVerificationStage.APK_SIGNATURE_VERIFIED to signatureStage,
+        AppVerificationStage.INSTALL_SUCCESS to installStage,
+        AppVerificationStage.APP_LAUNCH_SUCCESS to launchStage,
+        AppVerificationStage.NAVIGATION_VERIFIED to navStage,
+        AppVerificationStage.DATABASE_PERSISTENCE_VERIFIED to dbStage,
+        AppVerificationStage.APPLICATION_LOGIC_VERIFIED to logicStage,
+        AppVerificationStage.DEVICE_FUNCTIONALITY_VERIFIED to deviceFuncStage,
       )
 
     val blockReasons = mutableListOf<String>()
+    if (hasUnsafeDebugSigningFallback) blockReasons += "Unsafe release-to-debug signing fallback detected."
     if (hasSecurityCritical) blockReasons += "Critical secret/credential leak detected in generated source."
     if (issues.any { it.severity == IssueSeverity.HIGH }) blockReasons += "High-severity quality or security issue(s) unresolved."
     if (hasPlaceholderOrEmptyClick || hasMockStub) blockReasons += "Placeholder/TODO/empty onClick/mock stub found."
-    if (buildSuccess != GateStatus.VERIFIED) blockReasons += "Valid APK build artifact not yet verified."
-    if (!isSignedReleaseBuild) blockReasons += "Artifact is not a release-key signed build."
-    if (installStatus != GateStatus.VERIFIED || runtimeStatus != GateStatus.VERIFIED || functionalStatus != GateStatus.VERIFIED) {
-      blockReasons += "Real-device APK install, runtime launch, and functional tests are NOT VERIFIED."
-    }
+    if (apkPackagedStage != GateStatus.VERIFIED) blockReasons += "Installable APK artifact not yet packaged/verified."
+    if (!isSignedReleaseBuild || signatureStage != GateStatus.VERIFIED) blockReasons += "Artifact is not verified with an authorized release signing key."
+    if (deviceFuncStage != GateStatus.VERIFIED) blockReasons += "Real-device install, launch, navigation, DB persistence, and end-to-end tests are NOT VERIFIED."
 
     val releaseApproved = blockReasons.isEmpty()
     val summary =
       buildString {
-        appendLine("App Engineering Quality Gate • ${project.name}")
+        appendLine("App Engineering 12-Stage Quality Gate • ${project.name}")
+        appendLine("Capabilities: NavigationCompose=$hasNavigationCompose | PersistentDB=$hasPersistentDatabase | Migration=$hasDatabaseMigration | SettingsStore=$hasSettingsStorage | UnsafeDebugFallback=$hasUnsafeDebugSigningFallback")
         stages.forEach { (st, status) ->
           appendLine("- ${st.name}: ${status.label} (${st.labelBn})")
         }
@@ -180,6 +228,11 @@ object LxrAppEngineeringQualityGate {
       projectName = project.name,
       stages = stages,
       issues = issues,
+      hasNavigationCompose = hasNavigationCompose,
+      hasPersistentDatabase = hasPersistentDatabase,
+      hasDatabaseMigration = hasDatabaseMigration,
+      hasSettingsStorage = hasSettingsStorage,
+      hasUnsafeDebugSigningFallback = hasUnsafeDebugSigningFallback,
       releaseApproved = releaseApproved,
       releaseBlockReasons = blockReasons,
       summaryText = summary,

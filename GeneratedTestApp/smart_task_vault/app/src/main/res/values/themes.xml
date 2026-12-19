@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme_Smart_task_vault" parent="android:Theme.Material.NoActionBar" />
+</resources>

@@ -1490,8 +1490,8 @@ class AppBuilderViewModel(application: Application) : AndroidViewModel(applicati
             when {
               exec.blockedBySafety -> "[BLOCKED BY SAFETY GUARD] ${exec.stderr}"
               exec.timedOut -> "[TIMEOUT] exit=${exec.exitCode} (${exec.durationMs}ms)"
-              exec.succeeded -> "[OK] Internal Runtime completed (exit=0, ${exec.durationMs}ms)"
-              else -> "[FAILED] Internal Runtime exited with code ${exec.exitCode} (${exec.durationMs}ms)"
+              exec.succeeded -> "[OK] ${exec.backendMode.label} completed (exit=0, ${exec.durationMs}ms)"
+              else -> "[FAILED] ${exec.backendMode.label} exited with code ${exec.exitCode} (${exec.durationMs}ms)"
             },
           timestampLabel = dhakaTimeLabel(),
         )

@@ -115,21 +115,32 @@ object AppProjectTemplates {
         appendLine("  }")
         appendLine()
         appendLine("  signingConfigs {")
-        appendLine("    if (keystorePropsFile.exists() && releaseProps.getProperty(\"storeFile\") != null) {")
+        appendLine("    val hasReleaseKeystore = keystorePropsFile.exists() &&")
+        appendLine("      !releaseProps.getProperty(\"storeFile\").isNullOrBlank() &&")
+        appendLine("      !releaseProps.getProperty(\"storePassword\").isNullOrBlank() &&")
+        appendLine("      !releaseProps.getProperty(\"keyAlias\").isNullOrBlank() &&")
+        appendLine("      !releaseProps.getProperty(\"keyPassword\").isNullOrBlank()")
+        appendLine("    if (hasReleaseKeystore) {")
         appendLine("      create(\"release\") {")
         appendLine("        storeFile = rootProject.file(releaseProps.getProperty(\"storeFile\"))")
-        appendLine("        storePassword = releaseProps.getProperty(\"storePassword\", \"\")")
-        appendLine("        keyAlias = releaseProps.getProperty(\"keyAlias\", \"upload\")")
-        appendLine("        keyPassword = releaseProps.getProperty(\"keyPassword\", \"\")")
+        appendLine("        storePassword = releaseProps.getProperty(\"storePassword\")")
+        appendLine("        keyAlias = releaseProps.getProperty(\"keyAlias\")")
+        appendLine("        keyPassword = releaseProps.getProperty(\"keyPassword\")")
         appendLine("      }")
         appendLine("    }")
         appendLine("  }")
         appendLine()
         appendLine("  buildTypes {")
+        appendLine("    debug {")
+        appendLine("      // Debug builds use standard Android debug signing only.")
+        appendLine("    }")
         appendLine("    release {")
         appendLine("      isMinifyEnabled = ${project.buildMode == ApkBuildMode.PLAY_STORE_AAB}")
         appendLine("      isShrinkResources = ${project.buildMode == ApkBuildMode.PLAY_STORE_AAB}")
-        appendLine("      signingConfig = signingConfigs.findByName(\"release\") ?: signingConfigs.getByName(\"debug\")")
+        appendLine("      val releaseSigning = signingConfigs.findByName(\"release\")")
+        appendLine("      if (releaseSigning != null) {")
+        appendLine("        signingConfig = releaseSigning")
+        appendLine("      }")
         appendLine("""      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")""")
         appendLine("    }")
         appendLine("  }")
@@ -144,17 +155,27 @@ object AppProjectTemplates {
         }
         appendLine("}")
         appendLine()
+        appendLine("gradle.taskGraph.whenReady {")
+        appendLine("  val wantsRelease = allTasks.any { it.name.contains(\"Release\", ignoreCase = false) && (it.name.contains(\"assemble\") || it.name.contains(\"bundle\") || it.name.contains(\"package\")) }")
+        appendLine("  if (wantsRelease && android.signingConfigs.findByName(\"release\") == null) {")
+        appendLine("    throw GradleException(\"Release signing is not configured. Provide keystore.properties with storeFile, storePassword, keyAlias, and keyPassword. Release builds NEVER fall back to debug signing.\")")
+        appendLine("  }")
+        appendLine("}")
+        appendLine()
         appendLine("dependencies {")
         if (isKotlin) {
-          appendLine("""  implementation("androidx.core:core-ktx:1.15.0")""")
+          appendLine("""  implementation("androidx.core:core-ktx:1.18.0")""")
         } else {
-          appendLine("""  implementation("androidx.core:core:1.15.0")""")
+          appendLine("""  implementation("androidx.core:core:1.18.0")""")
         }
         if (isCompose) {
           appendLine("""  implementation(platform("androidx.compose:compose-bom:2024.09.00"))""")
           appendLine("""  implementation("androidx.activity:activity-compose:1.10.1")""")
+          appendLine("""  implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.8.7")""")
+          appendLine("""  implementation("androidx.navigation:navigation-compose:2.8.9")""")
           appendLine("""  implementation("androidx.compose.ui:ui")""")
           appendLine("""  implementation("androidx.compose.material3:material3")""")
+          appendLine("""  implementation("androidx.compose.material:material-icons-extended")""")
         } else {
           appendLine("""  implementation("androidx.appcompat:appcompat:1.7.0")""")
           appendLine("""  implementation("com.google.android.material:material:1.12.0")""")
@@ -293,8 +314,20 @@ object AppProjectTemplates {
     // 4. Layout XML (for Kotlin XML / Java XML) + Source Code
     when (project.language) {
       ProgrammingLanguage.KOTLIN_COMPOSE -> {
-        files["app/src/main/java/$pkgPath/MainActivity.kt"] =
-          AppRichScreenTemplates.composeMainActivity(pkg, appTitle, desc, effectiveCategory, theme)
+        if (AppMultiScreenPersistentTemplates.supportsMultiScreenPersistentTemplate(effectiveCategory)) {
+          files.putAll(
+            AppMultiScreenPersistentTemplates.generateProjectSources(
+              pkg = pkg,
+              pkgPath = pkgPath,
+              appTitle = appTitle,
+              desc = desc,
+              theme = theme,
+            )
+          )
+        } else {
+          files["app/src/main/java/$pkgPath/MainActivity.kt"] =
+            AppRichScreenTemplates.composeMainActivity(pkg, appTitle, desc, effectiveCategory, theme)
+        }
       }
       ProgrammingLanguage.KOTLIN -> {
         when (effectiveCategory) {
